@@ -4,10 +4,16 @@ import { Effect, Layer, Option, Record as Rec, Array as Arr, pipe } from "effect
 import { ModuleResolutionKind } from "typescript/sync";
 
 import { checkPackage } from "#src/attw.ts";
-import { createCompilerHostWrapperWith } from "#src/attw/compiler-hosts.ts";
 
-import { asJson, expected, fixtureNamed, inputs, packageOf } from "./differential-data.ts";
-import type { ExpectedLookupData, FixtureData } from "./differential-data.ts";
+import { createCompilerHostWrapperWith } from "./compiler-hosts.ts";
+import {
+  asJson,
+  expected,
+  fixtureNamed,
+  inputs,
+  packageOf,
+} from "./differential-data.test.support.ts";
+import type { ExpectedLookupData, FixtureData } from "./differential-data.test.support.ts";
 
 const matchesCheckPackage = (fixture: FixtureData): Effect.Effect<void> =>
   Effect.gen(function* test() {

@@ -4,11 +4,12 @@ import { Effect, Layer, Option, Array as Arr, pipe } from "effect";
 import { ModuleResolutionKind } from "typescript/sync";
 
 import { Package } from "#src/attw.ts";
-import { exportOf } from "#src/attw/binder-symbols.ts";
-import type { BoundSymbol } from "#src/attw/binder-symbols.ts";
-import { bindSourceFile, bindingOf } from "#src/attw/binder.ts";
-import { createCompilerHostWrapperWith } from "#src/attw/compiler-hosts.ts";
 import { toJson } from "#src/json.ts";
+
+import { exportOf } from "./binder-symbols.ts";
+import type { BoundSymbol } from "./binder-symbols.ts";
+import { bindSourceFile, bindingOf } from "./binder.ts";
+import { createCompilerHostWrapperWith } from "./compiler-hosts.ts";
 
 const ENTRY = "/node_modules/sizes/index.ts";
 

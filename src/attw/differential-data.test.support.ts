@@ -3,8 +3,8 @@ import { Array as Arr, Option, Schema } from "effect";
 import { Package } from "#src/attw.ts";
 import { parseJson, toJson } from "#src/json.ts";
 
-import expectedJson from "./expected.json" with { type: "json" };
-import fixturesJson from "./fixtures.json" with { type: "json" };
+import expectedJson from "./differential.expected.json" with { type: "json" };
+import fixturesJson from "./differential.fixtures.json" with { type: "json" };
 
 const Fixture = Schema.Struct({
   name: Schema.String,
