@@ -12,6 +12,7 @@ import type { PlatformError } from "effect";
 import { loadSection } from "#/entities/vite-config/index.ts";
 import { lintCommitMessages } from "#/features/check-text/index.ts";
 import { scanStagedSecrets } from "#/features/scan-secrets/index.ts";
+import { syncCi } from "#/features/sync-ci/index.ts";
 import type { CommandEffect } from "#/shared/lib/command.ts";
 import { checksFailed } from "#/shared/lib/errors.ts";
 import { finish } from "#/shared/lib/output.ts";
@@ -24,6 +25,7 @@ const DATA_FIRST_ARITY = 2;
 const USAGE = pipe(
   [
     "Usage: vpa                       run every check configured in vite.config.ts",
+    "       vpa ci                    put the shared setup action into every job and workflow that runs vp, and drop the hand-written Actions caches",
     "       vpa --prepare             install the skills and tools in vite.config.ts (prepare)",
     "       vpa --staged              scan the staged changes for secrets (pre-commit)",
     "       vpa --commit-msg <file>   lint a commit message (commit-msg)",
@@ -67,6 +69,7 @@ const readMessage = (
   FileSystem.FileSystem.pipe(Effect.flatMap((fs) => fs.readFileString(file)));
 
 const HOOKS: Readonly<Record<string, (root: string, rest: readonly string[]) => CommandEffect>> = {
+  ci: syncCi,
   "--prepare": prepare,
   "--staged": stagedSecrets,
   "--commit-msg": lintMessage(readMessage),

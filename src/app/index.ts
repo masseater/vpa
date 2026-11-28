@@ -13,3 +13,7 @@ export type {
 export { runVpa } from "./vpa.ts";
 /** @internal */
 export { VpToolsError } from "#/shared/lib/errors.ts";
+/** @internal */
+export { findCiDrift } from "#/features/sync-ci/index.ts";
+/** @internal */
+export type { CiDrift } from "#/features/sync-ci/index.ts";
