@@ -1,6 +1,6 @@
 import { Array as Arr, Option, pipe, Function as Fn } from "effect";
-import { escapeLeadingUnderscores as escapeSymbolName, getNameOfDeclaration } from "typescript/ast";
-import type { Declaration, Expression, Node, SourceFile } from "typescript/ast";
+import { escapeLeadingUnderscores as escapeSymbolName, getNameOfDeclaration } from "tsrs/ast";
+import type { Declaration, Expression, Node, SourceFile } from "tsrs/ast";
 import {
   isBinaryExpression,
   isClassDeclaration,
@@ -20,9 +20,9 @@ import {
   isSourceFile,
   isTypeAliasDeclaration,
   isVariableDeclaration,
-} from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
-import type { Symbol as CheckerSymbol } from "typescript/sync";
+} from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
+import type { Symbol as CheckerSymbol } from "tsrs/sync";
 
 import { escapeLeadingUnderscores } from "./binder-symbols.ts";
 import type { BoundSymbol } from "./binder-symbols.ts";

@@ -1,6 +1,6 @@
 import { Option, Predicate, Function as Fn } from "effect";
-import { ModifierFlags, SyntaxKind } from "typescript/ast";
-import type { BinaryExpression, CallExpression, ModuleDeclaration, Node } from "typescript/ast";
+import { ModifierFlags, SyntaxKind } from "tsrs/ast";
+import type { BinaryExpression, CallExpression, ModuleDeclaration, Node } from "tsrs/ast";
 import {
   isBinaryExpression,
   isBindingElement,
@@ -13,7 +13,7 @@ import {
   isStringLiteral,
   isVariableDeclaration,
   isVariableStatement,
-} from "typescript/ast/is";
+} from "tsrs/ast/is";
 
 import { AssignmentKind, getAssignmentDeclarationKind } from "./binder-assignment.ts";
 import { escapeLeadingUnderscores } from "./binder-symbols.ts";

@@ -1,5 +1,5 @@
 import { MutableRef, Option, Function as Fn } from "effect";
-import type { SourceFile } from "typescript/ast";
+import type { SourceFile } from "tsrs/ast";
 
 import type { ModeOptions } from "./module-mode.ts";
 import { packageIdToString } from "./package-json.ts";

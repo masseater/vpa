@@ -1,7 +1,7 @@
 import { Option, Predicate, String as Str, Function as Fn } from "effect";
-import { NodeFlags, SyntaxKind } from "typescript/ast";
-import type { Node } from "typescript/ast";
-import { SymbolFlags } from "typescript/sync";
+import { NodeFlags, SyntaxKind } from "tsrs/ast";
+import type { Node } from "tsrs/ast";
+import { SymbolFlags } from "tsrs/sync";
 
 import { SymbolTable } from "./binder-symbol-table.ts";
 import { EMPTY, combineFlags, hasFlag, withFlags } from "./flags.ts";

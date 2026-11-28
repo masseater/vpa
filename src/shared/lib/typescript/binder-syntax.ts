@@ -1,5 +1,5 @@
 import { Option, Function as Fn } from "effect";
-import { SyntaxKind } from "typescript/ast";
+import { SyntaxKind } from "tsrs/ast";
 import type {
   BinaryExpression,
   CallExpression,
@@ -10,7 +10,7 @@ import type {
   NumericLiteral,
   PropertyAccessExpression,
   StringLiteral,
-} from "typescript/ast";
+} from "tsrs/ast";
 import {
   isBinaryExpression,
   isCallExpression,
@@ -22,7 +22,7 @@ import {
   isPropertyAccessExpression,
   isStringLiteralLikeNode,
   isVoidExpression,
-} from "typescript/ast/is";
+} from "tsrs/ast/is";
 
 import { escapeLeadingUnderscores } from "./binder-symbols.ts";
 

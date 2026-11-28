@@ -1,5 +1,5 @@
 import { Option, Predicate } from "effect";
-import { ModuleKind } from "typescript/sync";
+import { ModuleKind } from "tsrs/sync";
 
 import { fileExtensionIsOneOf, getAnyExtensionFromPath } from "./extensions.ts";
 import type { ModuleKindInfo, ModuleKindReason } from "./host-types.ts";

@@ -1,6 +1,6 @@
 import { Array as Arr, Option } from "effect";
-import { SyntaxKind } from "typescript/ast";
-import type { Node } from "typescript/ast";
+import { SyntaxKind } from "tsrs/ast";
+import type { Node } from "tsrs/ast";
 import {
   isArrowFunction,
   isBinaryExpression,
@@ -11,8 +11,8 @@ import {
   isObjectLiteralExpression,
   isPropertyAccessExpression,
   isVariableDeclaration,
-} from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
+} from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
 
 import { isPrototypeAccess } from "./binder-assignment.ts";
 import { isFunctionLike } from "./binder-scopes.ts";

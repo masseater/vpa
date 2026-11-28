@@ -1,6 +1,6 @@
 import { Option, Array as Arr, String as Str, pipe, Function as Fn } from "effect";
-import type { Node, SourceFile } from "typescript/ast";
-import { isStringLiteralLikeNode } from "typescript/ast/is";
+import type { Node, SourceFile } from "tsrs/ast";
+import { isStringLiteralLikeNode } from "tsrs/ast/is";
 
 import { getModeForUsageLocation } from "./module-mode.ts";
 import type { IncludeSourceFile, ProgramBuild, ResolvedModuleEntry } from "./program-build.ts";

@@ -1,7 +1,7 @@
 import { Predicate } from "effect";
-import { SyntaxKind } from "typescript/ast";
-import type { Node } from "typescript/ast";
-import { isSourceFile } from "typescript/ast/is";
+import { SyntaxKind } from "tsrs/ast";
+import type { Node } from "tsrs/ast";
+import { isSourceFile } from "tsrs/ast/is";
 
 const CONTAINER_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.ClassExpression,

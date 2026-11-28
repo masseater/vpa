@@ -1,7 +1,7 @@
 import { Option, Function as Fn } from "effect";
-import { NodeFlags, ScriptKind } from "typescript/ast";
-import type { Node, SourceFile } from "typescript/ast";
-import { isSourceFile } from "typescript/ast/is";
+import { NodeFlags, ScriptKind } from "tsrs/ast";
+import type { Node, SourceFile } from "tsrs/ast";
+import { isSourceFile } from "tsrs/ast/is";
 
 import { hasFlag } from "./flags.ts";
 import type { PackageJsonInfo, ResolutionMode } from "./resolution-types.ts";

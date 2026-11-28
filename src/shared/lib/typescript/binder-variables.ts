@@ -1,6 +1,6 @@
 import { Option, Predicate, Function as Fn } from "effect";
-import { NodeFlags } from "typescript/ast";
-import type { BindingElement, Node, VariableDeclaration } from "typescript/ast";
+import { NodeFlags } from "tsrs/ast";
+import type { BindingElement, Node, VariableDeclaration } from "tsrs/ast";
 import {
   isArrayBindingPattern,
   isBindingElement,
@@ -9,8 +9,8 @@ import {
   isParameterDeclaration,
   isVariableDeclaration,
   isVariableDeclarationList,
-} from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
+} from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
 
 import { ALIAS, inBlock, inContainer } from "./binder-declarations.ts";
 import type { FileBinding, FlagBinder, Scope, SymbolFlagPair } from "./binder-declarations.ts";

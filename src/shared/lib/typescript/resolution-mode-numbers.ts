@@ -1,5 +1,5 @@
 import { Option } from "effect";
-import { ModuleKind } from "typescript/sync";
+import { ModuleKind } from "tsrs/sync";
 
 import type { ResolutionMode } from "./resolution-types.ts";
 

@@ -1,7 +1,7 @@
 import { Option, Array as Arr, pipe } from "effect";
-import { escapeLeadingUnderscores as escapeSymbolName } from "typescript/ast";
-import { ObjectFlags, SignatureKind, SymbolFlags, TypeFlags, isObjectType } from "typescript/sync";
-import type { Checker, Symbol as CheckerSymbol, Type } from "typescript/sync";
+import { escapeLeadingUnderscores as escapeSymbolName } from "tsrs/ast";
+import { ObjectFlags, SignatureKind, SymbolFlags, TypeFlags, isObjectType } from "tsrs/sync";
+import type { Checker, Symbol as CheckerSymbol, Type } from "tsrs/sync";
 
 import { openCheckerSession } from "./checker-session.ts";
 import type { CheckerProgram, CheckerSession } from "./checker-session.ts";

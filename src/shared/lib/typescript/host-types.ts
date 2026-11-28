@@ -1,6 +1,6 @@
 import type { Option } from "effect";
-import type { SourceFile } from "typescript/ast";
-import type { RawCompilerOptions } from "typescript/sync";
+import type { SourceFile } from "tsrs/ast";
+import type { RawCompilerOptions } from "tsrs/sync";
 
 import type { ModeOptions } from "./module-mode.ts";
 import type { ModuleNameRequest, TypeReferenceLookup } from "./program-build.ts";

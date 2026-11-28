@@ -1,13 +1,13 @@
 import { Option, Predicate, Array as Arr, pipe, Function as Fn } from "effect";
-import type { BinaryExpression, CallExpression, Node } from "typescript/ast";
+import type { BinaryExpression, CallExpression, Node } from "tsrs/ast";
 import {
   isBinaryExpression,
   isCallExpression,
   isIdentifier,
   isObjectLiteralExpression,
   isSourceFile,
-} from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
+} from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
 
 import {
   bindExportsPropertyAssignment,

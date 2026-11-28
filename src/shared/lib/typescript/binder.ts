@@ -1,13 +1,13 @@
 import { Array as Arr, Option, Predicate, pipe } from "effect";
-import { ScriptKind } from "typescript/ast";
-import type { Node, SourceFile } from "typescript/ast";
+import { ScriptKind } from "tsrs/ast";
+import type { Node, SourceFile } from "tsrs/ast";
 import {
   isExportAssignment,
   isExportDeclaration,
   isExpressionStatement,
   isStringLiteral,
-} from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
+} from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
 
 import { createFileSymbol } from "./binder-cjs.ts";
 import { FileBinding, declareExport } from "./binder-declarations.ts";

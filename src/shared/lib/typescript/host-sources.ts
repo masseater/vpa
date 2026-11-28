@@ -1,5 +1,5 @@
 import { Option } from "effect";
-import type { SourceFile } from "typescript/ast";
+import type { SourceFile } from "tsrs/ast";
 
 import { toPath } from "./paths.ts";
 import type { ResolutionMode } from "./resolution-types.ts";

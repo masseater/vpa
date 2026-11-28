@@ -76,7 +76,7 @@ In a repository that uses @r_masseater/msch, `repositoryConfig` writes these sec
 
 ## Bundled replacement
 
-`@r_masseater/vite-plus-adopt/attw` has the API of @arethetypeswrong/core on TypeScript 7.1 alone.
+`@r_masseater/vite-plus-adopt/attw` has the API of @arethetypeswrong/core on tsrs, the Rust port of TypeScript 7.1, alone.
 Pass it as `pack.attw.module`.
 
 ```ts

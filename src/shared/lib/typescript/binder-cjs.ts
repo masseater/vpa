@@ -1,7 +1,7 @@
 import { Option, Predicate, String as Str, Function as Fn } from "effect";
-import type { BinaryExpression, CallExpression, Node } from "typescript/ast";
-import { isIdentifier, isPropertyAccessExpression, isVariableDeclaration } from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
+import type { BinaryExpression, CallExpression, Node } from "tsrs/ast";
+import { isIdentifier, isPropertyAccessExpression, isVariableDeclaration } from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
 
 import { declare, exportsOf } from "./binder-declarations.ts";
 import type { FileBinding, Scope, SymbolFlagPair } from "./binder-declarations.ts";

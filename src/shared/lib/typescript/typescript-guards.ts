@@ -1,5 +1,5 @@
 import { Option, Predicate } from "effect";
-import type { Node } from "typescript/ast";
+import type { Node } from "tsrs/ast";
 import {
   isArrayLiteralExpression,
   isArrowFunction,
@@ -20,7 +20,7 @@ import {
   isStringLiteral,
   isStringLiteralLikeNode,
   isVariableDeclaration,
-} from "typescript/ast/is";
+} from "tsrs/ast/is";
 
 import { isFunctionLike } from "./binder-scopes.ts";
 import {

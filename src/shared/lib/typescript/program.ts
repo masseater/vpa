@@ -1,5 +1,5 @@
 import { Array as Arr, Option, String as Str, pipe, Function as Fn } from "effect";
-import type { SourceFile } from "typescript/ast";
+import type { SourceFile } from "tsrs/ast";
 
 import { fileExtensionIsOneOf } from "./extensions.ts";
 import { getDefaultResolutionModeForFile } from "./module-mode.ts";

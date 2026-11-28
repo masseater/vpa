@@ -1,5 +1,5 @@
 import type { Option } from "effect";
-import type { PackageId as TsPackageId } from "typescript/sync";
+import type { PackageId as TsPackageId } from "tsrs/sync";
 
 import type { Extensions } from "./extensions.ts";
 

@@ -1,6 +1,6 @@
 import { Array as Arr, Predicate, pipe } from "effect";
-import type { Node } from "typescript/ast";
-import { isBindingElement, isVariableDeclaration } from "typescript/ast/is";
+import type { Node } from "tsrs/ast";
+import { isBindingElement, isVariableDeclaration } from "tsrs/ast/is";
 
 import type { FileBinding, Scope } from "./binder-declarations.ts";
 import { bindExpression } from "./binder-expressions.ts";

@@ -1,7 +1,7 @@
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { Effect, Layer, Option, Array as Arr, pipe } from "effect";
-import { ModuleResolutionKind } from "typescript/sync";
+import { ModuleResolutionKind } from "tsrs/sync";
 
 import { toJson } from "#/shared/lib/json.ts";
 import { Package } from "#attw-upstream/index.js";

@@ -1,7 +1,7 @@
 import { Option, Function as Fn, Array as Arr } from "effect";
-import { SyntaxKind } from "typescript/ast";
-import type { BinaryExpression, CallExpression, Node } from "typescript/ast";
-import { isBinaryExpression, isCallExpression, isObjectLiteralExpression } from "typescript/ast/is";
+import { SyntaxKind } from "tsrs/ast";
+import type { BinaryExpression, CallExpression, Node } from "tsrs/ast";
+import { isBinaryExpression, isCallExpression, isObjectLiteralExpression } from "tsrs/ast/is";
 
 import {
   STATIC_ACCESS,

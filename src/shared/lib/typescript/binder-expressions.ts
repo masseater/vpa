@@ -1,6 +1,6 @@
 import { Function as Fn, Predicate } from "effect";
-import type { BinaryExpression, CallExpression, Node } from "typescript/ast";
-import { isBinaryExpression, isCallExpression } from "typescript/ast/is";
+import type { BinaryExpression, CallExpression, Node } from "tsrs/ast";
+import { isBinaryExpression, isCallExpression } from "tsrs/ast/is";
 
 import { AssignmentKind, getAssignmentDeclarationKind } from "./binder-assignment.ts";
 import type { AssignmentDeclarationKind } from "./binder-assignment.ts";

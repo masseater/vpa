@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Predicate, pipe } from "effect";
-import { ModifierFlags } from "typescript/ast";
-import type { ExportDeclaration, ExportSpecifier, NamedExports, Node } from "typescript/ast";
+import { ModifierFlags } from "tsrs/ast";
+import type { ExportDeclaration, ExportSpecifier, NamedExports, Node } from "tsrs/ast";
 import {
   isEnumDeclaration,
   isExportDeclaration,
@@ -11,7 +11,7 @@ import {
   isModuleDeclaration,
   isNamedExports,
   isTypeAliasDeclaration,
-} from "typescript/ast/is";
+} from "tsrs/ast/is";
 
 import { hasSyntacticModifier, isNodeValue } from "./binder-names.ts";
 import { nameText } from "./binder-syntax.ts";

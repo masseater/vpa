@@ -1,5 +1,5 @@
 import { Option, Array as Arr, pipe } from "effect";
-import type { Checker, Project } from "typescript/sync";
+import type { Checker, Project } from "tsrs/sync";
 
 import { sharedApi } from "./ts-api.ts";
 

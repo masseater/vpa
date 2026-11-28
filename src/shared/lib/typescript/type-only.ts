@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Predicate, pipe } from "effect";
-import { SyntaxKind } from "typescript/ast";
-import type { ExportDeclaration, Node } from "typescript/ast";
+import { SyntaxKind } from "tsrs/ast";
+import type { ExportDeclaration, Node } from "tsrs/ast";
 import {
   isExportDeclaration,
   isExportSpecifier,
@@ -9,7 +9,7 @@ import {
   isImportSpecifier,
   isNamespaceExport,
   isNamespaceImport,
-} from "typescript/ast/is";
+} from "tsrs/ast/is";
 
 const isTypeOnlyImportClause = (node: Node): boolean =>
   isImportClause(node) && node.phaseModifier === SyntaxKind.TypeKeyword;

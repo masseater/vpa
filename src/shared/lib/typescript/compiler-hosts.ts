@@ -1,5 +1,5 @@
 import { Option, Predicate, Array as Arr, pipe, Function as Fn } from "effect";
-import { ModuleResolutionKind } from "typescript/sync";
+import { ModuleResolutionKind } from "tsrs/sync";
 
 import { wrapHost } from "./compiler-host-wrapper.ts";
 import type { CompilerHostWrapper } from "./compiler-host-wrapper.ts";

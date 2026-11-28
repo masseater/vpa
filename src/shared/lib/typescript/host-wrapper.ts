@@ -1,5 +1,5 @@
 import { Option } from "effect";
-import { ModuleKind, ModuleResolutionKind } from "typescript/sync";
+import { ModuleKind, ModuleResolutionKind } from "tsrs/sync";
 
 import { createFileFormats } from "./host-files.ts";
 import { createResolutionStore } from "./host-resolutions.ts";

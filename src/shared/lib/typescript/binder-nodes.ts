@@ -1,6 +1,6 @@
 import { Option, Predicate } from "effect";
-import { SyntaxKind } from "typescript/ast";
-import type { ExportDeclaration, Node } from "typescript/ast";
+import { SyntaxKind } from "tsrs/ast";
+import type { ExportDeclaration, Node } from "tsrs/ast";
 import {
   isExportAssignment,
   isExportDeclaration,
@@ -8,8 +8,8 @@ import {
   isModuleDeclaration,
   isNamespaceExport,
   isSourceFile,
-} from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
+} from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
 
 import {
   declareExport,

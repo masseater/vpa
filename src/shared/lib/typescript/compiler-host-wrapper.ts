@@ -1,5 +1,5 @@
 import { Array as Arr, Option, Function as Fn } from "effect";
-import type { SourceFile } from "typescript/ast";
+import type { SourceFile } from "tsrs/ast";
 
 import { createProgram } from "./compiler-program.ts";
 import type { CachedProgram, Program, ProgramSite } from "./compiler-program.ts";

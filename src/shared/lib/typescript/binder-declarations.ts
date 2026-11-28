@@ -1,13 +1,13 @@
 import { Option, Predicate, Function as Fn } from "effect";
-import { ModifierFlags } from "typescript/ast";
-import type { Node, SourceFile } from "typescript/ast";
+import { ModifierFlags } from "tsrs/ast";
+import type { Node, SourceFile } from "tsrs/ast";
 import {
   isExportSpecifier,
   isImportEqualsDeclaration,
   isJSDocCallbackTag,
   isJSDocTypedefTag,
-} from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
+} from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
 
 import {
   declarationName,

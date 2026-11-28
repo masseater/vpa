@@ -1,9 +1,9 @@
 import { Option, Predicate, Array as Arr, String as Str, pipe, Function as Fn } from "effect";
-import type { SourceFile } from "typescript/ast";
-import { serverFS } from "typescript/fs";
-import type { FileSystemCallbacks, FileSystemEntries } from "typescript/fs";
-import { API } from "typescript/sync";
-import type { ScriptKind } from "typescript/sync";
+import type { SourceFile } from "tsrs/ast";
+import { serverFS } from "tsrs/fs";
+import type { FileSystemCallbacks, FileSystemEntries } from "tsrs/fs";
+import { API } from "tsrs/sync";
+import type { ScriptKind } from "tsrs/sync";
 
 import { ensureTrailingDirectorySeparator } from "./paths.ts";
 

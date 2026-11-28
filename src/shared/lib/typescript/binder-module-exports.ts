@@ -1,7 +1,7 @@
 import { Array as Arr, Option, Predicate, pipe, Function as Fn } from "effect";
-import type { BinaryExpression, Node } from "typescript/ast";
-import { isObjectLiteralExpression, isShorthandPropertyAssignment } from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
+import type { BinaryExpression, Node } from "tsrs/ast";
+import { isObjectLiteralExpression, isShorthandPropertyAssignment } from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
 
 import {
   isExportsOrModuleExportsOrAlias,

@@ -1,7 +1,7 @@
 import { Option, Predicate, Record as Rec } from "effect";
-import { ScriptKind } from "typescript/ast";
-import type { Node, SourceFile } from "typescript/ast";
-import { ModuleKind, ModuleResolutionKind } from "typescript/sync";
+import { ScriptKind } from "tsrs/ast";
+import type { Node, SourceFile } from "tsrs/ast";
+import { ModuleKind, ModuleResolutionKind } from "tsrs/sync";
 
 import { bindSourceFile } from "./binder.ts";
 import { getModeForUsageLocation as modeForUsage } from "./module-mode.ts";

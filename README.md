@@ -127,7 +127,7 @@ The Renovate preset updates `version` of each GitHub key and of `dotnet`. A new 
 
 ## Replacement for @arethetypeswrong/core
 
-`@r_masseater/vite-plus-adopt/attw` provides the same API as [@arethetypeswrong/core][attw] 0.18.5, on TypeScript 7.1 alone.
+`@r_masseater/vite-plus-adopt/attw` provides the same API as [@arethetypeswrong/core][attw] 0.18.5, on tsrs, the Rust port of TypeScript 7.1, alone.
 Pass it to `pack.attw.module`, and the same checks run without installing `@arethetypeswrong/core`.
 
 ```ts

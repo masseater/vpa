@@ -1,11 +1,5 @@
-import {
-  InternalSymbolName,
-  ModifierFlags,
-  ScriptKind,
-  ScriptTarget,
-  SyntaxKind,
-} from "typescript/ast";
-import { ModuleKind, ModuleResolutionKind, SymbolFlags, TypeFlags } from "typescript/sync";
+import { InternalSymbolName, ModifierFlags, ScriptKind, ScriptTarget, SyntaxKind } from "tsrs/ast";
+import { ModuleKind, ModuleResolutionKind, SymbolFlags, TypeFlags } from "tsrs/sync";
 
 import { hasSyntacticModifier } from "./binder-names.ts";
 import { escapeLeadingUnderscores, unescapeLeadingUnderscores } from "./binder-symbols.ts";

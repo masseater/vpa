@@ -1,8 +1,8 @@
 import { Option, Predicate, Function as Fn } from "effect";
-import { SyntaxKind } from "typescript/ast";
-import type { BinaryExpression, Node } from "typescript/ast";
-import { isSourceFile } from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
+import { SyntaxKind } from "tsrs/ast";
+import type { BinaryExpression, Node } from "tsrs/ast";
+import { isSourceFile } from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
 
 import { variableInitializer } from "./binder-cjs.ts";
 import { declareExport, declareSourceFileMember } from "./binder-declarations.ts";

@@ -1,7 +1,7 @@
 import { Array as Arr, Predicate, pipe, Function as Fn } from "effect";
-import type { JSDocCallbackTag, JSDocTag, JSDocTypedefTag, Node } from "typescript/ast";
-import { isIdentifier, isJSDoc, isJSDocCallbackTag, isJSDocTypedefTag } from "typescript/ast/is";
-import { SymbolFlags } from "typescript/sync";
+import type { JSDocCallbackTag, JSDocTag, JSDocTypedefTag, Node } from "tsrs/ast";
+import { isIdentifier, isJSDoc, isJSDocCallbackTag, isJSDocTypedefTag } from "tsrs/ast/is";
+import { SymbolFlags } from "tsrs/sync";
 
 import { declareBlockScoped } from "./binder-declarations.ts";
 import type { FileBinding, SymbolFlagPair } from "./binder-declarations.ts";

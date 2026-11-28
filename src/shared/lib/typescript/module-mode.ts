@@ -1,12 +1,12 @@
 import { Array as Arr, Option, Function as Fn } from "effect";
-import { SyntaxKind } from "typescript/ast";
+import { SyntaxKind } from "tsrs/ast";
 import type {
   ExportDeclaration,
   ImportDeclaration,
   JSDocImportTag,
   Node,
   SourceFile,
-} from "typescript/ast";
+} from "tsrs/ast";
 import {
   isCallExpression,
   isExportDeclaration,
@@ -19,7 +19,7 @@ import {
   isJSDocImportTag,
   isParenthesizedExpression,
   isStringLiteralLikeNode,
-} from "typescript/ast/is";
+} from "tsrs/ast/is";
 
 import { fileExtensionIsOneOf } from "./extensions.ts";
 import type { EmitModuleKind, ResolutionKind, ResolutionMode } from "./resolution-types.ts";
