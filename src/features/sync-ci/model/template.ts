@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Record as Rec, String as Str, pipe } from "effect";
 
-export const TEMPLATE_REF = "0c875bdcad460fa54749c05a901bd75c7a8de020";
+export const TEMPLATE_REF = "a841e00930f7f6c21b8eb7249a429f1c16f53356";
 
 const TEMPLATE = "masseater/typescript-template/.github";
 
