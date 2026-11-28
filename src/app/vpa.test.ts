@@ -3,12 +3,20 @@ import { layer } from "@effect/vitest";
 import { assertFalse, assertTrue, deepStrictEqual } from "@effect/vitest/utils";
 import { Effect, Exit, FileSystem, Array as Arr, String as Str, pipe } from "effect";
 import type { Scope } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import type { CommandServices } from "#/shared/lib/command.ts";
 import { NO_FOO_RULE, commitEmpty, lines, runGit } from "#/shared/lib/fixture.test.support.ts";
 import { toJson } from "#/shared/lib/json.ts";
 
-import { failedChecksOf, manifest, repositoryWith, run, statusLines } from "./vpa.test.support.ts";
+import {
+  failedChecksOf,
+  manifest,
+  repositoryWith,
+  run,
+  runPiped,
+  statusLines,
+} from "./vpa.test.support.ts";
 
 const LEAK = Arr.join(["AKIA", "Z7XQ2JN4VBD3KPLM"], "");
 
@@ -92,6 +100,37 @@ const lintsAGivenMessage = Effect.gen(function* lintsAGivenMessage() {
   );
 });
 
+const SHA_LENGTH = 40;
+const ZERO = pipe("0", Str.repeat(SHA_LENGTH));
+
+const refusesRefsOtherThanHead = Effect.gen(function* refusesRefsOtherThanHead() {
+  const root = yield* repositoryWith({ commits: ["feat: lower", "feat: upper"] });
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const shaOf = (rev: string): Effect.Effect<string> =>
+    spawner
+      .string(ChildProcess.make("git", ["rev-parse", rev], { cwd: root }))
+      .pipe(Effect.map(Str.trim), Effect.orDie);
+  const head = yield* shaOf("HEAD");
+  const lower = yield* shaOf("HEAD~1");
+  const results = yield* Effect.forEach(
+    [
+      `refs/heads/upper ${head} refs/heads/upper ${ZERO}\n`,
+      `refs/heads/upper ${head} refs/heads/upper ${ZERO}\nrefs/heads/lower ${lower} refs/heads/lower ${ZERO}\n`,
+      `(delete) ${ZERO} refs/heads/old ${lower}\nrefs/tags/v1 ${lower} refs/tags/v1 ${ZERO}\n`,
+      "",
+    ],
+    (stdin) => runPiped(stdin)(root, ["--pre-push"]),
+    { concurrency: 1 },
+  );
+  deepStrictEqual(
+    pipe(
+      results,
+      Arr.map(({ exit }) => Exit.isSuccess(exit)),
+    ),
+    [true, false, true, true],
+  );
+});
+
 const scansTheStagedChanges = Effect.gen(function* scansTheStagedChanges() {
   const root = yield* repositoryWith({
     files: { "clean.txt": "hello\n", "leak.txt": `${LEAK}\n` },
@@ -136,6 +175,10 @@ layer(fixtureLayer)("vpa", (it) => {
   it.effect("lints a message given on the command line", () => lintsAGivenMessage);
   it.effect("lints the files of each textlint source", () => lintsTheConfiguredSources);
   it.effect("scans the staged changes for the pre-commit hook", () => scansTheStagedChanges);
+  it.effect(
+    "refuses to push a ref other than HEAD for the pre-push hook",
+    () => refusesRefsOtherThanHead,
+  );
   it.effect(
     "scans the committed tree when the clone has no history to diff",
     () => scansTheTreeOfAShallowClone,

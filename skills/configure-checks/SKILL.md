@@ -58,7 +58,11 @@ Run without arguments, it runs every configured check in parallel and prints the
    vpa --staged
    # .vite-hooks/commit-msg
    vpa --commit-msg "$1"
+   # .vite-hooks/pre-push
+   vpa --pre-push && vp run verify
    ```
+
+   `vpa --pre-push` reads the refs git is about to push and fails when one points at a commit other than `HEAD`. The checks that follow it see only the checked-out tree, so a branch pushed from another checkout, such as the lower branches of a stack pushed in one `git push`, would reach the remote without its own tree being checked.
 
 In a repository that uses @r_masseater/msch, `repositoryConfig` writes these sections and `msch` runs them. Change them through msch's options instead.
 

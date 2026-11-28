@@ -7,6 +7,7 @@ import {
   Ref,
   Sink,
   Stdio,
+  Stream,
   Array as Arr,
   String as Str,
   pipe,
@@ -77,23 +78,32 @@ export const repositoryWith = ({
 const DATA_FIRST_ARITY = 2;
 
 /** @internal */
-export const run: {
-  (args: readonly string[]): (root: string) => Effect.Effect<Captured, never, CommandServices>;
-  (root: string, args: readonly string[]): Effect.Effect<Captured, never, CommandServices>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const runPiped =
+  (stdin: string) =>
   (root: string, args: readonly string[]): Effect.Effect<Captured, never, CommandServices> =>
     Effect.gen(function* capture() {
       const written = yield* Ref.make<readonly (string | Uint8Array)[]>([]);
       const stdout = Sink.collect<string | Uint8Array>().pipe(
         Sink.mapEffect((chunks) => Ref.set(written, chunks)),
       );
-      const stdio = Stdio.layerTest({ stdout: () => stdout });
+      const stdio = Stdio.layerTest({
+        stdout: () => stdout,
+        stdin: Stream.make(new TextEncoder().encode(stdin)),
+      });
       const context = yield* Layer.build(stdio);
       const exit = yield* Effect.exit(runVpa(root, args).pipe(Effect.provideContext(context)));
       const chunks = yield* Ref.get(written);
       return { exit, output: pipe(chunks, Arr.filter(Predicate.isString), Arr.join("")) };
-    }).pipe(Effect.scoped),
+    }).pipe(Effect.scoped);
+
+/** @internal */
+export const run: {
+  (args: readonly string[]): (root: string) => Effect.Effect<Captured, never, CommandServices>;
+  (root: string, args: readonly string[]): Effect.Effect<Captured, never, CommandServices>;
+} = Fn.dual(
+  DATA_FIRST_ARITY,
+  (root: string, args: readonly string[]): Effect.Effect<Captured, never, CommandServices> =>
+    runPiped("")(root, args),
 );
 
 /** @internal */
