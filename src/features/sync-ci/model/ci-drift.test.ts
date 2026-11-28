@@ -70,7 +70,28 @@ const reportsFilesPinnedToDifferentRefs = Effect.gen(function* reportsRefs() {
   ]);
 });
 
+const reportsNothingWithoutCi = Effect.gen(function* reportsNothing() {
+  const root = yield* directoryWith({ "README.md": "# none\n" });
+  const drift = yield* findCiDrift(root);
+  deepStrictEqual(drift, []);
+});
+
+const reportsNothingWhenNoJobRunsVp = Effect.gen(function* reportsNoVp() {
+  const root = yield* directoryWith({
+    ".github/workflows/hello.yml": lines(
+      "jobs:",
+      "  hello:",
+      "    steps:",
+      "      - run: echo hello",
+    ),
+  });
+  const drift = yield* findCiDrift(root);
+  deepStrictEqual(drift, []);
+});
+
 layer(fixtureLayer)("vpa ci drift", (it) => {
+  it.effect("reports nothing in a repository without workflows", () => reportsNothingWithoutCi);
+  it.effect("reports nothing when no job runs vp", () => reportsNothingWhenNoJobRunsVp);
   it.effect(
     "reports what vpa ci would change and nothing after it ran",
     () => reportsWhatVpaCiWouldChange,

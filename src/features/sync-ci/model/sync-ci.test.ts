@@ -173,7 +173,7 @@ const CACHE_WORKFLOW = lines(
   "  cache:",
   "    runs-on: ubuntu-latest",
   "    steps:",
-  "      - run: echo cache",
+  `      - uses: masseater/typescript-template/.github/actions/setup@${OLD_REF}`,
   "  ci-telemetry:",
   "    needs: [cache]",
   "    steps:",

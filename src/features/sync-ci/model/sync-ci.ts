@@ -130,13 +130,21 @@ const rewriteAll = (
     })),
   );
 
-const cacheWorkflow = (
-  root: string,
-  workflows: readonly Result[],
-): Effect.Effect<readonly Change[], never, Path.Path> =>
+interface Outline {
+  readonly root: string;
+  readonly workflows: readonly Result[];
+  readonly usesSetup: boolean;
+}
+
+const cacheWorkflow = ({
+  root,
+  workflows,
+  usesSetup,
+}: Outline): Effect.Effect<readonly Change[], never, Path.Path> =>
   Effect.gen(function* planCacheWorkflow() {
     const path = yield* Path.Path;
     if (
+      !usesSetup ||
       pipe(
         workflows,
         Arr.some(({ rewritten }) => rewritten.callsMaintain),
@@ -184,9 +192,14 @@ const planned = (root: string): Effect.Effect<Planned, never, Services> =>
     const actions = yield* actionSources(root);
     const localSetups = settle(actions, new Set());
     const rewrittenWorkflows = rewriteAll(workflows, localSetups);
-    const created = yield* cacheWorkflow(root, rewrittenWorkflows);
+    const rewrittenActions = rewriteAll(actions, localSetups);
+    const usesSetup = pipe(
+      [...rewrittenActions, ...rewrittenWorkflows],
+      Arr.some(({ rewritten }) => rewritten.includesSetup),
+    );
+    const created = yield* cacheWorkflow({ root, workflows: rewrittenWorkflows, usesSetup });
     const changes = pipe(
-      [...rewriteAll(actions, localSetups), ...rewrittenWorkflows],
+      [...rewrittenActions, ...rewrittenWorkflows],
       Arr.filter(({ rewritten, source }) => rewritten.source !== source),
       Arr.map(({ file, rewritten, source }): Change => ({
         file,
