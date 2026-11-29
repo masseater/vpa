@@ -8,7 +8,9 @@ export const SETUP_ACTION = `${TEMPLATE}/actions/setup`;
 
 export const VERIFY_ACTION = `${TEMPLATE}/actions/verify`;
 
-export const MAINTAIN_WORKFLOW = `${TEMPLATE}/workflows/maintain-caches.yml`;
+export const MAINTAIN_WORKFLOW_FILE = "maintain-caches.yml";
+
+export const MAINTAIN_WORKFLOW = `${TEMPLATE}/workflows/${MAINTAIN_WORKFLOW_FILE}`;
 
 export const TEMPLATE_USE = new RegExp(String.raw`^${TEMPLATE}/(?:actions|workflows)/[^@]+@`, "u");
 

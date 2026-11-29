@@ -7,7 +7,13 @@ import { writeTo } from "#/shared/lib/output.ts";
 import { addMaintainJob } from "./cache-workflow.ts";
 import { rewriteDocument } from "./rewrite-document.ts";
 import type { Rewritten } from "./rewrite-document.ts";
-import { CACHE_WORKFLOW, CACHE_WORKFLOW_SOURCE, refsIn, withoutRefs } from "./template.ts";
+import {
+  CACHE_WORKFLOW,
+  CACHE_WORKFLOW_SOURCE,
+  MAINTAIN_WORKFLOW_FILE,
+  refsIn,
+  withoutRefs,
+} from "./template.ts";
 
 const WORKFLOWS = ".github/workflows";
 const ACTIONS = ".github/actions";
@@ -186,8 +192,22 @@ const write = (
     yield* writeTo("stdout", `Updated ${path.relative(root, file)}\n`);
   });
 
+const OWN_CI: Planned = { changes: [], sources: [] };
+
+const isTemplate = (root: string): Effect.Effect<boolean, never, Services> =>
+  Effect.gen(function* findMaintainWorkflow() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    return yield* fs
+      .exists(path.join(root, WORKFLOWS, MAINTAIN_WORKFLOW_FILE))
+      .pipe(Effect.orElseSucceed(() => false));
+  });
+
 const planned = (root: string): Effect.Effect<Planned, never, Services> =>
   Effect.gen(function* plan() {
+    if (yield* isTemplate(root)) {
+      return OWN_CI;
+    }
     const workflows = yield* workflowSources(root);
     const actions = yield* actionSources(root);
     const localSetups = settle(actions, new Set());

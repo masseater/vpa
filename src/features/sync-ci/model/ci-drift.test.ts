@@ -89,6 +89,18 @@ const reportsNothingWhenNoJobRunsVp = Effect.gen(function* reportsNoVp() {
   deepStrictEqual(drift, []);
 });
 
+const reportsNothingInTheTemplate = Effect.gen(function* reportsNothingInTemplate() {
+  const root = yield* directoryWith({
+    ".github/workflows/maintain-caches.yml": lines("on:", "  workflow_call:"),
+    ".github/workflows/verify.yml": HAND_WRITTEN,
+  });
+  const drift = yield* findCiDrift(root);
+  deepStrictEqual(drift, []);
+  yield* syncCi(root).pipe(Effect.orDie);
+  const after = yield* findCiDrift(root);
+  deepStrictEqual(after, []);
+});
+
 layer(fixtureLayer)("vpa ci drift", (it) => {
   it.effect("reports nothing in a repository without workflows", () => reportsNothingWithoutCi);
   it.effect("reports nothing when no job runs vp", () => reportsNothingWhenNoJobRunsVp);
@@ -96,6 +108,7 @@ layer(fixtureLayer)("vpa ci drift", (it) => {
     "reports what vpa ci would change and nothing after it ran",
     () => reportsWhatVpaCiWouldChange,
   );
+  it.effect("leaves the template itself alone", () => reportsNothingInTheTemplate);
   it.effect(
     "reports files pinned to different template refs",
     () => reportsFilesPinnedToDifferentRefs,
