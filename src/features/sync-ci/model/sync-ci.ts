@@ -4,23 +4,20 @@ import type { PlatformError, Stdio } from "effect";
 import type { CommandEffect } from "#/shared/lib/command.ts";
 import { writeTo } from "#/shared/lib/output.ts";
 
+import { fromTemplate } from "./apply-template.ts";
 import { addMaintainJob } from "./cache-workflow.ts";
+import { changeDrift, refDrift } from "./drift.ts";
+import type { CiDrift } from "./drift.ts";
 import { rewriteDocument } from "./rewrite-document.ts";
 import type { Rewritten } from "./rewrite-document.ts";
-import {
-  CACHE_WORKFLOW,
-  CACHE_WORKFLOW_SOURCE,
-  MAINTAIN_WORKFLOW_FILE,
-  refsIn,
-  withoutRefs,
-} from "./template.ts";
+import { TEMPLATE_WORKFLOWS } from "./template-workflows.ts";
+import { CACHE_WORKFLOW, CACHE_WORKFLOW_SOURCE, MAINTAIN_WORKFLOW_FILE } from "./template.ts";
 
 const WORKFLOWS = ".github/workflows";
 const ACTIONS = ".github/actions";
 const YAML_FILE = /\.ya?ml$/u;
 const ACTION_FILES: readonly string[] = ["action.yml", "action.yaml"];
 const SEQUENTIAL = { concurrency: 1 } as const;
-const SINGLE_REF = 1;
 
 interface Source {
   readonly file: string;
@@ -35,13 +32,8 @@ interface Result extends Source {
 interface Change {
   readonly file: string;
   readonly previous: string;
+  readonly setup: string;
   readonly source: string;
-}
-
-/** @internal */
-export interface CiDrift {
-  readonly file: string;
-  readonly reason: "setup" | "ref";
 }
 
 /** @internal */
@@ -165,17 +157,17 @@ const cacheWorkflow = ({
         onNone: (): Change => ({
           file: path.join(root, WORKFLOWS, CACHE_WORKFLOW),
           previous: "",
+          setup: CACHE_WORKFLOW_SOURCE,
           source: CACHE_WORKFLOW_SOURCE,
         }),
-        onSome: ({ file, rewritten, source }): Change => ({
-          file,
-          previous: source,
-          source: addMaintainJob({
+        onSome: ({ file, rewritten, source }): Change => {
+          const maintained = addMaintainJob({
             source: rewritten.source,
             jobs: rewritten.jobs,
             telemetryNeeds: rewritten.telemetryNeeds,
-          }),
-        }),
+          });
+          return { file, previous: source, setup: maintained, source: maintained };
+        },
       }),
     );
     return [added];
@@ -217,14 +209,19 @@ const planRewrites = (
       Arr.some(({ rewritten }) => rewritten.includesSetup),
     );
     const created = yield* cacheWorkflow({ root, workflows: rewrittenWorkflows, usesSetup });
+    const templates = pipe(
+      TEMPLATE_WORKFLOWS,
+      Arr.filter(() => usesSetup),
+    );
     const changes = pipe(
       [...rewrittenActions, ...rewrittenWorkflows],
-      Arr.filter(({ rewritten, source }) => rewritten.source !== source),
-      Arr.map(({ file, rewritten, source }): Change => ({
+      Arr.map(({ file, name, rewritten, source }): Change => ({
         file,
         previous: source,
-        source: rewritten.source,
+        setup: rewritten.source,
+        source: fromTemplate({ templates, name, source: rewritten.source }),
       })),
+      Arr.filter(({ previous, source }) => previous !== source),
       Arr.filter(
         ({ file }) =>
           !pipe(
@@ -252,37 +249,10 @@ interface Planned {
   readonly sources: readonly Source[];
 }
 
-const refDrift = (sources: readonly Source[]): readonly CiDrift[] => {
-  const pinned = pipe(
-    sources,
-    Arr.filter(({ source }) => !Arr.isReadonlyArrayEmpty(refsIn(source))),
-  );
-  const distinct = new Set(
-    pipe(
-      pinned,
-      Arr.flatMap(({ source }) => refsIn(source)),
-    ),
-  );
-  if (distinct.size <= SINGLE_REF) {
-    return [];
-  }
-  return pipe(
-    pinned,
-    Arr.map(({ file }): CiDrift => ({ file, reason: "ref" })),
-  );
-};
-
-const setupDrift = (changes: readonly Change[]): readonly CiDrift[] =>
-  pipe(
-    changes,
-    Arr.filter(({ previous, source }) => withoutRefs(previous) !== withoutRefs(source)),
-    Arr.map(({ file }): CiDrift => ({ file, reason: "setup" })),
-  );
-
 /** @internal */
 export const findCiDrift = (root: string): Effect.Effect<readonly CiDrift[], never, Services> =>
   planned(root).pipe(
-    Effect.map(({ changes, sources }) => [...setupDrift(changes), ...refDrift(sources)]),
+    Effect.map(({ changes, sources }) => [...changeDrift(changes), ...refDrift(sources)]),
   );
 
 /** @internal */

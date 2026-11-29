@@ -4,9 +4,11 @@ export const TEMPLATE_REF = "9ecb0fb2417f850c05a91c5af4703b4f1380a028";
 
 const TEMPLATE = "masseater/typescript-template/.github";
 
-export const SETUP_ACTION = `${TEMPLATE}/actions/setup`;
+export const templateAction = (name: string): string => `${TEMPLATE}/actions/${name}`;
 
-export const VERIFY_ACTION = `${TEMPLATE}/actions/verify`;
+export const SETUP_ACTION = templateAction("setup");
+
+export const VERIFY_ACTION = templateAction("verify");
 
 export const MAINTAIN_WORKFLOW_FILE = "maintain-caches.yml";
 
