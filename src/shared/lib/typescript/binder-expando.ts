@@ -24,7 +24,7 @@ import {
   isFunctionSymbol,
 } from "./binder-expando-symbol.ts";
 import type { BoundSymbol } from "./binder-symbols.ts";
-import { isAccessExpression, isDynamicElementAccess } from "./binder-syntax.ts";
+import { isAccessExpression, isDynamicElementAccess, leftmostRoot } from "./binder-syntax.ts";
 import type { AccessExpression } from "./binder-syntax.ts";
 import { EMPTY, combineFlags, hasFlag, withFlags, withoutFlags } from "./flags.ts";
 
@@ -210,14 +210,6 @@ const namespaceFor = (
     return bindMissingNamespaces(binding, target);
   }
   return found;
-};
-
-const leftmostRoot = (node: Node): Node => {
-  let current = node;
-  while (isAccessExpression(current)) {
-    current = current.expression;
-  }
-  return current;
 };
 
 const skipsPropertyAssignment = (binding: FileBinding, left: AccessExpression): boolean =>

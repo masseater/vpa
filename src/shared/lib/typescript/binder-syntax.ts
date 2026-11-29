@@ -41,6 +41,14 @@ export const isStringOrNumericLiteralLike = (node: Node): node is LiteralLike =>
 export const isAccessExpression = (node: Node): node is AccessExpression =>
   isPropertyAccessExpression(node) || isElementAccessExpression(node);
 
+export const leftmostRoot = (node: Node): Node => {
+  let current = node;
+  while (isAccessExpression(current)) {
+    current = current.expression;
+  }
+  return current;
+};
+
 export const isThisKeyword = (node: Node): boolean => node.kind === SyntaxKind.ThisKeyword;
 
 export const skipParentheses = (node: Node): Node => {

@@ -3,7 +3,6 @@ import { NodeFlags } from "tsrs/ast";
 import type { BindingElement, Node, VariableDeclaration } from "tsrs/ast";
 import {
   isArrayBindingPattern,
-  isBindingElement,
   isCatchClause,
   isObjectBindingPattern,
   isParameterDeclaration,
@@ -14,8 +13,8 @@ import { SymbolFlags } from "tsrs/sync";
 
 import { ALIAS, inBlock, inContainer } from "./binder-declarations.ts";
 import type { FileBinding, FlagBinder, Scope, SymbolFlagPair } from "./binder-declarations.ts";
-import { hasExportModifier } from "./binder-names.ts";
-import { isAccessExpression, isRequireCall } from "./binder-syntax.ts";
+import { declarationOfBinding, hasExportModifier } from "./binder-names.ts";
+import { isRequireCall, leftmostRoot } from "./binder-syntax.ts";
 import { hasFlag } from "./flags.ts";
 
 const DATA_FIRST_ARITY_3 = 3;
@@ -36,14 +35,6 @@ const isBindingPattern = (node: Node | undefined): boolean =>
 
 export const isReparsed = (node: Node): boolean => hasFlag(node.flags, NodeFlags.Reparsed);
 
-const declarationOfBinding = (node: Node): Node => {
-  let current = node;
-  while (isBindingElement(current)) {
-    current = current.parent.parent;
-  }
-  return current;
-};
-
 const isBlockOrCatchScoped = (node: Node): boolean => {
   const declaration = declarationOfBinding(node);
   return (
@@ -60,18 +51,10 @@ const isParameterBinding = (node: Node): boolean =>
 const hasJSDocTypeTag = (node: VariableLike): boolean =>
   isVariableDeclaration(node) && Option.exists(Option.fromNullishOr(node.type), isReparsed);
 
-const leftmostAccessTarget = (node: Node): Node => {
-  let current = node;
-  while (isAccessExpression(current)) {
-    current = current.expression;
-  }
-  return current;
-};
-
 const isRequireInitialized = (node: Node): boolean =>
   isVariableDeclaration(node) &&
   Option.exists(Option.fromNullishOr(node.initializer), (initializer) =>
-    isRequireCall(leftmostAccessTarget(initializer), true),
+    isRequireCall(leftmostRoot(initializer), true),
   );
 
 const possibleDeclarationOf = (node: VariableLike): Node => {

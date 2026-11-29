@@ -53,19 +53,23 @@ export const lineStart = ({ source, offset }: Position): number =>
     Option.getOrElse(() => FIRST),
   );
 
-/** @internal */
-export const startOf = (node: unknown): Option.Option<number> =>
+const rangeOf = (node: unknown): Option.Option<readonly [number, number, number]> =>
   pipe(
     Option.liftPredicate(node, isMap),
     Option.flatMapNullishOr(({ range }) => range),
+  );
+
+/** @internal */
+export const startOf = (node: unknown): Option.Option<number> =>
+  pipe(
+    rangeOf(node),
     Option.map(([start]) => start),
   );
 
 /** @internal */
 export const endOf = (node: unknown): Option.Option<number> =>
   pipe(
-    Option.liftPredicate(node, isMap),
-    Option.flatMapNullishOr(({ range }) => range),
+    rangeOf(node),
     Option.map((range) => range[RANGE_END]),
   );
 

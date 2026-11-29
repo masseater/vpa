@@ -52,7 +52,7 @@ export const hasSyntacticModifier: {
   hasFlag(syntacticModifierFlags(node), flag),
 );
 
-const declarationOfBinding = (node: Node): Node => {
+export const declarationOfBinding = (node: Node): Node => {
   let current = node;
   while (isBindingElement(current)) {
     current = current.parent.parent;
