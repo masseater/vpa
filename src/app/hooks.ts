@@ -5,7 +5,7 @@ import { loadSection } from "#/entities/vite-config/index.ts";
 import { checkPushedRefs } from "#/features/check-pushed-refs/index.ts";
 import { lintCommitMessages } from "#/features/check-text/index.ts";
 import { scanStagedSecrets } from "#/features/scan-secrets/index.ts";
-import { syncCi } from "#/features/sync-ci/index.ts";
+import { runCi } from "#/features/sync-ci/index.ts";
 import type { CommandEffect } from "#/shared/lib/command.ts";
 import { checksFailed } from "#/shared/lib/errors.ts";
 import { finish } from "#/shared/lib/output.ts";
@@ -64,7 +64,7 @@ const readMessage = (
 export const HOOKS: Readonly<
   Record<string, (root: string, rest: readonly string[]) => CommandEffect>
 > = {
-  ci: syncCi,
+  ci: runCi,
   "--prepare": prepare,
   "--staged": stagedSecrets,
   "--commit-msg": lintMessage(readMessage),
