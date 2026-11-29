@@ -1,5 +1,7 @@
 import { findWorkspaceProjectsNoCheck } from "@pnpm/workspace.projects-reader";
 import { readWorkspaceManifest } from "@pnpm/workspace.workspace-manifest-reader";
+import { DEPENDENCY_SECTIONS } from "@r_masseater/masseater-utils/kestrion";
+import type { DependencySection } from "@r_masseater/masseater-utils/kestrion";
 import {
   Array as Arr,
   Effect,
@@ -14,17 +16,10 @@ import {
 import { attempt } from "./attempt.ts";
 import type { VpToolsError } from "./errors.ts";
 
-const DEPENDENCY_FIELDS = [
-  "dependencies",
-  "devDependencies",
-  "optionalDependencies",
-  "peerDependencies",
-] as const;
-
 const MANIFEST_FILE = "package.json";
 
 /** @internal */
-export type DependencyField = (typeof DEPENDENCY_FIELDS)[number];
+export type DependencyField = DependencySection;
 
 /** @internal */
 export interface Dependency {
@@ -56,7 +51,7 @@ const manifestIn = (directory: string): string =>
 
 const dependenciesIn = (file: string, declared: DeclaredDependencies): readonly Dependency[] =>
   pipe(
-    DEPENDENCY_FIELDS,
+    DEPENDENCY_SECTIONS,
     Arr.flatMap((field) => {
       const entries = Rec.toEntries(
         Option.getOrElse(Option.fromUndefinedOr(declared[field]), () => ({})),

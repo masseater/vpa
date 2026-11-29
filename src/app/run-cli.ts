@@ -1,4 +1,4 @@
-import { runMain } from "@r_masseater/node-main";
+import { runMain } from "@r_masseater/masseater-utils/node-main";
 import type { Effect } from "effect";
 
 import type { CommandServices } from "#/shared/lib/command.ts";
