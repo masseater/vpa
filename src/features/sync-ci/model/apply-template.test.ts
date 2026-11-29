@@ -160,8 +160,6 @@ const EXPECTED_UPDATE_BRANCHES = lines(
   "on:",
   "  push:",
   "    branches: [main]",
-  "  schedule:",
-  '    - cron: "17 * * * *"',
   "  workflow_dispatch:",
   "",
   "permissions: {}",

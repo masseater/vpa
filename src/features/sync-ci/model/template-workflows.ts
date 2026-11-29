@@ -66,8 +66,6 @@ const UPDATE_BRANCHES_SOURCE = Arr.join(
     "on:",
     "  push:",
     "    branches: [main]",
-    "  schedule:",
-    '    - cron: "17 * * * *"',
     "  workflow_dispatch:",
     "",
     "permissions: {}",
