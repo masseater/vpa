@@ -203,13 +203,12 @@ const isTemplate = (root: string): Effect.Effect<boolean, never, Services> =>
       .pipe(Effect.orElseSucceed(() => false));
   });
 
-const planned = (root: string): Effect.Effect<Planned, never, Services> =>
-  Effect.gen(function* plan() {
-    if (yield* isTemplate(root)) {
-      return OWN_CI;
-    }
-    const workflows = yield* workflowSources(root);
-    const actions = yield* actionSources(root);
+const planRewrites = (
+  root: string,
+  workflows: readonly Source[],
+  actions: readonly Source[],
+): Effect.Effect<Planned, never, Services> =>
+  Effect.gen(function* planChanges() {
     const localSetups = settle(actions, new Set());
     const rewrittenWorkflows = rewriteAll(workflows, localSetups);
     const rewrittenActions = rewriteAll(actions, localSetups);
@@ -236,6 +235,16 @@ const planned = (root: string): Effect.Effect<Planned, never, Services> =>
       Arr.appendAll(created),
     );
     return { changes, sources: [...actions, ...workflows] };
+  });
+
+const planned = (root: string): Effect.Effect<Planned, never, Services> =>
+  Effect.gen(function* plan() {
+    if (yield* isTemplate(root)) {
+      return OWN_CI;
+    }
+    const workflows = yield* workflowSources(root);
+    const actions = yield* actionSources(root);
+    return yield* planRewrites(root, workflows, actions);
   });
 
 interface Planned {
