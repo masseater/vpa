@@ -1,7 +1,12 @@
 import { Array as Arr, Option, pipe } from "effect";
 import { isMap, parseDocument } from "yaml";
 
-import { DEFAULT_BRANCH_ONLY, MAINTAIN_WORKFLOW, REGISTRY_ACCESS, pinned } from "./template.ts";
+import {
+  DEFAULT_BRANCH_ONLY,
+  MAINTAIN_WORKFLOW,
+  REGISTRY_ACCESS,
+  pinned,
+} from "./shared-actions.ts";
 import { applyEdits, endOf } from "./yaml-nodes.ts";
 
 const INDENT = "  ";

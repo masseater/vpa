@@ -5,11 +5,11 @@ import { Array as Arr, Effect, String as Str, pipe } from "effect";
 
 import { directoryWith, lines } from "#/shared/lib/fixture.test.support.ts";
 
+import { CACHE_WORKFLOW_SOURCE, ACTIONS_REF } from "./shared-actions.ts";
 import { findCiDrift, syncCi } from "./sync-ci.ts";
-import { CACHE_WORKFLOW_SOURCE, TEMPLATE_REF } from "./template.ts";
 
 const OTHER_REF = "1111111111111111111111111111111111111111";
-const VERIFY_USE = "masseater/typescript-template/.github/actions/verify";
+const VERIFY_USE = "masseater/ecosystems/.github/shared-actions/verify";
 
 const HAND_WRITTEN = lines(
   "jobs:",
@@ -26,7 +26,7 @@ const TWO_REFS = lines(
   "jobs:",
   "  a:",
   "    steps:",
-  `      - uses: ${VERIFY_USE}@${TEMPLATE_REF}`,
+  `      - uses: ${VERIFY_USE}@${ACTIONS_REF}`,
   "  b:",
   "    steps:",
   `      - uses: ${VERIFY_USE}@${OTHER_REF}`,
@@ -89,7 +89,7 @@ const reportsNothingWhenNoJobRunsVp = Effect.gen(function* reportsNoVp() {
   deepStrictEqual(drift, []);
 });
 
-const reportsNothingInTheTemplate = Effect.gen(function* reportsNothingInTemplate() {
+const reportsNothingInTheHost = Effect.gen(function* reportsNothingInHost() {
   const root = yield* directoryWith({
     ".github/workflows/maintain-caches.yml": lines("on:", "  workflow_call:"),
     ".github/workflows/verify.yml": HAND_WRITTEN,
@@ -108,9 +108,12 @@ layer(fixtureLayer)("vpa ci drift", (it) => {
     "reports what vpa ci would change and nothing after it ran",
     () => reportsWhatVpaCiWouldChange,
   );
-  it.effect("leaves the template itself alone", () => reportsNothingInTheTemplate);
   it.effect(
-    "reports files pinned to different template refs",
+    "leaves the repository that hosts the shared actions alone",
+    () => reportsNothingInTheHost,
+  );
+  it.effect(
+    "reports files pinned to different refs of the shared actions",
     () => reportsFilesPinnedToDifferentRefs,
   );
 });

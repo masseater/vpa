@@ -1,7 +1,7 @@
 import { Array as Arr, Option, Record as Rec, String as Str, pipe } from "effect";
 import { isMap, isSeq } from "yaml";
 
-import { SETUP_ACTION, VERIFY_ACTION, pinned } from "./template.ts";
+import { SETUP_ACTION, VERIFY_ACTION, pinned } from "./shared-actions.ts";
 import { endOf, fieldOf, lineStart, scalarText, startOf, usesOf } from "./yaml-nodes.ts";
 import type { Edit } from "./yaml-nodes.ts";
 

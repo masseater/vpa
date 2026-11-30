@@ -10,8 +10,8 @@ import { changeDrift, refDrift } from "./drift.ts";
 import type { CiDrift } from "./drift.ts";
 import { rewriteDocument } from "./rewrite-document.ts";
 import type { Rewritten } from "./rewrite-document.ts";
+import { CACHE_WORKFLOW, CACHE_WORKFLOW_SOURCE, MAINTAIN_WORKFLOW_FILE } from "./shared-actions.ts";
 import { TEMPLATE_WORKFLOWS } from "./template-workflows.ts";
-import { CACHE_WORKFLOW, CACHE_WORKFLOW_SOURCE, MAINTAIN_WORKFLOW_FILE } from "./template.ts";
 
 const WORKFLOWS = ".github/workflows";
 const ACTIONS = ".github/actions";
@@ -186,7 +186,7 @@ const write = (
 
 const OWN_CI: Planned = { changes: [], sources: [] };
 
-const isTemplate = (root: string): Effect.Effect<boolean, never, Services> =>
+const isHost = (root: string): Effect.Effect<boolean, never, Services> =>
   Effect.gen(function* findMaintainWorkflow() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -236,7 +236,7 @@ const planRewrites = (
 
 const planned = (root: string): Effect.Effect<Planned, never, Services> =>
   Effect.gen(function* plan() {
-    if (yield* isTemplate(root)) {
+    if (yield* isHost(root)) {
       return OWN_CI;
     }
     const workflows = yield* workflowSources(root);

@@ -1,6 +1,6 @@
 import { Array as Arr, pipe } from "effect";
 
-import { refsIn, withoutRefs } from "./template.ts";
+import { refsIn, withoutRefs } from "./shared-actions.ts";
 
 const SINGLE_REF = 1;
 

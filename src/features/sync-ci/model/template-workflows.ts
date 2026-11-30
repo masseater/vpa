@@ -1,6 +1,6 @@
 import { Array as Arr } from "effect";
 
-import { SETUP_ACTION, templateAction, pinned } from "./template.ts";
+import { SETUP_ACTION, actionPath, pinned } from "./shared-actions.ts";
 
 /** @internal */
 export interface TemplateWorkflow {
@@ -81,7 +81,7 @@ const UPDATE_BRANCHES_SOURCE = Arr.join(
     "      contents: read",
     "      id-token: write",
     "    steps:",
-    `      - uses: ${pinned(templateAction("update-branches"))}`,
+    `      - uses: ${pinned(actionPath("update-branches"))}`,
     "",
     "  ci-telemetry:",
     "    needs: [update]",
@@ -91,7 +91,7 @@ const UPDATE_BRANCHES_SOURCE = Arr.join(
     "      actions: read",
     "      contents: read",
     "    steps:",
-    `      - uses: ${pinned(templateAction("ci-telemetry"))}`,
+    `      - uses: ${pinned(actionPath("ci-telemetry"))}`,
     "        with:",
     `          github-token: \${{ github.token }}`,
     "",

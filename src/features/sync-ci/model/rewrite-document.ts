@@ -3,13 +3,13 @@ import { isMap, isPair, isScalar, isSeq, parseDocument, visit } from "yaml";
 import type { Document, YAMLMap } from "yaml";
 
 import { stepEdits } from "./rewrite-steps.ts";
-import { MAINTAIN_WORKFLOW, SETUP_ACTION, TEMPLATE_REF, TEMPLATE_USE } from "./template.ts";
+import { MAINTAIN_WORKFLOW, SETUP_ACTION, ACTIONS_REF, ACTIONS_USE } from "./shared-actions.ts";
 import { applyEdits, itemsOf, scalarText, usesOf } from "./yaml-nodes.ts";
 import type { Edit } from "./yaml-nodes.ts";
 
 const AFTER_REF = /@.*$/u;
 const CLOSING_BRACKET = 1;
-const TELEMETRY_USE = /\/actions\/ci-telemetry@/u;
+const TELEMETRY_USE = /\/ci-telemetry@/u;
 
 /** @internal */
 export interface Rewritten {
@@ -34,14 +34,14 @@ const pinEdits = (document: Document, source: string): readonly Edit[] => {
         isPair(pair) &&
         scalarText(pair.key) === "uses" &&
         isScalar(pair.value) &&
-        TEMPLATE_USE.test(scalarText(pair.value))
+        ACTIONS_USE.test(scalarText(pair.value))
       ) {
         pipe(
           Option.fromNullishOr(pair.value.range),
           Option.map(([start, end]) => ({
             start,
             end,
-            text: pipe(source, Str.slice(start, end), Str.replace(AFTER_REF, `@${TEMPLATE_REF}`)),
+            text: pipe(source, Str.slice(start, end), Str.replace(AFTER_REF, `@${ACTIONS_REF}`)),
           })),
           Option.map((edit) => found.push(edit)),
         );

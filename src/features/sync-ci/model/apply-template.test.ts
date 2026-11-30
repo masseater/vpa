@@ -5,11 +5,11 @@ import { Array as Arr, Effect, FileSystem, Path, String as Str, pipe } from "eff
 
 import { directoryWith, lines } from "#/shared/lib/fixture.test.support.ts";
 
+import { CACHE_WORKFLOW_SOURCE, SETUP_ACTION, ACTIONS_REF, actionPath } from "./shared-actions.ts";
 import { findCiDrift, syncCi } from "./sync-ci.ts";
-import { CACHE_WORKFLOW_SOURCE, SETUP_ACTION, TEMPLATE_REF, templateAction } from "./template.ts";
 
-const SETUP = `${SETUP_ACTION}@${TEMPLATE_REF}`;
-const current = (name: string): string => `${templateAction(name)}@${TEMPLATE_REF}`;
+const SETUP = `${SETUP_ACTION}@${ACTIONS_REF}`;
+const current = (name: string): string => `${actionPath(name)}@${ACTIONS_REF}`;
 
 const LOCAL_SETUP = lines(
   "name: setup",

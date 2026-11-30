@@ -8,16 +8,16 @@ import { directoryWith, lines } from "#/shared/lib/fixture.test.support.ts";
 import type { FixtureServices } from "#/shared/lib/fixture.test.support.ts";
 
 import { rewriteDocument } from "./rewrite-document.ts";
-import { syncCi } from "./sync-ci.ts";
 import {
   CACHE_WORKFLOW_SOURCE,
   MAINTAIN_WORKFLOW,
   SETUP_ACTION,
-  TEMPLATE_REF,
-} from "./template.ts";
+  ACTIONS_REF,
+} from "./shared-actions.ts";
+import { syncCi } from "./sync-ci.ts";
 
 const SPLIT_AROUND_ONE_SETUP = 2;
-const SETUP = `${SETUP_ACTION}@${TEMPLATE_REF}`;
+const SETUP = `${SETUP_ACTION}@${ACTIONS_REF}`;
 const OLD_REF = "9d0fe8a13d313a1110407250085e8ddb0d7e3e13";
 const NONE: ReadonlySet<string> = new Set();
 const LOCAL: ReadonlySet<string> = new Set(["setup"]);
@@ -44,7 +44,7 @@ const HAND_WRITTEN = lines(
   "        with:",
   "          path: node_modules/.vite/task-cache",
   "          key: vite-task-1",
-  `      - uses: masseater/typescript-template/.github/actions/verify@${OLD_REF}`,
+  `      - uses: masseater/ecosystems/.github/shared-actions/verify@${OLD_REF}`,
   "        with:",
   `          github-token: \${{ github.token }}`,
   "    if: >-",
@@ -68,7 +68,7 @@ const replacesHandWrittenCaches = (): void => {
       "        with:",
       "          path: node_modules/.vite/task-cache",
       "          key: vite-task-1",
-      `      - uses: masseater/typescript-template/.github/actions/verify@${TEMPLATE_REF}`,
+      `      - uses: masseater/ecosystems/.github/shared-actions/verify@${ACTIONS_REF}`,
       "        with:",
       `          github-token: \${{ github.token }}`,
       "    if: >-",
@@ -173,11 +173,11 @@ const CACHE_WORKFLOW = lines(
   "  cache:",
   "    runs-on: ubuntu-latest",
   "    steps:",
-  `      - uses: masseater/typescript-template/.github/actions/setup@${OLD_REF}`,
+  `      - uses: masseater/ecosystems/.github/shared-actions/setup@${OLD_REF}`,
   "  ci-telemetry:",
   "    needs: [cache]",
   "    steps:",
-  `      - uses: masseater/typescript-template/.github/actions/ci-telemetry@${OLD_REF}`,
+  `      - uses: masseater/ecosystems/.github/shared-actions/ci-telemetry@${OLD_REF}`,
 );
 
 interface Repository {
@@ -213,7 +213,7 @@ const addsTheCallToTheCacheWorkflow = Effect.gen(function* addsTheCallToTheCache
     ".github/workflows/cache.yml": CACHE_WORKFLOW,
   });
   const source = yield* read(".github/workflows/cache.yml");
-  assertTrue(Str.includes(`uses: ${MAINTAIN_WORKFLOW}@${TEMPLATE_REF}`)(source));
+  assertTrue(Str.includes(`uses: ${MAINTAIN_WORKFLOW}@${ACTIONS_REF}`)(source));
   assertTrue(Str.includes("needs: [cache]\n    if: always() &&")(source));
   assertTrue(Str.includes("needs: [cache, caches]")(source));
   assertFalse(Str.includes(OLD_REF)(source));
