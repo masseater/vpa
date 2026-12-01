@@ -9,7 +9,7 @@ import { attempt } from "#/shared/lib/attempt.ts";
 import { toolFailed } from "#/shared/lib/errors.ts";
 import type { VpToolsError } from "#/shared/lib/errors.ts";
 
-import { filterRulesOf, presetRulesOf, rawConfigOf } from "./textlint-presets.ts";
+import { filterRulesOf, pluginsOf, presetRulesOf, rawConfigOf } from "./textlint-presets.ts";
 
 export interface DescriptorInput {
   readonly root: string;
@@ -39,7 +39,7 @@ export const descriptorOf = ({
     return new TextlintKernelDescriptor({
       rules: [...rules, ...presetRulesOf(config)],
       filterRules: [...filterRules, ...filterRulesOf({ config, wrap })],
-      plugins: [...builtIn.plugin.toKernelPluginsFormat(), ...plugins],
+      plugins: [...pluginsOf(config), ...builtIn.plugin.toKernelPluginsFormat(), ...plugins],
       configBaseDir: root,
     });
   });

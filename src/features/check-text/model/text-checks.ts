@@ -50,12 +50,21 @@ export const textlintCheck = withSection("textlint", (config, { root }) => {
   const markdown = markdownFiles(root, config.ignores).pipe(
     Effect.flatMap((files) => lintTexts(config, root, files)),
   );
-  const { presets = {}, filterModules = {}, reportUnusedDirectives = false } = config;
+  const {
+    presets = {},
+    filterModules = {},
+    pluginModules = {},
+    reportUnusedDirectives = false,
+  } = config;
   const sources = pipe(
     config.sources ?? [],
     Arr.map(({ files, ...source }) =>
       Effect.flatMap(sourceFiles(root, files), (listed) =>
-        lintTexts({ ...source, presets, filterModules, reportUnusedDirectives }, root, listed),
+        lintTexts(
+          { ...source, presets, filterModules, pluginModules, reportUnusedDirectives },
+          root,
+          listed,
+        ),
       ),
     ),
   );

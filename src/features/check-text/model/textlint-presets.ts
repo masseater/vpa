@@ -1,5 +1,9 @@
 import type { TextlintRcConfig } from "@textlint/config-loader";
-import type { TextlintKernelFilterRule, TextlintKernelRule } from "@textlint/kernel";
+import type {
+  TextlintKernelFilterRule,
+  TextlintKernelPlugin,
+  TextlintKernelRule,
+} from "@textlint/kernel";
 import { normalizeTextlintPresetSubRuleKey } from "@textlint/utils";
 import { Array as Arr, Option, Predicate, Record as Rec, pipe } from "effect";
 
@@ -61,12 +65,65 @@ export const filterRulesOf = ({ config, wrap }: FilterInput): TextlintKernelFilt
   );
 };
 
+type PluginSettings = Readonly<NonNullable<TextlintConfig["plugins"]>>;
+type PluginRecord = Exclude<PluginSettings, readonly string[]>;
+
+const isNames = (plugins: PluginSettings): plugins is readonly string[] => Arr.isArray(plugins);
+
+const pluginSettingsOf = (plugins: PluginSettings): Readonly<Record<string, unknown>> => {
+  if (isNames(plugins)) {
+    return Rec.fromIterableWith(plugins, (name): readonly [string, boolean] => [name, true]);
+  }
+  return plugins;
+};
+
+/** @internal */
+export const pluginsOf = (config: TextlintConfig): TextlintKernelPlugin[] => {
+  const settings = pluginSettingsOf(config.plugins ?? {});
+  return pipe(
+    Rec.toEntries(config.pluginModules ?? {}),
+    Arr.flatMap(([name, plugin]) =>
+      pipe(
+        Rec.get(settings, name),
+        Option.filter(Boolean),
+        Option.map((setting) => ({
+          pluginId: name,
+          plugin,
+          options: pipe(
+            Option.liftPredicate(setting, Predicate.isReadonlyObject),
+            Option.getOrElse(() => true),
+          ),
+        })),
+        Option.toArray,
+      ),
+    ),
+  );
+};
+
+const withoutModules = (
+  plugins: PluginSettings,
+  modules: NonNullable<TextlintConfig["pluginModules"]>,
+): string[] | PluginRecord => {
+  const isModule = (name: string): boolean => Rec.has(modules, name);
+  if (isNames(plugins)) {
+    return pipe(
+      plugins,
+      Arr.filter((name) => !isModule(name)),
+    );
+  }
+  return pipe(
+    plugins,
+    Rec.filter((_setting, name) => !isModule(name)),
+  );
+};
+
 /** @internal */
 export const rawConfigOf = (config: TextlintConfig): TextlintRcConfig => {
   const {
     ignores: _ignores,
     presets = {},
     filterModules = {},
+    pluginModules = {},
     reportUnusedDirectives: _report,
     sources: _sources,
     ...rawConfig
@@ -81,5 +138,6 @@ export const rawConfigOf = (config: TextlintConfig): TextlintRcConfig => {
       rawConfig.filters ?? {},
       Rec.filter((_setting, name) => !Rec.has(filterModules, name)),
     ),
+    plugins: withoutModules(rawConfig.plugins ?? {}, pluginModules),
   };
 };

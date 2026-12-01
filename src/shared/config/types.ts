@@ -1,7 +1,11 @@
 import type { UserConfig as CommitlintUserConfig } from "@commitlint/types";
 import type { H56mConfig } from "@r_masseater/h56m";
 import type { TextlintRcConfig } from "@textlint/config-loader";
-import type { TextlintKernelFilterRule, TextlintKernelRule } from "@textlint/kernel";
+import type {
+  TextlintKernelFilterRule,
+  TextlintKernelPlugin,
+  TextlintKernelRule,
+} from "@textlint/kernel";
 
 import type { DependencyField } from "#/shared/lib/workspace.ts";
 
@@ -25,6 +29,7 @@ export interface TextlintConfig extends TextlintRcConfig {
   readonly ignores?: readonly string[];
   readonly presets?: Readonly<Record<string, TextlintPreset>>;
   readonly filterModules?: Readonly<Record<string, TextlintKernelFilterRule["rule"]>>;
+  readonly pluginModules?: Readonly<Record<string, TextlintKernelPlugin["plugin"]>>;
   readonly reportUnusedDirectives?: boolean;
   readonly sources?: readonly TextlintSource[];
 }

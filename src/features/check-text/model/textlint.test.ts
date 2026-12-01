@@ -142,7 +142,50 @@ const reportsUnusedDirectives = Effect.gen(function* reportsUnusedDirectives() {
   assertFalse(Str.includes("marked.md")(report.output));
 });
 
+type TextlintPlugin = NonNullable<TextlintConfig["pluginModules"]>[string];
+type Processing = ReturnType<InstanceType<TextlintPlugin["Processor"]>["processor"]>;
+
+const DOCUMENT_HEAD = { line: 1, column: 0 };
+
+const blankProcessing: Processing = {
+  preProcess: (text) => ({
+    type: "Document",
+    raw: text,
+    range: [DOCUMENT_START, text.length],
+    loc: { start: DOCUMENT_HEAD, end: DOCUMENT_HEAD },
+    children: [],
+  }),
+  postProcess: (messages, filePath) => ({ messages, filePath: filePath ?? "" }),
+};
+
+class Blank {
+  private readonly extensions = [".md"];
+
+  private readonly processing = blankProcessing;
+
+  public availableExtensions(): string[] {
+    return [...this.extensions];
+  }
+
+  public processor(): Processing {
+    return this.processing;
+  }
+}
+
+const BLANKING: TextlintPlugin = { Processor: Blank };
+
+const runsGivenPluginsFirst = Effect.gen(function* runsGivenPluginsFirst() {
+  const root = yield* directoryWith(FILES);
+  const config = { ...NO_FOO, pluginModules: { blank: BLANKING } };
+  assertFalse((yield* lintTexts(config, root, ["dirty.md"])).valid);
+  assertTrue((yield* lintTexts({ ...config, plugins: { blank: true } }, root, ["dirty.md"])).valid);
+});
+
 layer(fixtureLayer)("linting text", (it) => {
+  it.effect(
+    "parses with the plugins given as modules before the built-in ones",
+    () => runsGivenPluginsFirst,
+  );
   it.effect("runs the filters given as modules", () => appliesGivenFilters);
   it.effect("reports a directive that hides no message", () => reportsUnusedDirectives);
   it.effect("runs the rules of presets given as modules", () => runsGivenPresets);
