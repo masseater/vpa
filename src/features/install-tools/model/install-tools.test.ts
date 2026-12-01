@@ -3,6 +3,7 @@ import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import {
   Array as Arr,
+  Boolean as Bool,
   ConfigProvider,
   Effect,
   Exit,
@@ -16,6 +17,7 @@ import {
 import type { PlatformError } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
+import { TestClock } from "effect/testing";
 
 import type { FixtureServices } from "#/shared/lib/fixture.test.support.ts";
 import { directoryWith, lines, tarGzArchive } from "#/shared/lib/fixture.test.support.ts";
@@ -28,6 +30,8 @@ const NONE = 0;
 const ONE = 1;
 const HEX = 16;
 const BYTE_DIGITS = 2;
+const SERVER_ERROR = 500;
+const EXPIRED_SIGNED_URL = 618;
 const PLATFORM = `${process.platform}-${process.arch}`;
 const OTHER = pipe(
   ["linux-x64", "darwin-arm64"],
@@ -62,6 +66,7 @@ interface Run {
   readonly root: string;
   readonly cache: string;
   readonly requests: Ref.Ref<readonly string[]>;
+  readonly expiring: number;
 }
 
 const prepare = (
@@ -75,22 +80,32 @@ const prepare = (
       .makeTempDirectoryScoped({ prefix: "vpa-tool-cache-" })
       .pipe(Effect.orDie);
     const requests = yield* Ref.make<readonly string[]>([]);
-    return { root, cache, requests };
+    return { root, cache, requests, expiring: NONE };
   });
 
+const expiredSignedUrl = (): Response => {
+  const response = new Response("jwt:expired", { status: SERVER_ERROR });
+  Object.defineProperty(response, "status", { value: EXPIRED_SIGNED_URL });
+  return response;
+};
+
 const respondWith =
-  (requests: Ref.Ref<readonly string[]>, archive: Uint8Array) =>
+  ({ requests, expiring }: Run, archive: Uint8Array) =>
   (
     request: HttpClientRequest.HttpClientRequest,
   ): Effect.Effect<HttpClientResponse.HttpClientResponse> =>
-    Ref.update(requests, (urls) => [...urls, request.url]).pipe(
-      Effect.as(archive),
-      Effect.map((bytes) => new Response(bytes)),
+    Ref.getAndUpdate(requests, (urls) => [...urls, request.url]).pipe(
+      Effect.map((earlier) =>
+        Bool.match(earlier.length < expiring, {
+          onTrue: expiredSignedUrl,
+          onFalse: () => new Response(archive),
+        }),
+      ),
       Effect.map((body) => HttpClientResponse.fromWeb(request, body)),
     );
 
 const install = (
-  { root, cache, requests }: Run,
+  run: Run,
   archive: Uint8Array,
   environment: Readonly<Record<string, string>> = {},
 ): Effect.Effect<
@@ -98,9 +113,9 @@ const install = (
   never,
   FixtureServices
 > => {
-  const client = HttpClient.make(respondWith(requests, archive));
-  const variables = { XDG_CACHE_HOME: cache, LOCALAPPDATA: cache, ...environment };
-  return installTools(root).pipe(
+  const client = HttpClient.make(respondWith(run, archive));
+  const variables = { XDG_CACHE_HOME: run.cache, LOCALAPPDATA: run.cache, ...environment };
+  return installTools(run.root).pipe(
     Effect.provideService(HttpClient.HttpClient, client),
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(variables)),
     Effect.exit,
@@ -154,6 +169,15 @@ const reusesTheCacheOnceLocked = Effect.gen(function* reusesTheCacheOnceLocked()
   yield* install(run, archive);
   const requested = yield* Ref.get(run.requests);
   strictEqual(requested.length, ONE);
+});
+
+const asksAgainWhenTheSignedUrlExpired = Effect.gen(function* asksAgainWhenTheSignedUrlExpired() {
+  const archive = yield* tarGzArchive(ARCHIVE);
+  const run = yield* prepare(config);
+  const exit = yield* install({ ...run, expiring: ONE }, archive).pipe(TestClock.withLive);
+  deepStrictEqual(exit, Exit.succeed(Option.some(ONE)));
+  const requested = yield* Ref.get(run.requests);
+  deepStrictEqual(requested, [URL_OF_DEMO, URL_OF_DEMO]);
 });
 
 const failsWhenTheAssetChanged = Effect.gen(function* failsWhenTheAssetChanged() {
@@ -212,6 +236,10 @@ layer(fixtureLayer)("installTools", (it) => {
   it.effect(
     "fetches once and reuses the cache once the checksum is locked",
     () => reusesTheCacheOnceLocked,
+  );
+  it.effect(
+    "asks github.com again when the signed release asset URL has expired",
+    () => asksAgainWhenTheSignedUrlExpired,
   );
   it.effect(
     "fails when an asset no longer matches the locked checksum",

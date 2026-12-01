@@ -1,9 +1,17 @@
-import { Effect, Schedule } from "effect";
+import { Effect, Option, Schedule, pipe } from "effect";
 import { HttpClient } from "effect/http";
-import type { HttpClientError, HttpClientRequest } from "effect/http";
+import type { HttpClientRequest, HttpClientError } from "effect/http";
 
 const RETRY_DELAY = "1 second";
 const RETRIES = 4;
+
+const EXPIRED_SIGNED_URL = 618;
+
+const signedUrlExpired = (error: HttpClientError.HttpClientError): boolean =>
+  pipe(
+    Option.fromUndefinedOr(error.response),
+    Option.exists(({ status }) => status === EXPIRED_SIGNED_URL),
+  );
 
 /** @internal */
 export const fetchBytes = (
@@ -14,7 +22,11 @@ export const fetchBytes = (
     const response = yield* httpClient
       .pipe(
         HttpClient.filterStatusOk,
-        HttpClient.retryTransient({ schedule: Schedule.exponential(RETRY_DELAY), times: RETRIES }),
+        HttpClient.retryTransient({
+          schedule: Schedule.exponential(RETRY_DELAY),
+          times: RETRIES,
+          while: signedUrlExpired,
+        }),
       )
       .execute(request);
     const body = yield* response.arrayBuffer;
