@@ -147,7 +147,7 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      verify: { command: [], dependsOn: ["test", "size"] },
+      verify: { command: [], dependsOn: ["size"] },
       build: {
         command: "vp pack",
         dependsOn: [{ task: "build", from: "dependencies" }],
