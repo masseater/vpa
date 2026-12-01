@@ -39,6 +39,12 @@
       "matchPackageNames": ["fallow", "fallow-type-aware"],
       "groupName": "fallow",
       "minimumGroupSize": 2
+    },
+    {
+      "description": "持ち主自身が公開するパッケージは待たせない。公開した版を、公開した直後に取り込む。",
+      "matchPackageNames": ["@r_masseater/**"],
+      "minimumReleaseAge": null
     }
-  ]
+  ],
+  "gitIgnoredAuthors": ["342306539+masseater-manager[bot]@users.noreply.github.com"]
 }
