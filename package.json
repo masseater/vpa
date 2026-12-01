@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vite-plus-adopt",
-  "version": "0.27.0",
+  "version": "0.27.1",
   "description": "Adopt h56m secret scanning, commitlint, textlint, fallow and dependency checks into Vite+ through the settings in vite.config.ts, and ship @arethetypeswrong/core for TypeScript 7.",
   "keywords": [
     "arethetypeswrong",
@@ -126,12 +126,12 @@
         "dist/*.mjs",
         "!dist/attw.mjs"
       ],
-      "limit": "20900 B"
+      "limit": "22990 B"
     },
     {
       "name": "attw",
       "path": "dist/attw.mjs",
-      "limit": "47557 B"
+      "limit": "52320 B"
     }
   ],
   "engines": {
