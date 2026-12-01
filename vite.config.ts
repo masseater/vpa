@@ -110,7 +110,6 @@ const builtAttw = {
 export default defineConfig({
   msch: {
     publish: { installSize: "75 MB" },
-    lint: { ignorePatterns: ["upstream/**"] },
   },
   tsconfig: "tsconfig.json",
   plugins: [attwUpstream],
