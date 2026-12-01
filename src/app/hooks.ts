@@ -28,7 +28,8 @@ const USAGE = pipe(
 /** @internal */
 export const usage: CommandEffect = Effect.fail(checksFailed(USAGE));
 
-const stagedSecrets = (root: string): CommandEffect =>
+/** @internal */
+export const stagedSecrets = (root: string): CommandEffect =>
   loadSection(root, "h56m").pipe(
     Effect.flatMap((config) => scanStagedSecrets(config, root)),
     Effect.flatMap(finish),
@@ -40,25 +41,33 @@ const lintMessage =
       argument: string,
     ) => Effect.Effect<string, PlatformError.PlatformError, FileSystem.FileSystem>,
   ) =>
-  (root: string, rest: readonly string[]): CommandEffect =>
-    pipe(
-      Arr.head(rest),
-      Option.match({
-        onNone: () => usage,
-        onSome: (argument) =>
-          Effect.gen(function* lintGiven() {
-            const message = yield* toMessage(argument);
-            const config = yield* loadSection(root, "commitlint");
-            const report = yield* lintCommitMessages(config, root, [message]);
-            return yield* finish(report);
-          }),
-      }),
-    );
+  (argument: string) =>
+  (root: string): CommandEffect =>
+    Effect.gen(function* lintGiven() {
+      const message = yield* toMessage(argument);
+      const config = yield* loadSection(root, "commitlint");
+      const report = yield* lintCommitMessages(config, root, [message]);
+      return yield* finish(report);
+    });
 
 const readMessage = (
   file: string,
 ): Effect.Effect<string, PlatformError.PlatformError, FileSystem.FileSystem> =>
   FileSystem.FileSystem.pipe(Effect.flatMap((fs) => fs.readFileString(file)));
+
+/** @internal */
+export const lintMessageFile = lintMessage(readMessage);
+
+/** @internal */
+export const lintMessageText = lintMessage(Effect.succeed);
+
+const withArgument =
+  (hook: (argument: string) => (root: string) => CommandEffect) =>
+  (root: string, rest: readonly string[]): CommandEffect =>
+    pipe(
+      Arr.head(rest),
+      Option.match({ onNone: () => usage, onSome: (argument) => hook(argument)(root) }),
+    );
 
 /** @internal */
 export const HOOKS: Readonly<
@@ -67,7 +76,7 @@ export const HOOKS: Readonly<
   ci: runCi,
   "--prepare": prepare,
   "--staged": stagedSecrets,
-  "--commit-msg": lintMessage(readMessage),
-  "--message": lintMessage(Effect.succeed),
+  "--commit-msg": withArgument(lintMessageFile),
+  "--message": withArgument(lintMessageText),
   "--pre-push": checkPushedRefs,
 };
