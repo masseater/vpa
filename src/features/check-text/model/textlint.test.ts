@@ -116,9 +116,31 @@ const FILTER_FILES = {
 
 const FILTERED = {
   rules: { "no-foo": true },
-  filterModules: { marked: ignoreMarked },
-  filters: { marked: true },
+  filterModules: { comments: ignoreMarked },
+  filters: { comments: true },
 };
+
+const ignoreAllMarked: NonNullable<TextlintConfig["filterModules"]>[string] = (context) => ({
+  [`${context.Syntax.Document}:exit`](): void {
+    const text = context.getSource();
+    if (Str.includes("IGNORE-FOO")(text)) {
+      context.shouldIgnore([DOCUMENT_START, text.length], {});
+    }
+  },
+});
+
+const ALLOWED = {
+  rules: { "no-foo": true },
+  filterModules: { allowlist: ignoreAllMarked },
+  filters: { allowlist: true },
+  reportUnusedDirectives: true,
+};
+
+const reportsOnlyCommentDirectives = Effect.gen(function* reportsOnlyCommentDirectives() {
+  const root = yield* directoryWith(FILTER_FILES);
+  const report = yield* lintTexts(ALLOWED, root, ["marked.md", "stale.md"]);
+  assertTrue(report.valid);
+});
 
 const appliesGivenFilters = Effect.gen(function* appliesGivenFilters() {
   const root = yield* directoryWith(FILTER_FILES);
@@ -188,6 +210,10 @@ layer(fixtureLayer)("linting text", (it) => {
   );
   it.effect("runs the filters given as modules", () => appliesGivenFilters);
   it.effect("reports a directive that hides no message", () => reportsUnusedDirectives);
+  it.effect(
+    "reports only the directives of comments, not what another filter leaves out",
+    () => reportsOnlyCommentDirectives,
+  );
   it.effect("runs the rules of presets given as modules", () => runsGivenPresets);
   it.effect("skips preset rules turned off in the config", () => turnsOffPresetRules);
   it.effect("runs the rules named in the config over Markdown files", () => reportsBrokenRules);

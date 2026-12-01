@@ -47,6 +47,8 @@ export interface FilterInput {
   readonly wrap: (rule: TextlintKernelFilterRule["rule"]) => TextlintKernelFilterRule["rule"];
 }
 
+const DIRECTIVE_FILTER = "comments";
+
 /** @internal */
 export const filterRulesOf = ({ config, wrap }: FilterInput): TextlintKernelFilterRule[] => {
   const settings = config.filters ?? {};
@@ -55,7 +57,10 @@ export const filterRulesOf = ({ config, wrap }: FilterInput): TextlintKernelFilt
     Arr.filter(([name]) => Boolean(settings[name])),
     Arr.map(([name, rule]) => ({
       ruleId: name,
-      rule: wrap(rule),
+      rule: pipe(
+        Option.liftPredicate(rule, () => name === DIRECTIVE_FILTER),
+        Option.match({ onNone: () => rule, onSome: wrap }),
+      ),
       options: pipe(
         Rec.get(settings, name),
         Option.filter(isRuleOptions),

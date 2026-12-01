@@ -48,8 +48,14 @@ const positionOf = (text: string, index: number): Pick<Ignored, "line" | "column
   };
 };
 
-const ruleIdOf = (optional: Readonly<Record<string, unknown>>): string =>
-  Match.value(optional["ruleId"]).pipe(
+const ruleIdOf = (optional: Readonly<Record<string, unknown>> | undefined): string =>
+  Match.value(
+    pipe(
+      Option.fromNullishOr(optional),
+      Option.flatMap((given) => Option.fromNullishOr(given["ruleId"])),
+      Option.getOrUndefined,
+    ),
+  ).pipe(
     Match.when(Match.string, (ruleId) => ruleId),
     Match.orElse(() => WILDCARD),
   );
