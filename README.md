@@ -63,7 +63,7 @@ export default defineConfig({
   skills: {
     "masseater/skills": {
       commit: "40c8069607f259ab20d7cfee82f7c29b29fc65ad",
-      root: "plugins/masseater-skills/skills",
+      root: "plugins/mstyle/skills",
       skills: "all",
     },
     "cloudflare/skills": { commit: "…", root: "skills", skills: ["cloudflare"] },
