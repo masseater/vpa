@@ -35,7 +35,7 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "fallow は同じ版の fallow-type-aware しか読まず、版が違うと type-aware 解析が落ちる。companion は fallow より先に公開されるので、待機期間の明けた fallow-type-aware だけが先に上がり、利用側の main の verify が落ちた（masseater.dev #1972、ai-produced #368）。2 つがそろって上がるときだけ PR を作る。",
+      "description": "fallow は同じ版の fallow-type-aware しか読まず、版が違うと type-aware 解析が落ちる。companion は fallow より先に公開されるので、待機期間の明けた fallow-type-aware だけが先に上がり、利用側の main の verify が落ちた（masseater.dev #1972、ai-produced #368）。2 つがそろって上がるときだけ PR を作る。msch の preset が全部の更新を日次の 1 つの PR にまとめるので、この組はその PR から分けて待ち合わせる。利用側は extends でこの preset を msch の preset より後ろに置き、この規則を後から当てる。",
       "matchPackageNames": ["fallow", "fallow-type-aware"],
       "groupName": "fallow",
       "minimumGroupSize": 2
