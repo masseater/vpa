@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vite-plus-adopt",
-  "version": "0.27.1",
+  "version": "0.27.2",
   "description": "Adopt h56m secret scanning, commitlint, textlint, fallow and dependency checks into Vite+ through the settings in vite.config.ts, and ship @arethetypeswrong/core for TypeScript 7.",
   "keywords": [
     "arethetypeswrong",
@@ -88,6 +88,7 @@
   },
   "peerDependencies": {
     "@andrewbranch/untar.js": ">=1.0.4",
+    "@effect/platform-node": "^4.1.0",
     "@loaderkit/resolve": ">=1.0.6",
     "@r_masseater/h56m": ">=0.3.0",
     "@r_masseater/masseater-utils": ">=0.1.1",
