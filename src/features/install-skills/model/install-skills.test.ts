@@ -161,6 +161,13 @@ const allTakesEveryOutermostSkill = Effect.gen(function* allTakesEveryOutermostS
   deepStrictEqual(names, [".gitkeep", "alpha", "beta"]);
 });
 
+const allTakesEverySkillUnderEachRoot = Effect.gen(function* allTakesEverySkillUnderEachRoot() {
+  const run = yield* prepare(configWith('root: ["skills", "other"], skills: "all"'));
+  yield* install(run);
+  const names = yield* linkedNames(run.root);
+  deepStrictEqual(names, [".gitkeep", "alpha", "beta", "gamma"]);
+});
+
 const reusesTheCache = Effect.gen(function* reusesTheCache() {
   const run = yield* prepare(configWith('skills: "all"'));
   yield* install(run);
@@ -274,5 +281,11 @@ layer(fixtureLayer)("installing skills", (it) => {
   );
   it.effect("does nothing without a skills section", () =>
     Effect.scoped(doesNothingWithoutASection),
+  );
+});
+
+layer(fixtureLayer)("installing skills from several roots", (it) => {
+  it.effect("takes the skills under every root when root lists several", () =>
+    Effect.scoped(allTakesEverySkillUnderEachRoot),
   );
 });

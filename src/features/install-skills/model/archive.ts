@@ -78,12 +78,23 @@ const parentOf = (path: string): string =>
   );
 
 const isSkillFile =
-  (root: string) =>
+  (roots: readonly string[]) =>
   (entry: TarEntry): boolean =>
     entry.header.type === "File" &&
     (entry.header.path === SKILL_FILE ||
       Str.endsWith(`${SEPARATOR}${SKILL_FILE}`)(entry.header.path)) &&
-    isInside(root)(entry.header.path);
+    pipe(
+      roots,
+      Arr.some((root) => isInside(root)(entry.header.path)),
+    );
+
+const WHOLE_REPOSITORY: readonly string[] = [""];
+
+const rootsOf = (root: Declared["source"]["root"]): readonly string[] =>
+  pipe(
+    Option.fromNullishOr(root),
+    Option.match({ onNone: () => WHOLE_REPOSITORY, onSome: Arr.ensure }),
+  );
 
 interface Candidate {
   readonly directory: string;
@@ -118,10 +129,10 @@ export const skillsIn =
   ({ repository, source }: Declared) =>
   (entries: readonly TarEntry[]): Effect.Effect<readonly FoundSkill[], VpToolsError> => {
     const decoder = new TextDecoder();
-    const root = source.root ?? "";
+    const roots = rootsOf(source.root);
     const candidates = pipe(
       entries,
-      Arr.filter(isSkillFile(root)),
+      Arr.filter(isSkillFile(roots)),
       Arr.map(({ header, bytes }): Candidate => ({
         directory: parentOf(header.path),
         name: nameOf(decoder.decode(bytes)),

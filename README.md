@@ -56,14 +56,14 @@ vpa --commit-msg "$1"
 
 ## Agent skills
 
-List GitHub repositories and commits in `skills`, and `vpa --prepare` puts their skills in `.agents/skills/`. Skills are picked by the `name` in `SKILL.md`, and `"all"` picks every skill under `root`.
+List GitHub repositories and commits in `skills`, and `vpa --prepare` puts their skills in `.agents/skills/`. Skills are picked by the `name` in `SKILL.md`, and `"all"` picks every skill under `root`. `root` takes one folder or a list of folders, for a repository that keeps skills in several places.
 
 ```ts
 export default defineConfig({
   skills: {
     "masseater/skills": {
       commit: "40c8069607f259ab20d7cfee82f7c29b29fc65ad",
-      root: "plugins/mstyle/skills",
+      root: ["plugins/mstyle/skills", "plugins/mstyle-principles/skills"],
       skills: "all",
     },
     "cloudflare/skills": { commit: "…", root: "skills", skills: ["cloudflare"] },
