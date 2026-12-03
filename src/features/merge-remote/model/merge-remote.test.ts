@@ -1,0 +1,117 @@
+import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
+import { layer } from "@effect/vitest";
+import { assertTrue, strictEqual } from "@effect/vitest/utils";
+import { Effect, Exit, FileSystem, Path, String as Str } from "effect";
+import type { Scope } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+
+import { defaultBranchOf, mergeRemote } from "./merge-remote.ts";
+
+type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path;
+
+interface Clones {
+  readonly upstream: string;
+  readonly local: string;
+}
+
+const IDENTITY = ["-c", "user.name=test", "-c", "user.email=test@example.com"];
+
+const run = (
+  cwd: string,
+  args: readonly string[],
+): Effect.Effect<string, never, ChildProcessSpawner.ChildProcessSpawner> =>
+  ChildProcessSpawner.ChildProcessSpawner.pipe(
+    Effect.flatMap((spawner) =>
+      spawner.string(ChildProcess.make("git", [...IDENTITY, ...args], { cwd })),
+    ),
+    Effect.orDie,
+  );
+
+const commit = (cwd: string, file: string, text: string): Effect.Effect<void, never, Services> =>
+  Effect.gen(function* write() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.writeFileString(path.join(cwd, file), text).pipe(Effect.orDie);
+    yield* run(cwd, ["add", file]);
+    yield* run(cwd, ["commit", "-q", "-m", file]);
+  });
+
+const pushMain = (
+  cwd: string,
+): Effect.Effect<string, never, ChildProcessSpawner.ChildProcessSpawner> =>
+  run(cwd, ["push", "-q", "origin", "HEAD:main"]);
+
+const cloneWorking = (
+  top: string,
+  remote: string,
+  local: string,
+): Effect.Effect<void, never, ChildProcessSpawner.ChildProcessSpawner> =>
+  Effect.gen(function* working() {
+    yield* run(top, ["clone", "-q", remote, local]);
+    yield* run(local, ["config", "user.name", "test"]);
+    yield* run(local, ["config", "user.email", "test@example.com"]);
+    yield* run(local, ["checkout", "-q", "-b", "work"]);
+  });
+
+const clonesUnder = (path: Path.Path, top: string): Clones => ({
+  upstream: path.join(top, "upstream"),
+  local: path.join(top, "local"),
+});
+
+const clones: Effect.Effect<Clones, never, Services | Scope.Scope> = Effect.gen(function* setUp() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const top = yield* fs.makeTempDirectoryScoped({ prefix: "merge-remote-" }).pipe(Effect.orDie);
+  const remote = path.join(top, "remote.git");
+  const { upstream, local } = clonesUnder(path, top);
+  yield* run(top, ["init", "-q", "--bare", "-b", "main", remote]);
+  yield* run(top, ["clone", "-q", remote, upstream]);
+  yield* commit(upstream, "a.txt", "a\n").pipe(Effect.andThen(pushMain(upstream)));
+  yield* cloneWorking(top, remote, local);
+  return { upstream, local };
+});
+
+const passesWhenCurrent = Effect.gen(function* current() {
+  const { local } = yield* clones;
+  yield* commit(local, "b.txt", "b\n");
+  const exit = yield* Effect.exit(mergeRemote(local));
+  assertTrue(Exit.isSuccess(exit));
+});
+
+const mergesNewCommits = Effect.gen(function* merges() {
+  const { upstream, local } = yield* clones;
+  yield* commit(local, "b.txt", "b\n");
+  yield* commit(upstream, "c.txt", "c\n");
+  yield* pushMain(upstream);
+  const exit = yield* Effect.exit(mergeRemote(local));
+  assertTrue(Exit.isFailure(exit));
+  const subjects = yield* run(local, ["log", "--format=%s", "-3"]);
+  assertTrue(Str.includes("c.txt")(subjects));
+});
+
+const abortsOnConflict = Effect.gen(function* conflicts() {
+  const { upstream, local } = yield* clones;
+  yield* commit(local, "a.txt", "local\n");
+  yield* commit(upstream, "a.txt", "upstream\n");
+  yield* pushMain(upstream);
+  const exit = yield* Effect.exit(mergeRemote(local));
+  assertTrue(Exit.isFailure(exit));
+  const status = yield* run(local, ["status", "--porcelain"]);
+  strictEqual(status, "");
+});
+
+layer(fixtureLayer)("merging the remote before a push", (it) => {
+  it.effect("passes when the branch already has the remote commits", () =>
+    Effect.scoped(passesWhenCurrent),
+  );
+  it.effect("merges new commits of the default branch and asks for another push", () =>
+    Effect.scoped(mergesNewCommits),
+  );
+  it.effect("aborts the merge when it conflicts", () => Effect.scoped(abortsOnConflict));
+  it.effect("reads the default branch from ls-remote", () =>
+    Effect.sync(() => {
+      strictEqual(defaultBranchOf("ref: refs/heads/trunk\tHEAD\nabc\tHEAD\n"), "trunk");
+      strictEqual(defaultBranchOf(""), "main");
+    }),
+  );
+});

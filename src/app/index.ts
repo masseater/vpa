@@ -5,6 +5,7 @@ export type {
   CommitlintConfig,
   DependencyRules,
   FallowConfig,
+  GitHooksSection,
   SkillsSection,
   TextlintConfig,
   ToolSections,

@@ -2,8 +2,8 @@
 name: configure-checks
 description: >
   Use when configuring or running the vpa CLI of @r_masseater/vite-plus-adopt in a Vite+ repository:
-  the h56m, commitlint, textlint, fallow and dependencyRules sections of
-  vite.config.ts, git hooks and the @arethetypeswrong/core replacement for pack.attw. Also use when a vpa check fails.
+  the h56m, commitlint, textlint, fallow, dependencyRules and gitHooks sections of
+  vite.config.ts and the @arethetypeswrong/core replacement for pack.attw. Also use when a vpa check fails.
 metadata:
   type: core
   library: "@r_masseater/vite-plus-adopt"
@@ -51,18 +51,24 @@ Run without arguments, it runs every configured check in parallel and prints the
    });
    ```
 
-3. Run `vpa` from git hooks.
+3. List the commands of each git hook in `gitHooks`.
 
-   ```sh
-   # .vite-hooks/pre-commit
-   vpa --staged
-   # .vite-hooks/commit-msg
-   vpa --commit-msg "$1"
-   # .vite-hooks/pre-push
-   vpa --pre-push && vp run verify
+   ```ts
+   gitHooks: {
+     "pre-commit": ["vpa --staged"],
+     "commit-msg": ['vpa --commit-msg "$1"'],
+     "pre-push": ["vpa --pre-push", "vp run verify"],
+     "post-checkout": ['[ "$3" = 0 ] || vp install'],
+     "post-merge": ["vp install"],
+     "post-rewrite": ["vp install"],
+   },
    ```
 
+   `vpa --prepare` writes each hook to `.vite-hooks/<hook>`, where the dispatcher that `vp config` installs runs it. When `.gitattributes` uses LFS, each hook git-lfs needs starts with `git lfs <hook>`. The files are generated, so `vpa --prepare` lists them in `.git/info/exclude` and removes the ones dropped from `gitHooks`. Do not commit them.
+
    `vpa --pre-push` reads the refs git is about to push and fails when one points at a commit other than `HEAD`. The checks that follow it see only the checked-out tree, so a branch pushed from another checkout, such as the lower branches of a stack pushed in one `git push`, would reach the remote without its own tree being checked.
+
+   It then fetches the default branch and the pushed branch from `origin`. When `HEAD` lacks commits of either, it merges them and fails, so the next push checks and sends the merged tree. A conflict aborts the merge and fails.
 
 In a repository that uses @r_masseater/msch, `repositoryConfig` writes these sections and `msch` runs them. Change them through msch's options instead.
 

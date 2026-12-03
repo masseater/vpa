@@ -4,10 +4,10 @@ import manifest from "@r_masseater/vite-plus-adopt/package.json" with { type: "j
 import { Effect, Option, Path } from "effect";
 import { Command } from "effect/cli";
 
-import { checkPushedRefs } from "#/features/check-pushed-refs/index.ts";
 import { runCi } from "#/features/sync-ci/index.ts";
 
 import { lintMessageFile, lintMessageText, stagedSecrets } from "./hooks.ts";
+import { prePush } from "./pre-push.ts";
 import { prepare } from "./prepare.ts";
 import { runAllChecks } from "./run-checks.ts";
 
@@ -28,7 +28,7 @@ const hookOf = (input: HookInput): Hook =>
   Option.firstSomeOf([
     switched(input.prepare, prepare),
     switched(input.staged, stagedSecrets),
-    switched(input.prePush, checkPushedRefs),
+    switched(input.prePush, prePush),
     input.commitMsg.pipe(Option.map(lintMessageFile)),
     input.message.pipe(Option.map(lintMessageText)),
   ]).pipe(Option.getOrElse((): Hook => runAllChecks));

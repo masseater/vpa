@@ -40,19 +40,12 @@ export default defineConfig({
 });
 ```
 
-`import type {} from "@r_masseater/vite-plus-adopt"` types the keys vpa reads (`commitlint`, `dependencyRules`, `fallow`, `h56m`, `skills`, `textlint` and `tools`) on `defineConfig`.
+`import type {} from "@r_masseater/vite-plus-adopt"` types the keys vpa reads (`commitlint`, `dependencyRules`, `fallow`, `gitHooks`, `h56m`, `skills`, `textlint` and `tools`) on `defineConfig`.
 textlint checks the Markdown files Git tracks. To check other files too, list their globs (`files`) and the settings for them in `textlint.sources`. `presets` work there as well.
 `filterModules` takes textlint filter rules as modules, such as `{ comments: commentsFilter }`, and `filters: { comments: true }` turns one on, so the repository does not have to install them for textlint to find them. With `reportUnusedDirectives: true`, a `textlint-disable` comment that hides no message is an error. The check lints a file with a disable comment a second time without the filters.
 `pluginModules` takes textlint plugins as modules in the same way, and `plugins: { name: true }` turns one on. A plugin given this way parses its extensions before the built-in Markdown and text plugins do.
 
-Write the Git hooks like this.
-
-```sh
-# .vite-hooks/pre-commit
-vpa --staged
-# .vite-hooks/commit-msg
-vpa --commit-msg "$1"
-```
+List the commands of each Git hook in `gitHooks`, such as `{ "pre-push": ["vpa --pre-push", "vp run verify"] }`, and `vpa --prepare` writes them to `.vite-hooks/` and keeps them out of Git. `vpa --pre-push` merges new commits of the default branch and the pushed branch from `origin` and stops the push, so the next push sends the merged tree.
 
 ## Agent skills
 

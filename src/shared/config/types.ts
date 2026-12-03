@@ -9,6 +9,7 @@ import type {
 
 import type { DependencyField } from "#/shared/lib/workspace.ts";
 
+import type { GitHooksSection } from "./git-hooks.ts";
 import type { SkillsSection } from "./skills.ts";
 import type { ToolsSection } from "./tools.ts";
 
@@ -55,6 +56,7 @@ export interface ToolSections {
   readonly commitlint?: CommitlintConfig;
   readonly dependencyRules?: DependencyRules;
   readonly fallow?: FallowConfig;
+  readonly gitHooks?: GitHooksSection;
   readonly h56m?: H56mConfig;
   readonly skills?: SkillsSection;
   readonly textlint?: TextlintConfig;
