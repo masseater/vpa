@@ -47,7 +47,8 @@ const record =
     return writeLock(root)({ ...lock, ...Rec.fromEntries(recorded) });
   };
 
-const plannedTools = (
+/** @internal */
+export const plannedTools = (
   root: string,
 ): Effect.Effect<
   Option.Option<readonly Planned[]>,
