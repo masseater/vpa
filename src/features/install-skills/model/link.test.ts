@@ -75,7 +75,9 @@ layer(fixtureLayer)("linking skills beside pnpm", (it) => {
   it.effect("keeps the links and the ignore block that pnpm wrote", () =>
     Effect.scoped(keepsWhatPnpmLinked),
   );
+
   it.effect("still removes undeclared links", () => Effect.scoped(dropsUndeclaredLinksBesidePnpm));
+
   it.effect("fails when pnpm already links a declared name", () =>
     Effect.scoped(failsWhenPnpmTookTheName),
   );

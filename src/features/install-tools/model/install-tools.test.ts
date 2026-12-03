@@ -232,23 +232,30 @@ const needsABaseWithoutAnOwner = Effect.gen(function* needsABaseWithoutAnOwner()
 
 layer(fixtureLayer)("installTools", (it) => {
   it.effect("links the binary into node_modules/.bin", () => linksTheBinary);
+
   it.effect("records the checksum of what it downloaded", () => recordsTheChecksum);
+
   it.effect(
     "fetches once and reuses the cache once the checksum is locked",
     () => reusesTheCacheOnceLocked,
   );
+
   it.effect(
     "asks github.com again when the signed release asset URL has expired",
     () => asksAgainWhenTheSignedUrlExpired,
   );
+
   it.effect(
     "fails when an asset no longer matches the locked checksum",
     () => failsWhenTheAssetChanged,
   );
+
   it.effect("does nothing when VPA_TOOLS is false", () => skipsWhenDisabled);
+
   it.effect(
     "skips a tool that has no asset for this platform",
     () => skipsAToolWithoutThisPlatform,
   );
+
   it.effect("asks for a base URL when the name has no owner", () => needsABaseWithoutAnOwner);
 });

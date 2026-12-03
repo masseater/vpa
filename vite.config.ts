@@ -118,7 +118,7 @@ export default defineConfig({
     platform: "node",
     plugins: [attwUpstream],
     sourcemap: true,
-    dts: { generator: "tsgo" },
+    dts: { generator: "tsrs" },
     publint: { strict: true },
     attw: { module: builtAttw, profile: "esm-only", level: "error" },
     outputOptions: {

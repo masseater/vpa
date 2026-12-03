@@ -76,7 +76,9 @@ layer(Layer.empty)("module resolution through a compiler host matches TypeScript
   for (const [index, lookup] of expected.hostLookups.entries()) {
     it.effect(`lookup ${String(index)}: ${lookup.moduleName}`, () => matchesLookup(lookup));
   }
+
   it.effect("covers every lookup in the fixtures", () => coversEveryLookup);
+
   it.effect(
     "rejects a module resolution kind TypeScript 5.6 hosts never use",
     () => rejectsClassicResolution,

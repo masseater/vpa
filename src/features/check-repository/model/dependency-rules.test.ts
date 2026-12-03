@@ -121,25 +121,31 @@ layer(Layer.empty)("dependency rules", (it) => {
     "allows a banned dependency in the workspaces and fields an exception names",
     () => allowsBannedDependenciesInChosenWorkspaces,
   );
+
   it.effect(
     "requires exact versions in the dependencies of standalone workspaces and leaves them out of the comparison",
     () => requiresExactVersionsInStandaloneWorkspaces,
   );
+
   it.effect(
     "still compares the other dependency fields of standalone workspaces",
     () => checksOtherFieldsOfStandaloneWorkspaces,
   );
+
   it.effect(
     "reports a dependency that matches a banned glob with its reason",
     () => reportsBannedDependencies,
   );
+
   it.effect(
     "reports packages that name one dependency with different specifiers",
     () => reportsMismatchedSpecifiers,
   );
+
   it.effect(
     "accepts different peer ranges that intersect when peers only need to intersect",
     () => acceptsIntersectingPeers,
   );
+
   it.effect("reports peer ranges that cannot both be satisfied", () => reportsDisjointPeers);
 });

@@ -23,5 +23,6 @@ test("a repository that does not declare vpa has nothing to compare", () => {
 
 test("an older install than the declaration says to run vp install", () => {
   const problem = staleProblem({ installed: "0.21.0", declared: Option.some("0.22.0") });
+
   expect(Option.getOrThrow(problem)).toContain("Run `vp install`");
 });

@@ -47,6 +47,8 @@ const ignoresComments = Effect.gen(function* ignoresComments() {
 
 layer(fixtureLayer)("linting commit messages", (it) => {
   it.effect("accepts a message that follows the rules", () => acceptsAMessage);
+
   it.effect("rejects a message that breaks a rule and names the rule", () => rejectsAMessage);
+
   it.effect("ignores the comment lines git adds to the message file", () => ignoresComments);
 });

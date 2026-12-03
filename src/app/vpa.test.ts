@@ -170,15 +170,22 @@ layer(fixtureLayer)("vpa", (it) => {
     "runs every check configured in vite.config.ts and passes",
     () => passesEveryConfiguredCheck,
   );
+
   it.effect("reports each failing check by name", () => namesTheFailingChecks);
+
   it.effect("lints a commit message file for the commit-msg hook", () => lintsTheCommitMessageFile);
+
   it.effect("lints a message given on the command line", () => lintsAGivenMessage);
+
   it.effect("lints the files of each textlint source", () => lintsTheConfiguredSources);
+
   it.effect("scans the staged changes for the pre-commit hook", () => scansTheStagedChanges);
+
   it.effect(
     "refuses to push a ref other than HEAD for the pre-push hook",
     () => refusesRefsOtherThanHead,
   );
+
   it.effect(
     "scans the committed tree when the clone has no history to diff",
     () => scansTheTreeOfAShallowClone,

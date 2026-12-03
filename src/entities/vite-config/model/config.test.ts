@@ -36,6 +36,8 @@ const failsWithoutAConfigFile = Effect.gen(function* failsWithoutAConfigFile() {
 
 layer(fixtureLayer)("loading vite.config.ts", (it) => {
   it.effect("reads a custom section of vite.config.ts", () => readsACustomSection);
+
   it.effect("fails when the section is missing", () => failsWhenTheSectionIsMissing);
+
   it.effect("fails when there is no vite.config file", () => failsWithoutAConfigFile);
 });

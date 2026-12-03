@@ -208,15 +208,23 @@ layer(fixtureLayer)("linting text", (it) => {
     "parses with the plugins given as modules before the built-in ones",
     () => runsGivenPluginsFirst,
   );
+
   it.effect("runs the filters given as modules", () => appliesGivenFilters);
+
   it.effect("reports a directive that hides no message", () => reportsUnusedDirectives);
+
   it.effect(
     "reports only the directives of comments, not what another filter leaves out",
     () => reportsOnlyCommentDirectives,
   );
+
   it.effect("runs the rules of presets given as modules", () => runsGivenPresets);
+
   it.effect("skips preset rules turned off in the config", () => turnsOffPresetRules);
+
   it.effect("runs the rules named in the config over Markdown files", () => reportsBrokenRules);
+
   it.effect("passes when no file breaks a rule", () => passesCleanFiles);
+
   it.effect("loads rules written in TypeScript from node_modules", () => loadsTypeScriptRules);
 });

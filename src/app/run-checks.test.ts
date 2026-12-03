@@ -38,6 +38,7 @@ layer(fixtureLayer)("commit range", (it) => {
     "checks the commits after the remote's default branch, whatever its name",
     () => checksOnlyCommitsAfterTheDefaultBranch,
   );
+
   it.effect(
     "checks the whole history when there is no remote branch",
     () => checksTheWholeHistoryWithoutARemote,

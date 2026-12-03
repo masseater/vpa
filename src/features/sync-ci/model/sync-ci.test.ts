@@ -236,15 +236,21 @@ layer(fixtureLayer)("vpa ci", (it) => {
   it.effect("puts the shared setup where the hand-written caches were", () =>
     Effect.sync(replacesHandWrittenCaches),
   );
+
   it.effect("changes nothing the second time", () => Effect.sync(stableWhenRepeated));
+
   it.effect("forwards the inputs of a wrapper action that the shared setup also has", () =>
     Effect.sync(forwardsMatchingInputsOfAWrapper),
   );
+
   it.effect("adds the setup only to jobs that run vp and have none", () =>
     Effect.sync(addsSetupOnlyWhereVpRuns),
   );
+
   it.effect("creates the cache workflow that calls the shared one", () => createsTheCacheWorkflow);
+
   it.effect("adds the call to an existing cache workflow", () => addsTheCallToTheCacheWorkflow);
+
   it.effect(
     "counts a local action that holds the shared setup",
     () => findsLocalWrappersAcrossTheRepository,

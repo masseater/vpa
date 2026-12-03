@@ -249,10 +249,12 @@ layer(fixtureLayer)("vpa ci template workflows", (it) => {
     "reports the queue workflows of konomi that drifted from the template",
     () => reportsTheDriftOfKonomi,
   );
+
   it.effect(
     "brings the queue workflows of konomi back to the template and keeps its own job",
     () => bringsKonomiBackToTheTemplate,
   );
+
   it.effect(
     "leaves the queue workflows alone in a repository without the shared setup",
     () => leavesTheQueueAloneWithoutTheSharedSetup,

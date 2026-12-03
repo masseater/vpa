@@ -75,12 +75,15 @@ layer(fixtureLayer)("writing git hooks from vite.config", (it) => {
   it.effect("writes each hook of gitHooks and excludes it from git", () =>
     Effect.scoped(writesFromConfig),
   );
+
   it.effect("removes a hook that gitHooks no longer lists", () =>
     Effect.scoped(removesDroppedHooks),
   );
+
   it.effect("writes nothing when the repository has no .vite-hooks", () =>
     Effect.scoped(skipsWithoutHooks),
   );
+
   it.effect("runs git lfs first when the repository uses LFS", () =>
     Effect.sync(() => {
       const scripts = scriptsOf({ "post-merge": ["vp install"] }, true);
@@ -92,6 +95,7 @@ layer(fixtureLayer)("writing git hooks from vite.config", (it) => {
       ]);
     }),
   );
+
   it.effect("keeps the lines outside its own block of the exclude file", () =>
     Effect.sync(() => {
       const exclude =

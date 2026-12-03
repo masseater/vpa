@@ -76,5 +76,6 @@ layer(Layer.empty)("package name mangling matches TypeScript 5.6", (it) => {
   for (const entry of expected.packageNames) {
     it.effect(entry.name, () => matchesPackageName(entry));
   }
+
   it.effect("covers every path and name in the fixtures", () => coversEveryInput);
 });

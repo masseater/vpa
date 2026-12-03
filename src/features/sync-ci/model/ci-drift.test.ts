@@ -103,15 +103,19 @@ const reportsNothingInTheHost = Effect.gen(function* reportsNothingInHost() {
 
 layer(fixtureLayer)("vpa ci drift", (it) => {
   it.effect("reports nothing in a repository without workflows", () => reportsNothingWithoutCi);
+
   it.effect("reports nothing when no job runs vp", () => reportsNothingWhenNoJobRunsVp);
+
   it.effect(
     "reports what vpa ci would change and nothing after it ran",
     () => reportsWhatVpaCiWouldChange,
   );
+
   it.effect(
     "leaves the repository that hosts the shared actions alone",
     () => reportsNothingInTheHost,
   );
+
   it.effect(
     "reports files pinned to different refs of the shared actions",
     () => reportsFilesPinnedToDifferentRefs,

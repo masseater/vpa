@@ -261,24 +261,33 @@ layer(fixtureLayer)("installing skills", (it) => {
   it.effect("links the selected skills from the cache into .agents/skills", () =>
     Effect.scoped(installsSelectedSkills),
   );
+
   it.effect("links read-only files in the cache", () => Effect.scoped(linksReadOnlyCachedFiles));
+
   it.effect("takes every outermost skill under root for all", () =>
     Effect.scoped(allTakesEveryOutermostSkill),
   );
+
   it.effect("reuses cached skills without downloading again", () => Effect.scoped(reusesTheCache));
+
   it.effect("removes links that are no longer declared", () =>
     Effect.scoped(replacesUndeclaredLinks),
   );
+
   it.effect("fails with the available names when a name is missing", () =>
     Effect.scoped(failsOnAnUnknownName),
   );
+
   it.effect("links skills from a folder in the repository", () => Effect.scoped(linksLocalFolders));
+
   it.effect("rejects a commit on a folder in the repository", () =>
     Effect.scoped(rejectsACommitOnALocalFolder),
   );
+
   it.effect("downloads again after GitHub answers 503", () =>
     retriesAnUnavailableDownload.pipe(Effect.scoped, TestClock.withLive),
   );
+
   it.effect("does nothing without a skills section", () =>
     Effect.scoped(doesNothingWithoutASection),
   );

@@ -104,10 +104,13 @@ layer(fixtureLayer)("merging the remote before a push", (it) => {
   it.effect("passes when the branch already has the remote commits", () =>
     Effect.scoped(passesWhenCurrent),
   );
+
   it.effect("merges new commits of the default branch and asks for another push", () =>
     Effect.scoped(mergesNewCommits),
   );
+
   it.effect("aborts the merge when it conflicts", () => Effect.scoped(abortsOnConflict));
+
   it.effect("reads the default branch from ls-remote", () =>
     Effect.sync(() => {
       strictEqual(defaultBranchOf("ref: refs/heads/trunk\tHEAD\nabc\tHEAD\n"), "trunk");
