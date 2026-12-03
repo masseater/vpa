@@ -1,6 +1,6 @@
 import { Array as Arr, Option, Record as Rec, String as Str, pipe } from "effect";
 
-export const ACTIONS_REF = "e4489d044394d552044bea8304cf4b497ab68b82";
+export const ACTIONS_REF = "742846ce158d656dffdb4336c253c58f5de1a9f3";
 
 const REPOSITORY = "masseater/ecosystems/.github";
 
