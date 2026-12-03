@@ -51,6 +51,8 @@ layer(fixtureLayer)("toolsLinkedCheck", (it) => {
     "reports a tool whose binary is missing from node_modules/.bin",
     () => flagsMissingLink,
   );
+
   it.effect("passes when every tool binary is linked", () => passesLinkedTool);
+
   it.effect("does nothing when vite.config has no tools", () => skipsWithoutTools);
 });
