@@ -25,14 +25,31 @@
       "matchStrings": ["\\bdotnet: \\{\\s*version: \"(?<currentValue>[0-9][^\"]*)\""],
       "datasourceTemplate": "dotnet-version",
       "depNameTemplate": "dotnet-sdk"
+    },
+    {
+      "description": "vpa ci は共有アクションと再利用ワークフローの固定先を、ワークフローだけでなく .github/actions の composite action にも書き、msch の ci-template-ref はその全部が同じ commit を指すことを求める。各リポジトリの設定で .github/workflows だけを見ると、composite action と再利用ワークフローの固定先が古いまま残り、main の verify が落ちた（ai-produced #385）。.github の下を全部見る。",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "uses: (?<depName>masseater/ecosystems)/\\.github/(?:shared-actions/[a-z-]+|workflows/[\\w.-]+\\.ya?ml)@(?<currentDigest>[0-9a-f]{40})"
+      ],
+      "currentValueTemplate": "main",
+      "datasourceTemplate": "git-refs",
+      "packageNameTemplate": "https://github.com/{{{depName}}}"
     }
   ],
   "packageRules": [
     {
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["git-refs"],
-      "matchFileNames": ["**/vite.config.ts"],
+      "matchFileNames": ["**/vite.config.ts", ".github/**"],
       "minimumReleaseAge": null
+    },
+    {
+      "description": "共有アクションと再利用ワークフローの固定先は上の customManager が commit で上げる。github-actions の manager にも拾わせると、同じ参照に 2 つの更新が立つ。",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["masseater/ecosystems"],
+      "enabled": false
     },
     {
       "description": "fallow は同じ版の fallow-type-aware しか読まず、版が違うと type-aware 解析が落ちる。companion は fallow より先に公開されるので、待機期間の明けた fallow-type-aware だけが先に上がり、利用側の main の verify が落ちた（masseater.dev #1972、ai-produced #368）。2 つがそろって上がるときだけ PR を作る。msch の preset が全部の更新を日次の 1 つの PR にまとめるので、この組はその PR から分けて待ち合わせる。利用側は extends でこの preset を msch の preset より後ろに置き、この規則を後から当てる。",
