@@ -4,14 +4,6 @@ description: >
   Use when configuring or running the vpa CLI of @r_masseater/vite-plus-adopt in a Vite+ repository:
   the h56m, commitlint, textlint, fallow, dependencyRules and gitHooks sections of
   vite.config.ts and the @arethetypeswrong/core replacement for pack.attw. Also use when a vpa check fails.
-metadata:
-  type: core
-  library: "@r_masseater/vite-plus-adopt"
-sources:
-  - src/app/**
-  - src/features/**
-  - src/shared/config/types.ts
-  - README.md
 ---
 
 # configure-checks
@@ -93,3 +85,5 @@ export default defineConfig({
   pack: { attw: { module: attw, profile: "esm-only", level: "error" } },
 });
 ```
+
+This skill describes [`src/app`](../../src/app), [`src/features`](../../src/features), [`src/shared/config/types.ts`](../../src/shared/config/types.ts) and [`README.md`](../../README.md).
