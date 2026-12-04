@@ -10,6 +10,8 @@ import { attempt } from "#/shared/lib/attempt.ts";
 import type { VpToolsError } from "#/shared/lib/errors.ts";
 import type { Report } from "#/shared/lib/report.ts";
 
+import { SUBJECT_SCRIPT_PLUGIN } from "./subject-script.ts";
+
 const DATA_FIRST_ARITY_3 = 3;
 
 const COMMENT_CHAR = "#";
@@ -26,7 +28,7 @@ const parserOptionsOf = (loaded: QualifiedConfig): NonNullable<LintOptions["pars
 
 const lintOptionsOf = (loaded: QualifiedConfig): LintOptions => ({
   parserOpts: parserOptionsOf(loaded),
-  plugins: loaded.plugins,
+  plugins: { ...loaded.plugins, "vite-plus-adopt": SUBJECT_SCRIPT_PLUGIN },
   ignores: loaded.ignores ?? [],
   defaultIgnores: loaded.defaultIgnores ?? true,
 });
