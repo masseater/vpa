@@ -1,5 +1,7 @@
-import { Array as Arr, Option, String as Str, pipe, Function as Fn } from "effect";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
 import type { SourceFile } from "tsrs/ast";
+
+import { dual3 } from "#/shared/lib/dual.ts";
 
 import { fileExtensionIsOneOf } from "./extensions.ts";
 import { getDefaultResolutionModeForFile } from "./module-mode.ts";
@@ -16,8 +18,6 @@ import type {
 import { processImportedModules } from "./program-imports.ts";
 import { modeFromNumber } from "./resolution-mode-numbers.ts";
 import { setPackageJsonScope } from "./source-file.ts";
-
-const DATA_FIRST_ARITY_3 = 3;
 
 interface ReferenceWalk {
   readonly build: ProgramBuild;
@@ -195,11 +195,7 @@ const includeSourceFile: IncludeSourceFile = (build, request) => {
   );
 };
 
-export const createProgramFiles: {
-  (options: ProgramOptions, host: ProgramHost): (rootNames: readonly string[]) => ProgramFiles;
-  (rootNames: readonly string[], options: ProgramOptions, host: ProgramHost): ProgramFiles;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const createProgramFiles = dual3(
   (rootNames: readonly string[], options: ProgramOptions, host: ProgramHost): ProgramFiles => {
     const build = createProgramBuild(host, options);
     for (const rootName of rootNames) {

@@ -1,7 +1,9 @@
-import { Array as Arr, Option, Predicate, pipe, Function as Fn } from "effect";
+import { Array as Arr, Option, Predicate, pipe } from "effect";
 import type { BinaryExpression, Node } from "tsrs/ast";
 import { isObjectLiteralExpression, isShorthandPropertyAssignment } from "tsrs/ast/is";
 import { SymbolFlags } from "tsrs/sync";
+
+import { dual3 } from "#/shared/lib/dual.ts";
 
 import {
   isExportsOrModuleExportsOrAlias,
@@ -17,8 +19,6 @@ import {
   isModuleExportsAccessExpression,
 } from "./binder-syntax.ts";
 import { EMPTY, combineFlags } from "./flags.ts";
-
-const DATA_FIRST_ARITY_3 = 3;
 
 const isEmptyObjectLiteral = (node: Node): boolean =>
   isObjectLiteralExpression(node) && !Arr.isReadonlyArrayNonEmpty(node.properties);
@@ -54,11 +54,7 @@ const isUnboundModuleExportsValue = (binding: FileBinding, assigned: Node, scope
   isEmptyObjectLiteral(assigned) ||
   (scope.containerIsFile && isExportsOrModuleExportsOrAlias(binding, assigned));
 
-export const bindModuleExportsAssignment: {
-  (node: BinaryExpression, scope: Scope): (binding: FileBinding) => void;
-  (binding: FileBinding, node: BinaryExpression, scope: Scope): void;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const bindModuleExportsAssignment = dual3(
   (binding: FileBinding, node: BinaryExpression, scope: Scope): void => {
     const assigned = getRightMostAssignedExpression(node.right);
     if (
@@ -89,20 +85,19 @@ const isTrackedModuleExportsAccess = (binding: FileBinding, node: Node): boolean
   Predicate.isNotUndefined(binding.commonJsModuleIndicator) &&
   isModuleExportsAccessExpression(node);
 
-export const bindModuleExportsAccess: {
-  (node: Node, scope: Scope): (binding: FileBinding) => void;
-  (binding: FileBinding, node: Node, scope: Scope): void;
-} = Fn.dual(DATA_FIRST_ARITY_3, (binding: FileBinding, node: Node, scope: Scope): void => {
-  if (
-    !isAccessExpression(node) ||
-    !isTrackedModuleExportsAccess(binding, node) ||
-    shadowsModule(binding, scope)
-  ) {
-    return;
-  }
-  declare(binding, {
-    target: { table: Option.some(binding.locals), parent: Option.none() },
-    node: node.expression,
-    flags: MODULE_LOCAL,
-  });
-});
+export const bindModuleExportsAccess = dual3(
+  (binding: FileBinding, node: Node, scope: Scope): void => {
+    if (
+      !isAccessExpression(node) ||
+      !isTrackedModuleExportsAccess(binding, node) ||
+      shadowsModule(binding, scope)
+    ) {
+      return;
+    }
+    declare(binding, {
+      target: { table: Option.some(binding.locals), parent: Option.none() },
+      node: node.expression,
+      flags: MODULE_LOCAL,
+    });
+  },
+);

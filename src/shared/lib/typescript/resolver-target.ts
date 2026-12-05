@@ -1,13 +1,7 @@
-import {
-  Array as Arr,
-  Option,
-  Predicate,
-  Record as Rec,
-  String as Str,
-  pipe,
-  Function as Fn,
-} from "effect";
+import { Array as Arr, Option, Predicate, Record as Rec, String as Str, pipe } from "effect";
 import semver from "semver";
+
+import { dual3 } from "#/shared/lib/dual.ts";
 
 import type { Extensions } from "./extensions.ts";
 import { Messages, traceMessage } from "./messages.ts";
@@ -26,8 +20,6 @@ import type {
 } from "./resolution-types.ts";
 import { loadFileNameFromPackageJsonField } from "./resolver-files.ts";
 import { RESOLUTION_VERSION } from "./types-versions.ts";
-
-const DATA_FIRST_ARITY_3 = 3;
 
 export interface TargetContext {
   readonly extensions: Extensions;
@@ -277,11 +269,7 @@ const loadStructuredTarget =
     return loadScalarTarget(target, site, state);
   };
 
-export const loadTarget: {
-  (site: TargetSite, state: ResolutionState): (target: unknown) => SearchResult;
-  (target: unknown, site: TargetSite, state: ResolutionState): SearchResult;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const loadTarget = dual3(
   (target: unknown, site: TargetSite, state: ResolutionState): SearchResult => {
     if (Predicate.isString(target)) {
       return loadStringTarget(target, site, state);

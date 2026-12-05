@@ -1,4 +1,6 @@
-import { Option, Predicate, Record as Rec, Function as Fn } from "effect";
+import { Option, Predicate, Record as Rec } from "effect";
+
+import { dual3 } from "#/shared/lib/dual.ts";
 
 import { resolvePackageJsonInfo, withPackageId } from "./package-json.ts";
 import { combinePaths } from "./paths.ts";
@@ -16,8 +18,6 @@ import {
   specificLoader,
 } from "./resolver-package-loader.ts";
 import type { PackageLocation, PackagePaths, SpecificRequest } from "./resolver-package-loader.ts";
-
-const DATA_FIRST_ARITY_3 = 3;
 
 const loadSubpathWithoutExports = (
   request: SpecificRequest,
@@ -41,18 +41,7 @@ const loadSubpathWithoutExports = (
 const rootHasExports = (rootInfo: Option.Option<PackageJsonInfo>): boolean =>
   Option.exists(rootInfo, (info) => Rec.has(info.contents.packageJsonContent, "exports"));
 
-export const resolveInPackage: {
-  (
-    location: PackageLocation,
-    state: ResolutionState,
-  ): (request: SpecificRequest) => Option.Option<Resolved>;
-  (
-    request: SpecificRequest,
-    location: PackageLocation,
-    state: ResolutionState,
-  ): Option.Option<Resolved>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const resolveInPackage = dual3(
   (
     request: SpecificRequest,
     location: PackageLocation,
@@ -106,18 +95,7 @@ const loadSubpathOfNestedPackage = (
   return resolveInPackage(request, { ...location, packageInfo: rootInfo }, state);
 };
 
-export const loadSubpath: {
-  (
-    location: PackageLocation,
-    state: ResolutionState,
-  ): (request: SpecificRequest) => Option.Option<Resolved>;
-  (
-    request: SpecificRequest,
-    location: PackageLocation,
-    state: ResolutionState,
-  ): Option.Option<Resolved>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const loadSubpath = dual3(
   (
     request: SpecificRequest,
     location: PackageLocation,

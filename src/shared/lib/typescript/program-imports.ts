@@ -1,6 +1,8 @@
-import { Option, Array as Arr, String as Str, pipe, Function as Fn } from "effect";
+import { Option, Array as Arr, String as Str, pipe } from "effect";
 import type { Node, SourceFile } from "tsrs/ast";
 import { isStringLiteralLikeNode } from "tsrs/ast/is";
+
+import { dual3 } from "#/shared/lib/dual.ts";
 
 import { getModeForUsageLocation } from "./module-mode.ts";
 import type { IncludeSourceFile, ProgramBuild, ResolvedModuleEntry } from "./program-build.ts";
@@ -12,8 +14,6 @@ import {
   isSourceFileJS,
   moduleAugmentationsOf,
 } from "./source-file.ts";
-
-const DATA_FIRST_ARITY_3 = 3;
 
 interface ModuleNameSite {
   readonly node: Node;
@@ -124,11 +124,7 @@ const followResolvedModule = (
   build.depth.leave(module.isExternalLibraryImport);
 };
 
-export const processImportedModules: {
-  (importer: SourceFile, include: IncludeSourceFile): (build: ProgramBuild) => void;
-  (build: ProgramBuild, importer: SourceFile, include: IncludeSourceFile): void;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const processImportedModules = dual3(
   (build: ProgramBuild, importer: SourceFile, include: IncludeSourceFile): void => {
     collectExternalModuleReferences(importer);
     const sites = moduleNameSitesOf(importer);

@@ -9,6 +9,8 @@ import {
 } from "tsrs/ast/is";
 import { SymbolFlags } from "tsrs/sync";
 
+import { dual3 } from "#/shared/lib/dual.ts";
+
 import {
   declarationName,
   hasExportModifier,
@@ -22,8 +24,6 @@ import { nameText } from "./binder-syntax.ts";
 import { hasFlag } from "./flags.ts";
 
 const DATA_FIRST_ARITY = 2;
-const DATA_FIRST_ARITY_3 = 3;
-
 export interface FileFacts {
   readonly file: SourceFile;
   readonly isJs: boolean;
@@ -139,11 +139,7 @@ export const declare: {
 const declareLocal = (binding: FileBinding, node: Node, flags: SymbolFlagPair): BoundSymbol =>
   declare(binding, { target: fileLocals(binding), node, flags });
 
-export const declareExport: {
-  (node: Node, flags: SymbolFlagPair): (binding: FileBinding) => BoundSymbol;
-  (binding: FileBinding, node: Node, flags: SymbolFlagPair): BoundSymbol;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const declareExport = dual3(
   (binding: FileBinding, node: Node, flags: SymbolFlagPair): BoundSymbol =>
     declare(binding, { target: fileExports(binding), node, flags }),
 );
@@ -207,11 +203,7 @@ const declareModuleMember = (
   )(isExportedDeclaration(binding, node), declareExportedMember);
 };
 
-export const declareSourceFileMember: {
-  (node: Node, flags: SymbolFlagPair): (binding: FileBinding) => BoundSymbol;
-  (binding: FileBinding, node: Node, flags: SymbolFlagPair): BoundSymbol;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const declareSourceFileMember = dual3(
   (binding: FileBinding, node: Node, flags: SymbolFlagPair): BoundSymbol => {
     if (binding.isExternalModule) {
       return declareModuleMember(binding, node, flags);
@@ -220,11 +212,7 @@ export const declareSourceFileMember: {
   },
 );
 
-export const declareBlockScoped: {
-  (node: Node, flags: SymbolFlagPair): (binding: FileBinding) => BoundSymbol;
-  (binding: FileBinding, node: Node, flags: SymbolFlagPair): BoundSymbol;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const declareBlockScoped = dual3(
   (binding: FileBinding, node: Node, flags: SymbolFlagPair): BoundSymbol => {
     if (binding.isExternalModule || Predicate.isNotUndefined(binding.commonJsModuleIndicator)) {
       return declareModuleMember(binding, node, flags);

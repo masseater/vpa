@@ -1,6 +1,8 @@
 import { Option, Predicate, Array as Arr, pipe, Function as Fn } from "effect";
 import { ModuleResolutionKind } from "tsrs/sync";
 
+import { dual3 } from "#/shared/lib/dual.ts";
+
 import { wrapHost } from "./compiler-host-wrapper.ts";
 import type { CompilerHostWrapper } from "./compiler-host-wrapper.ts";
 import { LIB_FILE_NAME } from "./host-types.ts";
@@ -11,8 +13,6 @@ import { mount } from "./ts-api.ts";
 import type { MountedFileSystem } from "./ts-api.ts";
 
 const DATA_FIRST_ARITY = 2;
-const DATA_FIRST_ARITY_3 = 3;
-
 export interface CompilerHosts {
   readonly node10: CompilerHostWrapper;
   readonly node16: CompilerHostWrapper;
@@ -40,11 +40,7 @@ const mountFileSystem = (fs: PackageFileSystem, minimalLib: string): MountedFile
     listFiles: () => [LIB_FILE_NAME, ...fs.listFiles()],
   });
 
-export const createCompilerHostWrapperWith: {
-  (moduleResolution: number, minimalLib: string): (fs: PackageFileSystem) => CompilerHostWrapper;
-  (fs: PackageFileSystem, moduleResolution: number, minimalLib: string): CompilerHostWrapper;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const createCompilerHostWrapperWith = dual3(
   (fs: PackageFileSystem, moduleResolution: number, minimalLib: string): CompilerHostWrapper => {
     const kind = RESOLUTION_KINDS_BY_OPTION.get(moduleResolution);
     if (Predicate.isUndefined(kind)) {

@@ -9,6 +9,8 @@ import {
   Order,
 } from "effect";
 
+import { dual3 } from "#/shared/lib/dual.ts";
+
 import { PRIORITY_KINDS, intersectExtensions, subtractExtensions } from "./extensions.ts";
 import type { Extensions } from "./extensions.ts";
 import { Messages, traceMessage } from "./messages.ts";
@@ -23,8 +25,6 @@ import type {
 import { comparePatternKeys, expandedSubpath, hasOneAsterisk } from "./resolver-patterns.ts";
 import { loadTarget, notFound } from "./resolver-target.ts";
 import type { TargetContext } from "./resolver-target.ts";
-
-const DATA_FIRST_ARITY_3 = 3;
 
 const DATA_FIRST_ARITY = 2;
 const SAME_ORDER = 0;
@@ -131,11 +131,7 @@ const loadSubpathExport = (
   );
 };
 
-export const loadModuleFromExports: {
-  (request: ExportsRequest, state: ResolutionState): (scope: PackageJsonInfo) => SearchResult;
-  (scope: PackageJsonInfo, request: ExportsRequest, state: ResolutionState): SearchResult;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const loadModuleFromExports = dual3(
   (
     scope: PackageJsonInfo,
     { extensions, subpath }: ExportsRequest,

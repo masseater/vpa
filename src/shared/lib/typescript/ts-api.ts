@@ -1,13 +1,13 @@
-import { Option, Predicate, Array as Arr, String as Str, pipe, Function as Fn } from "effect";
+import { Option, Predicate, Array as Arr, String as Str, pipe } from "effect";
 import type { SourceFile } from "tsrs/ast";
 import { serverFS } from "tsrs/fs";
 import type { FileSystemCallbacks, FileSystemEntries } from "tsrs/fs";
 import { API } from "tsrs/sync";
 import type { ScriptKind } from "tsrs/sync";
 
-import { ensureTrailingDirectorySeparator } from "./paths.ts";
+import { dual3 } from "#/shared/lib/dual.ts";
 
-const DATA_FIRST_ARITY_3 = 3;
+import { ensureTrailingDirectorySeparator } from "./paths.ts";
 
 export interface VirtualFileSystem {
   readonly fileExists: (path: string) => boolean;
@@ -167,11 +167,7 @@ export const mount = (fileSystem: VirtualFileSystem): MountedFileSystem => {
   return { fileSystem, root: `${MOUNT_ROOT}${SEPARATOR}${id}` };
 };
 
-export const parseSourceFile: {
-  (text: string, scriptKind: Option.Option<ScriptKind>): (fileName: string) => SourceFile;
-  (fileName: string, text: string, scriptKind: Option.Option<ScriptKind>): SourceFile;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const parseSourceFile = dual3(
   (fileName: string, text: string, scriptKind: Option.Option<ScriptKind>): SourceFile => {
     const retained = sharedApi().createSourceFile(
       fileName,

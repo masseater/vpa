@@ -1,10 +1,10 @@
-import { Option, Predicate, Record as Rec, Function as Fn } from "effect";
+import { Option, Predicate, Record as Rec } from "effect";
+
+import { dual3 } from "#/shared/lib/dual.ts";
 
 import { Messages, traceMessage } from "./messages.ts";
 import { combinePaths, normalizePath } from "./paths.ts";
 import type { PackageJsonContent, ResolutionState } from "./resolution-types.ts";
-
-const DATA_FIRST_ARITY_3 = 3;
 
 export interface FieldRequest {
   readonly field: string;
@@ -25,18 +25,7 @@ const typeName = (value: unknown): string => {
   return typeof value;
 };
 
-export const resolvePackageJsonFieldWithTrace: {
-  (
-    request: FieldRequest,
-    state: ResolutionState,
-  ): (content: PackageJsonContent) => Option.Option<unknown>;
-  (
-    content: PackageJsonContent,
-    request: FieldRequest,
-    state: ResolutionState,
-  ): Option.Option<unknown>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const resolvePackageJsonFieldWithTrace = dual3(
   (
     content: PackageJsonContent,
     { field, expected }: FieldRequest,
@@ -83,18 +72,7 @@ const resolvePackageJsonPathWithTrace = (
     Option.flatMap((fileName) => resolvePathWithTrace(fileName, request, state)),
   );
 
-export const readPackageJsonTypesFields: {
-  (
-    baseDirectory: string,
-    state: ResolutionState,
-  ): (content: PackageJsonContent) => Option.Option<string>;
-  (
-    content: PackageJsonContent,
-    baseDirectory: string,
-    state: ResolutionState,
-  ): Option.Option<string>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const readPackageJsonTypesFields = dual3(
   (
     content: PackageJsonContent,
     baseDirectory: string,
@@ -107,18 +85,7 @@ export const readPackageJsonTypesFields: {
     ),
 );
 
-export const readPackageJsonMainField: {
-  (
-    baseDirectory: string,
-    state: ResolutionState,
-  ): (content: PackageJsonContent) => Option.Option<string>;
-  (
-    content: PackageJsonContent,
-    baseDirectory: string,
-    state: ResolutionState,
-  ): Option.Option<string>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const readPackageJsonMainField = dual3(
   (
     content: PackageJsonContent,
     baseDirectory: string,

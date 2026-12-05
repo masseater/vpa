@@ -1,11 +1,11 @@
 import { Array as Arr, Option, String as Str, Function as Fn } from "effect";
 
+import { dual3 } from "#/shared/lib/dual.ts";
+
 import type { ResolutionState } from "./resolution-types.ts";
 import type { TargetRequest } from "./resolver-target.ts";
 
 const DATA_FIRST_ARITY = 2;
-const DATA_FIRST_ARITY_3 = 3;
-
 const NOT_FOUND = -1;
 const STAR_LENGTH = 1;
 const START = 0;
@@ -80,12 +80,10 @@ const prefixExpansion = (key: string, name: string): Expansion =>
     Str.startsWith(key)(name),
   );
 
-export const expandedSubpath: {
-  (name: string, state: ResolutionState): (key: string) => Expansion;
-  (key: string, name: string, state: ResolutionState): Expansion;
-} = Fn.dual(DATA_FIRST_ARITY_3, (key: string, name: string, state: ResolutionState): Expansion =>
-  trailerExpansion(key, name, state).pipe(
-    Option.orElse(() => starSuffixExpansion(key, name)),
-    Option.orElse(() => prefixExpansion(key, name)),
-  ),
+export const expandedSubpath = dual3(
+  (key: string, name: string, state: ResolutionState): Expansion =>
+    trailerExpansion(key, name, state).pipe(
+      Option.orElse(() => starSuffixExpansion(key, name)),
+      Option.orElse(() => prefixExpansion(key, name)),
+    ),
 );

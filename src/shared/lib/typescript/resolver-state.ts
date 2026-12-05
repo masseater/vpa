@@ -1,5 +1,7 @@
 import { MutableRef, Option, Array as Arr, pipe, Function as Fn } from "effect";
 
+import { dual3 } from "#/shared/lib/dual.ts";
+
 import type { Extensions } from "./extensions.ts";
 import {
   combinePaths,
@@ -21,8 +23,6 @@ import type {
 } from "./resolution-types.ts";
 
 const DATA_FIRST_ARITY = 2;
-const DATA_FIRST_ARITY_3 = 3;
-
 export interface WorkerRequest {
   readonly features: Features;
   readonly moduleName: string;
@@ -171,18 +171,7 @@ export const nestedContext = (state: ResolutionState): WorkerContext => ({
   cache: state.cache,
 });
 
-export const createState: {
-  (
-    context: WorkerContext,
-    conditions: readonly string[],
-  ): (request: WorkerRequest) => Omit<ResolutionState, "resolveNested">;
-  (
-    request: WorkerRequest,
-    context: WorkerContext,
-    conditions: readonly string[],
-  ): Omit<ResolutionState, "resolveNested">;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const createState = dual3(
   (
     request: WorkerRequest,
     context: WorkerContext,

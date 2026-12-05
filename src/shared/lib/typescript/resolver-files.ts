@@ -1,5 +1,7 @@
 import { Array as Arr, Option, String as Str, pipe, Function as Fn } from "effect";
 
+import { dual3 } from "#/shared/lib/dual.ts";
+
 import {
   Extension,
   isDeclarationFileName,
@@ -13,8 +15,6 @@ import { getBaseFileName, getDirectoryPath } from "./paths.ts";
 import type { CandidateRequest, PathAndExtension, ResolutionState } from "./resolution-types.ts";
 
 const DATA_FIRST_ARITY = 2;
-const DATA_FIRST_ARITY_3 = 3;
-
 interface ExtensionAttempt {
   readonly kind: ExtensionKind;
   readonly extension: string;
@@ -122,14 +122,7 @@ const attemptsFor = (candidate: string, original: string): readonly ExtensionAtt
 
 const NONE = 0;
 
-export const tryFile: {
-  (
-    onlyRecordFailures: boolean,
-    state: ResolutionState,
-  ): (fileName: string) => Option.Option<string>;
-  (fileName: string, onlyRecordFailures: boolean, state: ResolutionState): Option.Option<string>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const tryFile = dual3(
   (
     fileName: string,
     onlyRecordFailures: boolean,

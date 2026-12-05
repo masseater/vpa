@@ -3,6 +3,8 @@ import type { BinaryExpression, CallExpression, Node } from "tsrs/ast";
 import { isIdentifier, isPropertyAccessExpression, isVariableDeclaration } from "tsrs/ast/is";
 import { SymbolFlags } from "tsrs/sync";
 
+import { dual3 } from "#/shared/lib/dual.ts";
+
 import { declare, exportsOf } from "./binder-declarations.ts";
 import type { FileBinding, Scope, SymbolFlagPair } from "./binder-declarations.ts";
 import { BoundSymbol, escapeLeadingUnderscores, exportOf } from "./binder-symbols.ts";
@@ -18,8 +20,6 @@ import type { AccessExpression } from "./binder-syntax.ts";
 import { EMPTY, combineFlags } from "./flags.ts";
 
 const DATA_FIRST_ARITY = 2;
-const DATA_FIRST_ARITY_3 = 3;
-
 export interface EntityNameWalk {
   readonly node: Node;
   readonly containerIsFile: boolean;
@@ -196,11 +196,7 @@ const exportsPropertyFlags = (node: BinaryExpression): SymbolFlagPair => {
   );
 };
 
-export const bindExportsPropertyAssignment: {
-  (node: BinaryExpression, scope: Scope): (binding: FileBinding) => void;
-  (binding: FileBinding, node: BinaryExpression, scope: Scope): void;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const bindExportsPropertyAssignment = dual3(
   (binding: FileBinding, node: BinaryExpression, scope: Scope): void => {
     const { left } = node;
     if (!setCommonJsModuleIndicator(binding, node) || !isAccessExpression(left)) {
@@ -217,23 +213,21 @@ export const bindExportsPropertyAssignment: {
   },
 );
 
-export const bindObjectDefinePropertyExport: {
-  (node: CallExpression, scope: Scope): (binding: FileBinding) => void;
-  (binding: FileBinding, node: CallExpression, scope: Scope): void;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
-  (binding: FileBinding, node: CallExpression, scope: Scope): void => {
-    const [target] = node.arguments;
-    if (!setCommonJsModuleIndicator(binding, node) || Predicate.isUndefined(target)) {
-      return;
-    }
-    const owner = forEachIdentifierInEntityName(binding, {
-      node: target,
-      containerIsFile: scope.containerIsFile,
-      action: markModuleAssignment,
-    });
-    if (Option.isSome(owner)) {
-      declare(binding, { target: exportsOf(owner), node, flags: EXPORT_PROPERTY });
-    }
-  },
-);
+export const bindObjectDefinePropertyExport = (
+  binding: FileBinding,
+  node: CallExpression,
+  scope: Scope,
+): void => {
+  const [target] = node.arguments;
+  if (!setCommonJsModuleIndicator(binding, node) || Predicate.isUndefined(target)) {
+    return;
+  }
+  const owner = forEachIdentifierInEntityName(binding, {
+    node: target,
+    containerIsFile: scope.containerIsFile,
+    action: markModuleAssignment,
+  });
+  if (Option.isSome(owner)) {
+    declare(binding, { target: exportsOf(owner), node, flags: EXPORT_PROPERTY });
+  }
+};

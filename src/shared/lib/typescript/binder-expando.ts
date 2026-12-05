@@ -1,4 +1,4 @@
-import { Option, Predicate, Array as Arr, pipe, Function as Fn } from "effect";
+import { Option, Predicate, Array as Arr, pipe } from "effect";
 import type { BinaryExpression, CallExpression, Node } from "tsrs/ast";
 import {
   isBinaryExpression,
@@ -27,8 +27,6 @@ import type { BoundSymbol } from "./binder-symbols.ts";
 import { isAccessExpression, isDynamicElementAccess, leftmostRoot } from "./binder-syntax.ts";
 import type { AccessExpression } from "./binder-syntax.ts";
 import { EMPTY, combineFlags, hasFlag, withFlags, withoutFlags } from "./flags.ts";
-
-const DATA_FIRST_ARITY_3 = 3;
 
 const DESCRIPTOR_ARGUMENT = 2;
 
@@ -235,35 +233,31 @@ const bindableAccess = (
 const isExportsAliasAccess = (binding: FileBinding, left: AccessExpression): boolean =>
   isIdentifier(left.expression) && isExportsOrModuleExportsOrAlias(binding, left.expression);
 
-export const bindSpecialPropertyAssignment: {
-  (node: BinaryExpression, scope: Scope): (binding: FileBinding) => void;
-  (binding: FileBinding, node: BinaryExpression, scope: Scope): void;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
-  (binding: FileBinding, node: BinaryExpression, scope: Scope): void => {
-    const left = bindableAccess(binding, node, scope);
-    if (Option.isNone(left)) {
-      return;
-    }
-    if (isExportsAliasAccess(binding, left.value)) {
-      bindExportsPropertyAssignment(binding, node, scope);
-      return;
-    }
-    bindPropertyOfNamespace(binding, left.value);
-  },
-);
+export const bindSpecialPropertyAssignment = (
+  binding: FileBinding,
+  node: BinaryExpression,
+  scope: Scope,
+): void => {
+  const left = bindableAccess(binding, node, scope);
+  if (Option.isNone(left)) {
+    return;
+  }
+  if (isExportsAliasAccess(binding, left.value)) {
+    bindExportsPropertyAssignment(binding, node, scope);
+    return;
+  }
+  bindPropertyOfNamespace(binding, left.value);
+};
 
-export const bindObjectDefinePropertyAssignment: {
-  (call: CallExpression, scope: Scope): (binding: FileBinding) => void;
-  (binding: FileBinding, call: CallExpression, scope: Scope): void;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
-  (binding: FileBinding, call: CallExpression, scope: Scope): void => {
-    const [target] = call.arguments;
-    if (!scope.containerIsFile || Predicate.isUndefined(target)) {
-      return;
-    }
-    const isTopLevel = isSourceFile(call.parent.parent);
-    bindExpandoMember(binding, call, namespaceFor(binding, target, isTopLevel));
-  },
-);
+export const bindObjectDefinePropertyAssignment = (
+  binding: FileBinding,
+  call: CallExpression,
+  scope: Scope,
+): void => {
+  const [target] = call.arguments;
+  if (!scope.containerIsFile || Predicate.isUndefined(target)) {
+    return;
+  }
+  const isTopLevel = isSourceFile(call.parent.parent);
+  bindExpandoMember(binding, call, namespaceFor(binding, target, isTopLevel));
+};

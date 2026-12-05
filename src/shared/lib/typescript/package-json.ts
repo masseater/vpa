@@ -9,6 +9,7 @@ import {
   Function as Fn,
 } from "effect";
 
+import { dual3 } from "#/shared/lib/dual.ts";
 import { parseJson } from "#/shared/lib/json.ts";
 
 import { Messages, traceMessage } from "./messages.ts";
@@ -27,8 +28,6 @@ import type {
 } from "./resolution-types.ts";
 
 const DATA_FIRST_ARITY = 2;
-const DATA_FIRST_ARITY_3 = 3;
-
 interface PackageJsonLocation {
   readonly packageDirectory: string;
   readonly packageJsonPath: string;
@@ -130,18 +129,7 @@ const resolveAndCacheWithTrace = (
   return Option.none();
 };
 
-export const resolvePackageJsonInfo: {
-  (
-    onlyRecordFailures: boolean,
-    state: ResolutionState,
-  ): (packageDirectory: string) => Option.Option<PackageJsonInfo>;
-  (
-    packageDirectory: string,
-    onlyRecordFailures: boolean,
-    state: ResolutionState,
-  ): Option.Option<PackageJsonInfo>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const resolvePackageJsonInfo = dual3(
   (
     packageDirectory: string,
     onlyRecordFailures: boolean,
@@ -241,18 +229,7 @@ const packageIdOf = (
   });
 };
 
-export const withPackageId: {
-  (
-    resolved: Option.Option<PathAndExtension>,
-    state: ResolutionState,
-  ): (info: Option.Option<PackageJsonInfo>) => Option.Option<Resolved>;
-  (
-    info: Option.Option<PackageJsonInfo>,
-    resolved: Option.Option<PathAndExtension>,
-    state: ResolutionState,
-  ): Option.Option<Resolved>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const withPackageId = dual3(
   (
     info: Option.Option<PackageJsonInfo>,
     resolved: Option.Option<PathAndExtension>,

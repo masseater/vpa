@@ -1,4 +1,4 @@
-import { Option, Predicate, Function as Fn } from "effect";
+import { Option, Predicate } from "effect";
 import { NodeFlags } from "tsrs/ast";
 import type { BindingElement, Node, VariableDeclaration } from "tsrs/ast";
 import {
@@ -11,13 +11,13 @@ import {
 } from "tsrs/ast/is";
 import { SymbolFlags } from "tsrs/sync";
 
+import { dual3 } from "#/shared/lib/dual.ts";
+
 import { ALIAS, inBlock, inContainer } from "./binder-declarations.ts";
 import type { FileBinding, FlagBinder, Scope, SymbolFlagPair } from "./binder-declarations.ts";
 import { declarationOfBinding, hasExportModifier } from "./binder-names.ts";
 import { isRequireCall, leftmostRoot } from "./binder-syntax.ts";
 import { hasFlag } from "./flags.ts";
-
-const DATA_FIRST_ARITY_3 = 3;
 
 export type VariableLike = VariableDeclaration | BindingElement;
 
@@ -92,11 +92,10 @@ const variableBinderFor = (binding: FileBinding, node: VariableLike): VariableBi
   return bindFunctionVariable;
 };
 
-export const bindVariable: {
-  (node: VariableLike, scope: Scope): (binding: FileBinding) => void;
-  (binding: FileBinding, node: VariableLike, scope: Scope): void;
-} = Fn.dual(DATA_FIRST_ARITY_3, (binding: FileBinding, node: VariableLike, scope: Scope): void => {
-  if (!isBindingPattern(node.name)) {
-    variableBinderFor(binding, node)(binding, node, scope);
-  }
-});
+export const bindVariable = dual3(
+  (binding: FileBinding, node: VariableLike, scope: Scope): void => {
+    if (!isBindingPattern(node.name)) {
+      variableBinderFor(binding, node)(binding, node, scope);
+    }
+  },
+);

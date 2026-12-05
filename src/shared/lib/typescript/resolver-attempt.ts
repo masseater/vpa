@@ -1,5 +1,7 @@
 import { Option, String as Str, Function as Fn } from "effect";
 
+import { dual3 } from "#/shared/lib/dual.ts";
+
 import {
   PRIORITY_KINDS,
   extensionIsOk,
@@ -28,8 +30,6 @@ import { ALL_FEATURES, createOutcome, getConditions } from "./resolver-state.ts"
 import type { WorkerRequest } from "./resolver-state.ts";
 
 const DATA_FIRST_ARITY = 2;
-const DATA_FIRST_ARITY_3 = 3;
-
 export interface Found {
   readonly resolved: Resolved;
   readonly isExternalLibraryImport: boolean;
@@ -170,18 +170,7 @@ const retryWithBundler = (
   });
 };
 
-export const resolveAlternateResultWithTrace: {
-  (
-    result: Option.Option<Found>,
-    state: ResolutionState,
-  ): (request: WorkerRequest) => Option.Option<string>;
-  (
-    request: WorkerRequest,
-    result: Option.Option<Found>,
-    state: ResolutionState,
-  ): Option.Option<string>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const resolveAlternateResultWithTrace = dual3(
   (
     request: WorkerRequest,
     result: Option.Option<Found>,

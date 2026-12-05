@@ -1,5 +1,7 @@
 import { Array as Arr, Option, pipe, String as Str, Function as Fn } from "effect";
 
+import type { Dual2 } from "#/shared/lib/dual.ts";
+
 import { getBaseFileName } from "./paths.ts";
 
 const DATA_FIRST_ARITY = 2;
@@ -46,25 +48,9 @@ export const extensionsOf = (...kinds: readonly ExtensionKind[]): Extensions =>
 
 export const PRIORITY_KINDS: Extensions = extensionsOf("TypeScript", "Declaration");
 
-export const intersectExtensions: {
-  (right: Extensions): (left: Extensions) => Extensions;
-  (left: Extensions, right: Extensions): Extensions;
-} = Fn.dual(DATA_FIRST_ARITY, (left: Extensions, right: Extensions): Extensions =>
-  pipe(
-    left,
-    Arr.filter((kind) => right.includes(kind)),
-  ),
-);
+export const intersectExtensions: Dual2<Extensions, Extensions, Extensions> = Arr.intersection;
 
-export const subtractExtensions: {
-  (right: Extensions): (left: Extensions) => Extensions;
-  (left: Extensions, right: Extensions): Extensions;
-} = Fn.dual(DATA_FIRST_ARITY, (left: Extensions, right: Extensions): Extensions =>
-  pipe(
-    left,
-    Arr.filter((kind) => !right.includes(kind)),
-  ),
-);
+export const subtractExtensions: Dual2<Extensions, Extensions, Extensions> = Arr.difference;
 
 export const formatExtensions = (extensions: Extensions): string =>
   pipe(

@@ -18,8 +18,6 @@ import { nodeLoadModuleByRelativeName } from "./resolver-relative.ts";
 import { RESOLUTION_VERSION, getVersionPaths } from "./types-versions.ts";
 
 const DATA_FIRST_ARITY = 2;
-const DATA_FIRST_ARITY_3 = 3;
-
 export interface SpecificRequest {
   readonly extensions: CandidateRequest["extensions"];
   readonly moduleName: string;
@@ -39,33 +37,20 @@ export interface PackageLocation extends PackagePaths {
 
 const EMPTY = 0;
 
-export const loadFromDirectory: {
-  (
-    packageInfo: Option.Option<PackageJsonInfo>,
-    state: ResolutionState,
-  ): (request: CandidateRequest) => Option.Option<PathAndExtension>;
-  (
-    request: CandidateRequest,
-    packageInfo: Option.Option<PackageJsonInfo>,
-    state: ResolutionState,
-  ): Option.Option<PathAndExtension>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
-  (
-    request: CandidateRequest,
-    packageInfo: Option.Option<PackageJsonInfo>,
-    state: ResolutionState,
-  ): Option.Option<PathAndExtension> =>
-    loadNodeModuleFromDirectoryWorker(
-      {
-        ...request,
-        jsonContent: packageInfo.pipe(Option.map((info) => info.contents.packageJsonContent)),
-        versionPaths: packageInfo.pipe(Option.flatMap((info) => getVersionPaths(info, state))),
-        loadRelative: nodeLoadModuleByRelativeName,
-      },
-      state,
-    ),
-);
+export const loadFromDirectory = (
+  request: CandidateRequest,
+  packageInfo: Option.Option<PackageJsonInfo>,
+  state: ResolutionState,
+): Option.Option<PathAndExtension> =>
+  loadNodeModuleFromDirectoryWorker(
+    {
+      ...request,
+      jsonContent: packageInfo.pipe(Option.map((info) => info.contents.packageJsonContent)),
+      versionPaths: packageInfo.pipe(Option.flatMap((info) => getVersionPaths(info, state))),
+      loadRelative: nodeLoadModuleByRelativeName,
+    },
+    state,
+  );
 
 const loadEsmIndexFallback = (
   request: CandidateRequest,
@@ -117,50 +102,36 @@ const withoutPackageMetadata = (file: PathAndExtension): Resolved => ({
   originalPath: Option.none(),
 });
 
-export const resolveVersionPathsWithTrace: {
-  (
-    location: PackageLocation,
-    state: ResolutionState,
-  ): (request: SpecificRequest) => Option.Option<Option.Option<Resolved>>;
-  (
-    request: SpecificRequest,
-    location: PackageLocation,
-    state: ResolutionState,
-  ): Option.Option<Option.Option<Resolved>>;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
-  (
-    request: SpecificRequest,
-    location: PackageLocation,
-    state: ResolutionState,
-  ): Option.Option<Option.Option<Resolved>> =>
-    Option.liftPredicate(location.rest, (rest) => rest.length > EMPTY).pipe(
-      Option.flatMap(() =>
-        location.packageInfo.pipe(Option.flatMap((info) => getVersionPaths(info, state))),
-      ),
-      Option.flatMap((versionPaths) => {
-        traceMessage(
-          state,
-          Messages.packageJsonTypesVersionsMatch,
-          versionPaths.version,
-          RESOLUTION_VERSION,
-          location.rest,
-        );
-        const packageDirectoryExists =
-          request.nodeModulesDirectoryExists &&
-          state.host.directoryExists(location.packageDirectory);
-        return tryLoadModuleUsingPaths(
-          {
-            extensions: request.extensions,
-            moduleName: location.rest,
-            baseDirectory: location.packageDirectory,
-            paths: versionPaths.paths,
-            loader: specificLoader(location.packageInfo, location.rest),
-            onlyRecordFailures: !packageDirectoryExists,
-            fromFile: withoutPackageMetadata,
-          },
-          state,
-        );
-      }),
+export const resolveVersionPathsWithTrace = (
+  request: SpecificRequest,
+  location: PackageLocation,
+  state: ResolutionState,
+): Option.Option<Option.Option<Resolved>> =>
+  Option.liftPredicate(location.rest, (rest) => rest.length > EMPTY).pipe(
+    Option.flatMap(() =>
+      location.packageInfo.pipe(Option.flatMap((info) => getVersionPaths(info, state))),
     ),
-);
+    Option.flatMap((versionPaths) => {
+      traceMessage(
+        state,
+        Messages.packageJsonTypesVersionsMatch,
+        versionPaths.version,
+        RESOLUTION_VERSION,
+        location.rest,
+      );
+      const packageDirectoryExists =
+        request.nodeModulesDirectoryExists && state.host.directoryExists(location.packageDirectory);
+      return tryLoadModuleUsingPaths(
+        {
+          extensions: request.extensions,
+          moduleName: location.rest,
+          baseDirectory: location.packageDirectory,
+          paths: versionPaths.paths,
+          loader: specificLoader(location.packageInfo, location.rest),
+          onlyRecordFailures: !packageDirectoryExists,
+          fromFile: withoutPackageMetadata,
+        },
+        state,
+      );
+    }),
+  );

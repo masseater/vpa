@@ -1,4 +1,6 @@
-import { Option, Array as Arr, String as Str, pipe, Function as Fn } from "effect";
+import { Option, Array as Arr, String as Str, pipe } from "effect";
+
+import { dual3 } from "#/shared/lib/dual.ts";
 
 import { bindSourceFile } from "./binder.ts";
 import type { CheckerProgram } from "./checker-session.ts";
@@ -9,8 +11,6 @@ import { toPath } from "./paths.ts";
 import type { ProgramFile, ProgramOptions } from "./program-build.ts";
 import { modeFromNumber } from "./resolution-mode-numbers.ts";
 import { resolveInDirectory } from "./resolver.ts";
-
-const DATA_FIRST_ARITY_3 = 3;
 
 export interface CheckerSite {
   readonly core: HostWrapperCore;
@@ -60,18 +60,7 @@ const checkerResolver =
       Option.map((module) => ({ resolvedFileName: `${site.mountRoot}${module.resolvedFileName}` })),
     );
 
-export const openChecker: {
-  (
-    files: readonly ProgramFile[],
-    rootNames: readonly string[],
-  ): (site: CheckerSite) => TypeCheckerFacade;
-  (
-    site: CheckerSite,
-    files: readonly ProgramFile[],
-    rootNames: readonly string[],
-  ): TypeCheckerFacade;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
+export const openChecker = dual3(
   (
     site: CheckerSite,
     files: readonly ProgramFile[],
