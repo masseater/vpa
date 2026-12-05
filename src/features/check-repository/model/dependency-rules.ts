@@ -184,13 +184,7 @@ const disjointRangeProblems = (peers: readonly Dependency[]): readonly Finding[]
 
 const isPeer = ({ field }: Dependency): boolean => field === "peerDependencies";
 
-const versionProblems = (
-  rules: DependencyRules,
-  pinned: readonly Dependency[],
-): readonly Finding[] => {
-  if (rules.peerRanges !== "intersect") {
-    return mismatchProblems(pinned);
-  }
+const versionProblems = (pinned: readonly Dependency[]): readonly Finding[] => {
   const others = pipe(pinned, Arr.filter(Predicate.not(isPeer)));
   const peers = pipe(pinned, Arr.filter(isPeer));
   return [...mismatchProblems(others), ...disjointRangeProblems(peers)];
@@ -216,6 +210,6 @@ export const checkDependencies: {
   (rules: DependencyRules, dependencies: readonly Dependency[]): readonly Finding[] => [
     ...bannedProblems(rules, dependencies),
     ...exactProblems(rules, dependencies),
-    ...versionProblems(rules, comparedDependencies(rules, dependencies)),
+    ...versionProblems(comparedDependencies(rules, dependencies)),
   ],
 );

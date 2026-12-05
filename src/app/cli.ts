@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { hookFlags } from "@r_masseater/masseater-utils/hook-flags";
 import { runMain } from "@r_masseater/masseater-utils/node-main";
 import manifest from "@r_masseater/vite-plus-adopt/package.json" with { type: "json" };

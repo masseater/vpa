@@ -1,10 +1,10 @@
+import { captured } from "@r_masseater/masseater-utils/process";
 import { Array as Arr, Effect, FileSystem, Path, pipe } from "effect";
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
 import { checksFailed, toolFailed } from "#/shared/lib/errors.ts";
 import type { VpToolsError } from "#/shared/lib/errors.ts";
-import { runCaptured } from "#/shared/lib/process.ts";
 
 import { PNPM_IGNORE, pnpmLinkedNames } from "./pnpm-linked.ts";
 
@@ -29,9 +29,9 @@ const junction = (
   target: string,
   link: string,
 ): Effect.Effect<void, LinkError, ChildProcessSpawner.ChildProcessSpawner> =>
-  runCaptured({
-    root: ".",
-    file: "cmd.exe",
+  captured({
+    cwd: ".",
+    command: "cmd.exe",
     args: ["/d", "/c", "mklink", "/J", link, target],
   }).pipe(
     Effect.filterOrFail(

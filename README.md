@@ -25,7 +25,6 @@ export default defineConfig({
   commitlint: { extends: ["@commitlint/config-conventional"] },
   dependencyRules: {
     banned: { "Import tests from vite-plus/test": ["vitest", "@vitest/*"] },
-    peerRanges: "intersect",
   },
   h56m: {
     extend: { path: betterleaks },

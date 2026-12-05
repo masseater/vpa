@@ -1,11 +1,11 @@
+import { captured } from "@r_masseater/masseater-utils/process";
+import type { Captured } from "@r_masseater/masseater-utils/process";
 import { Effect, FileSystem, Option, Path, Schema, Array as Arr, pipe } from "effect";
 
 import type { CheckError, CheckServices } from "#/entities/check/index.ts";
 import { withSection } from "#/entities/check/index.ts";
 import type { FallowConfig } from "#/shared/config/index.ts";
 import { toolFailed } from "#/shared/lib/errors.ts";
-import { runCaptured } from "#/shared/lib/process.ts";
-import type { Captured } from "#/shared/lib/process.ts";
 import { mergeReports } from "#/shared/lib/report.ts";
 import type { Finding, Report } from "#/shared/lib/report.ts";
 
@@ -86,9 +86,9 @@ const silentFailure = (args: readonly string[]): Finding => ({
 });
 
 const reportOfResults =
-  (args: readonly string[], captured: Captured) =>
+  (args: readonly string[], run: Captured) =>
   (results: readonly SarifResult[]): Report => {
-    if (captured.valid) {
+    if (run.valid) {
       return { valid: true, findings: [] };
     }
     const findings = pipe(
@@ -103,15 +103,15 @@ const reportOfResults =
 
 const reportOfRun =
   (args: readonly string[]) =>
-  (captured: Captured): Effect.Effect<Report, CheckError> =>
-    decodeSarif(captured.output).pipe(
+  (ran: Captured): Effect.Effect<Report, CheckError> =>
+    decodeSarif(ran.output).pipe(
       Effect.mapBoth({
         onFailure: () => toolFailed("fallow")(`${commandOf(args)} printed no SARIF.`),
         onSuccess: (sarif) =>
           pipe(
             sarif.runs,
             Arr.flatMap((run) => run.results),
-            reportOfResults(args, captured),
+            reportOfResults(args, ran),
           ),
       }),
     );
@@ -132,9 +132,9 @@ const runFallow = (
     const reports = yield* Effect.forEach(
       RUNS,
       (args) =>
-        runCaptured({
-          root,
-          file: "fallow",
+        captured({
+          cwd: root,
+          command: "fallow",
           args: [...args, "-c", configFile],
           output: "stdout",
         }).pipe(Effect.flatMap(reportOfRun(args))),

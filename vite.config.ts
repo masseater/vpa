@@ -1,16 +1,10 @@
 import { toJson } from "@r_masseater/masseater-utils/text";
+import { library } from "@r_masseater/msch/library";
 import { LOCKED } from "@r_masseater/msch/locked-inputs";
-import { Array as Arr, Effect, Function, Option, Record as Rec, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, Function, Option, String as Str, pipe } from "effect";
 import { defineConfig } from "vite-plus";
 
-import type {
-  CheckPackageOptions,
-  CheckResult,
-  checkPackage,
-  createPackageFromTarballData,
-} from "#/app/attw.ts";
-
-const BANNERS: Readonly<Record<string, string>> = { cli: "#!/usr/bin/env node" };
+import type { CheckPackageOptions, CheckResult, attwModule } from "#/app/attw.ts";
 
 const local = (path: string): string => new URL(path, import.meta.url).pathname;
 
@@ -84,24 +78,16 @@ const attwUpstream = {
   load: (id: string): string | undefined => VIRTUAL_MODULES[id],
 } as const;
 
-interface BuiltAttw {
-  readonly checkPackage: typeof checkPackage;
-  readonly createPackageFromTarballData: typeof createPackageFromTarballData;
-}
-
-const loadBuiltAttw = (): Promise<BuiltAttw> =>
+const loadBuiltAttw = (): Promise<{ readonly attwModule: typeof attwModule }> =>
   import(new URL("./dist/attw.mjs", import.meta.url).href);
-
-const checkWith =
-  (tarball: Uint8Array, options: CheckPackageOptions) =>
-  (attw: BuiltAttw): Effect.Effect<CheckResult> =>
-    Effect.promise(() => attw.checkPackage(attw.createPackageFromTarballData(tarball), options));
 
 const builtAttw = {
   createPackageFromTarballData: Function.identity,
   checkPackage: (tarball: Uint8Array, options: CheckPackageOptions): Promise<CheckResult> =>
     Effect.promise(loadBuiltAttw).pipe(
-      Effect.flatMap(checkWith(tarball, options)),
+      Effect.flatMap((built) =>
+        Effect.promise(() => built.attwModule.checkPackage(tarball, options)),
+      ),
       Effect.runPromise,
     ),
 };
@@ -125,18 +111,11 @@ export default defineConfig({
   },
   tsconfig: "tsconfig.json",
   plugins: [attwUpstream],
-  pack: {
-    entry: ["src/app/index.ts", "src/app/cli.ts", "src/app/attw.ts"],
-    platform: "node",
+  pack: await library({
+    directory: import.meta.dirname,
     plugins: [attwUpstream],
-    sourcemap: true,
-    dts: { generator: "tsrs" },
-    publint: { strict: true },
     attw: { module: builtAttw, profile: "esm-only", level: "error" },
-    outputOptions: {
-      banner: (chunk) => Option.getOrElse(Rec.get(BANNERS, chunk.name), () => ""),
-    },
-  },
+  }),
   resolve: {
     dedupe: ["vitest"],
     alias: [

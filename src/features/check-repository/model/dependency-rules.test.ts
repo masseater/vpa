@@ -62,29 +62,12 @@ const reportsMismatchedSpecifiers = Effect.sync(() => {
 
 const acceptsIntersectingPeers = Effect.sync(() => {
   const peers = [peer("a/package.json", ">=1.4.0"), peer("b/package.json", "^1.5.0")];
-  deepStrictEqual(checkDependencies({ peerRanges: "intersect" }, peers), []);
-  deepStrictEqual(checkDependencies({}, peers), [
-    {
-      rule: "same-specifier",
-      file: "a/package.json",
-      message:
-        "peerDependencies.vite-plus is >=1.4.0, and other workspaces give another specifier: b/package.json peerDependencies ^1.5.0",
-    },
-    {
-      rule: "same-specifier",
-      file: "b/package.json",
-      message:
-        "peerDependencies.vite-plus is ^1.5.0, and other workspaces give another specifier: a/package.json peerDependencies >=1.4.0",
-    },
-  ]);
+  deepStrictEqual(checkDependencies({}, peers), []);
 });
 
 const reportsDisjointPeers = Effect.sync(() => {
   deepStrictEqual(
-    checkDependencies({ peerRanges: "intersect" }, [
-      peer("a/package.json", "^1.0.0"),
-      peer("b/package.json", "^2.0.0"),
-    ]),
+    checkDependencies({}, [peer("a/package.json", "^1.0.0"), peer("b/package.json", "^2.0.0")]),
     [
       {
         rule: "peer-ranges",

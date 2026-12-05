@@ -34,7 +34,6 @@ Run without arguments, it runs every configured check in parallel and prints the
      commitlint: { extends: ["@commitlint/config-conventional"] },
      dependencyRules: {
        banned: { "Tests import from vite-plus/test": ["vitest", "@vitest/*"] },
-       peerRanges: "intersect",
      },
      h56m: { extend: { path: betterleaks } },
      textlint: { ignores: ["CHANGELOG.md"], rules: { "preset-ja-technical-writing": true } },

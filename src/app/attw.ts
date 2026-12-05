@@ -1,3 +1,4 @@
+export { attwModule } from "#/shared/lib/attw-module.ts";
 export {
   Npm404Error,
   Package,

@@ -1,3 +1,4 @@
+import { captured } from "@r_masseater/masseater-utils/process";
 import { Config, Effect, FileSystem, Path } from "effect";
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
@@ -5,7 +6,6 @@ import type { ChildProcessSpawner } from "effect/process";
 import { toolFailed } from "#/shared/lib/errors.ts";
 import type { VpToolsError } from "#/shared/lib/errors.ts";
 import { placeAtomically } from "#/shared/lib/place.ts";
-import { runCaptured } from "#/shared/lib/process.ts";
 
 /** @internal */
 export type ExtractServices =
@@ -36,9 +36,9 @@ const untar = (
 ): Effect.Effect<void, ExtractError, ExtractServices> =>
   Effect.gen(function* run() {
     const file = yield* tarFile;
-    const report = yield* runCaptured({
-      root: directory,
-      file,
+    const report = yield* captured({
+      cwd: directory,
+      command: file,
       args: ["-xf", archive, "-C", directory],
     });
     yield* Effect.filterOrFail(

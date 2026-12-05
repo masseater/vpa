@@ -49,7 +49,6 @@ export interface DependencyRules {
   readonly allowed?: Readonly<Record<string, AllowedDependencies>>;
   readonly banned?: Readonly<Record<string, readonly string[]>>;
   readonly exactDependencies?: Readonly<Record<string, readonly string[]>>;
-  readonly peerRanges?: "identical" | "intersect";
 }
 
 export interface ToolSections {
