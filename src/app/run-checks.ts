@@ -60,19 +60,14 @@ const runCheck =
     run(context).pipe(Effect.map(Option.map((report) => ({ name, report }))));
 
 /** @internal */
-export type CheckSelection = (name: string) => boolean;
-
-/** @internal */
-export const runChecks = (
+export const runAllChecks = (
   root: string,
-  selected: CheckSelection,
 ): Effect.Effect<void, CheckError, CheckServices | Stdio.Stdio> =>
   Effect.gen(function* all() {
     const config = yield* loadViteConfig(root);
     const range = yield* resolveRange(root);
     const outcomes = yield* pipe(
       CHECKS,
-      Arr.filter(({ name }) => selected(name)),
       Effect.forEach(runCheck({ root, config, range }), { concurrency: "unbounded" }),
       Effect.map(Arr.getSomes),
     );
@@ -87,8 +82,3 @@ export const runChecks = (
       }),
     );
   });
-
-/** @internal */
-export const runAllChecks = (
-  root: string,
-): Effect.Effect<void, CheckError, CheckServices | Stdio.Stdio> => runChecks(root, () => true);

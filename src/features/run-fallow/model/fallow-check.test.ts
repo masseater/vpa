@@ -30,9 +30,20 @@ const reportsEachFindingByRuleAndFile = Effect.gen(function* reportsEachFindingB
   );
 });
 
+const passesWhenFallowExitsCleanly = Effect.gen(function* passesWhenFallowExitsCleanly() {
+  const root = yield* directoryWith({
+    "package.json": PROJECT["package.json"],
+    "src/index.ts": PROJECT["src/index.ts"],
+  });
+  const report = yield* fallowCheck({ root, config: { fallow: {} }, range: "HEAD" });
+  deepStrictEqual(Option.getOrThrow(report), { valid: true, findings: [] });
+});
+
 layer(fixtureLayer)("fallowCheck", (it) => {
   it.effect(
     "reports each fallow finding with its rule and file",
     () => reportsEachFindingByRuleAndFile,
   );
+
+  it.effect("passes when fallow exits cleanly", () => passesWhenFallowExitsCleanly);
 });

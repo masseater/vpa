@@ -10,13 +10,10 @@ import { finish } from "#/shared/lib/output.ts";
 
 import { prePush } from "./pre-push.ts";
 import { prepare } from "./prepare.ts";
-import { runChecks } from "./run-checks.ts";
 
 const USAGE = pipe(
   [
     "Usage: vpa                       run every check configured in vite.config.ts",
-    "       vpa --check <name>        run only this check, such as fallow",
-    "       vpa --skip <name>         run every check but this one",
     "       vpa --prepare             install the skills and tools in vite.config.ts (prepare)",
     "       vpa --staged              scan the staged changes for secrets (pre-commit)",
     "       vpa --commit-msg <file>   lint a commit message (commit-msg)",
@@ -65,18 +62,6 @@ export const lintMessageFile = lintMessage(readMessage, Fn.identity);
 /** @internal */
 export const lintMessageText = lintMessage(Effect.succeed, () => "message");
 
-/** @internal */
-export const onlyCheck =
-  (name: string) =>
-  (root: string): CommandEffect =>
-    runChecks(root, (check) => check === name);
-
-/** @internal */
-export const skipCheck =
-  (name: string) =>
-  (root: string): CommandEffect =>
-    runChecks(root, (check) => check !== name);
-
 const withArgument =
   (hook: (argument: string) => (root: string) => CommandEffect) =>
   (root: string, rest: readonly string[]): CommandEffect =>
@@ -94,6 +79,4 @@ export const HOOKS: Readonly<
   "--commit-msg": withArgument(lintMessageFile),
   "--message": withArgument(lintMessageText),
   "--pre-push": prePush,
-  "--check": withArgument(onlyCheck),
-  "--skip": withArgument(skipCheck),
 };

@@ -18,8 +18,6 @@ const RUNS: readonly (readonly string[])[] = [
   ["security", "--fail-on-issues", ...SARIF],
 ];
 
-const FAILING_LEVELS: readonly string[] = ["error", "warning"];
-
 const Region = Schema.Struct({
   startLine: Schema.optionalKey(Schema.Finite),
   startColumn: Schema.optionalKey(Schema.Finite),
@@ -40,7 +38,6 @@ const Message = Schema.Struct({ text: Schema.String });
 
 const Result = Schema.Struct({
   ruleId: Schema.String,
-  level: Schema.optionalKey(Schema.String),
   message: Message,
   locations: Locations,
 });
@@ -56,7 +53,6 @@ const Sarif = Schema.Struct({ runs: Schema.Array(Run) });
 const decodeSarif = Schema.decodeUnknownEffect(Schema.fromJsonString(Sarif));
 
 const ROOT = ".";
-const UNSET_LEVEL = "warning";
 
 const physicalOf = (result: SarifResult): Physical =>
   pipe(
@@ -81,9 +77,6 @@ const findingOf = (result: SarifResult): Finding => {
   };
 };
 
-const fails = (result: SarifResult): boolean =>
-  Arr.contains(FAILING_LEVELS, result.level ?? UNSET_LEVEL);
-
 const commandOf = (args: readonly string[]): string => `fallow ${Arr.join(args, " ")}`;
 
 const silentFailure = (args: readonly string[]): Finding => ({
@@ -95,18 +88,17 @@ const silentFailure = (args: readonly string[]): Finding => ({
 const reportOfResults =
   (args: readonly string[], captured: Captured) =>
   (results: readonly SarifResult[]): Report => {
+    if (captured.valid) {
+      return { valid: true, findings: [] };
+    }
     const findings = pipe(
       results,
       Arr.map((result) => findingOf(result)),
     );
-    if (!captured.valid && Arr.isReadonlyArrayEmpty(findings)) {
+    if (Arr.isReadonlyArrayEmpty(findings)) {
       return { valid: false, findings: [silentFailure(args)] };
     }
-    const failing = pipe(
-      results,
-      Arr.some((result) => fails(result)),
-    );
-    return { valid: captured.valid && !failing, findings };
+    return { valid: false, findings };
   };
 
 const reportOfRun =
