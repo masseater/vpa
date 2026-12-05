@@ -49,7 +49,12 @@ const isBehind =
   (root: string) =>
   (branch: string): Spawned<boolean> =>
     Effect.gen(function* behind() {
-      const fetched = yield* succeeded(root, ["fetch", "--quiet", REMOTE, branch]);
+      const fetched = yield* succeeded(root, [
+        "fetch",
+        "--quiet",
+        REMOTE,
+        `+refs/heads/${branch}:refs/remotes/${REMOTE}/${branch}`,
+      ]);
       if (!fetched) {
         return false;
       }

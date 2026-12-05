@@ -100,6 +100,17 @@ const abortsOnConflict = Effect.gen(function* conflicts() {
   strictEqual(status, "");
 });
 
+const passesWithMainOnlyRefspec = Effect.gen(function* narrow() {
+  const { local } = yield* clones;
+  yield* run(local, ["config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main"]);
+  yield* commit(local, "b.txt", "b\n");
+  yield* run(local, ["push", "-q", "origin", "work"]);
+  yield* run(local, ["update-ref", "-d", "refs/remotes/origin/work"]);
+  yield* commit(local, "c.txt", "c\n");
+  const exit = yield* Effect.exit(mergeRemote(local));
+  assertTrue(Exit.isSuccess(exit));
+});
+
 layer(fixtureLayer)("merging the remote before a push", (it) => {
   it.effect("passes when the branch already has the remote commits", () =>
     Effect.scoped(passesWhenCurrent),
@@ -107,6 +118,10 @@ layer(fixtureLayer)("merging the remote before a push", (it) => {
 
   it.effect("merges new commits of the default branch and asks for another push", () =>
     Effect.scoped(mergesNewCommits),
+  );
+
+  it.effect("fetches the branch when the clone only tracks the default branch", () =>
+    Effect.scoped(passesWithMainOnlyRefspec),
   );
 
   it.effect("aborts the merge when it conflicts", () => Effect.scoped(abortsOnConflict));
