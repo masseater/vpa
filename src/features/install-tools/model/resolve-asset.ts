@@ -148,7 +148,10 @@ const listedLock = (planned: Planned, assets: readonly Listed[]): Lock => {
     PLATFORMS,
     Arr.flatMap((platform) => Option.toArray(pickFrom(planned, platform, urls))),
     Arr.flatMap((url) =>
-      Option.toArray(Option.map(shaOf(assets, url), (sha256) => [url, sha256] as const)),
+      shaOf(assets, url).pipe(
+        Option.map((sha256) => [url, sha256] as const),
+        Option.toArray,
+      ),
     ),
     Rec.fromEntries,
   );
@@ -184,7 +187,7 @@ const followed =
 const otherVersions = (planned: Planned, lock: Lock): readonly string[] =>
   pipe(
     Rec.keys(lock),
-    Arr.flatMap((url) => Option.toArray(Option.flatMap(releaseUrlOf(url), followed(planned)))),
+    Arr.flatMap((url) => releaseUrlOf(url).pipe(Option.flatMap(followed(planned)), Option.toArray)),
     Arr.dedupe,
   );
 
