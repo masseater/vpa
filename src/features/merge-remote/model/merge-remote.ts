@@ -80,7 +80,10 @@ const mergeRefs = (root: string, branch: string, refs: readonly string[]): Comma
 const mergeBehind = (root: string, branch: string): CommandEffect =>
   Effect.gen(function* behind() {
     const listing = yield* gitText(root, ["ls-remote", "--symref", REMOTE, "HEAD"]);
-    const base = defaultBranchOf(Option.getOrElse(listing, () => ""));
+    const base = listing.pipe(
+      Option.getOrElse(() => ""),
+      defaultBranchOf,
+    );
     const stale = yield* Effect.filter(Arr.dedupe([base, branch]), isBehind(root));
     const refs = pipe(
       stale,

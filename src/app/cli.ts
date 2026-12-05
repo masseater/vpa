@@ -49,4 +49,4 @@ const vpa = Command.make("vpa", hookFlags, (input) => inRepository(hookOf(input)
   Command.withSubcommands([ci]),
 );
 
-runMain("vpa")(Command.run(vpa, { version: manifest.version }));
+vpa.pipe(Command.run({ version: manifest.version }), runMain("vpa"));

@@ -22,7 +22,10 @@ const untarred = (archive: ArrayBuffer): Effect.Effect<readonly TarEntry[], VpTo
   Stream.make(new Uint8Array(archive)).pipe(
     Stream.pipeThroughChannel(Tar.decode()),
     Stream.mapEffect(({ header, body }) =>
-      Effect.map(Stream.mkUint8Array(body), (bytes): TarEntry => ({ header, bytes })),
+      body.pipe(
+        Stream.mkUint8Array,
+        Effect.map((bytes): TarEntry => ({ header, bytes })),
+      ),
     ),
     Stream.runCollect,
     Effect.mapError(toolFailed("untar")),

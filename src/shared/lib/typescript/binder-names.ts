@@ -160,14 +160,12 @@ export const declarationName: {
   (node: Node, inJsFile: boolean): Option.Option<string>;
 } = Fn.dual(DATA_FIRST_ARITY, (node: Node, inJsFile: boolean): Option.Option<string> => {
   if (isExportAssignment(node)) {
-    return Option.some(
-      Option.match(
-        Option.liftPredicate(node, () => node.isExportEquals),
-        {
-          onNone: () => "default",
-          onSome: () => "export=",
-        },
-      ),
+    return Option.liftPredicate(node, () => node.isExportEquals).pipe(
+      Option.match({
+        onNone: () => "default",
+        onSome: () => "export=",
+      }),
+      Option.some,
     );
   }
   return Option.match(nameOfDeclaration(node, inJsFile), {

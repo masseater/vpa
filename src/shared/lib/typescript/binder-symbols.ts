@@ -195,11 +195,9 @@ export const exportOf: {
 );
 
 export const declareSymbol = (declaration: SymbolDeclaration): BoundSymbol => {
-  const symbol: BoundSymbol = Option.getOrElse(
-    Option.zipWith(declaration.table, declaration.name, (table, name) =>
-      symbolInTable(table, name, declaration),
-    ),
-    () => new BoundSymbol(EMPTY, MISSING_NAME),
+  const symbol: BoundSymbol = declaration.table.pipe(
+    Option.zipWith(declaration.name, (table, name) => symbolInTable(table, name, declaration)),
+    Option.getOrElse(() => new BoundSymbol(EMPTY, MISSING_NAME)),
   );
   symbol.addDeclaration(declaration.node, declaration.includes);
   if (Option.isSome(declaration.parent)) {

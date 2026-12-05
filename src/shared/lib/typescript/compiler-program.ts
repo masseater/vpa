@@ -45,11 +45,14 @@ export const createProgram: {
   const checkerSite = { core: site.core, mountRoot: site.mounted.root, options: site.options };
   const checker = MutableRef.make(Option.none<TypeCheckerFacade>());
   const openCheckerOnce = (): TypeCheckerFacade =>
-    Option.getOrElse(MutableRef.get(checker), () => {
-      const created = openChecker(checkerSite, programFiles.files, rootNames);
-      MutableRef.set(checker, Option.some(created));
-      return created;
-    });
+    checker.pipe(
+      MutableRef.get,
+      Option.getOrElse(() => {
+        const created = openChecker(checkerSite, programFiles.files, rootNames);
+        MutableRef.set(checker, Option.some(created));
+        return created;
+      }),
+    );
   return {
     program: { getSourceFiles: () => programFiles.files, getTypeChecker: openCheckerOnce },
     resolvedModules: programFiles.resolvedModules,

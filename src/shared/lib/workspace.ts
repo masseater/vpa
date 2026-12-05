@@ -53,8 +53,9 @@ const dependenciesIn = (file: string, declared: DeclaredDependencies): readonly 
   pipe(
     DEPENDENCY_SECTIONS,
     Arr.flatMap((field) => {
-      const entries = Rec.toEntries(
-        Option.getOrElse(Option.fromUndefinedOr(declared[field]), () => ({})),
+      const entries = Option.fromUndefinedOr(declared[field]).pipe(
+        Option.getOrElse(() => ({})),
+        Rec.toEntries,
       );
       return pipe(
         entries,

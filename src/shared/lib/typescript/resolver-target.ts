@@ -155,7 +155,7 @@ const resolveRelativeTargetWithTrace = (
     { extensions: context.extensions, candidate, onlyRecordFailures: false },
     state,
   );
-  return asSearchResult(withPackageId(Option.some(context.scope), loaded, state));
+  return Option.some(context.scope).pipe(withPackageId(loaded, state), asSearchResult);
 };
 
 type StringTargetLoader = (

@@ -40,12 +40,12 @@ const mountOf = (path: string): Option.Option<Mount> => {
     return Option.none();
   }
   const rest = Str.slice(MOUNT_ROOT.length + SEPARATOR.length)(path);
-  const id = Option.match(
-    Option.filter(Str.indexOf(SEPARATOR)(rest), (index) => index >= SECOND),
-    {
+  const id = Str.indexOf(SEPARATOR)(rest).pipe(
+    Option.filter((index) => index >= SECOND),
+    Option.match({
       onNone: () => rest,
       onSome: (index) => Str.slice(START, index)(rest),
-    },
+    }),
   );
   const inner = Option.liftPredicate(
     Str.slice(id.length)(rest),

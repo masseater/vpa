@@ -142,8 +142,9 @@ const sectionOf = (root: string): Effect.Effect<readonly Script[], HookError, Se
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const config = yield* loadViteConfig(root);
-    const commands = yield* decodeHooks(
-      Option.getOrElse(Option.fromNullishOr(config.gitHooks), () => ({})),
+    const commands = yield* Option.fromNullishOr(config.gitHooks).pipe(
+      Option.getOrElse(() => ({})),
+      decodeHooks,
     );
     const attributes = yield* readIfPresent(fs, path.join(root, ATTRIBUTES));
     return scriptsOf(
