@@ -11,6 +11,7 @@ import type {
 import { loadViteConfig } from "#/entities/vite-config/index.ts";
 import { checksFailed } from "#/shared/lib/errors.ts";
 import { writeTo } from "#/shared/lib/output.ts";
+import { describeReport } from "#/shared/lib/report.ts";
 import type { Report } from "#/shared/lib/report.ts";
 
 import { CHECKS } from "./checks.ts";
@@ -51,12 +52,7 @@ interface Outcome {
   readonly report: Report;
 }
 
-const describe = ({ name, report }: Outcome): string => {
-  if (report.valid) {
-    return `✓ ${name}`;
-  }
-  return `✗ ${name}\n${report.output}`;
-};
+const describe = ({ name, report }: Outcome): string => describeReport(name, report);
 
 const runCheck =
   (context: CheckContext) =>

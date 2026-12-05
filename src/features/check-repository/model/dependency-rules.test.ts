@@ -26,7 +26,13 @@ const reportsBannedDependencies = Effect.sync(() => {
       used("libs/a/package.json", "@vitest/ui", "5.0.0"),
       used("libs/a/package.json", "effect", "4.1.2"),
     ]),
-    ["libs/a/package.json dependencies.@vitest/ui is banned: use vite-plus/test"],
+    [
+      {
+        rule: "banned",
+        file: "libs/a/package.json",
+        message: "dependencies.@vitest/ui is banned: use vite-plus/test",
+      },
+    ],
   );
 });
 
@@ -38,7 +44,18 @@ const reportsMismatchedSpecifiers = Effect.sync(() => {
       used("c/package.json", "effect", "workspace:*"),
     ]),
     [
-      "different specifiers for effect: a/package.json dependencies 4.1.2, b/package.json dependencies 4.1.1",
+      {
+        rule: "same-specifier",
+        file: "a/package.json",
+        message:
+          "dependencies.effect is 4.1.2, and other workspaces give another specifier: b/package.json dependencies 4.1.1",
+      },
+      {
+        rule: "same-specifier",
+        file: "b/package.json",
+        message:
+          "dependencies.effect is 4.1.1, and other workspaces give another specifier: a/package.json dependencies 4.1.2",
+      },
     ],
   );
 });
@@ -47,7 +64,18 @@ const acceptsIntersectingPeers = Effect.sync(() => {
   const peers = [peer("a/package.json", ">=1.4.0"), peer("b/package.json", "^1.5.0")];
   deepStrictEqual(checkDependencies({ peerRanges: "intersect" }, peers), []);
   deepStrictEqual(checkDependencies({}, peers), [
-    "different specifiers for vite-plus: a/package.json peerDependencies >=1.4.0, b/package.json peerDependencies ^1.5.0",
+    {
+      rule: "same-specifier",
+      file: "a/package.json",
+      message:
+        "peerDependencies.vite-plus is >=1.4.0, and other workspaces give another specifier: b/package.json peerDependencies ^1.5.0",
+    },
+    {
+      rule: "same-specifier",
+      file: "b/package.json",
+      message:
+        "peerDependencies.vite-plus is ^1.5.0, and other workspaces give another specifier: a/package.json peerDependencies >=1.4.0",
+    },
   ]);
 });
 
@@ -58,7 +86,18 @@ const reportsDisjointPeers = Effect.sync(() => {
       peer("b/package.json", "^2.0.0"),
     ]),
     [
-      "peer ranges do not intersect for vite-plus: a/package.json peerDependencies ^1.0.0, b/package.json peerDependencies ^2.0.0",
+      {
+        rule: "peer-ranges",
+        file: "a/package.json",
+        message:
+          "peerDependencies.vite-plus is ^1.0.0, and the peer ranges do not intersect with: b/package.json peerDependencies ^2.0.0",
+      },
+      {
+        rule: "peer-ranges",
+        file: "b/package.json",
+        message:
+          "peerDependencies.vite-plus is ^2.0.0, and the peer ranges do not intersect with: a/package.json peerDependencies ^1.0.0",
+      },
     ],
   );
 });
@@ -73,7 +112,13 @@ const requiresExactVersionsInStandaloneWorkspaces = Effect.sync(() => {
       used("apps/web/package.json", "clsx", "catalog:"),
       used("apps/web/package.json", "effect", "catalog:"),
     ]),
-    ["libs/ui/package.json dependencies.effect must be an exact version: read as a git dependency"],
+    [
+      {
+        rule: "exact-dependencies",
+        file: "libs/ui/package.json",
+        message: "dependencies.effect must be an exact version: read as a git dependency",
+      },
+    ],
   );
 });
 
@@ -84,7 +129,18 @@ const checksOtherFieldsOfStandaloneWorkspaces = Effect.sync(() => {
       used("apps/web/package.json", "effect", "4.1.2"),
     ]),
     [
-      "different specifiers for effect: libs/ui/package.json devDependencies catalog:, apps/web/package.json dependencies 4.1.2",
+      {
+        rule: "same-specifier",
+        file: "libs/ui/package.json",
+        message:
+          "devDependencies.effect is catalog:, and other workspaces give another specifier: apps/web/package.json dependencies 4.1.2",
+      },
+      {
+        rule: "same-specifier",
+        file: "apps/web/package.json",
+        message:
+          "dependencies.effect is 4.1.2, and other workspaces give another specifier: libs/ui/package.json devDependencies catalog:",
+      },
     ],
   );
 });
@@ -110,8 +166,18 @@ const allowsBannedDependenciesInChosenWorkspaces = Effect.sync(() => {
       used("apps/web/package.json", "@opentelemetry/sdk-node", "0.301.0"),
     ]),
     [
-      "libs/vitest-otlp/package.json dependencies.@opentelemetry/sdk-trace-base is banned: instrument with OpenTelemetry auto-instrumentation",
-      "apps/web/package.json dependencies.@opentelemetry/sdk-node is banned: instrument with OpenTelemetry auto-instrumentation",
+      {
+        rule: "banned",
+        file: "libs/vitest-otlp/package.json",
+        message:
+          "dependencies.@opentelemetry/sdk-trace-base is banned: instrument with OpenTelemetry auto-instrumentation",
+      },
+      {
+        rule: "banned",
+        file: "apps/web/package.json",
+        message:
+          "dependencies.@opentelemetry/sdk-node is banned: instrument with OpenTelemetry auto-instrumentation",
+      },
     ],
   );
 });

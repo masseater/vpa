@@ -1,4 +1,4 @@
-import { Effect, Array as Arr, String as Str, pipe, Function as Fn } from "effect";
+import { Effect, Array as Arr, Option, String as Str, pipe, Function as Fn } from "effect";
 import type { PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -55,6 +55,27 @@ export const listGitFiles: {
     }),
 );
 
+const FIELD = "\u001F";
+const SUBJECT_END = "\n";
+const START = 0;
+
+/** @internal */
+export interface CommitText {
+  readonly source: string;
+  readonly message: string;
+}
+
+const commitTextOf = (record: string): Option.Option<CommitText> =>
+  pipe(
+    Str.indexOf(FIELD)(record),
+    Option.map((at) => {
+      const commit = Str.slice(START, at)(record);
+      const message = Str.slice(at + FIELD.length)(record);
+      const lines = Str.split(message, SUBJECT_END);
+      return { source: `${commit} ${Arr.headNonEmpty(lines)}`, message };
+    }),
+  );
+
 /** @internal */
 export const listCommitMessages: {
   (
@@ -62,7 +83,7 @@ export const listCommitMessages: {
   ): (
     root: string,
   ) => Effect.Effect<
-    readonly string[],
+    readonly CommitText[],
     PlatformError.PlatformError,
     ChildProcessSpawner.ChildProcessSpawner
   >;
@@ -70,7 +91,7 @@ export const listCommitMessages: {
     root: string,
     range: string,
   ): Effect.Effect<
-    readonly string[],
+    readonly CommitText[],
     PlatformError.PlatformError,
     ChildProcessSpawner.ChildProcessSpawner
   >;
@@ -80,17 +101,25 @@ export const listCommitMessages: {
     root: string,
     range: string,
   ): Effect.Effect<
-    readonly string[],
+    readonly CommitText[],
     PlatformError.PlatformError,
     ChildProcessSpawner.ChildProcessSpawner
   > =>
     Effect.gen(function* messages() {
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       const output = yield* spawner.string(
-        ChildProcess.make("git", ["log", "-z", "--first-parent", "--format=%B", range, "--"], {
-          cwd: root,
-        }),
+        ChildProcess.make(
+          "git",
+          ["log", "-z", "--first-parent", "--format=%h%x1f%B", range, "--"],
+          {
+            cwd: root,
+          },
+        ),
       );
-      return pipe(Str.split(output, "\0"), Arr.filter(Str.isNonEmpty));
+      return pipe(
+        Str.split(output, "\0"),
+        Arr.filter(Str.isNonEmpty),
+        Arr.flatMap((record) => Option.toArray(commitTextOf(record))),
+      );
     }),
 );

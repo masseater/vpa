@@ -7,6 +7,7 @@ import type { TextlintPreset } from "#/shared/config/index.test.support.ts";
 import type { TextlintConfig } from "#/shared/config/index.ts";
 import { NO_FOO_RULE, directoryWith, lines } from "#/shared/lib/fixture.test.support.ts";
 import { toJson } from "#/shared/lib/json.ts";
+import { formatFindings } from "#/shared/lib/report.ts";
 
 import { lintTexts } from "./textlint.ts";
 
@@ -50,9 +51,9 @@ const reportsBrokenRules = Effect.gen(function* reportsBrokenRules() {
   const root = yield* directoryWith(FILES);
   const report = yield* lintTexts(NO_FOO, root, ["clean.md", "dirty.md"]);
   assertFalse(report.valid);
-  assertTrue(Str.includes("foo is not allowed")(report.output));
-  assertTrue(Str.includes("dirty.md")(report.output));
-  assertFalse(Str.includes("clean.md")(report.output));
+  assertTrue(Str.includes("foo is not allowed")(formatFindings(report.findings)));
+  assertTrue(Str.includes("dirty.md")(formatFindings(report.findings)));
+  assertFalse(Str.includes("clean.md")(formatFindings(report.findings)));
 });
 
 const passesCleanFiles = Effect.gen(function* passesCleanFiles() {
@@ -64,7 +65,7 @@ const loadsTypeScriptRules = Effect.gen(function* loadsTypeScriptRules() {
   const root = yield* directoryWith(TYPESCRIPT_FILES);
   const report = yield* lintTexts({ rules: { "no-bar": true } }, root, ["bar.md"]);
   assertFalse(report.valid);
-  assertTrue(Str.includes("bar is not allowed")(report.output));
+  assertTrue(Str.includes("bar is not allowed")(formatFindings(report.findings)));
 });
 
 const noBaz: TextlintPreset["rules"][string] = (context) => ({
@@ -84,8 +85,8 @@ const runsGivenPresets = Effect.gen(function* runsGivenPresets() {
   const config = { presets: { "preset-baz": BAZ_PRESET }, rules: { "preset-baz": true } };
   const report = yield* lintTexts(config, root, ["baz.md"]);
   assertFalse(report.valid);
-  assertTrue(Str.includes("baz is not allowed")(report.output));
-  assertTrue(Str.includes("  baz/no-baz")(report.output));
+  assertTrue(Str.includes("baz is not allowed")(formatFindings(report.findings)));
+  assertTrue(Str.includes("  baz/no-baz")(formatFindings(report.findings)));
 });
 
 const turnsOffPresetRules = Effect.gen(function* turnsOffPresetRules() {
@@ -146,8 +147,8 @@ const appliesGivenFilters = Effect.gen(function* appliesGivenFilters() {
   const root = yield* directoryWith(FILTER_FILES);
   const report = yield* lintTexts(FILTERED, root, ["marked.md", "dirty.md"]);
   assertFalse(report.valid);
-  assertTrue(Str.includes("dirty.md")(report.output));
-  assertFalse(Str.includes("marked.md")(report.output));
+  assertTrue(Str.includes("dirty.md")(formatFindings(report.findings)));
+  assertFalse(Str.includes("marked.md")(formatFindings(report.findings)));
 });
 
 const reportsUnusedDirectives = Effect.gen(function* reportsUnusedDirectives() {
@@ -159,9 +160,9 @@ const reportsUnusedDirectives = Effect.gen(function* reportsUnusedDirectives() {
     "stale.md",
   ]);
   assertFalse(report.valid);
-  assertTrue(Str.includes("stale.md")(report.output));
-  assertTrue(Str.includes("hides no message of no-foo")(report.output));
-  assertFalse(Str.includes("marked.md")(report.output));
+  assertTrue(Str.includes("stale.md")(formatFindings(report.findings)));
+  assertTrue(Str.includes("hides no message of no-foo")(formatFindings(report.findings)));
+  assertFalse(Str.includes("marked.md")(formatFindings(report.findings)));
 });
 
 type TextlintPlugin = NonNullable<TextlintConfig["pluginModules"]>[string];

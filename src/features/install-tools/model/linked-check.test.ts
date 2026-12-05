@@ -38,7 +38,7 @@ const passesLinkedTool = Effect.gen(function* passesLinkedTool() {
     "vite.config.ts": config,
     "node_modules/.bin/demo": "#!/bin/sh\n",
   });
-  deepStrictEqual(report, Option.some({ valid: true, output: "" }));
+  deepStrictEqual(report, Option.some({ valid: true, findings: [] }));
 });
 
 const skipsWithoutTools = Effect.gen(function* skipsWithoutTools() {

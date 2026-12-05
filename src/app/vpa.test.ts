@@ -36,6 +36,33 @@ const namesTheFailingChecks = Effect.gen(function* namesTheFailingChecks() {
   assertFalse(Exit.isSuccess(exit));
   const failed = failedChecksOf(output);
   deepStrictEqual(failed, ["✗ commitlint", "✗ dependencies"]);
+  assertTrue(
+    Str.includes(
+      lines(
+        "✗ dependencies",
+        "  banned",
+        "    libs/a/package.json  dependencies.left-pad is banned: use the stack",
+      ),
+    )(output),
+  );
+  assertTrue(Str.includes("  type-empty\n")(output));
+  assertTrue(Str.includes(" no type  type may not be empty")(output));
+});
+
+const reportsConfigFilesLeftOutside = Effect.gen(function* reportsConfigFilesLeftOutside() {
+  const root = yield* repositoryWith({
+    files: {
+      ".textlintrc.json": "{}\n",
+      "docs/.fallowrc.jsonc": "{}\n",
+      "package.json": toJson({ name: "fixture", commitlint: { extends: [] } }),
+    },
+  });
+  const { exit, output } = yield* run(root, []);
+  assertFalse(Exit.isSuccess(exit));
+  deepStrictEqual(failedChecksOf(output), ["✗ commitlint", "✗ textlint"]);
+  assertTrue(Str.includes("  config-outside-vite-config\n    .textlintrc.json  ")(output));
+  assertFalse(Str.includes("docs/.fallowrc.jsonc")(output));
+  assertTrue(Str.includes("    package.json  The `commitlint` field")(output));
 });
 
 const SOURCE_CONFIG = lines(
@@ -198,7 +225,15 @@ layer(fixtureLayer)("vpa", (it) => {
     () => passesEveryConfiguredCheck,
   );
 
-  it.effect("reports each failing check by name", () => namesTheFailingChecks);
+  it.effect(
+    "reports each failing check by name, then its findings by rule and file",
+    () => namesTheFailingChecks,
+  );
+
+  it.effect(
+    "reports the config files left outside vite.config.ts of the tools it configures",
+    () => reportsConfigFilesLeftOutside,
+  );
 
   it.effect("lints a commit message file for the commit-msg hook", () => lintsTheCommitMessageFile);
 

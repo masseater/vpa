@@ -1,8 +1,8 @@
-import { Effect, Array as Arr, String as Str, pipe } from "effect";
+import { Effect, Array as Arr, pipe } from "effect";
 
 import { withSection } from "#/entities/check/index.ts";
 import { listCommitMessages, listGitFiles } from "#/shared/lib/git.ts";
-import type { Report } from "#/shared/lib/report.ts";
+import { mergeReports } from "#/shared/lib/report.ts";
 
 import { lintCommitMessages } from "./commitlint.ts";
 import { lintTexts } from "./textlint.ts";
@@ -31,19 +31,6 @@ const sourceFiles = (root: string, files: readonly string[]): ReturnType<typeof 
       Arr.map((glob) => `${GLOB_PATHSPEC}${glob}`),
     ),
   );
-
-const mergeReports = (reports: readonly Report[]): Report => ({
-  valid: pipe(
-    reports,
-    Arr.every((report) => report.valid),
-  ),
-  output: pipe(
-    reports,
-    Arr.map((report) => report.output),
-    Arr.filter(Str.isNonEmpty),
-    Arr.join("\n"),
-  ),
-});
 
 /** @internal */
 export const textlintCheck = withSection("textlint", (config, { root }) => {

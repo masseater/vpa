@@ -1,14 +1,14 @@
 import type { TextlintKernelDescriptor, TextlintResult } from "@textlint/kernel";
-import { Effect, Path, Array as Arr, Option, pipe, Function as Fn, String as Str } from "effect";
-import { createLinter, loadLinterFormatter } from "textlint";
+import { Effect, Path, Array as Arr, Option, pipe, Function as Fn } from "effect";
+import { createLinter } from "textlint";
 
 import type { TextlintConfig } from "#/shared/config/index.ts";
 import { attempt } from "#/shared/lib/attempt.ts";
 import type { VpToolsError } from "#/shared/lib/errors.ts";
-import type { Report } from "#/shared/lib/report.ts";
+import type { Finding, Report } from "#/shared/lib/report.ts";
 
 import { descriptorOf } from "./textlint-descriptor.ts";
-import { filesWithDirectives, formatUnused, recording, unusedIn } from "./unused-directives.ts";
+import { filesWithDirectives, recording, unusedIn } from "./unused-directives.ts";
 import type { Recording, Unused } from "./unused-directives.ts";
 
 const DATA_FIRST_ARITY_3 = 3;
@@ -34,19 +34,47 @@ const wrapperOf = (config: TextlintConfig, recorder: Recording): Recording["wrap
     Option.getOrElse(() => Fn.identity),
   );
 
+const UNUSED_DIRECTIVE = "unused-directive";
+
+interface Located {
+  readonly relative: (file: string) => string;
+}
+
+const messageFindings =
+  ({ relative }: Located) =>
+  (result: TextlintResult): readonly Finding[] =>
+    pipe(
+      result.messages,
+      Arr.map((message) => ({
+        rule: message.ruleId,
+        file: relative(result.filePath),
+        line: message.loc.start.line,
+        column: message.loc.start.column,
+        message: message.message,
+      })),
+    );
+
+const unusedFinding =
+  ({ relative }: Located) =>
+  ({ file, line, column, message }: Unused): Finding => ({
+    rule: UNUSED_DIRECTIVE,
+    file: relative(file),
+    line,
+    column,
+    message,
+  });
+
 const reportOf = (
-  formatted: string,
+  located: Located,
   results: readonly TextlintResult[],
   unused: readonly Unused[],
-): Report => ({
-  valid:
-    Arr.isReadonlyArrayEmpty(unused) &&
-    pipe(
-      results,
-      Arr.every((result) => Arr.isArrayEmpty(result.messages)),
-    ),
-  output: pipe([formatted, formatUnused(unused)], Arr.filter(Str.isNonEmpty), Arr.join("\n")),
-});
+): Report => {
+  const findings = [
+    ...pipe(results, Arr.flatMap(messageFindings(located))),
+    ...pipe(unused, Arr.map(unusedFinding(located))),
+  ];
+  return { valid: Arr.isReadonlyArrayEmpty(findings), findings };
+};
 
 /** @internal */
 export const lintTexts: {
@@ -83,9 +111,7 @@ export const lintTexts: {
         createLinter({ descriptor }).lintFiles([...absolute]),
       );
       const unused = yield* unusedOf(config, descriptor, recorder);
-      const formatter = yield* attempt("textlint")(() =>
-        loadLinterFormatter({ formatterName: "stylish", color: false }),
-      );
-      return reportOf(formatter.format(results), results, unused);
+      const relative = (file: string): string => path.relative(root, file);
+      return reportOf({ relative }, results, unused);
     }),
 );

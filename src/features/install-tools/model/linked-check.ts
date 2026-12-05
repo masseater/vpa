@@ -1,7 +1,8 @@
 import { Array as Arr, Effect, FileSystem, Option, Path, pipe } from "effect";
 
 import type { Check } from "#/entities/check/index.ts";
-import type { Report } from "#/shared/lib/report.ts";
+import { reportOf } from "#/shared/lib/report.ts";
+import type { Finding, Report } from "#/shared/lib/report.ts";
 
 import { plannedTools } from "./install-tools.ts";
 import type { Planned } from "./plan.ts";
@@ -43,15 +44,22 @@ const missingIn =
       );
     });
 
-const messageOf = (missing: readonly string[]): string =>
-  `${Arr.join(missing, ", ")} from "tools" in vite.config.ts is not linked into node_modules/.bin, so a task that runs it gets another copy from PATH or none. A package manager command that skips the prepare script, such as an update, removes these links. Run vp exec msch --prepare to link them again.`;
+const MESSAGE =
+  'This tool from "tools" in vite.config.ts is not linked, so a task that runs it gets another copy from PATH or none. A package manager command that skips the prepare script, such as an update, removes these links. Run vp exec msch --prepare to link them again.';
 
-const reportOf = (missing: readonly string[]): Report => {
-  if (Arr.isReadonlyArrayEmpty(missing)) {
-    return { valid: true, output: "" };
-  }
-  return { valid: false, output: messageOf(missing) };
-};
+const findingOf = (name: string): Finding => ({
+  rule: "unlinked-tool",
+  file: Arr.join([...BIN_DIRECTORY, entryOf(name)], "/"),
+  message: MESSAGE,
+});
+
+const linkedReport = (missing: readonly string[]): Report =>
+  reportOf(
+    pipe(
+      missing,
+      Arr.map((name) => findingOf(name)),
+    ),
+  );
 
 /** @internal */
 export const toolsLinkedCheck: Check = ({ root }) =>
@@ -60,7 +68,9 @@ export const toolsLinkedCheck: Check = ({ root }) =>
       Option.match({
         onNone: () => Effect.succeedNone,
         onSome: (planned) =>
-          missingIn(root)(planned).pipe(Effect.map((missing) => Option.some(reportOf(missing)))),
+          missingIn(root)(planned).pipe(
+            Effect.map((missing) => Option.some(linkedReport(missing))),
+          ),
       }),
     ),
   );

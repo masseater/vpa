@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Option, Array as Arr, pipe } from "effect";
+import { Effect, FileSystem, Function as Fn, Option, Array as Arr, pipe } from "effect";
 import type { PlatformError } from "effect";
 
 import { loadSection } from "#/entities/vite-config/index.ts";
@@ -38,13 +38,16 @@ const lintMessage =
     toMessage: (
       argument: string,
     ) => Effect.Effect<string, PlatformError.PlatformError, FileSystem.FileSystem>,
+    sourceOf: (argument: string) => string,
   ) =>
   (argument: string) =>
   (root: string): CommandEffect =>
     Effect.gen(function* lintGiven() {
       const message = yield* toMessage(argument);
       const config = yield* loadSection(root, "commitlint");
-      const report = yield* lintCommitMessages(config, root, [message]);
+      const report = yield* lintCommitMessages(config, root, [
+        { source: sourceOf(argument), message },
+      ]);
       return yield* finish(report);
     });
 
@@ -54,10 +57,10 @@ const readMessage = (
   FileSystem.FileSystem.pipe(Effect.flatMap((fs) => fs.readFileString(file)));
 
 /** @internal */
-export const lintMessageFile = lintMessage(readMessage);
+export const lintMessageFile = lintMessage(readMessage, Fn.identity);
 
 /** @internal */
-export const lintMessageText = lintMessage(Effect.succeed);
+export const lintMessageText = lintMessage(Effect.succeed, () => "message");
 
 const withArgument =
   (hook: (argument: string) => (root: string) => CommandEffect) =>

@@ -11,6 +11,7 @@ import { minimatch } from "minimatch";
 import { intersects, valid, validRange } from "semver";
 
 import type { AllowedDependencies, DependencyRules } from "#/shared/config/index.ts";
+import type { Finding } from "#/shared/lib/report.ts";
 import type { Dependency } from "#/shared/lib/workspace.ts";
 
 const DATA_FIRST_ARITY = 2;
@@ -19,7 +20,7 @@ const SINGLE = 1;
 
 const bannedBy =
   (dependencies: readonly Dependency[]) =>
-  ([reason, globs]: readonly [string, readonly string[]]): readonly string[] => {
+  ([reason, globs]: readonly [string, readonly string[]]): readonly Finding[] => {
     const isBanned = (name: string): boolean =>
       pipe(
         globs,
@@ -28,10 +29,11 @@ const bannedBy =
     return pipe(
       dependencies,
       Arr.filter((dependency) => isBanned(dependency.name)),
-      Arr.map(
-        (dependency) =>
-          `${dependency.manifest} ${dependency.field}.${dependency.name} is banned: ${reason}`,
-      ),
+      Arr.map((dependency): Finding => ({
+        rule: "banned",
+        file: dependency.manifest,
+        message: `${dependency.field}.${dependency.name} is banned: ${reason}`,
+      })),
     );
   };
 
@@ -79,7 +81,7 @@ const isAllowed =
 const bannedProblems = (
   rules: DependencyRules,
   dependencies: readonly Dependency[],
-): readonly string[] => {
+): readonly Finding[] => {
   const allowed = isAllowed(rules);
   const checked = pipe(dependencies, Arr.filter(Predicate.not(allowed)));
   return pipe(Rec.toEntries(rules.banned ?? {}), Arr.flatMap(bannedBy(checked)));
@@ -95,40 +97,48 @@ const exactGlobs = (rules: DependencyRules): readonly string[] =>
 
 const notExactBy =
   (dependencies: readonly Dependency[]) =>
-  ([reason, globs]: readonly [string, readonly string[]]): readonly string[] =>
+  ([reason, globs]: readonly [string, readonly string[]]): readonly Finding[] =>
     pipe(
       dependencies,
       Arr.filter(inWorkspaces(globs)),
       Arr.filter((dependency) => valid(dependency.specifier) === null),
-      Arr.map(
-        (dependency) =>
-          `${dependency.manifest} dependencies.${dependency.name} must be an exact version: ${reason}`,
-      ),
+      Arr.map((dependency): Finding => ({
+        rule: "exact-dependencies",
+        file: dependency.manifest,
+        message: `dependencies.${dependency.name} must be an exact version: ${reason}`,
+      })),
     );
 
 const exactProblems = (
   rules: DependencyRules,
   dependencies: readonly Dependency[],
-): readonly string[] =>
+): readonly Finding[] =>
   pipe(Rec.toEntries(rules.exactDependencies ?? {}), Arr.flatMap(notExactBy(dependencies)));
 
 const groupByName = (dependencies: readonly Dependency[]): readonly (readonly Dependency[])[] =>
   Rec.values(Arr.groupBy(dependencies, ({ name }) => name));
 
-const describe = (dependencies: readonly Dependency[]): string => {
-  const name = pipe(
-    Arr.head(dependencies),
-    Option.match({ onNone: () => "", onSome: (dependency) => dependency.name }),
-  );
-  const uses = pipe(
-    dependencies,
-    Arr.map((dependency) => `${dependency.manifest} ${dependency.field} ${dependency.specifier}`),
-    Arr.join(", "),
-  );
-  return `${name}: ${uses}`;
-};
+const describe = (dependency: Dependency): string =>
+  `${dependency.manifest} ${dependency.field} ${dependency.specifier}`;
 
-const mismatchProblems = (dependencies: readonly Dependency[]): readonly string[] =>
+const groupFindings =
+  (rule: string, problem: string) =>
+  (group: readonly Dependency[]): readonly Finding[] =>
+    pipe(
+      group,
+      Arr.map((dependency): Finding => ({
+        rule,
+        file: dependency.manifest,
+        message: `${dependency.field}.${dependency.name} is ${dependency.specifier}, and ${problem}: ${pipe(
+          group,
+          Arr.filter((other) => other !== dependency),
+          Arr.map(describe),
+          Arr.join(", "),
+        )}`,
+      })),
+    );
+
+const mismatchProblems = (dependencies: readonly Dependency[]): readonly Finding[] =>
   pipe(
     groupByName(dependencies),
     Arr.filter(
@@ -140,7 +150,7 @@ const mismatchProblems = (dependencies: readonly Dependency[]): readonly string[
           ),
         ).size > SINGLE,
     ),
-    Arr.map((group) => `different specifiers for ${describe(group)}`),
+    Arr.flatMap(groupFindings("same-specifier", "other workspaces give another specifier")),
   );
 
 const isDisjoint = (ranges: readonly Dependency[]): boolean =>
@@ -154,7 +164,7 @@ const isDisjoint = (ranges: readonly Dependency[]): boolean =>
     ),
   );
 
-const disjointRangeProblems = (peers: readonly Dependency[]): readonly string[] =>
+const disjointRangeProblems = (peers: readonly Dependency[]): readonly Finding[] =>
   pipe(
     groupByName(peers),
     Arr.map((group) =>
@@ -164,7 +174,7 @@ const disjointRangeProblems = (peers: readonly Dependency[]): readonly string[] 
       ),
     ),
     Arr.filter(isDisjoint),
-    Arr.map((ranges) => `peer ranges do not intersect for ${describe(ranges)}`),
+    Arr.flatMap(groupFindings("peer-ranges", "the peer ranges do not intersect with")),
   );
 
 const isPeer = ({ field }: Dependency): boolean => field === "peerDependencies";
@@ -172,7 +182,7 @@ const isPeer = ({ field }: Dependency): boolean => field === "peerDependencies";
 const versionProblems = (
   rules: DependencyRules,
   pinned: readonly Dependency[],
-): readonly string[] => {
+): readonly Finding[] => {
   if (rules.peerRanges !== "intersect") {
     return mismatchProblems(pinned);
   }
@@ -194,11 +204,11 @@ const comparedDependencies = (
 };
 
 export const checkDependencies: {
-  (dependencies: readonly Dependency[]): (rules: DependencyRules) => readonly string[];
-  (rules: DependencyRules, dependencies: readonly Dependency[]): readonly string[];
+  (dependencies: readonly Dependency[]): (rules: DependencyRules) => readonly Finding[];
+  (rules: DependencyRules, dependencies: readonly Dependency[]): readonly Finding[];
 } = Fn.dual(
   DATA_FIRST_ARITY,
-  (rules: DependencyRules, dependencies: readonly Dependency[]): readonly string[] => [
+  (rules: DependencyRules, dependencies: readonly Dependency[]): readonly Finding[] => [
     ...bannedProblems(rules, dependencies),
     ...exactProblems(rules, dependencies),
     ...versionProblems(rules, comparedDependencies(rules, dependencies)),

@@ -1,7 +1,8 @@
 # @r_masseater/vite-plus-adopt
 
 `vpa` is a CLI that brings secret scanning with h56m, commitlint, textlint, fallow, agent skill installation and pinned command-line tools into Vite+. Write their settings and your dependency rules in `vite.config.ts`, and `vpa` reads them from there.
-Running `vpa` once with no arguments runs every configured check in parallel and prints the results together.
+Running `vpa` once with no arguments runs every configured check in parallel and prints the results together: each failing check by name, its findings grouped by rule, and under each rule the file and line of every finding.
+For commitlint, textlint and fallow configured in `vite.config.ts`, `vpa` also fails on their own config files left in the repository, such as `.textlintrc.json`, `commitlint.config.ts`, `.fallowrc.jsonc` or a `commitlint` field in `package.json`.
 It also bundles @arethetypeswrong/core running on TypeScript 7 alone.
 For Feature-Sliced Design and other structure rules, use [wism](https://www.npmjs.com/package/@r_masseater/wism).
 

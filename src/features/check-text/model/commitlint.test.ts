@@ -9,6 +9,7 @@ import type { CommitlintConfig } from "#/shared/config/index.ts";
 import type { VpToolsError } from "#/shared/lib/errors.ts";
 import { directoryWith, lines } from "#/shared/lib/fixture.test.support.ts";
 import type { FixtureServices } from "#/shared/lib/fixture.test.support.ts";
+import { formatFindings } from "#/shared/lib/report.ts";
 import type { Report } from "#/shared/lib/report.ts";
 
 import { lintCommitMessageFile } from "./commitlint.ts";
@@ -34,7 +35,7 @@ const acceptsAMessage = Effect.gen(function* acceptsAMessage() {
 const rejectsAMessage = Effect.gen(function* rejectsAMessage() {
   const report = yield* lintMessage(TYPES, "chore: tidy\n");
   assertFalse(report.valid);
-  assertTrue(Str.includes("type-enum")(report.output));
+  assertTrue(Str.includes("type-enum")(formatFindings(report.findings)));
 });
 
 const ignoresComments = Effect.gen(function* ignoresComments() {
@@ -59,7 +60,9 @@ const rejectsAnotherScript = Effect.gen(function* rejectsAnotherScript() {
   const report = yield* lintMessage(JAPANESE, "fix: add a check\n");
   assertFalse(report.valid);
   assertTrue(
-    Str.includes("subject must contain a character of Hiragana, Katakana, Han")(report.output),
+    Str.includes("subject must contain a character of Hiragana, Katakana, Han")(
+      formatFindings(report.findings),
+    ),
   );
 });
 

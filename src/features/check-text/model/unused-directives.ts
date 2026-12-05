@@ -141,13 +141,3 @@ export const filesWithDirectives = (ignored: readonly Ignored[]): readonly strin
     Arr.map(({ file }) => file),
     Arr.dedupe,
   );
-
-export const formatUnused = (unused: readonly Unused[]): string =>
-  pipe(
-    unused,
-    Arr.map(
-      ({ file, line, column, message }) =>
-        `${file}\n  ${String(line)}:${String(column)}  error  ${message}  unused-directive`,
-    ),
-    Arr.join("\n\n"),
-  );

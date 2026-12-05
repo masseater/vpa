@@ -1,15 +1,26 @@
-import { format, makeDetector } from "@r_masseater/h56m";
-import type { GitSource, H56mConfig } from "@r_masseater/h56m";
-import { Array as Arr, Boolean as Bool, Effect, Function as Fn, String as Str, pipe } from "effect";
+import { makeDetector } from "@r_masseater/h56m";
+import type { Finding as SecretFinding, GitSource, H56mConfig } from "@r_masseater/h56m";
+import {
+  Array as Arr,
+  Boolean as Bool,
+  Effect,
+  Function as Fn,
+  Option,
+  String as Str,
+  pipe,
+} from "effect";
 import type { PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import type { CheckError, CheckServices } from "#/entities/check/index.ts";
 import { withSection } from "#/entities/check/index.ts";
 import { toolFailed } from "#/shared/lib/errors.ts";
-import type { Report } from "#/shared/lib/report.ts";
+import { reportOf } from "#/shared/lib/report.ts";
+import type { Finding, Report } from "#/shared/lib/report.ts";
 
 const DATA_FIRST_ARITY = 2;
+const SHORT_COMMIT = 12;
+const START = 0;
 const SUCCESS = 0;
 const RANGE = "..";
 const HEAD = "HEAD";
@@ -47,6 +58,21 @@ const sourceOf = (partial: boolean, range: string): GitSource =>
     onFalse: () => historyOf(range),
   });
 
+const commitOf = (secret: SecretFinding): string =>
+  pipe(
+    Option.fromNullishOr(secret.commit),
+    Option.map((commit) => ` (commit ${Str.slice(START, SHORT_COMMIT)(commit)})`),
+    Option.getOrElse(() => ""),
+  );
+
+const findingOf = (secret: SecretFinding): Finding => ({
+  rule: secret.rule,
+  file: secret.path,
+  line: secret.line,
+  column: secret.column,
+  message: `${secret.description} sha256:${secret.digest}${commitOf(secret)}`,
+});
+
 const scan = (
   config: H56mConfig,
   root: string,
@@ -55,10 +81,7 @@ const scan = (
   Effect.gen(function* scanSource() {
     const detector = yield* makeDetector(config);
     const found = yield* detector.scanGit({ root, source });
-    return {
-      valid: Arr.isReadonlyArrayEmpty(found),
-      output: pipe(found, Arr.map(format), Arr.join("\n")),
-    };
+    return reportOf(pipe(found, Arr.map(findingOf)));
   }).pipe(Effect.mapError(toolFailed("h56m")));
 
 /** @internal */

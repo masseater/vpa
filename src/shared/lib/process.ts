@@ -2,9 +2,13 @@ import { Effect, Option, Stream, pipe } from "effect";
 import type { PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import type { Report } from "./report.ts";
-
 const SUCCESS = 0;
+
+/** @internal */
+export interface Captured {
+  readonly valid: boolean;
+  readonly output: string;
+}
 
 /** @internal */
 export interface Invocation {
@@ -34,7 +38,7 @@ export const runCaptured = ({
   input,
   output = "all",
 }: Invocation): Effect.Effect<
-  Report,
+  Captured,
   PlatformError.PlatformError,
   ChildProcessSpawner.ChildProcessSpawner
 > =>

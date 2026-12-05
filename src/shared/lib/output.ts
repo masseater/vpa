@@ -2,6 +2,7 @@ import { Effect, Stdio, Stream, Function as Fn } from "effect";
 
 import { checksFailed } from "./errors.ts";
 import type { VpToolsError } from "./errors.ts";
+import { formatFindings } from "./report.ts";
 import type { Report } from "./report.ts";
 
 const DATA_FIRST_ARITY = 2;
@@ -22,11 +23,12 @@ export const writeTo: {
 
 /** @internal */
 export const finish = (report: Report): Effect.Effect<void, VpToolsError, Stdio.Stdio> => {
+  const text = formatFindings(report.findings);
   if (!report.valid) {
-    return Effect.fail(checksFailed(report.output));
+    return Effect.fail(checksFailed(text));
   }
-  if (report.output === "") {
+  if (text === "") {
     return Effect.void;
   }
-  return writeTo("stdout", `${report.output}\n`);
+  return writeTo("stdout", `${text}\n`);
 };

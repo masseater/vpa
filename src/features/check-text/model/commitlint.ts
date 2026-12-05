@@ -1,14 +1,24 @@
-import format from "@commitlint/format";
 import lint from "@commitlint/lint";
 import load from "@commitlint/load";
-import type { LintOptions, QualifiedConfig } from "@commitlint/types";
-import { Array as Arr, Effect, FileSystem, Option, Predicate, pipe, Function as Fn } from "effect";
+import { RuleConfigSeverity } from "@commitlint/types";
+import type { LintOptions, LintOutcome, LintRuleOutcome, QualifiedConfig } from "@commitlint/types";
+import {
+  Array as Arr,
+  Boolean as Bool,
+  Effect,
+  FileSystem,
+  Option,
+  Predicate,
+  pipe,
+  Function as Fn,
+} from "effect";
 import type { PlatformError } from "effect";
 
 import type { CommitlintConfig } from "#/shared/config/index.ts";
 import { attempt } from "#/shared/lib/attempt.ts";
 import type { VpToolsError } from "#/shared/lib/errors.ts";
-import type { Report } from "#/shared/lib/report.ts";
+import type { CommitText } from "#/shared/lib/git.ts";
+import type { Finding, Report } from "#/shared/lib/report.ts";
 
 import { SUBJECT_SCRIPT_PLUGIN } from "./subject-script.ts";
 
@@ -33,38 +43,57 @@ const lintOptionsOf = (loaded: QualifiedConfig): LintOptions => ({
   defaultIgnores: loaded.defaultIgnores ?? true,
 });
 
+const outcomeFinding =
+  (source: string) =>
+  ({ name, message, level }: LintRuleOutcome): Finding => ({
+    rule: name,
+    file: source,
+    message: Bool.match(level === RuleConfigSeverity.Warning, {
+      onTrue: () => `${message} (warning)`,
+      onFalse: () => message,
+    }),
+  });
+
+const findingsOf = (source: string, outcome: LintOutcome): readonly Finding[] =>
+  pipe([...outcome.errors, ...outcome.warnings], Arr.map(outcomeFinding(source)));
+
 /** @internal */
 export const lintCommitMessages: {
   (
     root: string,
-    messages: readonly string[],
+    messages: readonly CommitText[],
   ): (config: CommitlintConfig) => Effect.Effect<Report, VpToolsError>;
   (
     config: CommitlintConfig,
     root: string,
-    messages: readonly string[],
+    messages: readonly CommitText[],
   ): Effect.Effect<Report, VpToolsError>;
 } = Fn.dual(
   DATA_FIRST_ARITY_3,
   (
     config: CommitlintConfig,
     root: string,
-    messages: readonly string[],
+    messages: readonly CommitText[],
   ): Effect.Effect<Report, VpToolsError> =>
     Effect.gen(function* lintMessages() {
       const loaded = yield* attempt("commitlint")(() => load(config, { cwd: root }));
       const results = yield* Effect.forEach(
         messages,
-        (message) =>
-          attempt("commitlint")(() => lint(message, loaded.rules, lintOptionsOf(loaded))),
+        ({ source, message }) =>
+          attempt("commitlint")(() => lint(message, loaded.rules, lintOptionsOf(loaded))).pipe(
+            Effect.map((outcome) => ({ source, outcome })),
+          ),
         { concurrency: 1 },
       );
       return {
         valid: pipe(
           results,
-          Arr.every((result) => result.valid),
+          Arr.every(({ outcome }) => outcome.valid),
         ),
-        output: format({ results }, { color: false }),
+        findings: pipe(
+          results,
+          Arr.flatMap(({ source, outcome }) => findingsOf(source, outcome)),
+        ),
       };
     }),
 );
@@ -92,6 +121,6 @@ export const lintCommitMessageFile: {
     Effect.gen(function* read() {
       const fs = yield* FileSystem.FileSystem;
       const message = yield* fs.readFileString(messageFile);
-      return yield* lintCommitMessages(config, root, [message]);
+      return yield* lintCommitMessages(config, root, [{ source: messageFile, message }]);
     }),
 );
