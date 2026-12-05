@@ -1,12 +1,4 @@
-import {
-  Effect,
-  FileSystem,
-  Function as Fn,
-  Option,
-  Path,
-  Record as Rec,
-  String as Str,
-} from "effect";
+import { Effect, FileSystem, Option, Path, Record as Rec, String as Str } from "effect";
 import type { PlatformError } from "effect";
 import type { HttpClient } from "effect/http";
 import type { ChildProcessSpawner } from "effect/process";
@@ -17,6 +9,7 @@ import { downloadAsset } from "./download.ts";
 import { unpackArchive } from "./extract.ts";
 import type { Lock } from "./lock.ts";
 import type { Planned } from "./plan.ts";
+import type { Resolved } from "./resolve-asset.ts";
 
 /** @internal */
 export type InstallServices =
@@ -32,11 +25,10 @@ export type InstallError = VpToolsError | PlatformError.PlatformError;
 export interface Installed {
   readonly planned: Planned;
   readonly directory: string;
-  readonly recorded: Option.Option<readonly [string, string]>;
+  readonly recorded: Lock;
 }
 
 const SHORT_HASH = 12;
-const DATA_FIRST_ARITY = 3;
 const START = 0;
 const SEPARATOR = "/";
 
@@ -70,35 +62,20 @@ const alreadyInstalled = (
   });
 
 /** @internal */
-export const installOne: {
-  (
-    cache: string,
-    lock: Lock,
-  ): (planned: Planned) => Effect.Effect<Installed, InstallError, InstallServices>;
-  (
-    cache: string,
-    lock: Lock,
-    planned: Planned,
-  ): Effect.Effect<Installed, InstallError, InstallServices>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
-  (
-    cache: string,
-    lock: Lock,
-    planned: Planned,
-  ): Effect.Effect<Installed, InstallError, InstallServices> =>
-    Effect.gen(function* install() {
-      const locked = Rec.get(lock, planned.url);
-      const cached = yield* alreadyInstalled(cache, planned, locked);
-      if (Option.isSome(cached)) {
-        return { planned, directory: cached.value, recorded: Option.none() };
-      }
-      const { bytes, sha256 } = yield* downloadAsset(locked)(planned);
-      const directory = yield* directoryFor(cache, planned, sha256);
-      yield* unpackArchive(directory)(bytes);
-      const recorded = Option.liftPredicate([planned.url, sha256] as const, () =>
-        Option.isNone(locked),
-      );
-      return { planned, directory, recorded };
-    }),
-);
+export const installOne = (
+  cache: string,
+  lock: Lock,
+  { planned, url, listed }: Resolved,
+): Effect.Effect<Installed, InstallError, InstallServices> =>
+  Effect.gen(function* install() {
+    const known = { ...lock, ...listed };
+    const locked = Rec.get(known, url);
+    const cached = yield* alreadyInstalled(cache, planned, locked);
+    if (Option.isSome(cached)) {
+      return { planned, directory: cached.value, recorded: listed };
+    }
+    const { bytes, sha256 } = yield* downloadAsset(locked)(planned, url);
+    const directory = yield* directoryFor(cache, planned, sha256);
+    yield* unpackArchive(directory)(bytes);
+    return { planned, directory, recorded: { ...listed, [url]: sha256 } };
+  });

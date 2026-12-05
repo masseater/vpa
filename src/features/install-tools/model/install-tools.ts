@@ -13,6 +13,7 @@ import { readLock, writeLock } from "./lock.ts";
 import type { Lock } from "./lock.ts";
 import { planTools } from "./plan.ts";
 import type { Planned } from "./plan.ts";
+import { resolveAsset } from "./resolve-asset.ts";
 import { decodeSection, toolsEnabled } from "./section.ts";
 
 const CONCURRENCY = 4;
@@ -39,7 +40,10 @@ const record =
   ): Effect.Effect<void, InstallError, FileSystem.FileSystem | Path.Path> => {
     const recorded = pipe(
       installed,
-      Arr.flatMap(({ recorded: entry }) => Option.toArray(entry)),
+      Arr.flatMap(({ recorded: entries }) => Rec.toEntries(entries)),
+      Arr.filter(
+        ([url, sha256]) => !Option.exists(Rec.get(lock, url), (pinned) => pinned === sha256),
+      ),
     );
     if (Arr.isReadonlyArrayEmpty(recorded)) {
       return Effect.void;
@@ -74,9 +78,14 @@ const installAll = (
   Effect.gen(function* installPlanned() {
     const lock = yield* readLock(root);
     const cache = yield* vpaCacheDirectory("tools");
-    const installed = yield* Effect.forEach(planned, (tool) => installOne(cache, lock, tool), {
-      concurrency: CONCURRENCY,
-    });
+    const installed = yield* Effect.forEach(
+      planned,
+      (tool) =>
+        resolveAsset(lock)(tool).pipe(
+          Effect.flatMap((resolved) => installOne(cache, lock, resolved)),
+        ),
+      { concurrency: CONCURRENCY },
+    );
     yield* record(root, lock)(installed);
     const found = yield* Effect.forEach(installed, executablesOf, { concurrency: CONCURRENCY });
     const executables = Arr.flatten(found);

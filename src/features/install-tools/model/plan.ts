@@ -17,7 +17,7 @@ export interface Planned {
   readonly name: string;
   readonly version: string;
   readonly platform: string;
-  readonly url: string;
+  readonly url: Option.Option<string>;
   readonly bins: readonly string[];
 }
 
@@ -30,10 +30,12 @@ const withVersion =
   (template: string): string =>
     Str.replaceAll(PLACEHOLDER, version)(template);
 
+/** @internal */
+export const releaseBase = (name: string, version: string): string =>
+  `https://github.com/${name}/releases/download/v${version}`;
+
 const defaultBase = (name: string): Option.Option<string> =>
-  Option.liftPredicate(`https://github.com/${name}/releases/download/v${PLACEHOLDER}`, () =>
-    Str.includes(SEPARATOR)(name),
-  );
+  Option.liftPredicate(releaseBase(name, PLACEHOLDER), () => Str.includes(SEPARATOR)(name));
 
 const binsOf = (name: string, bin: readonly string[] | undefined): readonly string[] =>
   Option.getOrElse(Option.fromNullishOr(bin), () => [
@@ -44,16 +46,30 @@ const binsOf = (name: string, bin: readonly string[] | undefined): readonly stri
     ),
   ]);
 
-const planOne =
-  (platform: string) =>
-  ([name, source]: readonly [string, ToolsSection[string]]): Effect.Effect<
-    Option.Option<Planned>,
-    VpToolsError
-  > => {
-    const file = Rec.get(source.assets, platform);
-    if (Option.isNone(file)) {
-      return Effect.succeedNone;
-    }
+const planListed = (
+  platform: string,
+  name: string,
+  source: ToolsSection[string],
+): Effect.Effect<Option.Option<Planned>, VpToolsError> => {
+  if (Option.isSome(Option.fromNullishOr(source.base)) || !Str.includes(SEPARATOR)(name)) {
+    return Effect.fail(
+      checksFailed(
+        `vite.config "tools": ${name} needs "assets", because only a GitHub release lists its assets`,
+      ),
+    );
+  }
+  return Effect.succeedSome({
+    name,
+    version: source.version,
+    platform,
+    url: Option.none(),
+    bins: binsOf(name, source.bin),
+  });
+};
+
+const planFixed =
+  (platform: string, name: string, source: ToolsSection[string]) =>
+  (file: string): Effect.Effect<Option.Option<Planned>, VpToolsError> => {
     const base = Option.orElse(Option.fromNullishOr(source.base), () => defaultBase(name));
     if (Option.isNone(base)) {
       return Effect.fail(checksFailed(`vite.config "tools": ${name} needs a "base" URL`));
@@ -63,9 +79,26 @@ const planOne =
       name,
       version: source.version,
       platform,
-      url: `${render(base.value)}/${render(file.value)}`,
+      url: Option.some(`${render(base.value)}/${render(file)}`),
       bins: binsOf(name, source.bin),
     });
+  };
+
+const planOne =
+  (platform: string) =>
+  ([name, source]: readonly [string, ToolsSection[string]]): Effect.Effect<
+    Option.Option<Planned>,
+    VpToolsError
+  > => {
+    const assets = Option.fromNullishOr(source.assets);
+    if (Option.isNone(assets)) {
+      return planListed(platform, name, source);
+    }
+    const file = Rec.get(assets.value, platform);
+    if (Option.isNone(file)) {
+      return Effect.succeedNone;
+    }
+    return planFixed(platform, name, source)(file.value);
   };
 
 /** @internal */

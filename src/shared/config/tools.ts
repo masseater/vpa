@@ -12,7 +12,7 @@ const ToolSourceSchema = Schema.Struct({
   version: Version,
   base: Schema.optional(Schema.String),
   bin: Schema.optional(BinaryNames),
-  assets: Schema.Record(Platform, AssetFile),
+  assets: Schema.optional(Schema.Record(Platform, AssetFile)),
 });
 
 export const ToolsSectionSchema = Schema.Record(ToolName, ToolSourceSchema);

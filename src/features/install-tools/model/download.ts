@@ -47,11 +47,10 @@ const verified =
 /** @internal */
 export const downloadAsset =
   (expected: Option.Option<string>) =>
-  ({
-    name,
-    version,
-    url,
-  }: Planned): Effect.Effect<Downloaded, VpToolsError, HttpClient.HttpClient> =>
+  (
+    { name, version }: Planned,
+    url: string,
+  ): Effect.Effect<Downloaded, VpToolsError, HttpClient.HttpClient> =>
     fetchBytes(HttpClientRequest.get(url)).pipe(
       Effect.mapError(toolFailed(`downloading ${name}@${version}`)),
       Effect.flatMap((bytes) =>

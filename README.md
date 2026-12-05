@@ -80,24 +80,13 @@ Put `vpa --prepare` in `prepare`. To let Renovate update the commits and the too
 
 ## Command-line tools
 
-List release assets in `tools`, and `vpa --prepare` downloads them, checks their sha256 and links their binaries into `node_modules/.bin`, where `vp run` and `vp exec` find them. This replaces mise for tools that ship as archives.
+Name the tools in `tools`, and `vpa --prepare` downloads them, checks their sha256 and links their binaries into `node_modules/.bin`, where `vp run` and `vp exec` find them. This replaces mise for tools that ship as archives.
 
 ```ts
 export default defineConfig({
   tools: {
-    "open-telemetry/weaver": {
-      version: "0.28.0",
-      assets: {
-        "linux-x64": "weaver-x86_64-unknown-linux-gnu.tar.xz",
-        "darwin-arm64": "weaver-aarch64-apple-darwin.tar.xz",
-        "win32-x64": "weaver-x86_64-pc-windows-msvc.zip",
-      },
-    },
-    "open-telemetry/opentelemetry-collector-releases": {
-      version: "0.166.0",
-      bin: ["otelcol"],
-      assets: { "linux-x64": "otelcol_{version}_linux_amd64.tar.gz" },
-    },
+    "open-telemetry/weaver": { version: "0.28.0" },
+    "open-telemetry/opentelemetry-collector-releases": { version: "0.166.0", bin: ["otelcol"] },
     dotnet: {
       version: "11.0.100",
       base: "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}",
@@ -107,10 +96,11 @@ export default defineConfig({
 });
 ```
 
-- The key is `owner/repo` of the GitHub release, which is downloaded from `https://github.com/<owner>/<repo>/releases/download/v<version>/<asset>`. Any other key needs `base`, the URL that holds the assets. `{version}` in `base` and in an asset name is replaced by `version`.
-- `assets` maps a platform (`linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `win32-x64`) to an asset name. A tool with no asset for the current platform is skipped.
-- `bin` lists the executables to link. It defaults to the repository name. Windows gets `.cmd` launchers, because linking an `.exe` there needs the symbolic link privilege. Archives are unpacked with `tar`, which is bsdtar on Windows and reads `.zip` and `.tar.xz` too.
+- The key is `owner/repo` of the GitHub release, tagged `v<version>`. vpa picks the asset for each platform from the names in the release, as mise and ubi do: the operating system, the architecture, the C library (glibc on Linux, MSVC on Windows) and an archive that `tar` unpacks, preferring a name that starts with a binary of `bin` or the repository name.
+- `assets` maps a platform (`linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `win32-x64`) to an asset name, for a release vpa picks wrongly and for a key that is not a GitHub release. A tool with `assets` and no asset for the current platform is skipped. A key without an owner needs `base`, the URL that holds the assets, and `assets`. `{version}` in `base` and in an asset name is replaced by `version`, and a GitHub key downloads from `https://github.com/<owner>/<repo>/releases/download/v<version>/<asset>`.
+- `bin` lists the executables to link. It defaults to the repository name. Windows gets `.cmd` launchers, because linking an `.exe` there needs the symbolic link privilege. Archives are unpacked with `tar`, which is bsdtar on Windows and macOS and reads `.zip` and `.tar.xz` too.
 - `vpa-lock.json` next to `vite.config.ts` pins the sha256 of each asset by its URL. A URL without an entry is recorded when it is first downloaded, and a download that no longer matches its entry fails. Commit the file.
+- vpa takes the asset of a version from `vpa-lock.json` first and lists the release through the GitHub API only when the lock has none for the platform, with `GITHUB_TOKEN` or `GH_TOKEN` when one is set. A listing pins the asset of every platform with the sha256 GitHub publishes. Where the API cannot be reached, vpa follows the locked asset of another version of the same tool, with the version in its name replaced.
 - Tools are stored in `~/.cache/vpa/tools/`, keyed by version, platform and checksum, and shared by every worktree. Set `VPA_TOOLS=false` to skip them, for a job that needs none.
 - A `tools` section in the `vite.config.ts` of a workspace works with `vpa --prepare` run in that workspace. It links into that workspace's `node_modules/.bin`.
 
