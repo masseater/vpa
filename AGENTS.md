@@ -1,6 +1,8 @@
 # @r_masseater/vite-plus-adopt
 
-This workspace is `vpa`. It brings outside checks such as h56m into Vite+ and runs every check with one command.
+This workspace is `vpa`. It brings outside tools that cannot read `vite.config.ts` themselves, such as fallow, textlint, commitlint and attw, into Vite+: vpa types their sections of `vite.config.ts`, runs them, and reports each of their config files left outside `vite.config.ts`. It also owns its own features: `dependencyRules`, `gitHooks`, `tools`, `skills` and the generated `.git/info/exclude`.
+
+A tool the owner writes, such as h56m, y8, wism, fu4 or i68, is not brought in by vpa. It types its own key of `vite.config.ts` with `declare module "vite"`, its CLI reads that key itself, and it holds the checks on its own settings, such as a config file of its own left outside `vite.config.ts`. vpa does not import or run it. (owner)
 
 `vpa ci` is the only subcommand, and it writes to `.github/` instead of checking. Do not add more. One run with no arguments does every configured check.
 
