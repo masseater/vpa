@@ -1,12 +1,12 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertFalse, assertTrue } from "@effect/vitest/utils";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { Effect, String as Str } from "effect";
 
 import type { TextlintPreset } from "#/shared/config/index.test.support.ts";
 import type { TextlintConfig } from "#/shared/config/index.ts";
 import { NO_FOO_RULE, directoryWith, lines } from "#/shared/lib/fixture.test.support.ts";
-import { toJson } from "#/shared/lib/json.ts";
 import { formatFindings } from "#/shared/lib/report.ts";
 
 import { lintTexts } from "./textlint.ts";

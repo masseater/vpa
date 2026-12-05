@@ -1,9 +1,9 @@
 import { isInside, below } from "@masseater.dev/path-kit";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { Array as Arr, Effect, FileSystem, Option, Path, String as Str, pipe } from "effect";
 import type { PlatformError } from "effect";
 
 import type { VpToolsError } from "#/shared/lib/errors.ts";
-import { toJson } from "#/shared/lib/json.ts";
 import { placeAtomically } from "#/shared/lib/place.ts";
 import type { TarEntry } from "#/shared/lib/tar-gz.ts";
 

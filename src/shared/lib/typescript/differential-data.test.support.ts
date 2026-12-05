@@ -1,6 +1,7 @@
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { Array as Arr, Option, Schema } from "effect";
 
-import { parseJson, toJson } from "#/shared/lib/json.ts";
+import { parseJson } from "#/shared/lib/json.ts";
 import { Package } from "#attw-upstream/index.js";
 
 import expectedJson from "./differential.expected.json" with { type: "json" };

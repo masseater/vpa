@@ -1,10 +1,10 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { Array as Arr, Effect, Option, pipe } from "effect";
 
 import { directoryWith } from "#/shared/lib/fixture.test.support.ts";
-import { toJson } from "#/shared/lib/json.ts";
 
 import { fallowCheck } from "./fallow-check.ts";
 

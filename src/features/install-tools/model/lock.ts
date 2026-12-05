@@ -1,3 +1,4 @@
+import { toJson } from "@r_masseater/masseater-utils/text";
 import {
   Array as Arr,
   Effect,
@@ -10,8 +11,6 @@ import {
   pipe,
 } from "effect";
 import type { PlatformError } from "effect";
-
-import { toJson } from "#/shared/lib/json.ts";
 
 /** @internal */
 export const LOCK_FILE = "vpa-lock.json";

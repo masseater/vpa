@@ -1,3 +1,4 @@
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { LOCKED } from "@r_masseater/msch/locked-inputs";
 import { Array as Arr, Effect, Function, Option, Record as Rec, String as Str, pipe } from "effect";
 import { defineConfig } from "vite-plus";
@@ -8,8 +9,6 @@ import type {
   checkPackage,
   createPackageFromTarballData,
 } from "#/app/attw.ts";
-
-import { toJson } from "./src/shared/lib/json.ts";
 
 const BANNERS: Readonly<Record<string, string>> = { cli: "#!/usr/bin/env node" };
 

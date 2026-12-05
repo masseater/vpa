@@ -1,4 +1,5 @@
 import { betterleaks } from "@r_masseater/h56m/presets";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import {
   Effect,
   Function as Fn,
@@ -16,7 +17,6 @@ import type { Exit, Scope } from "effect";
 
 import type { CommandError, CommandServices } from "#/shared/lib/command.ts";
 import { commitEmpty, directoryWith, lines, runGit } from "#/shared/lib/fixture.test.support.ts";
-import { toJson } from "#/shared/lib/json.ts";
 
 import { runVpa } from "./vpa.ts";
 

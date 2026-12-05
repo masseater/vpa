@@ -1,13 +1,13 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertFalse, assertTrue, deepStrictEqual } from "@effect/vitest/utils";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { Effect, Exit, FileSystem, Array as Arr, String as Str, pipe } from "effect";
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import type { CommandServices } from "#/shared/lib/command.ts";
 import { NO_FOO_RULE, commitEmpty, lines, runGit } from "#/shared/lib/fixture.test.support.ts";
-import { toJson } from "#/shared/lib/json.ts";
 
 import {
   failedChecksOf,
