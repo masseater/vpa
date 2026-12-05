@@ -45,14 +45,19 @@ Run without arguments, it runs every configured check in parallel and prints the
 3. List the commands of each git hook in `gitHooks`.
 
    ```ts
-   gitHooks: {
-     "pre-commit": ["vpa --staged"],
-     "commit-msg": ['vpa --commit-msg "$1"'],
-     "pre-push": ["vpa --pre-push", "vp run verify"],
-     "post-checkout": ['[ "$3" = 0 ] || vp install'],
-     "post-merge": ["vp install"],
-     "post-rewrite": ["vp install"],
-   },
+   import type {} from "@r_masseater/vite-plus-adopt";
+   import { defineConfig } from "vite-plus";
+
+   export default defineConfig({
+     gitHooks: {
+       "pre-commit": ["vpa --staged"],
+       "commit-msg": ['vpa --commit-msg "$1"'],
+       "pre-push": ["vpa --pre-push", "vp run verify"],
+       "post-checkout": ['[ "$3" = 0 ] || vp install'],
+       "post-merge": ["vp install"],
+       "post-rewrite": ["vp install"],
+     },
+   });
    ```
 
    `vpa --prepare` writes each hook to `.vite-hooks/<hook>`, where the dispatcher that `vp config` installs runs it. When `.gitattributes` uses LFS, each hook git-lfs needs starts with `git lfs <hook>`. The files are generated, so `vpa --prepare` lists them in `.git/info/exclude` and removes the ones dropped from `gitHooks`. Do not commit them.
