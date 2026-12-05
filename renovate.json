@@ -63,5 +63,8 @@
       "minimumReleaseAge": null
     }
   ],
-  "gitIgnoredAuthors": ["342306539+masseater-manager[bot]@users.noreply.github.com"]
+  "gitIgnoredAuthors": [
+    "41898282+github-actions[bot]@users.noreply.github.com",
+    "342306539+masseater-manager[bot]@users.noreply.github.com"
+  ]
 }
