@@ -109,6 +109,19 @@ const builtAttw = {
 
 export default defineConfig({
   msch: {
+    fallow: {
+      dynamicallyLoaded: [
+        "src/shared/lib/typescript/compiler-hosts.ts",
+        "src/shared/lib/typescript/index.ts",
+      ],
+      ignoreDependencies: [
+        "@andrewbranch/untar.js",
+        "@loaderkit/resolve",
+        "cjs-module-lexer",
+        "fflate",
+        "validate-npm-package-name",
+      ],
+    },
     publish: { installSize: "75 MB" },
   },
   tsconfig: "tsconfig.json",
