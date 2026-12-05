@@ -1,5 +1,5 @@
+import { resolvedViteConfig } from "@r_masseater/masseater-utils/vite-config";
 import { Effect, FileSystem, Function as Fn, Option, Path, Array as Arr, pipe } from "effect";
-import { resolveConfigFromFile } from "vite-plus";
 
 import type { ToolSection, ToolSections } from "#/shared/config/index.ts";
 import { attempt } from "#/shared/lib/attempt.ts";
@@ -30,7 +30,7 @@ export const loadViteConfig = (
   root: string,
 ): Effect.Effect<ToolSections, VpToolsError, FileServices> =>
   findConfigFile(root).pipe(
-    Effect.flatMap((file) => attempt("vite.config")(() => resolveConfigFromFile(file))),
+    Effect.flatMap((file) => attempt("vite.config")(() => resolvedViteConfig(file))),
   );
 
 const requireSection =

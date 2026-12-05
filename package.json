@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vite-plus-adopt",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "description": "Adopt h56m secret scanning, commitlint, textlint, fallow and dependency checks into Vite+ through the settings in vite.config.ts, and ship @arethetypeswrong/core for TypeScript 7.",
   "keywords": [
     "arethetypeswrong",
@@ -74,7 +74,7 @@
     "@loaderkit/resolve": "catalog:",
     "@masseater.dev/path-kit": "workspace:*",
     "@r_masseater/h56m": "workspace:*",
-    "@r_masseater/masseater-utils": "workspace:>=0.17.0",
+    "@r_masseater/masseater-utils": "workspace:>=0.18.0",
     "@size-limit/file": "catalog:",
     "@types/node": "catalog:",
     "@types/semver": "catalog:",
@@ -92,7 +92,7 @@
     "@effect/platform-node": "^4.1.0",
     "@loaderkit/resolve": ">=1.0.6",
     "@r_masseater/h56m": ">=0.3.0",
-    "@r_masseater/masseater-utils": ">=0.17.0",
+    "@r_masseater/masseater-utils": ">=0.18.0",
     "cjs-module-lexer": ">=2.3.0",
     "effect": "^4.1.0",
     "fflate": ">=0.8.3",
