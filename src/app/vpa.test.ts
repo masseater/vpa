@@ -65,6 +65,20 @@ const reportsConfigFilesLeftOutside = Effect.gen(function* reportsConfigFilesLef
   assertTrue(Str.includes("    package.json  The `commitlint` field")(output));
 });
 
+const runsTheChosenChecks = Effect.gen(function* runsTheChosenChecks() {
+  const root = yield* repositoryWith({
+    files: { "libs/a/package.json": manifest({ "left-pad": "1.0.0" }) },
+  });
+  const only = yield* run(root, ["--check", "textlint"]);
+  const skipped = yield* run(root, ["--skip", "dependencies"]);
+  const chosen = yield* run(root, ["--check", "dependencies"]);
+  assertTrue(Exit.isSuccess(only.exit));
+  deepStrictEqual(statusLines(only.output), ["✓ textlint"]);
+  assertTrue(Exit.isSuccess(skipped.exit));
+  assertFalse(Str.includes("dependencies")(skipped.output));
+  deepStrictEqual(failedChecksOf(chosen.output), ["✗ dependencies"]);
+});
+
 const SOURCE_CONFIG = lines(
   'export default { textlint: { rules: {}, sources: [{ files: ["notes/**/*.txt"],',
   '  rules: { "no-foo": true } }] } };',
@@ -257,4 +271,8 @@ layer(fixtureLayer)("vpa", (it) => {
     "scans the committed tree when the clone has no history to diff",
     () => scansTheTreeOfAShallowClone,
   );
+});
+
+layer(fixtureLayer)("vpa --check and --skip", (it) => {
+  it.effect("runs only the named check or every check but it", () => runsTheChosenChecks);
 });
