@@ -182,7 +182,30 @@ const allowsBannedDependenciesInChosenWorkspaces = Effect.sync(() => {
   );
 });
 
+const allowsBannedDependenciesInTheRootWorkspace = Effect.sync(() => {
+  const rules = {
+    banned: { "instrument with OpenTelemetry auto-instrumentation": ["@opentelemetry/sdk-*"] },
+    allowed: {
+      "the root exports test spans": {
+        workspaces: ["."],
+        dependencies: ["@opentelemetry/sdk-*"],
+      },
+    },
+  };
+  deepStrictEqual(
+    checkDependencies(rules, [
+      { ...used("package.json", "@opentelemetry/sdk-node", "0.301.0"), field: "devDependencies" },
+    ]),
+    [],
+  );
+});
+
 layer(Layer.empty)("dependency rules", (it) => {
+  it.effect(
+    "allows a banned dependency in the root workspace when an exception names it as .",
+    () => allowsBannedDependenciesInTheRootWorkspace,
+  );
+
   it.effect(
     "allows a banned dependency in the workspaces and fields an exception names",
     () => allowsBannedDependenciesInChosenWorkspaces,

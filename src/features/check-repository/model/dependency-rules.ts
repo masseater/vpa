@@ -47,12 +47,17 @@ const matchesAny =
       Arr.some((glob) => minimatch(value, glob)),
     );
 
+const CURRENT_DIRECTORY = /^\.\//u;
+
+const manifestPattern = (glob: string): string =>
+  Str.replace(CURRENT_DIRECTORY, "")(`${glob}/${MANIFEST}`);
+
 const inWorkspace =
   (globs: readonly string[]) =>
   (dependency: Dependency): boolean =>
     pipe(
       globs,
-      Arr.some((glob) => minimatch(dependency.manifest, `${glob}/${MANIFEST}`)),
+      Arr.some((glob) => minimatch(dependency.manifest, manifestPattern(glob))),
     );
 
 const inFields =
