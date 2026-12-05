@@ -4,7 +4,7 @@ This workspace is `vpa`. It brings outside tools that cannot read `vite.config.t
 
 A tool the owner writes, such as h56m, y8, wism, fu4 or i68, is not brought in by vpa. It types its own key of `vite.config.ts` with `declare module "vite"`, its CLI reads that key itself, and it holds the checks on its own settings, such as a config file of its own left outside `vite.config.ts`. vpa does not import or run it. (owner)
 
-`vpa ci` is the only subcommand, and it writes to `.github/` instead of checking. Do not add more. One run with no arguments does every configured check.
+vpa has no subcommands. One run with no arguments does every configured check.
 
 `fallow` loads `fallow-type-aware` only at the same version, and the companion is published about 46 minutes before `fallow`, so the shared Renovate preset `renovate.json` groups both as `fallow` with `minimumGroupSize: 2`. Give any other pair of packages that must move together the same rule in this preset, never in a repository's own Renovate config.
 

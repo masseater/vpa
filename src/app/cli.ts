@@ -4,8 +4,6 @@ import manifest from "@r_masseater/vite-plus-adopt/package.json" with { type: "j
 import { Effect, Option, Path } from "effect";
 import { Command } from "effect/cli";
 
-import { runCi } from "#/features/sync-ci/index.ts";
-
 import { lintMessageFile, lintMessageText, stagedSecrets } from "./hooks.ts";
 import { prePush } from "./pre-push.ts";
 import { prepare } from "./prepare.ts";
@@ -38,15 +36,8 @@ const inRepository = Effect.fn("inRepository")(function* inRepository(hook: Hook
   return yield* hook(path.resolve("."));
 });
 
-const ci = Command.make("ci", {}, () => inRepository(runCi)).pipe(
-  Command.withDescription(
-    "Puts the shared setup action into every job and workflow that runs vp, and drops the hand-written Actions caches",
-  ),
-);
-
 const vpa = Command.make("vpa", hookFlags, (input) => inRepository(hookOf(input))).pipe(
   Command.withDescription("Runs every check configured in vite.config.ts"),
-  Command.withSubcommands([ci]),
 );
 
 vpa.pipe(Command.run({ version: manifest.version }), runMain("vpa"));
