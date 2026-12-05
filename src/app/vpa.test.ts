@@ -131,6 +131,33 @@ const refusesRefsOtherThanHead = Effect.gen(function* refusesRefsOtherThanHead()
   );
 });
 
+const withAheadRemote = (root: string): Effect.Effect<void, never, CommandServices | Scope.Scope> =>
+  Effect.gen(function* aheadRemote() {
+    const fs = yield* FileSystem.FileSystem;
+    const parent = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-remote-" }).pipe(Effect.orDie);
+    yield* runGit(parent, ["clone", "-q", "--bare", root, "remote.git"]);
+    yield* runGit(parent, ["clone", "-q", "remote.git", "other"]);
+    yield* commitEmpty(`${parent}/other`, "feat: other");
+    yield* runGit(`${parent}/other`, ["push", "-q", "origin", "HEAD"]);
+    yield* runGit(root, ["remote", "add", "origin", `${parent}/remote.git`]);
+  });
+
+const skipsTheMergeWithoutABranchUpdate = Effect.gen(function* skipsTheMerge() {
+  const root = yield* repositoryWith({ remoteRefs: [] });
+  yield* withAheadRemote(root);
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const head = spawner
+    .string(ChildProcess.make("git", ["rev-parse", "HEAD"], { cwd: root }))
+    .pipe(Effect.orDie);
+  const before = yield* head;
+  const { exit } = yield* runPiped(`(delete) ${ZERO} refs/heads/old ${ZERO}\n`)(root, [
+    "--pre-push",
+  ]);
+  const after = yield* head;
+  assertTrue(Exit.isSuccess(exit));
+  deepStrictEqual(after, before);
+});
+
 const scansTheStagedChanges = Effect.gen(function* scansTheStagedChanges() {
   const root = yield* repositoryWith({
     files: { "clean.txt": "hello\n", "leak.txt": `${LEAK}\n` },
@@ -184,6 +211,11 @@ layer(fixtureLayer)("vpa", (it) => {
   it.effect(
     "refuses to push a ref other than HEAD for the pre-push hook",
     () => refusesRefsOtherThanHead,
+  );
+
+  it.effect(
+    "skips the merge when the push only deletes branches or sends tags",
+    () => skipsTheMergeWithoutABranchUpdate,
   );
 
   it.effect(

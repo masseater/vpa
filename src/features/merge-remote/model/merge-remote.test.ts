@@ -111,6 +111,38 @@ const passesWithMainOnlyRefspec = Effect.gen(function* narrow() {
   assertTrue(Exit.isSuccess(exit));
 });
 
+const skipsOwnRewrittenCommits = Effect.gen(function* rewritten() {
+  const { local } = yield* clones;
+  yield* commit(local, "b.txt", "b\n");
+  yield* run(local, ["push", "-q", "origin", "work"]);
+  yield* run(local, ["reset", "-q", "--hard", "HEAD~1"]);
+  yield* commit(local, "c.txt", "c\n");
+  const exit = yield* Effect.exit(mergeRemote(local));
+  assertTrue(Exit.isSuccess(exit));
+  const subjects = yield* run(local, ["log", "--format=%s"]);
+  assertTrue(!Str.includes("b.txt")(subjects));
+});
+
+const pushOnTopOfWork = (cwd: string): Effect.Effect<void, never, Services> =>
+  Effect.gen(function* onTop() {
+    yield* run(cwd, ["fetch", "-q", "origin", "work"]);
+    yield* run(cwd, ["checkout", "-q", "-b", "work", "FETCH_HEAD"]);
+    yield* commit(cwd, "c.txt", "c\n");
+    yield* run(cwd, ["push", "-q", "origin", "work"]);
+  });
+
+const mergesCommitsOthersPushed = Effect.gen(function* others() {
+  const { upstream, local } = yield* clones;
+  yield* commit(local, "b.txt", "b\n");
+  yield* run(local, ["push", "-q", "origin", "work"]);
+  yield* pushOnTopOfWork(upstream);
+  yield* commit(local, "d.txt", "d\n");
+  const exit = yield* Effect.exit(mergeRemote(local));
+  assertTrue(Exit.isFailure(exit));
+  const subjects = yield* run(local, ["log", "--format=%s"]);
+  assertTrue(Str.includes("c.txt")(subjects));
+});
+
 layer(fixtureLayer)("merging the remote before a push", (it) => {
   it.effect("passes when the branch already has the remote commits", () =>
     Effect.scoped(passesWhenCurrent),
@@ -122,6 +154,14 @@ layer(fixtureLayer)("merging the remote before a push", (it) => {
 
   it.effect("fetches the branch when the clone only tracks the default branch", () =>
     Effect.scoped(passesWithMainOnlyRefspec),
+  );
+
+  it.effect("leaves out the commits of the branch that it rewrote itself", () =>
+    Effect.scoped(skipsOwnRewrittenCommits),
+  );
+
+  it.effect("merges commits that others pushed to the branch", () =>
+    Effect.scoped(mergesCommitsOthersPushed),
   );
 
   it.effect("aborts the merge when it conflicts", () => Effect.scoped(abortsOnConflict));

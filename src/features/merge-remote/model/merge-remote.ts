@@ -45,8 +45,18 @@ export const defaultBranchOf = (listing: string): string =>
     Option.getOrElse(() => FALLBACK_BASE),
   );
 
+const wasLocalTip = (root: string, branch: string): Spawned<boolean> =>
+  Effect.gen(function* reflog() {
+    const tip = yield* gitText(root, ["rev-parse", `${REMOTE}/${branch}`]);
+    const history = yield* gitText(root, ["reflog", "show", "--format=%H", `refs/heads/${branch}`]);
+    return (
+      Option.isSome(tip) &&
+      Option.exists(history, (lines) => Arr.contains(Str.split(lines, "\n"), tip.value))
+    );
+  });
+
 const isBehind =
-  (root: string) =>
+  (root: string, current: string) =>
   (branch: string): Spawned<boolean> =>
     Effect.gen(function* behind() {
       const fetched = yield* succeeded(root, [
@@ -64,7 +74,14 @@ const isBehind =
         `${REMOTE}/${branch}`,
         "HEAD",
       ]);
-      return !contained;
+      if (contained) {
+        return false;
+      }
+      if (branch !== current) {
+        return true;
+      }
+      const rewritten = yield* wasLocalTip(root, branch);
+      return !rewritten;
     });
 
 const mergeRefs = (root: string, branch: string, refs: readonly string[]): CommandEffect =>
@@ -89,7 +106,7 @@ const mergeBehind = (root: string, branch: string): CommandEffect =>
       Option.getOrElse(() => ""),
       defaultBranchOf,
     );
-    const stale = yield* Effect.filter(Arr.dedupe([base, branch]), isBehind(root));
+    const stale = yield* Effect.filter(Arr.dedupe([base, branch]), isBehind(root, branch));
     const refs = pipe(
       stale,
       Arr.map((name) => `${REMOTE}/${name}`),
