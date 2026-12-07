@@ -1,4 +1,4 @@
-import { cacheRootEffect } from "@r_masseater/masseater-utils/cache";
+import { cacheRootEffect } from "@r_masseater/node-repo/cache";
 import { Effect } from "effect";
 
 import { configMissing } from "./errors.ts";

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { hookFlags } from "@r_masseater/masseater-utils/hook-flags";
-import { runMain } from "@r_masseater/masseater-utils/node-main";
+import { hookFlags } from "@r_masseater/node-repo/hook-flags";
+import { runMain } from "@r_masseater/node-repo/node-main";
 import manifest from "@r_masseater/vite-plus-adopt/package.json" with { type: "json" };
 import { Effect, Option, Path } from "effect";
 import { Command } from "effect/cli";

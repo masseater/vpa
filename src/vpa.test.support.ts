@@ -1,5 +1,5 @@
 import { betterleaks } from "@r_masseater/h56m/presets";
-import { toJson } from "@r_masseater/masseater-utils/text";
+import { toJson } from "@r_masseater/node-repo/text";
 import {
   Effect,
   Function as Fn,

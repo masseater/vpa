@@ -1,6 +1,6 @@
-import { toJson } from "@r_masseater/masseater-utils/text";
 import { library } from "@r_masseater/msch/library";
 import { LOCKED } from "@r_masseater/msch/locked-inputs";
+import { toJson } from "@r_masseater/node-repo/text";
 import { Array as Arr, Effect, Function, Option, String as Str, pipe } from "effect";
 import { defineConfig } from "vite-plus";
 

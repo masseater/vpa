@@ -1,7 +1,7 @@
 import { findWorkspaceProjectsNoCheck } from "@pnpm/workspace.projects-reader";
 import { readWorkspaceManifest } from "@pnpm/workspace.workspace-manifest-reader";
-import { DEPENDENCY_SECTIONS } from "@r_masseater/masseater-utils/kestrion";
-import type { DependencySection } from "@r_masseater/masseater-utils/kestrion";
+import { DEPENDENCY_SECTIONS } from "@r_masseater/node-repo/kestrion";
+import type { DependencySection } from "@r_masseater/node-repo/kestrion";
 import {
   Array as Arr,
   Effect,

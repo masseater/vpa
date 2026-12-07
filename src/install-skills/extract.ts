@@ -1,5 +1,5 @@
-import { isInside, below } from "@masseater.dev/path-kit";
-import { toJson } from "@r_masseater/masseater-utils/text";
+import { toJson } from "@r_masseater/node-repo/text";
+import { isInside, below } from "@r_masseater/path-kit";
 import { Array as Arr, Effect, FileSystem, Option, Path, String as Str, pipe } from "effect";
 import type { PlatformError } from "effect";
 

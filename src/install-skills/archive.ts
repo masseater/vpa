@@ -1,4 +1,4 @@
-import { isInside } from "@masseater.dev/path-kit";
+import { isInside } from "@r_masseater/path-kit";
 import {
   Array as Arr,
   Config,

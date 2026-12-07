@@ -1,4 +1,4 @@
-import { toJson } from "@r_masseater/masseater-utils/text";
+import { toJson } from "@r_masseater/node-repo/text";
 import { Array as Arr, Option, Schema } from "effect";
 
 import { parseJson } from "#/json.ts";

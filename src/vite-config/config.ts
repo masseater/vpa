@@ -1,4 +1,4 @@
-import { resolvedViteConfig } from "@r_masseater/masseater-utils/vite-config";
+import { resolvedViteConfig } from "@r_masseater/node-repo/vite-config";
 import { Effect, FileSystem, Function as Fn, Option, Path, Array as Arr, pipe } from "effect";
 
 import { attempt } from "#/attempt.ts";

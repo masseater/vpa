@@ -1,5 +1,5 @@
-import { captured } from "@r_masseater/masseater-utils/process";
-import type { Captured } from "@r_masseater/masseater-utils/process";
+import { captured } from "@r_masseater/node-repo/process";
+import type { Captured } from "@r_masseater/node-repo/process";
 import { Effect, FileSystem, Option, Path, Schema, Array as Arr, pipe } from "effect";
 
 import type { CheckError, CheckServices } from "#/check/index.ts";
