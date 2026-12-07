@@ -4,7 +4,7 @@ import { LOCKED } from "@r_masseater/msch/locked-inputs";
 import { Array as Arr, Effect, Function, Option, String as Str, pipe } from "effect";
 import { defineConfig } from "vite-plus";
 
-import type { CheckPackageOptions, CheckResult, attwModule } from "#/app/attw.ts";
+import type { CheckPackageOptions, CheckResult, attwModule } from "#/attw.ts";
 
 const local = (path: string): string => new URL(path, import.meta.url).pathname;
 
@@ -47,7 +47,7 @@ const VIRTUAL_MODULES: Readonly<Record<string, string>> = {
   [VIRTUAL_HOSTS]: pipe(
     [
       `import minimalLibDts from ${toJson(`${ATTW_LIB}internal/minimalLibDts.js`)};`,
-      `import { createCompilerHostWrapperWith, createCompilerHostsWith } from ${toJson(local("src/shared/lib/typescript/compiler-hosts.ts"))};`,
+      `import { createCompilerHostWrapperWith, createCompilerHostsWith } from ${toJson(local("src/typescript/compiler-hosts.ts"))};`,
       "export const createCompilerHosts = (fs) => createCompilerHostsWith(fs, minimalLibDts);",
       "export function CompilerHostWrapper(fs, moduleResolution) {",
       "  return createCompilerHostWrapperWith(fs, moduleResolution, minimalLibDts);",
@@ -57,8 +57,8 @@ const VIRTUAL_MODULES: Readonly<Record<string, string>> = {
   ),
   [VIRTUAL_TYPESCRIPT]: pipe(
     [
-      `import { ts } from ${toJson(local("src/shared/lib/typescript/index.ts"))};`,
-      `export * from ${toJson(local("src/shared/lib/typescript/index.ts"))};`,
+      `import { ts } from ${toJson(local("src/typescript/index.ts"))};`,
+      `export * from ${toJson(local("src/typescript/index.ts"))};`,
       "export default ts;",
     ],
     Arr.join("\n"),
@@ -95,10 +95,7 @@ const builtAttw = {
 export default defineConfig({
   msch: {
     fallow: {
-      dynamicallyLoaded: [
-        "src/shared/lib/typescript/compiler-hosts.ts",
-        "src/shared/lib/typescript/index.ts",
-      ],
+      dynamicallyLoaded: ["src/typescript/compiler-hosts.ts", "src/typescript/index.ts"],
       ignoreDependencies: [
         "@andrewbranch/untar.js",
         "@loaderkit/resolve",
@@ -119,7 +116,7 @@ export default defineConfig({
   resolve: {
     dedupe: ["vitest"],
     alias: [
-      { find: /^@arethetypeswrong\/core$/u, replacement: local("src/app/attw.ts") },
+      { find: /^@arethetypeswrong\/core$/u, replacement: local("src/attw.ts") },
       { find: /^@arethetypeswrong\/core\/utils$/u, replacement: `${ATTW_LIB}utils.js` },
       { find: /^#internal\/(?<path>.*)$/u, replacement: `${ATTW_LIB}internal/$<path>` },
       { find: /^node:test$/u, replacement: NODE_TEST_SHIM },

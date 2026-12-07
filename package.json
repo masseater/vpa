@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vite-plus-adopt",
-  "version": "0.37.2",
+  "version": "0.37.3",
   "description": "Adopt h56m secret scanning, commitlint, textlint, fallow and dependency checks into Vite+ through the settings in vite.config.ts, and ship @arethetypeswrong/core for TypeScript 7.",
   "keywords": [
     "arethetypeswrong",
@@ -22,7 +22,7 @@
     "directory": "libs/vite-plus-adopt"
   },
   "bin": {
-    "vpa": "./src/app/cli.ts"
+    "vpa": "./src/cli.ts"
   },
   "files": [
     "THIRD-PARTY-NOTICES",
@@ -36,8 +36,8 @@
     "#/*": "./src/*"
   },
   "exports": {
-    ".": "./src/app/index.ts",
-    "./attw": "./src/app/attw.ts",
+    ".": "./src/index.ts",
+    "./attw": "./src/attw.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {

@@ -12,7 +12,7 @@ description: >
 They cover secrets with h56m.
 They also run commitlint and textlint.
 fallow and the dependency rules check the code.
-Structure and Feature-Sliced Design rules belong to wism, not vpa.
+Structure rules such as vertical slices and module trees belong to wism, not vpa.
 Run without arguments, it runs every configured check in parallel and prints the results together.
 
 ## Setup
@@ -91,4 +91,4 @@ export default defineConfig({
 });
 ```
 
-This skill describes [`src/app`](../../src/app), [`src/features`](../../src/features), [`src/shared/config/types.ts`](../../src/shared/config/types.ts) and [`README.md`](../../README.md).
+This skill describes [`src`](../../src/index.ts), [`src/config/types.ts`](../../src/config/types.ts) and [`README.md`](../../README.md).
