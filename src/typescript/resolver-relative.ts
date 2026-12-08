@@ -14,11 +14,13 @@ import { normalizePathForCJSResolution } from "./resolver-state.ts";
 /** @hime5 vite-plus-adopt.resolver-relative.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.resolver-relative.relative-module */
 export interface RelativeModule {
   readonly resolved: Option.Option<Resolved>;
   readonly insideNodeModules: boolean;
 }
 
+/** @hime5 vite-plus-adopt.resolver-relative.file-attempt */
 interface FileAttempt {
   readonly found: Option.Option<Resolved>;
   readonly onlyRecordFailures: boolean;

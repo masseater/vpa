@@ -7,6 +7,7 @@ import { indexFrom } from "./text-search.ts";
 /** @hime5 vite-plus-adopt.package-names.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.package-names.package-name-parts */
 export interface PackageNameParts {
   readonly packageName: string;
   readonly rest: string;

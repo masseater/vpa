@@ -30,6 +30,7 @@ import type {
 /** @hime5 vite-plus-adopt.package-json.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.package-json.package-json-location */
 interface PackageJsonLocation {
   readonly packageDirectory: string;
   readonly packageJsonPath: string;

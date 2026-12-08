@@ -65,7 +65,7 @@ const SUBJECT_END = "\n";
 /** @hime5 vite-plus-adopt.git.record-start */
 const START = 0;
 
-/** @internal */
+/** @hime5 vite-plus-adopt.git.commit-text @internal */
 export interface CommitText {
   readonly source: string;
   readonly message: string;

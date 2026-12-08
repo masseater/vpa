@@ -11,17 +11,20 @@ import type { MountedFileSystem } from "./ts-api.ts";
 /** @hime5 vite-plus-adopt.compiler-program.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.compiler-program.program */
 export interface Program {
   readonly getSourceFiles: () => readonly ProgramFile[];
   readonly getTypeChecker: () => TypeCheckerFacade;
 }
 
+/** @hime5 vite-plus-adopt.compiler-program.program-site */
 export interface ProgramSite {
   readonly core: HostWrapperCore;
   readonly mounted: MountedFileSystem;
   readonly options: ProgramOptions;
 }
 
+/** @hime5 vite-plus-adopt.compiler-program.cached-program */
 export interface CachedProgram {
   readonly program: Program;
   readonly resolvedModules: ProgramFiles["resolvedModules"];

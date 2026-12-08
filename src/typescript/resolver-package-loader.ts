@@ -20,6 +20,7 @@ import { RESOLUTION_VERSION, getVersionPaths } from "./types-versions.ts";
 /** @hime5 vite-plus-adopt.resolver-package-loader.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.resolver-package-loader.specific-request */
 export interface SpecificRequest {
   readonly extensions: CandidateRequest["extensions"];
   readonly moduleName: string;
@@ -27,12 +28,14 @@ export interface SpecificRequest {
   readonly nodeModulesDirectoryExists: boolean;
 }
 
+/** @hime5 vite-plus-adopt.resolver-package-loader.package-paths */
 export interface PackagePaths {
   readonly candidate: string;
   readonly rest: string;
   readonly packageDirectory: string;
 }
 
+/** @hime5 vite-plus-adopt.resolver-package-loader.package-location */
 export interface PackageLocation extends PackagePaths {
   readonly packageInfo: Option.Option<PackageJsonInfo>;
 }

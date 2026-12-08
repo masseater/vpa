@@ -33,11 +33,13 @@ export interface PathsRequest<Found> {
   readonly fromFile: (file: PathAndExtension) => Found;
 }
 
+/** @hime5 vite-plus-adopt.paths-mapping.pattern */
 interface Pattern {
   readonly prefix: string;
   readonly suffix: string;
 }
 
+/** @hime5 vite-plus-adopt.paths-mapping.pattern-or-exact */
 type PatternOrExact =
   | { readonly kind: "exact"; readonly text: string }
   | { readonly kind: "pattern"; readonly pattern: Pattern };
@@ -90,6 +92,7 @@ const patternOf = (entry: PatternOrExact): Option.Option<Pattern> => {
   return Option.none();
 };
 
+/** @hime5 vite-plus-adopt.paths-mapping.matched-pattern */
 interface MatchedPattern {
   readonly text: string;
   readonly star: string;
@@ -140,6 +143,7 @@ const substitutionsOf = (
     Option.getOrElse((): readonly string[] => []),
   );
 
+/** @hime5 vite-plus-adopt.paths-mapping.substitution */
 interface Substitution {
   readonly text: string;
   readonly matched: MatchedPattern;

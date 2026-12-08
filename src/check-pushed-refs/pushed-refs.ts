@@ -10,6 +10,7 @@ const DELETED = /^0+$/u;
 /** @hime5 vite-plus-adopt.pushed-refs.tag-prefix */
 const TAG = "refs/tags/";
 
+/** @hime5 vite-plus-adopt.pushed-refs.pushed-ref */
 interface PushedRef {
   readonly localRef: string;
   readonly localSha: string;

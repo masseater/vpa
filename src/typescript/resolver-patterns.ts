@@ -32,6 +32,7 @@ const baseLength = (key: string): number =>
     onSome: (star) => star + STAR_LENGTH,
   });
 
+/** @hime5 vite-plus-adopt.resolver-patterns.key-pair */
 interface KeyPair {
   readonly left: string;
   readonly right: string;
@@ -68,6 +69,7 @@ const matchesPatternWithTrailer = (target: string, name: string): boolean =>
   !Str.endsWith("*")(target) &&
   Option.exists(Str.indexOf("*")(target), (star) => surroundsName(target, star, name));
 
+/** @hime5 vite-plus-adopt.resolver-patterns.expansion */
 export type Expansion = Option.Option<Omit<TargetRequest, "key">>;
 
 const trailerExpansion = (key: string, name: string, state: ResolutionState): Expansion =>

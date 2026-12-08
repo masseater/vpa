@@ -13,13 +13,16 @@ const OSES = ["linux", "darwin", "win32"] as const;
 
 type Os = (typeof OSES)[number];
 
+/** @hime5 vite-plus-adopt.pick-asset.target */
 interface Target {
   readonly os: Os;
   readonly arch: string;
 }
 
+/** @hime5 vite-plus-adopt.pick-asset.patterns */
 type Patterns = readonly (readonly [string, RegExp])[];
 
+/** @hime5 vite-plus-adopt.pick-asset.scored */
 type Scored = readonly [number, string];
 
 /** @hime5 vite-plus-adopt.pick-asset.platforms @internal */

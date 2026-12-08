@@ -24,18 +24,19 @@ import { resolveLocal } from "./local.ts";
 import { resolveSource } from "./source.ts";
 import type { Resolved } from "./source.ts";
 
-/** @internal */
+/** @hime5 vite-plus-adopt.install-skills.install-services @internal */
 export type InstallServices =
   | FileSystem.FileSystem
   | Path.Path
   | HttpClient.HttpClient
   | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @internal */
+/** @hime5 vite-plus-adopt.install-skills.install-error @internal */
 export type InstallError = VpToolsError | PlatformError.PlatformError;
 
 type Section = typeof SkillsSectionSchema.Type;
 
+/** @hime5 vite-plus-adopt.install-skills.entry */
 type Entry = readonly [string, Section[string]];
 
 const isRemote = Schema.is(RemoteSkillSourceSchema);
@@ -51,6 +52,7 @@ const decodeSection = (raw: unknown): Effect.Effect<Section, VpToolsError> =>
     Effect.mapError((failure) => checksFailed(`vite.config "skills": ${failure.message}`)),
   );
 
+/** @hime5 vite-plus-adopt.install-skills.named */
 interface Named extends Link {
   readonly repository: string;
 }

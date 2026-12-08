@@ -10,6 +10,7 @@ import { isSourceFileJS, sourceFileOf } from "./source-file.ts";
 /** @hime5 vite-plus-adopt.binder-symbols.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.binder-symbols.symbol-declaration */
 export interface SymbolDeclaration {
   readonly table: Option.Option<SymbolTable<BoundSymbol>>;
   readonly parent: Option.Option<BoundSymbol>;

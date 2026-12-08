@@ -5,7 +5,7 @@ import { attempt } from "./attempt.ts";
 import { toolFailed } from "./errors.ts";
 import type { VpToolsError } from "./errors.ts";
 
-/** @internal */
+/** @hime5 vite-plus-adopt.tar-gz.tar-entry @internal */
 export interface TarEntry {
   readonly header: Tar.Header;
   readonly bytes: Uint8Array;

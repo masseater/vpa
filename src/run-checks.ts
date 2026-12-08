@@ -47,6 +47,7 @@ const resolveRange = (
     });
   });
 
+/** @hime5 vite-plus-adopt.run-checks.outcome */
 interface Outcome {
   readonly name: string;
   readonly report: Report;

@@ -19,6 +19,7 @@ import { declarationOfBinding, hasExportModifier } from "./binder-names.ts";
 import { isRequireCall, leftmostRoot } from "./binder-syntax.ts";
 import { hasFlag } from "./flags.ts";
 
+/** @hime5 vite-plus-adopt.binder-variables.variable-like */
 export type VariableLike = VariableDeclaration | BindingElement;
 
 /** @hime5 vite-plus-adopt.binder-variables.block-variable */
@@ -73,6 +74,7 @@ const isRequireAlias = (binding: FileBinding, node: VariableLike): boolean =>
   !hasJSDocTypeTag(node) &&
   !hasExportModifier(node);
 
+/** @hime5 vite-plus-adopt.binder-variables.variable-binder */
 type VariableBinder = FlagBinder<VariableLike>;
 
 const bindRequireAlias: VariableBinder = inContainer(ALIAS);

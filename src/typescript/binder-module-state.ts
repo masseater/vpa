@@ -30,6 +30,7 @@ export type ModuleInstanceState =
   | typeof INSTANTIATED
   | typeof CONST_ENUM_ONLY;
 
+/** @hime5 vite-plus-adopt.binder-module-state.state-of */
 export type StateOf = (node: Node) => ModuleInstanceState;
 
 export const isConstEnum = (node: Node): boolean => hasSyntacticModifier(node, ModifierFlags.Const);

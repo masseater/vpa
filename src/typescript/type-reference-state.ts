@@ -13,6 +13,7 @@ import { resolveNestedModule } from "./resolver.ts";
 /** @hime5 vite-plus-adopt.type-reference-state.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.type-reference-state.type-reference-request */
 export interface TypeReferenceRequest {
   readonly name: string;
   readonly containingFile: string;

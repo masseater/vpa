@@ -27,7 +27,7 @@ const sha256Of = (bytes: Uint8Array): Effect.Effect<string, VpToolsError> =>
     Effect.map(hexOf),
   );
 
-/** @internal */
+/** @hime5 vite-plus-adopt.download.downloaded @internal */
 export interface Downloaded {
   readonly bytes: Uint8Array;
   readonly sha256: string;

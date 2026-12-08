@@ -1,14 +1,17 @@
 import type { TextlintKernelFilterRule, TextlintMessage, TextlintResult } from "@textlint/kernel";
 import { Array as Arr, Match, Option, String as Str, pipe } from "effect";
 
+/** @hime5 vite-plus-adopt.unused-directives.reporter */
 export type Reporter = TextlintKernelFilterRule["rule"];
 
 type FirstParameter<Fn> = Fn extends (first: infer First, ...rest: readonly never[]) => unknown
   ? First
   : never;
 
+/** @hime5 vite-plus-adopt.unused-directives.context */
 type Context = FirstParameter<Reporter>;
 
+/** @hime5 vite-plus-adopt.unused-directives.range */
 export type Range = readonly [start: number, end: number];
 
 /** @hime5 vite-plus-adopt.unused-directives.wildcard */
@@ -20,6 +23,7 @@ const FIRST = 1;
 /** @hime5 vite-plus-adopt.unused-directives.start */
 const START = 0;
 
+/** @hime5 vite-plus-adopt.unused-directives.ignored */
 export interface Ignored {
   readonly file: string;
   readonly range: Range;
@@ -28,11 +32,13 @@ export interface Ignored {
   readonly column: number;
 }
 
+/** @hime5 vite-plus-adopt.unused-directives.recording */
 export interface Recording {
   readonly wrap: (reporter: Reporter) => Reporter;
   readonly ignored: () => readonly Ignored[];
 }
 
+/** @hime5 vite-plus-adopt.unused-directives.unused */
 export interface Unused {
   readonly file: string;
   readonly line: number;
@@ -115,6 +121,7 @@ const unusedMessage = (ignored: Ignored): string =>
     Match.orElse((ruleId) => `This textlint-disable comment hides no message of ${ruleId}.`),
   );
 
+/** @hime5 vite-plus-adopt.unused-directives.unused-input */
 export interface UnusedInput {
   readonly unfiltered: readonly TextlintResult[];
   readonly ignored: readonly Ignored[];

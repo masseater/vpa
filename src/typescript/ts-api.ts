@@ -9,6 +9,7 @@ import { dual3 } from "#/dual.ts";
 
 import { ensureTrailingDirectorySeparator } from "./paths.ts";
 
+/** @hime5 vite-plus-adopt.ts-api.virtual-file-system */
 export interface VirtualFileSystem {
   readonly fileExists: (path: string) => boolean;
   readonly directoryExists: (path: string) => boolean;
@@ -16,11 +17,13 @@ export interface VirtualFileSystem {
   readonly listFiles: () => readonly string[];
 }
 
+/** @hime5 vite-plus-adopt.ts-api.mount */
 interface Mount {
   readonly fileSystem: VirtualFileSystem;
   readonly path: string;
 }
 
+/** @hime5 vite-plus-adopt.ts-api.mounted-file-system */
 export interface MountedFileSystem {
   readonly fileSystem: VirtualFileSystem;
   readonly root: string;

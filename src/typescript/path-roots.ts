@@ -2,6 +2,7 @@ import { Option, Predicate, String as Str } from "effect";
 
 import { indexFrom } from "./text-search.ts";
 
+/** @hime5 vite-plus-adopt.path-roots.path-root */
 interface PathRoot {
   readonly length: number;
   readonly isUrl: boolean;

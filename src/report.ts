@@ -8,6 +8,7 @@ import {
   pipe,
 } from "effect";
 
+/** @hime5 vite-plus-adopt.report.finding */
 export interface Finding {
   readonly rule: string;
   readonly file: string;
@@ -16,6 +17,7 @@ export interface Finding {
   readonly message: string;
 }
 
+/** @hime5 vite-plus-adopt.report.report */
 export interface Report {
   readonly valid: boolean;
   readonly findings: readonly Finding[];

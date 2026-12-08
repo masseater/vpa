@@ -88,6 +88,7 @@ const ancestorsToCache = (
   return directories;
 };
 
+/** @hime5 vite-plus-adopt.resolution-cache.result-tables */
 interface ResultTables {
   readonly get: (outer: string, inner: string) => Option.Option<ResolutionResult>;
   readonly tableFor: (outer: string) => Map<string, ResolutionResult>;

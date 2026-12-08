@@ -42,6 +42,7 @@ const EXTENSION_KIND_ORDER = [
 
 export type ExtensionKind = (typeof EXTENSION_KIND_ORDER)[number];
 
+/** @hime5 vite-plus-adopt.extensions.extensions */
 export type Extensions = readonly ExtensionKind[];
 
 /** @hime5 vite-plus-adopt.extensions.kind-names */

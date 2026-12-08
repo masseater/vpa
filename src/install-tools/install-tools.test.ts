@@ -81,6 +81,7 @@ const sha256 = (bytes: Uint8Array): Effect.Effect<string> =>
     Effect.map(hexOf),
   );
 
+/** @hime5 vite-plus-adopt.test.install-tools.run */
 interface Run {
   readonly root: string;
   readonly cache: string;

@@ -7,8 +7,10 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { defaultBranchOf, mergeRemote } from "./merge-remote.ts";
 
+/** @hime5 vite-plus-adopt.test.merge-remote.services */
 type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path;
 
+/** @hime5 vite-plus-adopt.test.merge-remote.clones-type */
 interface Clones {
   readonly upstream: string;
   readonly local: string;

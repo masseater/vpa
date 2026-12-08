@@ -15,11 +15,13 @@ import type { ResolvedTypeReference } from "./type-reference.ts";
 /** @hime5 vite-plus-adopt.program-build.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.program-build.program-options */
 export interface ProgramOptions {
   readonly allowJs: boolean;
   readonly noDtsResolution: boolean;
 }
 
+/** @hime5 vite-plus-adopt.program-build.module-name-request */
 export interface ModuleNameRequest {
   readonly moduleName: string;
   readonly containingFile: string;
@@ -27,12 +29,14 @@ export interface ModuleNameRequest {
   readonly noDtsResolution: boolean;
 }
 
+/** @hime5 vite-plus-adopt.program-build.type-reference-lookup */
 export interface TypeReferenceLookup {
   readonly name: string;
   readonly containingFile: string;
   readonly mode: Option.Option<ResolutionMode>;
 }
 
+/** @hime5 vite-plus-adopt.program-build.program-host */
 export interface ProgramHost {
   readonly modeOptions: ModeOptions;
   readonly defaultLibFileName: string;
@@ -44,30 +48,36 @@ export interface ProgramHost {
   readonly packageJsonScopeFor: (fileName: string) => Option.Option<PackageJsonInfo>;
 }
 
+/** @hime5 vite-plus-adopt.program-build.program-file */
 export interface ProgramFile {
   readonly fileName: string;
   readonly sourceFile: SourceFile;
 }
 
+/** @hime5 vite-plus-adopt.program-build.resolved-module-entry */
 export interface ResolvedModuleEntry {
   readonly moduleName: string;
   readonly mode: Option.Option<ResolutionMode>;
   readonly resolution: ResolutionResult;
 }
 
+/** @hime5 vite-plus-adopt.program-build.program-files */
 export interface ProgramFiles {
   readonly files: readonly ProgramFile[];
   readonly resolvedModules: ReadonlyMap<string, readonly ResolvedModuleEntry[]>;
 }
 
+/** @hime5 vite-plus-adopt.program-build.file-request */
 export interface FileRequest {
   readonly fileName: string;
   readonly isDefaultLib: boolean;
   readonly packageId: Option.Option<PackageId>;
 }
 
+/** @hime5 vite-plus-adopt.program-build.file-flag */
 export type FileFlag = "foundInNodeModules" | "elided";
 
+/** @hime5 vite-plus-adopt.program-build.file-registry */
 export interface FileRegistry {
   readonly lookup: (fileName: string) => Option.Option<Option.Option<SourceFile>>;
   readonly record: (request: FileRequest, file: Option.Option<SourceFile>) => void;
@@ -79,12 +89,14 @@ export interface FileRegistry {
   readonly result: () => ProgramFiles;
 }
 
+/** @hime5 vite-plus-adopt.program-build.depth-counter */
 export interface DepthCounter {
   readonly current: () => number;
   readonly enter: (external: boolean) => void;
   readonly leave: (external: boolean) => void;
 }
 
+/** @hime5 vite-plus-adopt.program-build.program-build */
 export interface ProgramBuild {
   readonly host: ProgramHost;
   readonly options: ProgramOptions;
@@ -92,6 +104,7 @@ export interface ProgramBuild {
   readonly depth: DepthCounter;
 }
 
+/** @hime5 vite-plus-adopt.program-build.include-source-file */
 export type IncludeSourceFile = (
   build: ProgramBuild,
   request: FileRequest,

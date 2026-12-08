@@ -10,8 +10,10 @@ import { blockScopeIsFile, containerIsFile } from "./binder-scopes.ts";
 /** @hime5 vite-plus-adopt.binder-jsdoc.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.binder-jsdoc.type-alias-tag */
 type TypeAliasTag = JSDocCallbackTag | JSDocTypedefTag;
 
+/** @hime5 vite-plus-adopt.binder-jsdoc.type-alias-tag-site */
 interface TypeAliasTagSite {
   readonly tag: TypeAliasTag;
   readonly host: Node;

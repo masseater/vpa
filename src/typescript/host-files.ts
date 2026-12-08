@@ -17,12 +17,14 @@ import type {
 import { NO_FEATURES, createOutcome } from "./resolver-state.ts";
 import { resolveNestedModule } from "./resolver.ts";
 
+/** @hime5 vite-plus-adopt.host-files.file-format-source */
 export interface FileFormatSource {
   readonly host: ResolverHost;
   readonly kind: ResolutionKind;
   readonly packageJsonCache: PackageJsonCache;
 }
 
+/** @hime5 vite-plus-adopt.host-files.file-formats */
 export interface FileFormats {
   readonly impliedFormat: (fileName: string) => Option.Option<ResolutionMode>;
   readonly moduleKind: (fileName: string) => Option.Option<ModuleKindInfo>;

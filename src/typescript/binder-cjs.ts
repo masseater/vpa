@@ -22,6 +22,7 @@ import { EMPTY, combineFlags } from "./flags.ts";
 /** @hime5 vite-plus-adopt.binder-cjs.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.binder-cjs.entity-name-walk */
 export interface EntityNameWalk {
   readonly node: Node;
   readonly containerIsFile: boolean;

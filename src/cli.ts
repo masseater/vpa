@@ -10,6 +10,7 @@ import { prePush } from "./pre-push.ts";
 import { prepare } from "./prepare.ts";
 import { runAllChecks } from "./run-checks.ts";
 
+/** @hime5 vite-plus-adopt.cli.hook-input */
 interface HookInput {
   readonly prepare: boolean;
   readonly staged: boolean;

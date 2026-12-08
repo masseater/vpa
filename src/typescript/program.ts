@@ -19,6 +19,7 @@ import { processImportedModules } from "./program-imports.ts";
 import { modeFromNumber } from "./resolution-mode-numbers.ts";
 import { setPackageJsonScope } from "./source-file.ts";
 
+/** @hime5 vite-plus-adopt.program.reference-walk */
 interface ReferenceWalk {
   readonly build: ProgramBuild;
   readonly include: IncludeSourceFile;

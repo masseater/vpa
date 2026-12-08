@@ -11,6 +11,7 @@ import { createModuleResolutionCache } from "./resolution-cache.ts";
 import type { ResolutionKind, ResolverHost } from "./resolution-types.ts";
 import { resolveTypeReferenceDirective } from "./type-reference.ts";
 
+/** @hime5 vite-plus-adopt.host-wrapper.host-source */
 export interface HostSource {
   readonly fs: PackageFileSystem;
   readonly kind: ResolutionKind;

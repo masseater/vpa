@@ -12,6 +12,7 @@ import type { ProgramFile, ProgramOptions } from "./program-build.ts";
 import { modeFromNumber } from "./resolution-mode-numbers.ts";
 import { resolveInDirectory } from "./resolver.ts";
 
+/** @hime5 vite-plus-adopt.compiler-checker.checker-site */
 export interface CheckerSite {
   readonly core: HostWrapperCore;
   readonly mountRoot: string;

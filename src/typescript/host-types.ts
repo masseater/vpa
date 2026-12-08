@@ -12,10 +12,12 @@ import type {
 } from "./resolution-types.ts";
 import type { ResolvedTypeReference } from "./type-reference.ts";
 
+/** @hime5 vite-plus-adopt.host-types.extra-options */
 export type ExtraOptions = Readonly<
   Pick<RawCompilerOptions, "allowJs" | "checkJs" | "noDtsResolution">
 >;
 
+/** @hime5 vite-plus-adopt.host-types.package-file-system */
 export interface PackageFileSystem {
   readonly fileExists: (path: string) => boolean;
   readonly directoryExists: (path: string) => boolean;
@@ -23,6 +25,7 @@ export interface PackageFileSystem {
   readonly listFiles: () => readonly string[];
 }
 
+/** @hime5 vite-plus-adopt.host-types.ts-package-id */
 export interface TsPackageId {
   readonly name: string;
   readonly subModuleName: string;
@@ -30,6 +33,7 @@ export interface TsPackageId {
   readonly peerDependencies: string | undefined;
 }
 
+/** @hime5 vite-plus-adopt.host-types.ts-resolved-module */
 export interface TsResolvedModule {
   readonly resolvedFileName: string;
   readonly originalPath: string | undefined;
@@ -39,24 +43,29 @@ export interface TsResolvedModule {
   readonly resolvedUsingTsExtension: boolean;
 }
 
+/** @hime5 vite-plus-adopt.host-types.ts-resolution */
 export interface TsResolution {
   readonly resolvedModule: TsResolvedModule | undefined;
 }
 
+/** @hime5 vite-plus-adopt.host-types.cached-resolution */
 export interface CachedResolution {
   readonly result: ResolutionResult;
   readonly resolution: TsResolution;
   readonly trace: readonly string[];
 }
 
+/** @hime5 vite-plus-adopt.host-types.module-kind-reason */
 export type ModuleKindReason = "extension" | "type" | "no:type";
 
+/** @hime5 vite-plus-adopt.host-types.module-kind-info */
 export interface ModuleKindInfo {
   readonly detectedKind: number;
   readonly detectedReason: ModuleKindReason;
   readonly reasonFileName: string;
 }
 
+/** @hime5 vite-plus-adopt.host-types.host-wrapper-core */
 export interface HostWrapperCore {
   readonly kind: ResolutionKind;
   readonly modeOptions: ModeOptions;

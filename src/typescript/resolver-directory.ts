@@ -28,28 +28,34 @@ import { RESOLUTION_VERSION, getVersionPaths } from "./types-versions.ts";
 /** @hime5 vite-plus-adopt.resolver-directory.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.resolver-directory.relative-request */
 export interface RelativeRequest extends CandidateRequest {
   readonly considerPackageJson: boolean;
 }
 
+/** @hime5 vite-plus-adopt.resolver-directory.relative-loader */
 export type RelativeLoader = (
   request: RelativeRequest,
   state: ResolutionState,
 ) => Option.Option<Resolved>;
 
+/** @hime5 vite-plus-adopt.resolver-directory.package-directory-contents */
 export interface PackageDirectoryContents {
   readonly jsonContent: Option.Option<PackageJsonContent>;
   readonly versionPaths: Option.Option<VersionPaths>;
 }
 
+/** @hime5 vite-plus-adopt.resolver-directory.directory-load-request */
 export interface DirectoryLoadRequest extends RelativeRequest {
   readonly loadRelative: RelativeLoader;
 }
 
+/** @hime5 vite-plus-adopt.resolver-directory.directory-worker-request */
 export interface DirectoryWorkerRequest extends CandidateRequest, PackageDirectoryContents {
   readonly loadRelative: RelativeLoader;
 }
 
+/** @hime5 vite-plus-adopt.resolver-directory.package-entry */
 interface PackageEntry {
   readonly packageFile: Option.Option<string>;
   readonly loader: Loader;

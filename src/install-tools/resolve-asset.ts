@@ -18,13 +18,14 @@ import { PLATFORMS, pickAsset } from "./pick-asset.ts";
 import { releaseBase } from "./plan.ts";
 import type { Planned } from "./plan.ts";
 
-/** @internal */
+/** @hime5 vite-plus-adopt.resolve-asset.resolved @internal */
 export interface Resolved {
   readonly planned: Planned;
   readonly url: string;
   readonly listed: Lock;
 }
 
+/** @hime5 vite-plus-adopt.resolve-asset.listed */
 interface Listed {
   readonly name: string;
   readonly url: string;
@@ -165,6 +166,7 @@ const listedLock = (planned: Planned, assets: readonly Listed[]): Lock => {
   );
 };
 
+/** @hime5 vite-plus-adopt.resolve-asset.release-url-type */
 interface ReleaseUrl {
   readonly repo: string;
   readonly version: string;

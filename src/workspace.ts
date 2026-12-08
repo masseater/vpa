@@ -19,10 +19,10 @@ import type { VpToolsError } from "./errors.ts";
 /** @hime5 vite-plus-adopt.workspace.manifest-file */
 const MANIFEST_FILE = "package.json";
 
-/** @internal */
+/** @hime5 vite-plus-adopt.workspace.dependency-field @internal */
 export type DependencyField = DependencySection;
 
-/** @internal */
+/** @hime5 vite-plus-adopt.workspace.dependency @internal */
 export interface Dependency {
   readonly manifest: string;
   readonly field: DependencyField;
@@ -30,10 +30,12 @@ export interface Dependency {
   readonly specifier: string;
 }
 
+/** @hime5 vite-plus-adopt.workspace.declared-dependencies */
 type DeclaredDependencies = Readonly<
   Partial<Record<DependencyField, Readonly<Record<string, string>>>>
 >;
 
+/** @hime5 vite-plus-adopt.workspace.listed-manifest */
 interface ListedManifest {
   readonly file: string;
   readonly dependencies: readonly Dependency[];

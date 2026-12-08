@@ -18,6 +18,7 @@ import type { CandidateRequest, PathAndExtension, ResolutionState } from "./reso
 /** @hime5 vite-plus-adopt.resolver-files.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.resolver-files.extension-attempt */
 interface ExtensionAttempt {
   readonly kind: ExtensionKind;
   readonly extension: string;
@@ -34,6 +35,7 @@ const attempt = (
   usingTsExtension,
 });
 
+/** @hime5 vite-plus-adopt.resolver-files.listed */
 type Listed = readonly [ExtensionKind, string];
 
 const family =
@@ -159,6 +161,7 @@ const directoryProbablyMissing = (candidate: string, state: ResolutionState): bo
   return directory.length > NONE && !state.host.directoryExists(directory);
 };
 
+/** @hime5 vite-plus-adopt.resolver-files.extension-request */
 interface ExtensionRequest extends CandidateRequest {
   readonly originalExtension: string;
 }

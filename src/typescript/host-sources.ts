@@ -6,11 +6,13 @@ import type { ResolutionMode } from "./resolution-types.ts";
 import { attachFileInfo } from "./source-file.ts";
 import { parseSourceFile } from "./ts-api.ts";
 
+/** @hime5 vite-plus-adopt.host-sources.source-file-origin */
 export interface SourceFileOrigin {
   readonly read: (fileName: string) => Option.Option<string>;
   readonly impliedFormat: (fileName: string) => Option.Option<ResolutionMode>;
 }
 
+/** @hime5 vite-plus-adopt.host-sources.source-file-store */
 export interface SourceFileStore {
   readonly open: (fileName: string) => Option.Option<SourceFile>;
   readonly cached: (fileName: string) => Option.Option<SourceFile>;

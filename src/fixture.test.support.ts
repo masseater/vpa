@@ -15,7 +15,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 /** @hime5 vite-plus-adopt.test.fixture.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @internal */
+/** @hime5 vite-plus-adopt.test.fixture.fixture-services @internal */
 export type FixtureServices =
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem

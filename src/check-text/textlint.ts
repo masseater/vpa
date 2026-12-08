@@ -38,6 +38,7 @@ const wrapperOf = (config: TextlintConfig, recorder: Recording): Recording["wrap
 /** @hime5 vite-plus-adopt.textlint.unused-directive */
 const UNUSED_DIRECTIVE = "unused-directive";
 
+/** @hime5 vite-plus-adopt.textlint.located */
 interface Located {
   readonly relative: (file: string) => string;
 }

@@ -14,6 +14,7 @@ import type { TypeReferenceRequest } from "./type-reference-state.ts";
 /** @hime5 vite-plus-adopt.type-reference.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.type-reference.resolved-type-reference */
 export interface ResolvedTypeReference {
   readonly resolvedFileName: string;
   readonly packageId: Option.Option<PackageId>;

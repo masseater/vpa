@@ -8,19 +8,19 @@ import type { VpToolsError } from "#/errors.ts";
 
 import { PNPM_IGNORE, pnpmLinkedNames } from "./pnpm-linked.ts";
 
-/** @internal */
+/** @hime5 vite-plus-adopt.link.link @internal */
 export interface Link {
   readonly name: string;
   readonly target: string;
 }
 
-/** @internal */
+/** @hime5 vite-plus-adopt.link.link-services @internal */
 export type LinkServices =
   | FileSystem.FileSystem
   | Path.Path
   | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @internal */
+/** @hime5 vite-plus-adopt.link.link-error @internal */
 export type LinkError = VpToolsError | PlatformError.PlatformError;
 
 /** @hime5 vite-plus-adopt.link.keep-file */
@@ -93,6 +93,7 @@ const isCurrent = (
     return onlyExpected && pipe(linked, Arr.every(Boolean));
   }).pipe(Effect.orElseSucceed(() => false));
 
+/** @hime5 vite-plus-adopt.link.plan */
 interface Plan {
   readonly agents: string;
   readonly skills: string;

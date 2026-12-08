@@ -9,6 +9,7 @@ import { directoryWith } from "#/fixture.test.support.ts";
 
 import { generatedNames, scriptsOf, withoutBlock, writeGitHooks } from "./git-hooks.ts";
 
+/** @hime5 vite-plus-adopt.test.git-hooks.services */
 type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path;
 
 /** @hime5 vite-plus-adopt.test.git-hooks.none */

@@ -26,6 +26,7 @@ import { hasFlag } from "./flags.ts";
 /** @hime5 vite-plus-adopt.binder-declarations.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.binder-declarations.file-facts */
 export interface FileFacts {
   readonly file: SourceFile;
   readonly isJs: boolean;
@@ -76,21 +77,25 @@ export class FileBinding implements FileFacts {
   };
 }
 
+/** @hime5 vite-plus-adopt.binder-declarations.scope */
 export interface Scope {
   readonly containerIsFile: boolean;
   readonly blockIsFile: boolean;
 }
 
+/** @hime5 vite-plus-adopt.binder-declarations.declaration-target */
 export interface DeclarationTarget {
   readonly table: Option.Option<SymbolTable<BoundSymbol>>;
   readonly parent: Option.Option<BoundSymbol>;
 }
 
+/** @hime5 vite-plus-adopt.binder-declarations.symbol-flag-pair */
 export interface SymbolFlagPair {
   readonly includes: number;
   readonly excludes: number;
 }
 
+/** @hime5 vite-plus-adopt.binder-declarations.declare-request */
 export interface DeclareRequest {
   readonly target: DeclarationTarget;
   readonly node: Node;
@@ -153,6 +158,7 @@ const isJSDocTypeAliasWithName = (node: Node): boolean =>
 const isExportedMember = (node: Node): boolean =>
   hasExportModifier(node) || isJSDocTypeAliasWithName(node);
 
+/** @hime5 vite-plus-adopt.binder-declarations.declarer */
 type Declarer = (binding: FileBinding, node: Node, flags: SymbolFlagPair) => BoundSymbol;
 
 const declareWhen =

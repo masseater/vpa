@@ -24,6 +24,7 @@ import { directoryWith, lines, tarGzArchive } from "#/fixture.test.support.ts";
 import { SkillCacheDirectory } from "./cache.ts";
 import { installSkills } from "./install-skills.ts";
 
+/** @hime5 vite-plus-adopt.test.install-skills.fixture-services */
 type FixtureServices =
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem
@@ -32,6 +33,7 @@ type FixtureServices =
 
 type InstallFailure = Effect.Error<ReturnType<typeof installSkills>>;
 
+/** @hime5 vite-plus-adopt.test.install-skills.install-exit */
 type InstallExit = Exit.Exit<Option.Option<number>, InstallFailure>;
 
 /** @hime5 vite-plus-adopt.test.install-skills.sha-length */
@@ -80,6 +82,7 @@ const configWith = (skills: string): string =>
     "};",
   );
 
+/** @hime5 vite-plus-adopt.test.install-skills.run */
 interface Run {
   readonly root: string;
   readonly cache: string;

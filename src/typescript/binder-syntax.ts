@@ -29,8 +29,10 @@ import { escapeLeadingUnderscores } from "./binder-symbols.ts";
 /** @hime5 vite-plus-adopt.binder-syntax.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.binder-syntax.access-expression */
 export type AccessExpression = PropertyAccessExpression | ElementAccessExpression;
 
+/** @hime5 vite-plus-adopt.binder-syntax.literal-like */
 export type LiteralLike = StringLiteral | NoSubstitutionTemplateLiteral | NumericLiteral;
 
 /** @hime5 vite-plus-adopt.binder-syntax.require-arguments */
@@ -75,6 +77,7 @@ const isEntityNameExpression = (node: Node): boolean =>
 const isLiteralLikeElementAccess = (node: Node): node is ElementAccessExpression =>
   isElementAccessExpression(node) && isStringOrNumericLiteralLike(node.argumentExpression);
 
+/** @hime5 vite-plus-adopt.binder-syntax.bindable-static-rules */
 export interface BindableStaticRules {
   readonly excludeThisKeyword: boolean;
   readonly allowEntityName: boolean;

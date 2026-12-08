@@ -8,6 +8,7 @@ import { DECLARATION_BINDERS } from "./binder-nodes.ts";
 import { isBlockScopeContainer, isContainer } from "./binder-scopes.ts";
 import { bindVariable, isReparsed } from "./binder-variables.ts";
 
+/** @hime5 vite-plus-adopt.binder-walk.frame */
 interface Frame {
   readonly node: Node;
   readonly scope: Scope;

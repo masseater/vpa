@@ -32,10 +32,12 @@ import { directoryMissing } from "./resolver-relative.ts";
 /** @hime5 vite-plus-adopt.resolver-node-modules.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.resolver-node-modules.node-modules-search */
 export interface NodeModulesSearch extends ModuleLookup {
   readonly typesScopeOnly: boolean;
 }
 
+/** @hime5 vite-plus-adopt.resolver-node-modules.node-modules-folder */
 interface NodeModulesFolder {
   readonly moduleName: string;
   readonly path: string;

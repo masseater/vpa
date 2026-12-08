@@ -1,3 +1,4 @@
+/** @hime5 vite-plus-adopt.binder-symbol-table.named */
 export interface Named {
   readonly escapedName: string;
 }

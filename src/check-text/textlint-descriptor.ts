@@ -11,6 +11,7 @@ import type { VpToolsError } from "#/errors.ts";
 
 import { filterRulesOf, pluginsOf, presetRulesOf, rawConfigOf } from "./textlint-presets.ts";
 
+/** @hime5 vite-plus-adopt.textlint-descriptor.descriptor-input */
 export interface DescriptorInput {
   readonly root: string;
   readonly config: TextlintConfig;

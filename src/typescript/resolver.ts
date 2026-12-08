@@ -32,6 +32,7 @@ import type { WorkerContext, WorkerRequest } from "./resolver-state.ts";
 /** @hime5 vite-plus-adopt.resolver.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.resolver.resolve-module-name-request */
 export interface ResolveModuleNameRequest {
   readonly moduleName: string;
   readonly containingFile: string;
@@ -39,6 +40,7 @@ export interface ResolveModuleNameRequest {
   readonly mode: Option.Option<ResolutionMode>;
 }
 
+/** @hime5 vite-plus-adopt.resolver.directory-request */
 export interface DirectoryRequest {
   readonly moduleName: string;
   readonly containingDirectory: string;

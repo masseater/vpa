@@ -22,13 +22,13 @@ import { fetchBytes } from "#/http.ts";
 import { readTarGz } from "#/tar-gz.ts";
 import type { TarEntry } from "#/tar-gz.ts";
 
-/** @internal */
+/** @hime5 vite-plus-adopt.archive.declared @internal */
 export interface Declared {
   readonly repository: string;
   readonly source: RemoteSkillSource;
 }
 
-/** @internal */
+/** @hime5 vite-plus-adopt.archive.found-skill @internal */
 export interface FoundSkill {
   readonly name: string;
   readonly directory: string;
@@ -110,6 +110,7 @@ const rootsOf = (root: Declared["source"]["root"]): readonly string[] =>
     Option.match({ onNone: () => WHOLE_REPOSITORY, onSome: Arr.ensure }),
   );
 
+/** @hime5 vite-plus-adopt.archive.candidate */
 interface Candidate {
   readonly directory: string;
   readonly name: Option.Option<string>;

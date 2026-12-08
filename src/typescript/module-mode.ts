@@ -30,6 +30,7 @@ import { impliedNodeFormatOf, packageJsonScopeOf } from "./source-file.ts";
 /** @hime5 vite-plus-adopt.module-mode.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.module-mode.mode-options */
 export interface ModeOptions {
   readonly moduleResolution: ResolutionKind;
   readonly module: EmitModuleKind;
@@ -68,6 +69,7 @@ const resolutionModeOverride = (attributes: Node | undefined): Option.Option<Res
     Option.flatMap((value) => resolutionModeOf(value.text)),
   );
 
+/** @hime5 vite-plus-adopt.module-mode.type-only-statement */
 type TypeOnlyStatement = ExportDeclaration | ImportDeclaration | JSDocImportTag;
 
 const isTypeOnlyExport = (node: Node): node is ExportDeclaration =>
@@ -96,6 +98,7 @@ const importTypeOverride = (usage: Node): Option.Option<ResolutionMode> =>
 const importSyntaxAffectsModuleResolution = (options: ModeOptions): boolean =>
   options.moduleResolution !== "Node10";
 
+/** @hime5 vite-plus-adopt.module-mode.explicit-format */
 interface ExplicitFormat {
   readonly format: ResolutionMode;
   readonly scopeType: string;

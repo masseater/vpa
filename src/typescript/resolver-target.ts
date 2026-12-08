@@ -21,6 +21,7 @@ import type {
 import { loadFileNameFromPackageJsonField } from "./resolver-files.ts";
 import { RESOLUTION_VERSION } from "./types-versions.ts";
 
+/** @hime5 vite-plus-adopt.resolver-target.target-context */
 export interface TargetContext {
   readonly extensions: Extensions;
   readonly moduleName: string;
@@ -28,17 +29,20 @@ export interface TargetContext {
   readonly isImports: boolean;
 }
 
+/** @hime5 vite-plus-adopt.resolver-target.target-request */
 export interface TargetRequest {
   readonly subpath: string;
   readonly pattern: boolean;
   readonly key: string;
 }
 
+/** @hime5 vite-plus-adopt.resolver-target.target-site */
 export interface TargetSite {
   readonly context: TargetContext;
   readonly request: TargetRequest;
 }
 
+/** @hime5 vite-plus-adopt.resolver-target.target-loader */
 type TargetLoader = (target: unknown, site: TargetSite, state: ResolutionState) => SearchResult;
 
 /** @hime5 vite-plus-adopt.resolver-target.forbidden-segments */
@@ -160,6 +164,7 @@ const resolveRelativeTargetWithTrace = (
   return Option.some(context.scope).pipe(withPackageId(loaded, state), asSearchResult);
 };
 
+/** @hime5 vite-plus-adopt.resolver-target.string-target-loader */
 type StringTargetLoader = (
   target: string,
   site: TargetSite,

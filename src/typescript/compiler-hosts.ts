@@ -15,6 +15,7 @@ import type { MountedFileSystem } from "./ts-api.ts";
 /** @hime5 vite-plus-adopt.compiler-hosts.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.compiler-hosts.compiler-hosts */
 export interface CompilerHosts {
   readonly node10: CompilerHostWrapper;
   readonly node16: CompilerHostWrapper;

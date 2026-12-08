@@ -9,6 +9,7 @@ import type { PackageJsonInfo, ResolutionMode } from "./resolution-types.ts";
 /** @hime5 vite-plus-adopt.source-file.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.source-file.file-info */
 interface FileInfo {
   readonly impliedNodeFormat: Option.Option<ResolutionMode>;
   readonly packageJsonScope: Option.Option<PackageJsonInfo>;

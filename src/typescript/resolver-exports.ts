@@ -35,13 +35,16 @@ const SAME_ORDER = 0;
 const patternKeyOrder: Order.Order<string> = (left, right) =>
   Order.Number(comparePatternKeys(left, right), SAME_ORDER);
 
+/** @hime5 vite-plus-adopt.resolver-exports.lookup-table */
 type LookupTable = Readonly<Record<string, unknown>>;
 
+/** @hime5 vite-plus-adopt.resolver-exports.lookup-site */
 interface LookupSite {
   readonly lookupTable: LookupTable;
   readonly context: TargetContext;
 }
 
+/** @hime5 vite-plus-adopt.resolver-exports.exports-request */
 export interface ExportsRequest {
   readonly extensions: Extensions;
   readonly subpath: string;

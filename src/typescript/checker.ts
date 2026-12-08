@@ -15,6 +15,7 @@ import type { AnySymbol } from "./checker-symbols.ts";
 import { hasFlag, withFlags } from "./flags.ts";
 import { isTypeOnlyImportOrExportDeclaration } from "./type-only.ts";
 
+/** @hime5 vite-plus-adopt.checker.type-checker-facade */
 export interface TypeCheckerFacade {
   readonly resolveExternalModuleSymbol: (symbol: AnySymbol) => CheckerSymbol;
   readonly getTypeOfSymbol: (symbol: AnySymbol) => Type;

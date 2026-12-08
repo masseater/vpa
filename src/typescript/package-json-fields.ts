@@ -6,11 +6,13 @@ import { Messages, traceMessage } from "./messages.ts";
 import { combinePaths, normalizePath } from "./paths.ts";
 import type { PackageJsonContent, ResolutionState } from "./resolution-types.ts";
 
+/** @hime5 vite-plus-adopt.package-json-fields.field-request */
 export interface FieldRequest {
   readonly field: string;
   readonly expected: "string" | "object";
 }
 
+/** @hime5 vite-plus-adopt.package-json-fields.path-field-request */
 interface PathFieldRequest {
   readonly field: string;
   readonly baseDirectory: string;

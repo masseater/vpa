@@ -10,7 +10,7 @@ import { getNormalizedAbsolutePath } from "./paths.ts";
 import { modeToNumber } from "./resolution-mode-numbers.ts";
 import { parseSourceFile } from "./ts-api.ts";
 
-/** @internal */
+/** @hime5 vite-plus-adopt.typescript-files.compiler-options-like @internal */
 export type CompilerOptionsLike = Readonly<Partial<Record<"module" | "moduleResolution", number>>>;
 
 /** @hime5 vite-plus-adopt.typescript-files.root */

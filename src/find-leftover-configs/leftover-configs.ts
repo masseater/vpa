@@ -27,7 +27,7 @@ const MANIFEST = "package.json";
 /** @hime5 vite-plus-adopt.leftover-configs.concurrency */
 const CONCURRENCY = 8;
 
-/** @internal */
+/** @hime5 vite-plus-adopt.leftover-configs.adopted-tool @internal */
 export interface AdoptedTool {
   readonly section: ToolSection;
   readonly files: readonly string[];
@@ -98,6 +98,7 @@ const fieldsOf = (text: string): readonly string[] =>
     Option.getOrElse((): readonly string[] => []),
   );
 
+/** @hime5 vite-plus-adopt.leftover-configs.leftover-effect */
 type LeftoverEffect = Effect.Effect<
   readonly Finding[],
   PlatformError.PlatformError,

@@ -123,6 +123,7 @@ const assignedAccess = (node: BinaryExpression): Option.Option<AccessExpression>
     Option.filter(() => isPlainAssignment(node)),
   );
 
+/** @hime5 vite-plus-adopt.binder-assignment.access-assignment */
 interface AccessAssignment {
   readonly node: BinaryExpression;
   readonly left: AccessExpression;

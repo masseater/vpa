@@ -32,11 +32,13 @@ import type { WorkerRequest } from "./resolver-state.ts";
 /** @hime5 vite-plus-adopt.resolver-attempt.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.resolver-attempt.found */
 export interface Found {
   readonly resolved: Resolved;
   readonly isExternalLibraryImport: boolean;
 }
 
+/** @hime5 vite-plus-adopt.resolver-attempt.found-result */
 export type FoundResult = Option.Option<Option.Option<Found>>;
 
 /** @hime5 vite-plus-adopt.resolver-attempt.empty */

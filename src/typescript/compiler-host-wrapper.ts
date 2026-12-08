@@ -14,11 +14,13 @@ import type { ResolutionMode } from "./resolution-types.ts";
 /** @hime5 vite-plus-adopt.compiler-host-wrapper.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.compiler-host-wrapper.module-name-resolution */
 export interface ModuleNameResolution {
   readonly resolution: TsResolution;
   readonly trace: readonly string[];
 }
 
+/** @hime5 vite-plus-adopt.compiler-host-wrapper.resolve-module-name-arguments */
 export type ResolveModuleNameArguments = readonly [
   moduleName: string,
   containingFile: string,
@@ -26,6 +28,7 @@ export type ResolveModuleNameArguments = readonly [
   noDtsResolution?: boolean,
 ];
 
+/** @hime5 vite-plus-adopt.compiler-host-wrapper.compiler-host-wrapper */
 export interface CompilerHostWrapper {
   readonly getCompilerOptions: () => Readonly<Record<string, number | boolean>>;
   readonly getSourceFile: (fileName: string) => SourceFile | undefined;
@@ -49,6 +52,7 @@ export interface CompilerHostWrapper {
   ) => TsResolution | undefined;
 }
 
+/** @hime5 vite-plus-adopt.compiler-host-wrapper.resolved-module-table */
 interface ResolvedModuleTable {
   readonly record: (fileName: string, entries: readonly ResolvedModuleEntry[]) => void;
   readonly lookup: (
@@ -58,6 +62,7 @@ interface ResolvedModuleTable {
   ) => Option.Option<TsResolution>;
 }
 
+/** @hime5 vite-plus-adopt.compiler-host-wrapper.program-lookup */
 type ProgramLookup = (rootNames: readonly string[], options: ProgramOptions) => CachedProgram;
 
 /** @hime5 vite-plus-adopt.compiler-host-wrapper.program-cache-size */

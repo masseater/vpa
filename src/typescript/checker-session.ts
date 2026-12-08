@@ -3,6 +3,7 @@ import type { Checker, Project } from "tsrs/sync";
 
 import { sharedApi } from "./ts-api.ts";
 
+/** @hime5 vite-plus-adopt.checker-session.checker-program */
 export interface CheckerProgram {
   readonly mountPath: string;
   readonly rootNames: readonly string[];
@@ -14,6 +15,7 @@ export interface CheckerProgram {
   ) => Option.Option<{ readonly resolvedFileName: string }>;
 }
 
+/** @hime5 vite-plus-adopt.checker-session.checker-session */
 export interface CheckerSession {
   readonly checker: Checker;
   readonly project: Project;

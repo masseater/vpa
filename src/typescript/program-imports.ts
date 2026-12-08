@@ -15,17 +15,20 @@ import {
   moduleAugmentationsOf,
 } from "./source-file.ts";
 
+/** @hime5 vite-plus-adopt.program-imports.module-name-site */
 interface ModuleNameSite {
   readonly node: Node;
   readonly text: string;
   readonly isImport: boolean;
 }
 
+/** @hime5 vite-plus-adopt.program-imports.import-site */
 interface ImportSite {
   readonly site: ModuleNameSite;
   readonly entry: ResolvedModuleEntry;
 }
 
+/** @hime5 vite-plus-adopt.program-imports.import-walk */
 interface ImportWalk {
   readonly build: ProgramBuild;
   readonly include: IncludeSourceFile;

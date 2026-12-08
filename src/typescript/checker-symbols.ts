@@ -34,8 +34,10 @@ import { sourceFileOf } from "./source-file.ts";
 /** @hime5 vite-plus-adopt.checker-symbols.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.checker-symbols.any-symbol */
 export type AnySymbol = BoundSymbol | CheckerSymbol;
 
+/** @hime5 vite-plus-adopt.checker-symbols.symbol-converter */
 type SymbolConverter = (session: CheckerSession, symbol: AnySymbol) => CheckerSymbol;
 
 /** @hime5 vite-plus-adopt.checker-symbols.export-equals */

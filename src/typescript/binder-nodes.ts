@@ -24,6 +24,7 @@ import { isAmbientModule } from "./binder-names.ts";
 import { isAliasableExpression } from "./binder-syntax.ts";
 import { EMPTY } from "./flags.ts";
 
+/** @hime5 vite-plus-adopt.binder-nodes.node-binder */
 export type NodeBinder = (binding: FileBinding, node: Node, scope: Scope) => void;
 
 const flagPair = (includes: number, excludes: number): SymbolFlagPair => ({ includes, excludes });

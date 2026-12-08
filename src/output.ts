@@ -8,7 +8,7 @@ import type { Report } from "./report.ts";
 /** @hime5 vite-plus-adopt.output.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @internal */
+/** @hime5 vite-plus-adopt.output.sink @internal */
 export type Sink = "stdout" | "stderr";
 
 /** @internal */

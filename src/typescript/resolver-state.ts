@@ -25,6 +25,7 @@ import type {
 /** @hime5 vite-plus-adopt.resolver-state.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 vite-plus-adopt.resolver-state.worker-request */
 export interface WorkerRequest {
   readonly features: Features;
   readonly moduleName: string;
@@ -34,12 +35,14 @@ export interface WorkerRequest {
   readonly conditions: Option.Option<readonly string[]>;
 }
 
+/** @hime5 vite-plus-adopt.resolver-state.worker-context */
 export interface WorkerContext {
   readonly host: ResolverHost;
   readonly trace: Option.Option<TraceSink>;
   readonly cache: Option.Option<ModuleResolutionCache>;
 }
 
+/** @hime5 vite-plus-adopt.resolver-state.optional-condition */
 type OptionalCondition = readonly [string, (options: ResolverOptions) => boolean];
 
 /** @hime5 vite-plus-adopt.resolver-state.last-component */

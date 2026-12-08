@@ -15,12 +15,14 @@ import type {
 } from "./resolution-types.ts";
 import { resolveModuleName } from "./resolver.ts";
 
+/** @hime5 vite-plus-adopt.host-resolutions.resolution-source */
 export interface ResolutionSource {
   readonly host: ResolverHost;
   readonly kind: ResolutionKind;
   readonly normalCache: ModuleResolutionCache;
 }
 
+/** @hime5 vite-plus-adopt.host-resolutions.resolution-store */
 export interface ResolutionStore {
   readonly resolve: (request: ModuleNameRequest) => CachedResolution;
   readonly getTrace: (request: ModuleNameRequest) => Option.Option<readonly string[]>;

@@ -14,6 +14,7 @@ import {
 const isTypeOnlyImportClause = (node: Node): boolean =>
   isImportClause(node) && node.phaseModifier === SyntaxKind.TypeKeyword;
 
+/** @hime5 vite-plus-adopt.type-only.type-only-rule */
 type TypeOnlyRule = (node: Node) => Option.Option<boolean>;
 
 const rule =
