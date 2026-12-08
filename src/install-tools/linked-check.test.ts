@@ -7,16 +7,10 @@ import { directoryWith, lines } from "#/fixture.test.support.ts";
 
 import { toolsLinkedCheck } from "./linked-check.ts";
 
-/**
- * Platform key of the machine running the test, so the fake tool has an asset for it.
- * @hime5 vite-plus-adopt.test.linked-check.platform
- */
+/** @hime5 vite-plus-adopt.test.linked-check.platform Platform key of the machine running the test, so the fake tool has an asset for it. */
 const PLATFORM = `${process.platform}-${process.arch}`;
 
-/**
- * Vite config declaring one tool with an asset for the current platform.
- * @hime5 vite-plus-adopt.test.linked-check.config
- */
+/** @hime5 vite-plus-adopt.test.linked-check.config Vite config declaring one tool with an asset for the current platform. */
 const config = lines(
   "export default {",
   "  tools: {",
@@ -25,7 +19,6 @@ const config = lines(
   "};",
 );
 
-/** Runs the linked-tools check in a temporary directory holding the given files. */
 const reportFor = Effect.fn("reportFor")(function* reportFor(
   files: Readonly<Record<string, string>>,
 ) {
@@ -33,10 +26,7 @@ const reportFor = Effect.fn("reportFor")(function* reportFor(
   return yield* toolsLinkedCheck({ root, config: {}, range: "HEAD" });
 });
 
-/**
- * Checks that a declared tool without a binary in node_modules/.bin is reported as invalid.
- * @hime5 vite-plus-adopt.test.linked-check.flags-missing-link
- */
+/** @hime5 vite-plus-adopt.test.linked-check.flags-missing-link Checks that a declared tool without a binary in node_modules/.bin is reported as invalid. */
 const flagsMissingLink = Effect.gen(function* flagsMissingLink() {
   const report = yield* reportFor({ "vite.config.ts": config });
   const valid = pipe(
@@ -46,10 +36,7 @@ const flagsMissingLink = Effect.gen(function* flagsMissingLink() {
   deepStrictEqual(valid, Option.some(false));
 });
 
-/**
- * Checks that a declared tool whose binary is linked passes with no findings.
- * @hime5 vite-plus-adopt.test.linked-check.passes-linked-tool
- */
+/** @hime5 vite-plus-adopt.test.linked-check.passes-linked-tool Checks that a declared tool whose binary is linked passes with no findings. */
 const passesLinkedTool = Effect.gen(function* passesLinkedTool() {
   const report = yield* reportFor({
     "vite.config.ts": config,
@@ -58,10 +45,7 @@ const passesLinkedTool = Effect.gen(function* passesLinkedTool() {
   deepStrictEqual(report, Option.some({ valid: true, findings: [] }));
 });
 
-/**
- * Checks that a config without tools produces no report.
- * @hime5 vite-plus-adopt.test.linked-check.skips-without-tools
- */
+/** @hime5 vite-plus-adopt.test.linked-check.skips-without-tools Checks that a config without tools produces no report. */
 const skipsWithoutTools = Effect.gen(function* skipsWithoutTools() {
   const report = yield* reportFor({ "vite.config.ts": "export default {};\n" });
   deepStrictEqual(report, Option.none());

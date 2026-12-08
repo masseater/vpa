@@ -11,10 +11,7 @@ import { loadSection } from "#/vite-config/index.ts";
 import { prePush } from "./pre-push.ts";
 import { prepare } from "./prepare.ts";
 
-/**
- * Help text listing the vpa command and each git hook flag.
- * @hime5 vite-plus-adopt.hooks.usage-text
- */
+/** @hime5 vite-plus-adopt.hooks.usage-text Help text listing the vpa command and each git hook flag. */
 const USAGE = pipe(
   [
     "Usage: vpa                       run every check configured in vite.config.ts",
@@ -27,27 +24,16 @@ const USAGE = pipe(
   Arr.join("\n"),
 );
 
-/**
- * Failure that prints the help text, for an unknown flag or a missing argument.
- * @internal
- * @hime5 vite-plus-adopt.hooks.usage
- */
+/** @hime5 vite-plus-adopt.hooks.usage Failure that prints the help text, for an unknown flag or a missing argument. @internal */
 export const usage: CommandEffect = Effect.fail(checksFailed(USAGE));
 
-/**
- * Scans the staged changes for secrets with the h56m settings, for the pre-commit hook.
- * @internal
- */
+/** @internal */
 export const stagedSecrets = (root: string): CommandEffect =>
   loadSection(root, "h56m").pipe(
     Effect.flatMap((config) => scanStagedSecrets(config, root)),
     Effect.flatMap(finish),
   );
 
-/**
- * Lints one message with the commitlint settings, given how to obtain it and how to name its
- * source.
- */
 const lintMessage =
   (
     toMessage: (
@@ -66,25 +52,17 @@ const lintMessage =
       return yield* finish(report);
     });
 
-/** Reads a commit message from a file. */
 const readMessage = (
   file: string,
 ): Effect.Effect<string, PlatformError.PlatformError, FileSystem.FileSystem> =>
   FileSystem.FileSystem.pipe(Effect.flatMap((fs) => fs.readFileString(file)));
 
-/**
- * Lints the commit message in a file, for the commit-msg hook.
- * @internal
- */
+/** @internal */
 export const lintMessageFile = lintMessage(readMessage, Fn.identity);
 
-/**
- * Lints a message given on the command line.
- * @internal
- */
+/** @internal */
 export const lintMessageText = lintMessage(Effect.succeed, () => "message");
 
-/** Adapts a hook that needs one argument, printing usage when it is missing. */
 const withArgument =
   (hook: (argument: string) => (root: string) => CommandEffect) =>
   (root: string, rest: readonly string[]): CommandEffect =>
@@ -93,11 +71,7 @@ const withArgument =
       Option.match({ onNone: () => usage, onSome: (argument) => hook(argument)(root) }),
     );
 
-/**
- * Hook to run for each vpa flag.
- * @internal
- * @hime5 vite-plus-adopt.hooks.hooks
- */
+/** @hime5 vite-plus-adopt.hooks.hooks Hook to run for each vpa flag. @internal */
 export const HOOKS: Readonly<
   Record<string, (root: string, rest: readonly string[]) => CommandEffect>
 > = {

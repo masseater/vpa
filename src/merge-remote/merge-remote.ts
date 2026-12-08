@@ -5,45 +5,27 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import type { CommandEffect } from "#/command.ts";
 import { checksFailed } from "#/errors.ts";
 
-/**
- * Exit code git returns when a command worked.
- * @hime5 vite-plus-adopt.merge-remote.success
- */
+/** @hime5 vite-plus-adopt.merge-remote.success Exit code git returns when a command worked. */
 const SUCCESS = 0;
 
-/**
- * Name of the git remote whose branches are fetched and merged before a push.
- * @hime5 vite-plus-adopt.merge-remote.remote
- */
+/** @hime5 vite-plus-adopt.merge-remote.remote Name of the git remote whose branches are fetched and merged before a push. */
 const REMOTE = "origin";
 
-/**
- * What git prints for the current branch when HEAD points at a commit instead of a branch, in which
- * case nothing is merged.
- * @hime5 vite-plus-adopt.merge-remote.detached
- */
+/** @hime5 vite-plus-adopt.merge-remote.detached What git prints for the current branch when HEAD points at a commit instead of a branch, in which case nothing is merged. */
 const DETACHED = "HEAD";
 
-/**
- * Base branch assumed when the remote does not say which branch is its default.
- * @hime5 vite-plus-adopt.merge-remote.fallback-base
- */
+/** @hime5 vite-plus-adopt.merge-remote.fallback-base Base branch assumed when the remote does not say which branch is its default. */
 const FALLBACK_BASE = "main";
 
-/**
- * Pattern that picks the remote's default branch out of the symbolic HEAD line of git ls-remote.
- * @hime5 vite-plus-adopt.merge-remote.default-branch
- */
+/** @hime5 vite-plus-adopt.merge-remote.default-branch Pattern that picks the remote's default branch out of the symbolic HEAD line of git ls-remote. */
 const DEFAULT_BRANCH = /^ref: refs\/heads\/(?<branch>\S+)\s+HEAD$/mu;
 
-/** Effect that runs git as a child process and can fail on the platform side. */
 type Spawned<Success> = Effect.Effect<
   Success,
   PlatformError.PlatformError,
   ChildProcessSpawner.ChildProcessSpawner
 >;
 
-/** Runs git in the repository and tells whether it exited cleanly, discarding its output. */
 const succeeded = (root: string, args: readonly string[]): Spawned<boolean> =>
   ChildProcessSpawner.ChildProcessSpawner.pipe(
     Effect.flatMap((spawner) =>
@@ -52,7 +34,6 @@ const succeeded = (root: string, args: readonly string[]): Spawned<boolean> =>
     Effect.map((code) => code === SUCCESS),
   );
 
-/** Runs git and returns its trimmed output, or nothing when git fails. */
 const gitText = (
   root: string,
   args: readonly string[],
@@ -64,10 +45,7 @@ const gitText = (
     Effect.orElseSucceed(() => Option.none<string>()),
   );
 
-/**
- * Reads the remote's default branch from git ls-remote output, falling back to main.
- * @internal
- */
+/** @internal */
 export const defaultBranchOf = (listing: string): string =>
   pipe(
     Option.fromNullishOr(DEFAULT_BRANCH.exec(listing)),
@@ -76,10 +54,6 @@ export const defaultBranchOf = (listing: string): string =>
     Option.getOrElse(() => FALLBACK_BASE),
   );
 
-/**
- * Tells whether the remote's tip of a branch was once the local tip, meaning the remote branch was
- * rewritten locally rather than advanced by someone else.
- */
 const wasLocalTip = (root: string, branch: string): Spawned<boolean> =>
   Effect.gen(function* reflog() {
     const tip = yield* gitText(root, ["rev-parse", `${REMOTE}/${branch}`]);
@@ -90,10 +64,6 @@ const wasLocalTip = (root: string, branch: string): Spawned<boolean> =>
     );
   });
 
-/**
- * Fetches a remote branch and tells whether it holds commits the local HEAD lacks that were not
- * deliberately rewritten away.
- */
 const isBehind =
   (root: string, current: string) =>
   (branch: string): Spawned<boolean> =>
@@ -123,10 +93,6 @@ const isBehind =
       return !rewritten;
     });
 
-/**
- * Merges remote branches into the current one and stops the push either way, asking for a new push
- * after a clean merge or for manual resolution after a conflict.
- */
 const mergeRefs = (root: string, branch: string, refs: readonly string[]): CommandEffect =>
   Effect.gen(function* merge() {
     const named = pipe(refs, Arr.join(" and "));
@@ -142,10 +108,6 @@ const mergeRefs = (root: string, branch: string, refs: readonly string[]): Comma
     );
   });
 
-/**
- * Merges the remote default branch and the remote copy of the current branch when either is ahead
- * of HEAD.
- */
 const mergeBehind = (root: string, branch: string): CommandEffect =>
   Effect.gen(function* behind() {
     const listing = yield* gitText(root, ["ls-remote", "--symref", REMOTE, "HEAD"]);
@@ -164,11 +126,7 @@ const mergeBehind = (root: string, branch: string): CommandEffect =>
     });
   });
 
-/**
- * Pre-push step that brings in commits pushed elsewhere so the checked tree matches what the push
- * will produce; skipped on a detached HEAD.
- * @internal
- */
+/** @internal */
 export const mergeRemote = (root: string): CommandEffect =>
   gitText(root, ["rev-parse", "--abbrev-ref", "HEAD"]).pipe(
     Effect.map(Option.filter((branch) => branch !== DETACHED)),

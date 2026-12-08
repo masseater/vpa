@@ -20,20 +20,13 @@ import { commitEmpty, directoryWith, lines, runGit } from "#/fixture.test.suppor
 
 import { runVpa } from "./vpa.ts";
 
-/**
- * Exit and standard output of one vpa run in a test.
- * @internal
- */
+/** @internal */
 export interface Captured {
   readonly exit: Exit.Exit<void, CommandError>;
   readonly output: string;
 }
 
-/**
- * Fixture config that turns on commitlint, dependency bans, secret scanning and textlint for the
- * test repository.
- * @hime5 vite-plus-adopt.test.vpa.config
- */
+/** @hime5 vite-plus-adopt.test.vpa.config Fixture config that turns on commitlint, dependency bans, secret scanning and textlint for the test repository. */
 const CONFIG = lines(
   "export default {",
   '  commitlint: { rules: { "type-empty": [2, "never"] } },',
@@ -43,18 +36,11 @@ const CONFIG = lines(
   "};",
 );
 
-/**
- * Minimal package manifest source with the given dependencies for fixture repositories.
- * @internal
- */
+/** @internal */
 export const manifest = (dependencies: Readonly<Record<string, string>>): string =>
   toJson({ name: "fixture", dependencies });
 
-/**
- * Files every fixture repository starts with: the config, a workspace with one package, and docs
- * one of which is ignored.
- * @hime5 vite-plus-adopt.test.vpa.repository
- */
+/** @hime5 vite-plus-adopt.test.vpa.repository Files every fixture repository starts with: the config, a workspace with one package, and docs one of which is ignored. */
 const REPOSITORY = {
   "vite.config.ts": CONFIG,
   "package.json": manifest({}),
@@ -64,19 +50,12 @@ const REPOSITORY = {
   "skip/notes.md": "#Notes\n",
 };
 
-/**
- * Git command that points origin/main at the base commit, so checks see a range from the base.
- * @hime5 vite-plus-adopt.test.vpa.origin-main
- */
+/** @hime5 vite-plus-adopt.test.vpa.origin-main Git command that points origin/main at the base commit, so checks see a range from the base. */
 const ORIGIN_MAIN: readonly (readonly string[])[] = [
   ["update-ref", "refs/remotes/origin/main", "HEAD"],
 ];
 
-/**
- * Extra files, commits after the base, base message and remote refs a fixture repository is built
- * with.
- * @internal
- */
+/** @internal */
 export interface History {
   readonly files?: Readonly<Record<string, string>>;
   readonly commits?: readonly string[];
@@ -84,10 +63,7 @@ export interface History {
   readonly remoteRefs?: readonly (readonly string[])[];
 }
 
-/**
- * Builds a git repository with the fixture files, a base commit, remote refs and later commits.
- * @internal
- */
+/** @internal */
 export const repositoryWith = ({
   files = {},
   commits = [],
@@ -102,16 +78,10 @@ export const repositoryWith = ({
     return root;
   });
 
-/**
- * Argument count at which the dual runner is called with the repository root first.
- * @hime5 vite-plus-adopt.test.vpa.data-first-arity
- */
+/** @hime5 vite-plus-adopt.test.vpa.data-first-arity Argument count at which the dual runner is called with the repository root first. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Runs vpa with the given standard input and captures its exit and standard output.
- * @internal
- */
+/** @internal */
 export const runPiped =
   (stdin: string) =>
   (root: string, args: readonly string[]): Effect.Effect<Captured, never, CommandServices> =>
@@ -130,10 +100,7 @@ export const runPiped =
       return { exit, output: pipe(chunks, Arr.filter(Predicate.isString), Arr.join("")) };
     }).pipe(Effect.scoped);
 
-/**
- * Runs vpa with empty standard input, callable data-first or data-last.
- * @internal
- */
+/** @internal */
 export const run: {
   (args: readonly string[]): (root: string) => Effect.Effect<Captured, never, CommandServices>;
   (root: string, args: readonly string[]): Effect.Effect<Captured, never, CommandServices>;
@@ -143,19 +110,13 @@ export const run: {
     runPiped("")(root, args),
 );
 
-/**
- * Lines of vpa output that report a passed or failed check.
- * @internal
- */
+/** @internal */
 export const statusLines = (output: string): readonly string[] =>
   pipe(
     Str.split(output, "\n"),
     Arr.filter((line) => Str.startsWith("✓ ")(line) || Str.startsWith("✗ ")(line)),
   );
 
-/**
- * Lines of vpa output that report a failed check.
- * @internal
- */
+/** @internal */
 export const failedChecksOf = (output: string): readonly string[] =>
   pipe(statusLines(output), Arr.filter(Str.startsWith("✗ ")));

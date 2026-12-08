@@ -11,54 +11,32 @@ import type { Lock } from "./lock.ts";
 import type { Planned } from "./plan.ts";
 import type { Resolved } from "./resolve-asset.ts";
 
-/**
- * Services an install needs: files, paths, HTTP downloads and child processes to unpack archives.
- * @internal
- */
+/** @internal */
 export type InstallServices =
   | FileSystem.FileSystem
   | Path.Path
   | HttpClient.HttpClient
   | ChildProcessSpawner.ChildProcessSpawner;
 
-/**
- * Ways installing one tool can fail.
- * @internal
- */
+/** @internal */
 export type InstallError = VpToolsError | PlatformError.PlatformError;
 
-/**
- * A tool unpacked into the cache, with the checksums to record in the lock.
- * @internal
- */
+/** @internal */
 export interface Installed {
   readonly planned: Planned;
   readonly directory: string;
   readonly recorded: Lock;
 }
 
-/**
- * Characters of the archive checksum kept in a cache folder name.
- * @hime5 vite-plus-adopt.install-one.short-hash
- */
+/** @hime5 vite-plus-adopt.install-one.short-hash Characters of the archive checksum kept in a cache folder name. */
 const SHORT_HASH = 12;
 
-/**
- * Index the checksum is shortened from.
- * @hime5 vite-plus-adopt.install-one.start
- */
+/** @hime5 vite-plus-adopt.install-one.start Index the checksum is shortened from. */
 const START = 0;
 
-/**
- * Slash that splits a scoped tool name into nested cache folders.
- * @hime5 vite-plus-adopt.install-one.separator
- */
+/** @hime5 vite-plus-adopt.install-one.separator Slash that splits a scoped tool name into nested cache folders. */
 const SEPARATOR = "/";
 
-/**
- * Cache folder of a tool version, named by version, platform and checksum so different archives
- * never share one.
- */
 const directoryFor = (
   cache: string,
   { name, version, platform }: Planned,
@@ -73,10 +51,6 @@ const directoryFor = (
     );
   });
 
-/**
- * Finds the cache folder of a locked tool when it was already unpacked, so it need not be
- * downloaded again.
- */
 const alreadyInstalled = (
   cache: string,
   planned: Planned,
@@ -92,11 +66,7 @@ const alreadyInstalled = (
     return Option.liftPredicate(directory, () => present);
   });
 
-/**
- * Downloads, verifies and unpacks one planned tool into the cache unless the locked archive is
- * already there.
- * @internal
- */
+/** @internal */
 export const installOne = (
   cache: string,
   lock: Lock,

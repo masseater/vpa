@@ -5,17 +5,10 @@ import type { CommandEffect } from "#/command.ts";
 import { HOOKS, usage } from "./hooks.ts";
 import { runAllChecks } from "./run-checks.ts";
 
-/**
- * Argument count at which the dual entry point is called with the repository root first.
- * @hime5 vite-plus-adopt.vpa.data-first-arity
- */
+/** @hime5 vite-plus-adopt.vpa.data-first-arity Argument count at which the dual entry point is called with the repository root first. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Runs every configured check without arguments, or the hook a flag names, or prints usage for an
- * unknown flag.
- * @internal
- */
+/** @internal */
 export const runVpa: {
   (args: readonly string[]): (root: string) => CommandEffect;
   (root: string, args: readonly string[]): CommandEffect;

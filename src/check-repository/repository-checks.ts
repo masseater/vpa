@@ -6,11 +6,7 @@ import { listDependencies } from "#/workspace.ts";
 
 import { checkDependencies } from "./dependency-rules.ts";
 
-/**
- * Checks the repository's dependencies against the configured dependency rules and reports what
- * breaks them.
- * @internal
- */
+/** @internal */
 export const dependenciesCheck = withSection("dependencyRules", (rules, { root }) =>
   listDependencies(root).pipe(
     Effect.map((dependencies) => reportOf(checkDependencies(rules, dependencies))),

@@ -19,7 +19,6 @@ import { processImportedModules } from "./program-imports.ts";
 import { modeFromNumber } from "./resolution-mode-numbers.ts";
 import { setPackageJsonScope } from "./source-file.ts";
 
-/** One file being processed for references, with the build it belongs to and how it was reached. */
 interface ReferenceWalk {
   readonly build: ProgramBuild;
   readonly include: IncludeSourceFile;
@@ -27,43 +26,24 @@ interface ReferenceWalk {
   readonly isDefaultLib: boolean;
 }
 
-/**
- * TypeScript source and declaration extensions a program always accepts.
- * @hime5 vite-plus-adopt.program.ts-extensions
- */
+/** @hime5 vite-plus-adopt.program.ts-extensions TypeScript source and declaration extensions a program always accepts. */
 const TS_EXTENSIONS = [".ts", ".tsx", ".d.ts", ".cts", ".d.cts", ".mts", ".d.mts"];
 
-/**
- * JavaScript extensions a program accepts only when allowJs is on.
- * @hime5 vite-plus-adopt.program.js-extensions
- */
+/** @hime5 vite-plus-adopt.program.js-extensions JavaScript extensions a program accepts only when allowJs is on. */
 const JS_EXTENSIONS = [".js", ".jsx", ".mjs", ".cjs"];
 
-/**
- * Extensions tried in order when a referenced file name has none.
- * @hime5 vite-plus-adopt.program.implicit-extensions
- */
+/** @hime5 vite-plus-adopt.program.implicit-extensions Extensions tried in order when a referenced file name has none. */
 const IMPLICIT_EXTENSIONS = [".ts", ".tsx", ".d.ts"];
 
-/**
- * node_modules nesting depth of a file reached directly from the project.
- * @hime5 vite-plus-adopt.program.outside-node-modules
- */
+/** @hime5 vite-plus-adopt.program.outside-node-modules node_modules nesting depth of a file reached directly from the project. */
 const OUTSIDE_NODE_MODULES = 0;
 
-/**
- * Root count of an empty program, which then gets no default library.
- * @hime5 vite-plus-adopt.program.no-roots
- */
+/** @hime5 vite-plus-adopt.program.no-roots Root count of an empty program, which then gets no default library. */
 const NO_ROOTS = 0;
 
-/**
- * How deep into node_modules JavaScript imports are followed, zero as in the compiler's default.
- * @hime5 vite-plus-adopt.program.max-node-module-js-depth
- */
+/** @hime5 vite-plus-adopt.program.max-node-module-js-depth How deep into node_modules JavaScript imports are followed, zero as in the compiler's default. */
 const MAX_NODE_MODULE_JS_DEPTH = 0;
 
-/** Extensions a program includes under its options, adding JavaScript when allowJs is set. */
 const supportedExtensions = (options: ProgramOptions): readonly string[] => {
   if (options.allowJs) {
     return [...TS_EXTENSIONS, ...JS_EXTENSIONS, ".json"];
@@ -71,7 +51,6 @@ const supportedExtensions = (options: ProgramOptions): readonly string[] => {
   return [...TS_EXTENSIONS, ".json"];
 };
 
-/** Adds a requested file to the program, trying implicit extensions when the name has none. */
 const processSourceFile = (
   build: ProgramBuild,
   request: FileRequest,
@@ -92,7 +71,6 @@ const processSourceFile = (
   );
 };
 
-/** Follows the /// <reference path> directives of a file. */
 const processReferencedFiles = (walk: ReferenceWalk): void => {
   const directory = getDirectoryPath(walk.sourceFile.fileName);
   for (const reference of walk.sourceFile.referencedFiles) {
@@ -105,7 +83,6 @@ const processReferencedFiles = (walk: ReferenceWalk): void => {
   }
 };
 
-/** Resolves and includes the /// <reference types> directives of a file. */
 const processTypeReferenceDirectives = (walk: ReferenceWalk): void => {
   const { build, sourceFile } = walk;
   const fileMode = getDefaultResolutionModeForFile(sourceFile, build.host.modeOptions);
@@ -125,7 +102,6 @@ const processTypeReferenceDirectives = (walk: ReferenceWalk): void => {
   }
 };
 
-/** Includes the lib files named by /// <reference lib> directives. */
 const processLibReferenceDirectives = (walk: ReferenceWalk): void => {
   const libDirectory = getDirectoryPath(walk.build.host.defaultLibFileName);
   for (const reference of walk.sourceFile.libReferenceDirectives) {
@@ -138,43 +114,32 @@ const processLibReferenceDirectives = (walk: ReferenceWalk): void => {
   }
 };
 
-/** Follows every kind of triple-slash reference in a file. */
 const processReferences = (walk: ReferenceWalk): void => {
   processReferencedFiles(walk);
   processTypeReferenceDirectives(walk);
   processLibReferenceDirectives(walk);
 };
 
-/** Processes the imports of a file whose imports were skipped earlier. */
 const resumeImports = (walk: ReferenceWalk): void => {
   walk.build.registry.setFlag(walk.sourceFile.fileName, "elided", false);
   processImportedModules(walk.build, walk.sourceFile, walk.include);
 };
 
-/**
- * Tells whether a file first found inside node_modules is now reached directly from the project.
- */
 const isReachedFromRoot = (walk: ReferenceWalk): boolean =>
   walk.build.registry.hasFlag(walk.sourceFile.fileName, "foundInNodeModules") &&
   walk.build.depth.current() === OUTSIDE_NODE_MODULES;
 
-/** Tells whether a file with skipped imports is now shallow enough to follow them. */
 const canResumeElided = (walk: ReferenceWalk): boolean =>
   walk.build.registry.hasFlag(walk.sourceFile.fileName, "elided") &&
   walk.build.depth.current() < MAX_NODE_MODULE_JS_DEPTH;
 
-/** Treats a file found in node_modules as a project file, processing its references and imports. */
 const promoteToRoot = (walk: ReferenceWalk): void => {
   walk.build.registry.setFlag(walk.sourceFile.fileName, "foundInNodeModules", false);
   processReferences(walk);
   resumeImports(walk);
 };
 
-/**
- * Conditions under which an already included file is processed again, each paired with the work to
- * do.
- * @hime5 vite-plus-adopt.program.revisits
- */
+/** @hime5 vite-plus-adopt.program.revisits Conditions under which an already included file is processed again, each paired with the work to do. */
 const REVISITS: readonly (readonly [
   (walk: ReferenceWalk) => boolean,
   (walk: ReferenceWalk) => void,
@@ -183,7 +148,6 @@ const REVISITS: readonly (readonly [
   [canResumeElided, resumeImports],
 ];
 
-/** Applies the first revisit whose condition holds to a file seen before. */
 const revisitExisting = (walk: ReferenceWalk): void => {
   const revisit = Arr.findFirst(REVISITS, ([applies]) => applies(walk));
   for (const [, apply] of Option.toArray(revisit)) {
@@ -191,7 +155,6 @@ const revisitExisting = (walk: ReferenceWalk): void => {
   }
 };
 
-/** Registers a newly loaded file and follows its references and imports. */
 const addNewFile = (walk: ReferenceWalk, fileName: string): void => {
   const { build, sourceFile } = walk;
   const insideNodeModules = build.depth.current() > OUTSIDE_NODE_MODULES;
@@ -202,7 +165,6 @@ const addNewFile = (walk: ReferenceWalk, fileName: string): void => {
   build.registry.include({ fileName, sourceFile }, walk.isDefaultLib);
 };
 
-/** Reuses the file already loaded for the same package version, otherwise records the new one. */
 const recordOrReuseDuplicate = (
   build: ProgramBuild,
   request: FileRequest,
@@ -220,10 +182,6 @@ const recordOrReuseDuplicate = (
   return duplicate;
 };
 
-/**
- * Adds a file to the program once, revisiting it when seen again and sharing duplicate package
- * files.
- */
 const includeSourceFile: IncludeSourceFile = (build, request) => {
   const walkOf = (sourceFile: SourceFile): ReferenceWalk => ({
     build,
@@ -249,10 +207,6 @@ const includeSourceFile: IncludeSourceFile = (build, request) => {
   );
 };
 
-/**
- * Collects every file a program contains from its root names, as the TypeScript compiler's
- * createProgram does, plus the default library.
- */
 export const createProgramFiles = dual3(
   (rootNames: readonly string[], options: ProgramOptions, host: ProgramHost): ProgramFiles => {
     const build = createProgramBuild(host, options);

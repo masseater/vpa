@@ -8,22 +8,15 @@ import { SEPARATOR } from "./archive.ts";
 import { selectSkills } from "./select.ts";
 import type { Resolved } from "./source.ts";
 
-/**
- * File whose presence marks a folder as a skill.
- * @hime5 vite-plus-adopt.local.skill-file
- */
+/** @hime5 vite-plus-adopt.local.skill-file File whose presence marks a folder as a skill. */
 const SKILL_FILE = "SKILL.md";
 
-/**
- * A skill source kept inside the repository: its folder and which skills to take from it.
- * @internal
- */
+/** @internal */
 export interface LocalDeclared {
   readonly directory: string;
   readonly skills: SkillSelection;
 }
 
-/** Tells whether a folder entry is a skill by checking for its skill file. */
 const hasSkillFile =
   (base: string) =>
   (name: string): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
@@ -33,10 +26,7 @@ const hasSkillFile =
       return yield* fs.exists(path.join(base, name, SKILL_FILE));
     }).pipe(Effect.orElseSucceed(() => false));
 
-/**
- * Resolves an in-repository skill folder to its selected skills, failing when the folder is absent.
- * @internal
- */
+/** @internal */
 export const resolveLocal =
   (root: string) =>
   ({

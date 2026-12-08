@@ -11,16 +11,9 @@ import { descriptorOf } from "./textlint-descriptor.ts";
 import { filesWithDirectives, recording, unusedIn } from "./unused-directives.ts";
 import type { Recording, Unused } from "./unused-directives.ts";
 
-/**
- * Argument count that marks a data-first call of the dual lint function.
- * @hime5 vite-plus-adopt.textlint.data-first-arity
- */
+/** @hime5 vite-plus-adopt.textlint.data-first-arity Argument count that marks a data-first call of the dual lint function. */
 const DATA_FIRST_ARITY_3 = 3;
 
-/**
- * Finds disable directives that silenced nothing by linting again without filters, only when the
- * config asks for it.
- */
 const unusedOf = (
   config: TextlintConfig,
   descriptor: TextlintKernelDescriptor,
@@ -36,28 +29,19 @@ const unusedOf = (
   ).pipe(Effect.map((unfiltered) => unusedIn({ unfiltered, ignored })));
 };
 
-/**
- * Chooses the rule wrapper that records directives when unused directives are reported, and leaves
- * rules as they are otherwise.
- */
 const wrapperOf = (config: TextlintConfig, recorder: Recording): Recording["wrap"] =>
   pipe(
     Option.liftPredicate(recorder.wrap, () => config.reportUnusedDirectives === true),
     Option.getOrElse(() => Fn.identity),
   );
 
-/**
- * Rule name reported for a disable directive that silenced nothing.
- * @hime5 vite-plus-adopt.textlint.unused-directive
- */
+/** @hime5 vite-plus-adopt.textlint.unused-directive Rule name reported for a disable directive that silenced nothing. */
 const UNUSED_DIRECTIVE = "unused-directive";
 
-/** Turns absolute file paths into paths relative to the repository for findings. */
 interface Located {
   readonly relative: (file: string) => string;
 }
 
-/** Converts the messages of one textlint result into findings. */
 const messageFindings =
   ({ relative }: Located) =>
   (result: TextlintResult): readonly Finding[] =>
@@ -72,7 +56,6 @@ const messageFindings =
       })),
     );
 
-/** Converts an unused directive into a finding. */
 const unusedFinding =
   ({ relative }: Located) =>
   ({ file, line, column, message }: Unused): Finding => ({
@@ -83,9 +66,6 @@ const unusedFinding =
     message,
   });
 
-/**
- * Builds the report from textlint findings and unused directives, valid only when there are none.
- */
 const reportOf = (
   located: Located,
   results: readonly TextlintResult[],
@@ -98,11 +78,7 @@ const reportOf = (
   return { valid: Arr.isReadonlyArrayEmpty(findings), findings };
 };
 
-/**
- * Runs textlint over text files with the repository's config and reports findings, including unused
- * disable directives.
- * @internal
- */
+/** @internal */
 export const lintTexts: {
   (
     root: string,

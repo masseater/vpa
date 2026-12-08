@@ -9,24 +9,12 @@ import { Array as Arr, Option, Predicate, Record as Rec, pipe } from "effect";
 
 import type { TextlintConfig } from "#/config/index.ts";
 
-/**
- * Empty settings used for a preset that is turned on with true instead of an object of per-rule
- * settings.
- * @hime5 vite-plus-adopt.textlint-presets.no-options
- */
+/** @hime5 vite-plus-adopt.textlint-presets.no-options Empty settings used for a preset that is turned on with true instead of an object of per-rule settings. */
 const NO_OPTIONS: Readonly<Record<string, unknown>> = {};
 
-/**
- * Tells whether a configured value is a valid textlint setting, either an on/off switch or an
- * options object.
- */
 const isRuleOptions = Predicate.or(Predicate.isBoolean, Predicate.isReadonlyObject);
 
-/**
- * Expands every enabled textlint preset into its rules, with the user's per-rule settings over the
- * preset defaults and disabled rules dropped.
- * @internal
- */
+/** @internal */
 export const presetRulesOf = (config: TextlintConfig): TextlintKernelRule[] => {
   const settings = config.rules ?? {};
   return pipe(
@@ -55,25 +43,15 @@ export const presetRulesOf = (config: TextlintConfig): TextlintKernelRule[] => {
   );
 };
 
-/**
- * Configuration to read filter rules from, plus a wrapper applied to the comment directive filter.
- */
 export interface FilterInput {
   readonly config: TextlintConfig;
   readonly wrap: (rule: TextlintKernelFilterRule["rule"]) => TextlintKernelFilterRule["rule"];
 }
 
-/**
- * Filter that honors comments switching textlint off for a range, wrapped so that switches hiding
- * nothing can be reported.
- * @hime5 vite-plus-adopt.textlint-presets.directive-filter
- */
+/** @hime5 vite-plus-adopt.textlint-presets.directive-filter Filter that honors comments switching textlint off for a range, wrapped so that switches hiding nothing can be reported. */
 const DIRECTIVE_FILTER = "comments";
 
-/**
- * Turns the enabled filter modules into kernel filter rules, wrapping the comment directive filter.
- * @internal
- */
+/** @internal */
 export const filterRulesOf = ({ config, wrap }: FilterInput): TextlintKernelFilterRule[] => {
   const settings = config.filters ?? {};
   return pipe(
@@ -94,19 +72,12 @@ export const filterRulesOf = ({ config, wrap }: FilterInput): TextlintKernelFilt
   );
 };
 
-/**
- * Plugin configuration as written, either a list of enabled names or a record of per-plugin
- * settings.
- */
 type PluginSettings = Readonly<NonNullable<TextlintConfig["plugins"]>>;
 
-/** Plugin configuration written as a record from plugin name to its settings. */
 type PluginRecord = Exclude<PluginSettings, readonly string[]>;
 
-/** Tells whether plugin configuration is written as a plain list of enabled names. */
 const isNames = (plugins: PluginSettings): plugins is readonly string[] => Arr.isArray(plugins);
 
-/** Normalizes plugin configuration into a record, treating each listed name as enabled. */
 const pluginSettingsOf = (plugins: PluginSettings): Readonly<Record<string, unknown>> => {
   if (isNames(plugins)) {
     return Rec.fromIterableWith(plugins, (name): readonly [string, boolean] => [name, true]);
@@ -114,10 +85,7 @@ const pluginSettingsOf = (plugins: PluginSettings): Readonly<Record<string, unkn
   return plugins;
 };
 
-/**
- * Turns the enabled, already loaded plugin modules into kernel plugins with their options.
- * @internal
- */
+/** @internal */
 export const pluginsOf = (config: TextlintConfig): TextlintKernelPlugin[] => {
   const settings = pluginSettingsOf(config.plugins ?? {});
   return pipe(
@@ -140,10 +108,6 @@ export const pluginsOf = (config: TextlintConfig): TextlintKernelPlugin[] => {
   );
 };
 
-/**
- * Drops plugins that are given as loaded modules, so the raw config lists only those textlint must
- * still resolve by name.
- */
 const withoutModules = (
   plugins: PluginSettings,
   modules: NonNullable<TextlintConfig["pluginModules"]>,
@@ -161,11 +125,7 @@ const withoutModules = (
   );
 };
 
-/**
- * Builds the textlintrc-shaped config that textlint loads itself, leaving out presets, filters and
- * plugins already supplied as modules along with fields only this tool reads.
- * @internal
- */
+/** @internal */
 export const rawConfigOf = (config: TextlintConfig): TextlintRcConfig => {
   const {
     ignores: _ignores,

@@ -6,25 +6,19 @@ import { Messages, traceMessage } from "./messages.ts";
 import { combinePaths, normalizePath } from "./paths.ts";
 import type { PackageJsonContent, ResolutionState } from "./resolution-types.ts";
 
-/** A package.json field to read together with the JSON kind its value must have. */
 export interface FieldRequest {
   readonly field: string;
   readonly expected: "string" | "object";
 }
 
-/** A package.json field that names a file, with the package folder the file path is relative to. */
 interface PathFieldRequest {
   readonly field: string;
   readonly baseDirectory: string;
 }
 
-/**
- * Length of a blank file name, which a path field treats as unset and reports in the trace.
- * @hime5 vite-plus-adopt.package-json-fields.empty-length
- */
+/** @hime5 vite-plus-adopt.package-json-fields.empty-length Length of a blank file name, which a path field treats as unset and reports in the trace. */
 const EMPTY = 0;
 
-/** Names the JSON kind of a value for the trace message, telling null apart from objects. */
 const typeName = (value: unknown): string => {
   if (Predicate.isNull(value)) {
     return "null";
@@ -32,10 +26,6 @@ const typeName = (value: unknown): string => {
   return typeof value;
 };
 
-/**
- * Reads one field of a package.json when it exists with the expected kind, tracing why it was
- * skipped otherwise, as TypeScript's resolver does.
- */
 export const resolvePackageJsonFieldWithTrace = dual3(
   (
     content: PackageJsonContent,
@@ -55,10 +45,6 @@ export const resolvePackageJsonFieldWithTrace = dual3(
   },
 );
 
-/**
- * Turns a file name taken from package.json into a normalized path under the package folder,
- * tracing the result.
- */
 const resolvePathWithTrace = (
   fileName: string,
   { field, baseDirectory }: PathFieldRequest,
@@ -73,10 +59,6 @@ const resolvePathWithTrace = (
   return Option.some(path);
 };
 
-/**
- * Reads a string field of package.json and resolves the file it references under the package
- * folder.
- */
 const resolvePackageJsonPathWithTrace = (
   content: PackageJsonContent,
   request: PathFieldRequest,
@@ -91,7 +73,6 @@ const resolvePackageJsonPathWithTrace = (
     Option.flatMap((fileName) => resolvePathWithTrace(fileName, request, state)),
   );
 
-/** Finds the declaration file a package points to, trying typings before types like TypeScript. */
 export const readPackageJsonTypesFields = dual3(
   (
     content: PackageJsonContent,
@@ -105,9 +86,6 @@ export const readPackageJsonTypesFields = dual3(
     ),
 );
 
-/**
- * Finds the entry file a package declares under main, for resolution without declaration fields.
- */
 export const readPackageJsonMainField = dual3(
   (
     content: PackageJsonContent,
@@ -117,6 +95,5 @@ export const readPackageJsonMainField = dual3(
     resolvePackageJsonPathWithTrace(content, { field: "main", baseDirectory }, state),
 );
 
-/** Treats an unknown JSON value as an object, falling back to an empty one when it is not. */
 export const asRecord = (value: unknown): Readonly<Record<string, unknown>> =>
   Option.liftPredicate(value, Predicate.isObject).pipe(Option.getOrElse(() => ({})));

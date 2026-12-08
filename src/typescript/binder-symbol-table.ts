@@ -1,4 +1,3 @@
-/** Anything keyed in a symbol table by its escaped identifier. */
 export interface Named {
   readonly escapedName: string;
 }

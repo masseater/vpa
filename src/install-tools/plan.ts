@@ -12,11 +12,7 @@ import type { ToolsSection } from "#/config/index.ts";
 import { checksFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 
-/**
- * One tool to install on a platform: its version, the download URL when fixed by config, and the
- * executables it provides.
- * @internal
- */
+/** @internal */
 export interface Planned {
   readonly name: string;
   readonly version: string;
@@ -25,46 +21,27 @@ export interface Planned {
   readonly bins: readonly string[];
 }
 
-/**
- * Slash between a GitHub owner and repository in a tool name, which also marks a tool as hosted on
- * GitHub.
- * @hime5 vite-plus-adopt.plan.owner-separator
- */
+/** @hime5 vite-plus-adopt.plan.owner-separator Slash between a GitHub owner and repository in a tool name, which also marks a tool as hosted on GitHub. */
 const SEPARATOR = "/";
 
-/**
- * Token in a configured base URL or asset file that the tool version replaces.
- * @hime5 vite-plus-adopt.plan.version-placeholder
- */
+/** @hime5 vite-plus-adopt.plan.version-placeholder Token in a configured base URL or asset file that the tool version replaces. */
 const PLACEHOLDER = "{version}";
 
-/**
- * Argument count at which the tool planner is called with the section first instead of curried.
- * @hime5 vite-plus-adopt.plan.data-first-arity
- */
+/** @hime5 vite-plus-adopt.plan.data-first-arity Argument count at which the tool planner is called with the section first instead of curried. */
 const DATA_FIRST_ARITY = 2;
 
-/** Fills the version into every placeholder of a URL template. */
 const withVersion =
   (version: string) =>
   (template: string): string =>
     Str.replaceAll(PLACEHOLDER, version)(template);
 
-/**
- * Download URL prefix of a GitHub release for a repository and version.
- * @internal
- */
+/** @internal */
 export const releaseBase = (name: string, version: string): string =>
   `https://github.com/${name}/releases/download/v${version}`;
 
-/**
- * Falls back to the GitHub release download prefix for tools named as owner and repository, leaving
- * the version placeholder in place.
- */
 const defaultBase = (name: string): Option.Option<string> =>
   Option.liftPredicate(releaseBase(name, PLACEHOLDER), () => Str.includes(SEPARATOR)(name));
 
-/** Executables a tool provides: the configured list, or the repository name alone. */
 const binsOf = (name: string, bin: readonly string[] | undefined): readonly string[] =>
   Option.getOrElse(Option.fromNullishOr(bin), () => [
     pipe(
@@ -74,10 +51,6 @@ const binsOf = (name: string, bin: readonly string[] | undefined): readonly stri
     ),
   ]);
 
-/**
- * Plans a tool whose asset is chosen later from its GitHub release listing, failing when the tool
- * is not on GitHub or sets its own base URL.
- */
 const planListed = (
   platform: string,
   name: string,
@@ -99,10 +72,6 @@ const planListed = (
   });
 };
 
-/**
- * Plans a tool whose asset file for the platform is given in config, building its download URL from
- * the configured or GitHub base.
- */
 const planFixed =
   (platform: string, name: string, source: ToolsSection[string]) =>
   (file: string): Effect.Effect<Option.Option<Planned>, VpToolsError> => {
@@ -120,10 +89,6 @@ const planFixed =
     });
   };
 
-/**
- * Plans one configured tool for a platform, skipping it when its fixed asset list has no file for
- * that platform.
- */
 const planOne =
   (platform: string) =>
   ([name, source]: readonly [string, ToolsSection[string]]): Effect.Effect<
@@ -141,11 +106,7 @@ const planOne =
     return planFixed(platform, name, source)(file.value);
   };
 
-/**
- * Turns the tools section of vite.config into the installs needed on a platform, failing on entries
- * that cannot be downloaded.
- * @internal
- */
+/** @internal */
 export const planTools: {
   (platform: string): (section: ToolsSection) => Effect.Effect<readonly Planned[], VpToolsError>;
   (section: ToolsSection, platform: string): Effect.Effect<readonly Planned[], VpToolsError>;

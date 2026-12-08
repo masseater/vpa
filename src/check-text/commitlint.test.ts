@@ -14,15 +14,11 @@ import type { Report } from "#/report.ts";
 
 import { lintCommitMessageFile } from "./commitlint.ts";
 
-/**
- * Config that allows only feat and fix commit types, for checking type acceptance and rejection.
- * @hime5 vite-plus-adopt.test.commitlint.type-enum-config
- */
+/** @hime5 vite-plus-adopt.test.commitlint.type-enum-config Config that allows only feat and fix commit types, for checking type acceptance and rejection. */
 const TYPES = {
   rules: { "type-enum": [RuleConfigSeverity.Error, "always", ["feat", "fix"]] },
 } as const;
 
-/** Writes a commit message to a temporary file and lints it with the given config. */
 const lintMessage = (
   config: CommitlintConfig,
   message: string,
@@ -33,28 +29,19 @@ const lintMessage = (
     return yield* lintCommitMessageFile(config, root, path.join(root, "COMMIT_EDITMSG"));
   });
 
-/**
- * Checks that a message with an allowed type passes.
- * @hime5 vite-plus-adopt.test.commitlint.accepts-a-message
- */
+/** @hime5 vite-plus-adopt.test.commitlint.accepts-a-message Checks that a message with an allowed type passes. */
 const acceptsAMessage = Effect.gen(function* acceptsAMessage() {
   assertTrue((yield* lintMessage(TYPES, "feat: add a check\n")).valid);
 });
 
-/**
- * Checks that a disallowed type fails and the finding names the type-enum rule.
- * @hime5 vite-plus-adopt.test.commitlint.rejects-a-message
- */
+/** @hime5 vite-plus-adopt.test.commitlint.rejects-a-message Checks that a disallowed type fails and the finding names the type-enum rule. */
 const rejectsAMessage = Effect.gen(function* rejectsAMessage() {
   const report = yield* lintMessage(TYPES, "chore: tidy\n");
   assertFalse(report.valid);
   assertTrue(Str.includes("type-enum")(formatFindings(report.findings)));
 });
 
-/**
- * Checks that git comment lines in the message do not count as a body.
- * @hime5 vite-plus-adopt.test.commitlint.ignores-comments
- */
+/** @hime5 vite-plus-adopt.test.commitlint.ignores-comments Checks that git comment lines in the message do not count as a body. */
 const ignoresComments = Effect.gen(function* ignoresComments() {
   const report = yield* lintMessage(
     { rules: { "body-empty": [RuleConfigSeverity.Error, "always"] } },
@@ -63,28 +50,19 @@ const ignoresComments = Effect.gen(function* ignoresComments() {
   assertTrue(report.valid);
 });
 
-/**
- * Config requiring the subject to contain Japanese characters, for checking the script rule.
- * @hime5 vite-plus-adopt.test.commitlint.japanese-script-config
- */
+/** @hime5 vite-plus-adopt.test.commitlint.japanese-script-config Config requiring the subject to contain Japanese characters, for checking the script rule. */
 const JAPANESE = {
   rules: {
     "subject-script": [RuleConfigSeverity.Error, "always", ["Hiragana", "Katakana", "Han"]],
   },
 } as const;
 
-/**
- * Checks that a subject written in Japanese passes the script rule.
- * @hime5 vite-plus-adopt.test.commitlint.accepts-a-script
- */
+/** @hime5 vite-plus-adopt.test.commitlint.accepts-a-script Checks that a subject written in Japanese passes the script rule. */
 const acceptsAScript = Effect.gen(function* acceptsAScript() {
   assertTrue((yield* lintMessage(JAPANESE, "fix: 検査を足す\n")).valid);
 });
 
-/**
- * Checks that an English subject fails with a message naming the required scripts.
- * @hime5 vite-plus-adopt.test.commitlint.rejects-another-script
- */
+/** @hime5 vite-plus-adopt.test.commitlint.rejects-another-script Checks that an English subject fails with a message naming the required scripts. */
 const rejectsAnotherScript = Effect.gen(function* rejectsAnotherScript() {
   const report = yield* lintMessage(JAPANESE, "fix: add a check\n");
   assertFalse(report.valid);
@@ -95,10 +73,7 @@ const rejectsAnotherScript = Effect.gen(function* rejectsAnotherScript() {
   );
 });
 
-/**
- * Checks that a subject in a forbidden script such as Cyrillic fails.
- * @hime5 vite-plus-adopt.test.commitlint.rejects-a-named-script
- */
+/** @hime5 vite-plus-adopt.test.commitlint.rejects-a-named-script Checks that a subject in a forbidden script such as Cyrillic fails. */
 const rejectsANamedScript = Effect.gen(function* rejectsANamedScript() {
   const report = yield* lintMessage(
     { rules: { "subject-script": [RuleConfigSeverity.Error, "never", ["Cyrillic"]] } },

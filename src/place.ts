@@ -1,10 +1,6 @@
 import { Effect, Exit, FileSystem, Function as Fn, Path } from "effect";
 import type { PlatformError } from "effect";
 
-/**
- * Moves a staged directory into place, or discards it when another process already placed the
- * target.
- */
 const renameOrKeep = (
   staging: string,
   target: string,
@@ -18,17 +14,10 @@ const renameOrKeep = (
     return yield* fs.remove(staging, { recursive: true });
   });
 
-/**
- * Argument count that tells the data-first call apart from the curried one.
- * @hime5 vite-plus-adopt.place.data-first-arity
- */
+/** @hime5 vite-plus-adopt.place.data-first-arity Argument count that tells the data-first call apart from the curried one. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Writes a directory into a staging directory next to its target and renames it into place, so
- * readers never see a half-written one.
- * @internal
- */
+/** @internal */
 export const placeAtomically: {
   <Failure, Requirements>(
     write: (staging: string) => Effect.Effect<void, Failure, Requirements>,

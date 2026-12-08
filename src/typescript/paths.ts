@@ -2,93 +2,54 @@ import { Array as Arr, Option, String as Str, pipe, Function as Fn } from "effec
 
 import { getRootLength, isRootedDiskPath } from "./path-roots.ts";
 
-/**
- * Argument count at which the dual path helpers take the path first instead of returning a curried
- * function.
- * @hime5 vite-plus-adopt.paths.data-first-arity
- */
+/** @hime5 vite-plus-adopt.paths.data-first-arity Argument count at which the dual path helpers take the path first instead of returning a curried function. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Directory separator used in every normalized path.
- * @hime5 vite-plus-adopt.paths.separator
- */
+/** @hime5 vite-plus-adopt.paths.separator Directory separator used in every normalized path. */
 const SEPARATOR = "/";
 
-/**
- * Length of one separator character, also used as the step when walking path components.
- * @hime5 vite-plus-adopt.paths.root-length
- */
+/** @hime5 vite-plus-adopt.paths.root-length Length of one separator character, also used as the step when walking path components. */
 const ROOT_LENGTH = 1;
 
-/**
- * Negative index meaning not found, also used as a slice end that drops the last element.
- * @hime5 vite-plus-adopt.paths.not-found
- */
+/** @hime5 vite-plus-adopt.paths.not-found Negative index meaning not found, also used as a slice end that drops the last element. */
 const NOT_FOUND = -1;
 
-/**
- * Index of the first component or character, and the length of an empty path.
- * @hime5 vite-plus-adopt.paths.first
- */
+/** @hime5 vite-plus-adopt.paths.first Index of the first component or character, and the length of an empty path. */
 const FIRST = 0;
 
-/**
- * Index of the second component, below which a parent segment cannot pop past the root.
- * @hime5 vite-plus-adopt.paths.second
- */
+/** @hime5 vite-plus-adopt.paths.second Index of the second component, below which a parent segment cannot pop past the root. */
 const SECOND = 1;
 
-/**
- * Segment that steps up to the parent folder.
- * @hime5 vite-plus-adopt.paths.parent
- */
+/** @hime5 vite-plus-adopt.paths.parent Segment that steps up to the parent folder. */
 const PARENT = "..";
 
-/**
- * Segment that refers to the current folder.
- * @hime5 vite-plus-adopt.paths.current
- */
+/** @hime5 vite-plus-adopt.paths.current Segment that refers to the current folder. */
 const CURRENT = ".";
 
-/**
- * Detects a doubled slash or a dot segment, meaning a path still needs normalizing.
- * @hime5 vite-plus-adopt.paths.relative-segment
- */
+/** @hime5 vite-plus-adopt.paths.relative-segment Detects a doubled slash or a dot segment, meaning a path still needs normalizing. */
 export const RELATIVE_SEGMENT = /\/\/|(?:^|\/)\.\.?(?:$|\/)/u;
 
-/**
- * Module names that are bare current or parent folder references.
- * @hime5 vite-plus-adopt.paths.relative-names
- */
+/** @hime5 vite-plus-adopt.paths.relative-names Module names that are bare current or parent folder references. */
 const RELATIVE_NAMES: ReadonlySet<string> = new Set([".", ".."]);
 
-/**
- * Starts of a module name that make it relative to the importing file, with either separator.
- * @hime5 vite-plus-adopt.paths.relative-prefixes
- */
+/** @hime5 vite-plus-adopt.paths.relative-prefixes Starts of a module name that make it relative to the importing file, with either separator. */
 const RELATIVE_PREFIXES: readonly string[] = ["./", ".\\", "../", "..\\"];
 
-/** Turns Windows backslashes into forward slashes so later steps handle one separator. */
 export const normalizeSlashes = (path: string): string => Str.replaceAll("\\", SEPARATOR)(path);
 
-/** Tells whether a path ends with a separator. */
 export const hasTrailingDirectorySeparator = (path: string): boolean =>
   Str.endsWith(SEPARATOR)(path);
 
-/** Drops a separator at the end of a path, if there is one. */
 const removeTrailingDirectorySeparator = (path: string): string =>
   Option.liftPredicate(path, hasTrailingDirectorySeparator).pipe(
     Option.match({ onNone: () => path, onSome: (value) => Str.slice(FIRST, NOT_FOUND)(value) }),
   );
 
-/** Appends a separator to a path unless it already ends with one. */
 export const ensureTrailingDirectorySeparator = (path: string): string =>
   Option.liftPredicate(path, hasTrailingDirectorySeparator).pipe(
     Option.getOrElse(() => `${path}${SEPARATOR}`),
   );
 
-/** Appends one path to another, letting a rooted second path replace the first. */
 const combineTwo = (base: string, next: string): string => {
   if (next.length === FIRST) {
     return base;
@@ -100,11 +61,9 @@ const combineTwo = (base: string, next: string): string => {
   return `${ensureTrailingDirectorySeparator(base)}${relative}`;
 };
 
-/** Joins paths left to right the way TypeScript does, where a rooted part restarts the result. */
 export const combinePaths = (path: string, ...paths: readonly string[]): string =>
   Arr.reduce(paths, normalizeSlashes(path), combineTwo);
 
-/** Splits a path into its root followed by its segments, dropping an empty last segment. */
 const pathComponents = (path: string, rootLength: number): readonly string[] => {
   const rest = Str.split(Str.slice(rootLength)(path), SEPARATOR);
   const trimmed = Option.liftPredicate(rest, (parts) => Arr.last(parts).pipe(Option.contains("")));
@@ -117,34 +76,20 @@ const pathComponents = (path: string, rootLength: number): readonly string[] => 
   ];
 };
 
-/** Splits a path into its root and segments after unifying separators. */
 export const getPathComponents = (path: string): readonly string[] => {
   const normalized = normalizeSlashes(path);
   return pathComponents(normalized, getRootLength(normalized));
 };
 
-/** Tells whether a segment is empty or a current folder reference and so changes nothing. */
 const isNoopComponent = (component: string): boolean =>
   component.length === FIRST || component === CURRENT;
 
-/**
- * Tells whether a parent segment can remove the previous segment, which holds when that segment is
- * a real name above the root.
- */
 const canPopParent = (reduced: readonly string[]): boolean =>
   reduced.length > SECOND && Arr.last(reduced).pipe(Option.exists((last) => last !== PARENT));
 
-/**
- * Tells whether an unresolvable parent segment is kept, as in a relative path, rather than dropped
- * at an absolute root.
- */
 const keepsParent = (reduced: readonly string[]): boolean =>
   reduced.length > SECOND || reduced[FIRST] === "";
 
-/**
- * Applies a parent segment to the segments so far, removing the last one, keeping the segment or
- * dropping it at the root.
- */
 const applyParent = (reduced: readonly string[], component: string): readonly string[] => {
   if (canPopParent(reduced)) {
     return reduced.slice(FIRST, NOT_FOUND);
@@ -155,7 +100,6 @@ const applyParent = (reduced: readonly string[], component: string): readonly st
   return reduced;
 };
 
-/** Adds one segment to the reduced list, skipping no-op segments and resolving parent segments. */
 const reduceComponent = (reduced: readonly string[], component: string): readonly string[] => {
   if (isNoopComponent(component)) {
     return reduced;
@@ -166,14 +110,12 @@ const reduceComponent = (reduced: readonly string[], component: string): readonl
   return applyParent(reduced, component);
 };
 
-/** Resolves dot and parent segments in a path's components while keeping its root. */
 export const reducePathComponents = (components: readonly string[]): readonly string[] =>
   Arr.match(components, {
     onEmpty: (): readonly string[] => [],
     onNonEmpty: ([root, ...rest]) => Arr.reduce(rest, [root], reduceComponent),
   });
 
-/** Joins a root and segments back into a path string. */
 const getPathFromPathComponents = (components: readonly string[]): string =>
   Arr.match(components, {
     onEmpty: () => "",
@@ -181,7 +123,6 @@ const getPathFromPathComponents = (components: readonly string[]): string =>
       `${Option.liftPredicate(root, Str.isNonEmpty).pipe(Option.match({ onNone: () => "", onSome: ensureTrailingDirectorySeparator }))}${pipe(rest, Arr.join(SEPARATOR))}`,
   });
 
-/** Resolves dot and parent segments of a path while keeping a trailing separator it had. */
 const normalizeComponents = (path: string): string => {
   const normalized = getPathFromPathComponents(reducePathComponents(getPathComponents(path)));
   return Option.liftPredicate(
@@ -190,14 +131,9 @@ const normalizeComponents = (path: string): string => {
   ).pipe(Option.match({ onNone: () => normalized, onSome: ensureTrailingDirectorySeparator }));
 };
 
-/** Removes current folder segments cheaply before a full normalization is needed. */
 const simplifyCurrentSegments = (path: string): string =>
   Str.replace(/^\.\//u, "")(Str.replaceAll("/./", SEPARATOR)(path));
 
-/**
- * Produces TypeScript's normalized form of a path, doing the full component pass only when simpler
- * fixes leave relative segments.
- */
 export const normalizePath = (path: string): string => {
   const slashed = normalizeSlashes(path);
   if (!RELATIVE_SEGMENT.test(slashed)) {
@@ -210,7 +146,6 @@ export const normalizePath = (path: string): string => {
   return normalizeComponents(simplified);
 };
 
-/** Returns the folder part of a path, keeping the root when nothing else is left. */
 export const getDirectoryPath = (path: string): string => {
   const slashed = normalizeSlashes(path);
   const rootLength = getRootLength(slashed);
@@ -225,7 +160,6 @@ export const getDirectoryPath = (path: string): string => {
   return Str.slice(FIRST, end)(trimmed);
 };
 
-/** Returns the last segment of a path, or empty text for a bare root. */
 export const getBaseFileName = (path: string): string => {
   const slashed = normalizeSlashes(path);
   if (getRootLength(slashed) === slashed.length) {
@@ -240,7 +174,6 @@ export const getBaseFileName = (path: string): string => {
   return Str.slice(start)(trimmed);
 };
 
-/** Resolves a path against a current folder and normalizes the result. */
 export const getNormalizedAbsolutePath: {
   (currentDirectory: string): (path: string) => string;
   (path: string, currentDirectory: string): string;
@@ -249,7 +182,6 @@ export const getNormalizedAbsolutePath: {
   return getPathFromPathComponents(reducePathComponents(components));
 });
 
-/** Turns a file name into the canonical lowercase key used for caches and comparisons. */
 export const toPath = (fileName: string): string =>
   Option.liftPredicate(fileName, isRootedDiskPath).pipe(
     Option.match({
@@ -259,10 +191,6 @@ export const toPath = (fileName: string): string =>
     Str.toLowerCase,
   );
 
-/**
- * Visits a folder and each folder above it until the visitor finds something or the root is
- * reached.
- */
 export const forEachAncestorDirectory: {
   <Found>(
     visit: (ancestor: string) => Option.Option<Found>,
@@ -289,7 +217,6 @@ export const forEachAncestorDirectory: {
   },
 );
 
-/** Tells whether a module name explicitly starts from the current or parent folder. */
 export const pathIsRelative = (path: string): boolean =>
   RELATIVE_NAMES.has(path) ||
   pipe(
@@ -297,14 +224,9 @@ export const pathIsRelative = (path: string): boolean =>
     Arr.some((prefix) => Str.startsWith(prefix)(path)),
   );
 
-/**
- * Tells whether a module name points at a file path rather than a package, being relative or
- * rooted.
- */
 export const isExternalModuleNameRelative = (moduleName: string): boolean =>
   pathIsRelative(moduleName) || isRootedDiskPath(moduleName);
 
-/** Counts the leading components two paths have in common. */
 const sharedPrefixLength = (from: readonly string[], to: readonly string[]): number => {
   const limit = Math.min(from.length, to.length);
   let index = FIRST;
@@ -314,10 +236,6 @@ const sharedPrefixLength = (from: readonly string[], to: readonly string[]): num
   return index;
 };
 
-/**
- * Expresses a target path relative to a folder, climbing with parent segments past their shared
- * part.
- */
 export const getRelativePathFromDirectory: {
   (to: string): (fromDirectory: string) => string;
   (fromDirectory: string, to: string): string;
@@ -335,7 +253,6 @@ export const getRelativePathFromDirectory: {
   ]);
 });
 
-/** Tells whether a path lies inside a folder or is the folder itself. */
 export const containsPath: {
   (child: string): (parent: string) => boolean;
   (parent: string, child: string): boolean;

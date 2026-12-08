@@ -7,9 +7,6 @@ import { Package } from "#attw-upstream/index.js";
 import expectedJson from "./differential.expected.json" with { type: "json" };
 import fixturesJson from "./differential.fixtures.json" with { type: "json" };
 
-/**
- * Recorded npm package used as differential test input, with its files and optional types package.
- */
 const Fixture = Schema.Struct({
   name: Schema.String,
   packageName: Schema.String,
@@ -21,10 +18,6 @@ const Fixture = Schema.Struct({
   files: Schema.Record(Schema.String, Schema.String),
 });
 
-/**
- * Module resolution call recorded from upstream: the module, the importing file and the resolution
- * options.
- */
 const HostLookup = Schema.Struct({
   fixture: Schema.String,
   moduleResolution: Schema.Finite,
@@ -34,9 +27,6 @@ const HostLookup = Schema.Struct({
   noDtsResolution: Schema.Boolean,
 });
 
-/**
- * Whole input file of the differential tests: packages, paths, resolution calls and package names.
- */
 const Fixtures = Schema.Struct({
   fixtures: Schema.Array(Fixture),
   paths: Schema.Array(Schema.String),
@@ -44,7 +34,6 @@ const Fixtures = Schema.Struct({
   packageNames: Schema.Array(Schema.String),
 });
 
-/** Results upstream TypeScript gave for one path across its path helpers. */
 const ExpectedPath = Schema.Struct({
   path: Schema.String,
   rootLength: Schema.Finite,
@@ -55,14 +44,12 @@ const ExpectedPath = Schema.Struct({
   components: Schema.Array(Schema.String),
 });
 
-/** A recorded resolution call with the resolution and trace upstream produced for it. */
 const ExpectedLookup = Schema.Struct({
   ...HostLookup.fields,
   resolution: Schema.Unknown,
   trace: Schema.Array(Schema.String),
 });
 
-/** Mangled, unmangled and types package forms upstream gave for a package name. */
 const ExpectedPackageName = Schema.Struct({
   name: Schema.String,
   mangled: Schema.String,
@@ -70,7 +57,6 @@ const ExpectedPackageName = Schema.Struct({
   typesPackage: Schema.String,
 });
 
-/** Whole expected output file of the differential tests, recorded from upstream. */
 const Expected = Schema.Struct({
   packages: Schema.Record(Schema.String, Schema.Unknown),
   paths: Schema.Array(ExpectedPath),
@@ -78,42 +64,29 @@ const Expected = Schema.Struct({
   packageNames: Schema.Array(ExpectedPackageName),
 });
 
-/** Decoded fixture package. */
 export type FixtureData = typeof Fixture.Type;
 
-/** Decoded expected resolution result. */
 export type ExpectedLookupData = typeof ExpectedLookup.Type;
 
-/** Decoded expected path helper results. */
 export type ExpectedPathData = typeof ExpectedPath.Type;
 
-/** Decoded expected package name forms. */
 export type ExpectedPackageNameData = typeof ExpectedPackageName.Type;
 
-/** Error raised when the recorded test data no longer matches its schema. */
 const undecodable = (): TypeError => new TypeError("The differential test data does not decode");
 
-/**
- * Decoded inputs shared by the differential tests against upstream.
- * @hime5 vite-plus-adopt.test.differential-data.inputs
- */
+/** @hime5 vite-plus-adopt.test.differential-data.inputs Decoded inputs shared by the differential tests against upstream. */
 export const inputs = Schema.decodeOption(Fixtures)(fixturesJson).pipe(
   Option.getOrThrowWith(undecodable),
 );
 
-/**
- * Decoded upstream results the port must reproduce.
- * @hime5 vite-plus-adopt.test.differential-data.expected
- */
+/** @hime5 vite-plus-adopt.test.differential-data.expected Decoded upstream results the port must reproduce. */
 export const expected = Schema.decodeOption(Expected)(expectedJson).pipe(
   Option.getOrThrowWith(undecodable),
 );
 
-/** Round-trips a value through JSON so it compares like the recorded data. */
 export const asJson = (value: object): unknown =>
   Option.getOrThrowWith(parseJson(toJson(value)), undecodable);
 
-/** Builds an in-memory package for analysis from a recorded fixture. */
 export const packageOf = (fixture: FixtureData): Package =>
   new Package(
     { ...fixture.files },
@@ -123,7 +96,6 @@ export const packageOf = (fixture: FixtureData): Package =>
     fixture.typesPackage,
   );
 
-/** Looks up a recorded fixture, failing the test when it is absent. */
 export const fixtureNamed = (name: string): FixtureData =>
   Arr.findFirst(inputs.fixtures, (fixture) => fixture.name === name).pipe(
     Option.getOrThrowWith(() => new TypeError(`No fixture named ${name}`)),

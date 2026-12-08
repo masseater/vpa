@@ -8,34 +8,26 @@ import type { ProgramFile, ProgramFiles, ProgramOptions } from "./program-build.
 import { createProgramFiles } from "./program.ts";
 import type { MountedFileSystem } from "./ts-api.ts";
 
-/**
- * Argument count at which the dual program constructor is called with the site first instead of
- * curried.
- * @hime5 vite-plus-adopt.compiler-program.data-first-arity
- */
+/** @hime5 vite-plus-adopt.compiler-program.data-first-arity Argument count at which the dual program constructor is called with the site first instead of curried. */
 const DATA_FIRST_ARITY = 2;
 
-/** Subset of the TypeScript Program API that rules use: its source files and a type checker. */
 export interface Program {
   readonly getSourceFiles: () => readonly ProgramFile[];
   readonly getTypeChecker: () => TypeCheckerFacade;
 }
 
-/** Host, mounted file system and options a program is created from. */
 export interface ProgramSite {
   readonly core: HostWrapperCore;
   readonly mounted: MountedFileSystem;
   readonly options: ProgramOptions;
 }
 
-/** A created program with its module resolutions and a way to release its checker. */
 export interface CachedProgram {
   readonly program: Program;
   readonly resolvedModules: ProgramFiles["resolvedModules"];
   readonly dispose: () => void;
 }
 
-/** Collects the files of a program from root names through the site's host. */
 const buildProgramFiles = (site: ProgramSite, rootNames: readonly string[]): ProgramFiles =>
   createProgramFiles(rootNames, site.options, {
     modeOptions: site.core.modeOptions,
@@ -46,7 +38,6 @@ const buildProgramFiles = (site: ProgramSite, rootNames: readonly string[]): Pro
     packageJsonScopeFor: site.core.packageJsonScopeFor,
   });
 
-/** Creates a program whose type checker opens on first use and is closed by dispose. */
 export const createProgram: {
   (rootNames: readonly string[]): (site: ProgramSite) => CachedProgram;
   (site: ProgramSite, rootNames: readonly string[]): CachedProgram;

@@ -12,17 +12,9 @@ import type { ResolutionKind } from "./resolution-types.ts";
 import { mount } from "./ts-api.ts";
 import type { MountedFileSystem } from "./ts-api.ts";
 
-/**
- * Argument count at which the host factory is called with the file system first rather than
- * curried.
- * @hime5 vite-plus-adopt.compiler-hosts.data-first-arity
- */
+/** @hime5 vite-plus-adopt.compiler-hosts.data-first-arity Argument count at which the host factory is called with the file system first rather than curried. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * One compiler host per module resolution mode over the same package files, with a way to find the
- * host that already parsed a set of files.
- */
 export interface CompilerHosts {
   readonly node10: CompilerHostWrapper;
   readonly node16: CompilerHostWrapper;
@@ -30,11 +22,7 @@ export interface CompilerHosts {
   readonly findHostForFiles: (files: readonly string[]) => CompilerHostWrapper | undefined;
 }
 
-/**
- * Maps TypeScript's moduleResolution setting to the resolution kind a host uses, treating NodeNext
- * as Node16.
- * @hime5 vite-plus-adopt.compiler-hosts.resolution-kinds-by-option
- */
+/** @hime5 vite-plus-adopt.compiler-hosts.resolution-kinds-by-option Maps TypeScript's moduleResolution setting to the resolution kind a host uses, treating NodeNext as Node16. */
 const RESOLUTION_KINDS_BY_OPTION: ReadonlyMap<number, ResolutionKind> = new Map([
   [ModuleResolutionKind.Node10, "Node10"],
   [ModuleResolutionKind.Node16, "Node16"],
@@ -42,7 +30,6 @@ const RESOLUTION_KINDS_BY_OPTION: ReadonlyMap<number, ResolutionKind> = new Map(
   [ModuleResolutionKind.Bundler, "Bundler"],
 ]);
 
-/** Presents the package files and the minimal lib file to TypeScript as one file system. */
 const mountFileSystem = (fs: PackageFileSystem, minimalLib: string): MountedFileSystem =>
   mount({
     fileExists: (path) => path === LIB_FILE_NAME || fs.fileExists(path),
@@ -56,7 +43,6 @@ const mountFileSystem = (fs: PackageFileSystem, minimalLib: string): MountedFile
     listFiles: () => [LIB_FILE_NAME, ...fs.listFiles()],
   });
 
-/** Creates a host for one moduleResolution setting, rejecting settings it does not support. */
 export const createCompilerHostWrapperWith = dual3(
   (fs: PackageFileSystem, moduleResolution: number, minimalLib: string): CompilerHostWrapper => {
     const kind = RESOLUTION_KINDS_BY_OPTION.get(moduleResolution);
@@ -69,7 +55,6 @@ export const createCompilerHostWrapperWith = dual3(
   },
 );
 
-/** Tells whether a host already has a parsed source file for each given path. */
 const holdsAll =
   (files: readonly string[]) =>
   (host: CompilerHostWrapper): boolean =>
@@ -78,10 +63,6 @@ const holdsAll =
       Arr.every((file) => Predicate.isNotUndefined(host.getSourceFileFromCache(file))),
     );
 
-/**
- * Creates the Node10, Node16 and Bundler hosts over one package's files and shared mounted file
- * system.
- */
 export const createCompilerHostsWith: {
   (minimalLib: string): (fs: PackageFileSystem) => CompilerHosts;
   (fs: PackageFileSystem, minimalLib: string): CompilerHosts;

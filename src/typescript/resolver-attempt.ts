@@ -29,33 +29,19 @@ import { loadRelativeModule } from "./resolver-relative.ts";
 import { ALL_FEATURES, createOutcome, getConditions } from "./resolver-state.ts";
 import type { WorkerRequest } from "./resolver-state.ts";
 
-/**
- * Argument count at which the priority resolver is called data-first rather than curried.
- * @hime5 vite-plus-adopt.resolver-attempt.data-first-arity
- */
+/** @hime5 vite-plus-adopt.resolver-attempt.data-first-arity Argument count at which the priority resolver is called data-first rather than curried. */
 const DATA_FIRST_ARITY = 2;
 
-/** A resolved module together with whether it came from an external package. */
 export interface Found {
   readonly resolved: Resolved;
   readonly isExternalLibraryImport: boolean;
 }
 
-/**
- * Outcome of a resolution attempt: none when the lookup did not apply, otherwise whether a module
- * was found.
- */
 export type FoundResult = Option.Option<Option.Option<Found>>;
 
-/**
- * Length of an extension list with nothing to try.
- * @hime5 vite-plus-adopt.resolver-attempt.empty
- */
+/** @hime5 vite-plus-adopt.resolver-attempt.empty Length of an extension list with nothing to try. */
 const EMPTY = 0;
 
-/**
- * Looks a bare specifier up in the nearest node_modules directories, skipping URL-like specifiers.
- */
 const resolveFromNodeModulesWithTrace = (
   lookup: ModuleLookup,
   state: ResolutionState,
@@ -69,7 +55,6 @@ const resolveFromNodeModulesWithTrace = (
   return loadModuleFromNearestNodeModulesDirectory({ ...lookup, typesScopeOnly: false }, state);
 };
 
-/** Resolves a hash specifier through package imports when the resolution mode supports them. */
 const fromPackageImports = (
   lookup: ModuleLookup,
   features: Features,
@@ -81,7 +66,6 @@ const fromPackageImports = (
   return Option.none();
 };
 
-/** Resolves a package importing itself by name when the resolution mode supports it. */
 const fromSelfName = (
   lookup: ModuleLookup,
   features: Features,
@@ -93,15 +77,10 @@ const fromSelfName = (
   return Option.none();
 };
 
-/** Wraps a resolved module with whether it counts as an external library import. */
 const foundAs =
   (isExternalLibraryImport: boolean) =>
   (resolved: Resolved): Found => ({ resolved, isExternalLibraryImport });
 
-/**
- * Resolves a specifier once with given extensions, through imports, self-name and node_modules for
- * bare names or as a relative path.
- */
 const tryResolve = (
   extensions: Extensions,
   request: WorkerRequest,
@@ -124,7 +103,6 @@ const tryResolve = (
   return resolved.pipe(Option.map(foundAs(insideNodeModules)), Option.map(Option.some));
 };
 
-/** Attempts a resolution only when some extension is left to try. */
 const tryNonEmpty = (
   extensions: Extensions,
   request: WorkerRequest,
@@ -136,10 +114,6 @@ const tryNonEmpty = (
   return tryResolve(extensions, request, state);
 };
 
-/**
- * Resolves a specifier, trying TypeScript and declaration files before JavaScript under Node10 as
- * TypeScript does.
- */
 export const resolveWithPriority: {
   (state: ResolutionState): (request: WorkerRequest) => FoundResult;
   (request: WorkerRequest, state: ResolutionState): FoundResult;
@@ -154,9 +128,6 @@ export const resolveWithPriority: {
   );
 });
 
-/**
- * Path of the external typed module a resolution would find, used to explain a failed resolution.
- */
 const diagnosticPath = (request: WorkerRequest, state: ResolutionState): Option.Option<string> =>
   tryResolve(intersectExtensions(request.extensions, PRIORITY_KINDS), request, state).pipe(
     Option.flatten,
@@ -164,7 +135,6 @@ const diagnosticPath = (request: WorkerRequest, state: ResolutionState): Option.
     Option.map((found) => found.resolved.path),
   );
 
-/** Tells whether a lookup that wanted types resolved to a JavaScript file instead. */
 const wantedTypesButGotJs = (request: WorkerRequest, result: Option.Option<Found>): boolean => {
   const wantsTypes =
     request.extensions.includes("TypeScript") || request.extensions.includes("Declaration");
@@ -174,10 +144,6 @@ const wantedTypesButGotJs = (request: WorkerRequest, result: Option.Option<Found
   );
 };
 
-/**
- * Tells whether a lookup that found JavaScript through import conditions should be tried again
- * ignoring exports to explain the failure.
- */
 const shouldRetryWithoutExports = (
   request: WorkerRequest,
   result: Option.Option<Found>,
@@ -188,15 +154,10 @@ const shouldRetryWithoutExports = (
   request.features.exports &&
   state.conditions.includes("import");
 
-/**
- * Tells whether a Node10 lookup that failed or found only JavaScript should be tried again under
- * bundler resolution.
- */
 const shouldRetryWithBundler = (request: WorkerRequest, result: Option.Option<Found>): boolean =>
   (Option.isNone(result) || wantedTypesButGotJs(request, result)) &&
   request.options.moduleResolution === "Node10";
 
-/** Resolves again under bundler resolution to show where types would have been found. */
 const retryWithBundler = (
   request: WorkerRequest,
   state: ResolutionState,
@@ -212,10 +173,6 @@ const retryWithBundler = (
   });
 };
 
-/**
- * Finds the path a different resolution setting would reach, so a failed lookup can say what would
- * have worked.
- */
 export const resolveAlternateResultWithTrace = dual3(
   (
     request: WorkerRequest,

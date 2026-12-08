@@ -5,22 +5,13 @@ import type { VpToolsError } from "./errors.ts";
 import { formatFindings } from "./report.ts";
 import type { Report } from "./report.ts";
 
-/**
- * Argument count at which the output writer is called with the stream first rather than curried.
- * @hime5 vite-plus-adopt.output.data-first-arity
- */
+/** @hime5 vite-plus-adopt.output.data-first-arity Argument count at which the output writer is called with the stream first rather than curried. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Standard stream that command output goes to.
- * @internal
- */
+/** @internal */
 export type Sink = "stdout" | "stderr";
 
-/**
- * Writes text to standard output or standard error, usable both data-first and in a pipe.
- * @internal
- */
+/** @internal */
 export const writeTo: {
   (text: string): (sink: Sink) => Effect.Effect<void, never, Stdio.Stdio>;
   (sink: Sink, text: string): Effect.Effect<void, never, Stdio.Stdio>;
@@ -31,11 +22,7 @@ export const writeTo: {
   }),
 );
 
-/**
- * Ends a check run: fails with the formatted findings when the report is invalid, otherwise prints
- * any findings.
- * @internal
- */
+/** @internal */
 export const finish = (report: Report): Effect.Effect<void, VpToolsError, Stdio.Stdio> => {
   const text = formatFindings(report.findings);
   if (!report.valid) {

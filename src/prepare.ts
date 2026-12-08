@@ -8,15 +8,9 @@ import { installTools } from "#/install-tools/index.ts";
 import { writeTo } from "#/output.ts";
 import { writeGitHooks } from "#/write-git-hooks/index.ts";
 
-/**
- * Count of written git hooks below which nothing is reported.
- * @hime5 vite-plus-adopt.prepare.none
- */
+/** @hime5 vite-plus-adopt.prepare.none Count of written git hooks below which nothing is reported. */
 const NONE = 0;
 
-/**
- * Prints how many items were linked into a destination, and stays silent when nothing was linked.
- */
 const reportLinked =
   (what: string, destination: string) =>
   (count: Option.Option<number>): Effect.Effect<void, never, Stdio.Stdio> =>
@@ -25,11 +19,7 @@ const reportLinked =
       onSome: (linked) => writeTo("stdout", `Linked ${linked} ${what} into ${destination}\n`),
     });
 
-/**
- * Install-time step that links agent skills and tool binaries and writes the git hooks, reporting
- * each.
- * @internal
- */
+/** @internal */
 export const prepare = (root: string): CommandEffect =>
   Layer.build(FetchHttpClient.layer).pipe(
     Effect.flatMap((context) =>

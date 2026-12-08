@@ -3,10 +3,6 @@ import type { Checker, Project } from "tsrs/sync";
 
 import { sharedApi } from "./ts-api.ts";
 
-/**
- * What a type-checked program is built from: its mounted root, entry files, compiler options and
- * the module resolver to use.
- */
 export interface CheckerProgram {
   readonly mountPath: string;
   readonly rootNames: readonly string[];
@@ -18,7 +14,6 @@ export interface CheckerProgram {
   ) => Option.Option<{ readonly resolvedFileName: string }>;
 }
 
-/** An open type-checking program on the shared server, with a way to release it. */
 export interface CheckerSession {
   readonly checker: Checker;
   readonly project: Project;
@@ -26,10 +21,6 @@ export interface CheckerSession {
   readonly dispose: () => void;
 }
 
-/**
- * Creates a program on the shared TypeScript server that resolves modules through the given
- * resolver and returns its checker.
- */
 export const openCheckerSession = (program: CheckerProgram): CheckerSession => {
   const api = sharedApi();
   const moduleResolver = api.createModuleResolver(program.compilerOptions, {

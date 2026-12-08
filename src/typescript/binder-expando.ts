@@ -28,43 +28,28 @@ import { isAccessExpression, isDynamicElementAccess, leftmostRoot } from "./bind
 import type { AccessExpression } from "./binder-syntax.ts";
 import { EMPTY, combineFlags, hasFlag, withFlags, withoutFlags } from "./flags.ts";
 
-/**
- * Position of the property descriptor among the arguments of Object.defineProperty.
- * @hime5 vite-plus-adopt.binder-expando.descriptor-argument
- */
+/** @hime5 vite-plus-adopt.binder-expando.descriptor-argument Position of the property descriptor among the arguments of Object.defineProperty. */
 const DESCRIPTOR_ARGUMENT = 2;
 
-/**
- * Symbol flags of a namespace that a JavaScript property assignment creates implicitly.
- * @hime5 vite-plus-adopt.binder-expando.namespace-flags
- */
+/** @hime5 vite-plus-adopt.binder-expando.namespace-flags Symbol flags of a namespace that a JavaScript property assignment creates implicitly. */
 const NAMESPACE_FLAGS: SymbolFlagPair = {
   includes: combineFlags(SymbolFlags.Module, SymbolFlags.Assignment),
   excludes: withoutFlags(SymbolFlags.ValueModuleExcludes, SymbolFlags.Assignment),
 };
 
-/**
- * Symbol flags of an expando member assigned a function.
- * @hime5 vite-plus-adopt.binder-expando.method-flags
- */
+/** @hime5 vite-plus-adopt.binder-expando.method-flags Symbol flags of an expando member assigned a function. */
 const METHOD_FLAGS: SymbolFlagPair = {
   includes: SymbolFlags.Method,
   excludes: SymbolFlags.MethodExcludes,
 };
 
-/**
- * Symbol flags of an expando member assigned any other value.
- * @hime5 vite-plus-adopt.binder-expando.property-flags
- */
+/** @hime5 vite-plus-adopt.binder-expando.property-flags Symbol flags of an expando member assigned any other value. */
 const PROPERTY_FLAGS: SymbolFlagPair = {
   includes: SymbolFlags.Property,
   excludes: SymbolFlags.PropertyExcludes,
 };
 
-/**
- * Symbol flags a get or set entry in a property descriptor adds to the defined member.
- * @hime5 vite-plus-adopt.binder-expando.accessor-flags
- */
+/** @hime5 vite-plus-adopt.binder-expando.accessor-flags Symbol flags a get or set entry in a property descriptor adds to the defined member. */
 const ACCESSOR_FLAGS: readonly (readonly [string, SymbolFlagPair])[] = [
   [
     "set",
@@ -82,7 +67,6 @@ const ACCESSOR_FLAGS: readonly (readonly [string, SymbolFlagPair])[] = [
   ],
 ];
 
-/** Resolves an identifier or a chain of property accesses to the symbol it names. */
 const lookupSymbolForPropertyAccess = (
   binding: FileBinding,
   node: Node,
@@ -96,11 +80,9 @@ const lookupSymbolForPropertyAccess = (
   return memberOfAccess(lookupSymbolForPropertyAccess(binding, node.expression))(node);
 };
 
-/** Tells whether a resolved symbol is an import alias. */
 const isAliasSymbol = (symbol: Option.Option<BoundSymbol>): boolean =>
   Option.exists(symbol, (found) => hasFlag(found.flags, SymbolFlags.Alias));
 
-/** Records a name as a namespace declaration, creating its symbol under the parent when missing. */
 const addNamespaceDeclaration =
   (binding: FileBinding) =>
   (
@@ -123,7 +105,6 @@ const addNamespaceDeclaration =
     );
   };
 
-/** Creates namespace symbols for each name of a dotted chain that no declaration provides yet. */
 const bindMissingNamespaces = (
   binding: FileBinding,
   entityName: Node,
@@ -134,7 +115,6 @@ const bindMissingNamespaces = (
     action: addNamespaceDeclaration(binding),
   });
 
-/** Keys written in the descriptor object of an Object.defineProperty call. */
 const descriptorPropertyNames = (call: CallExpression): readonly string[] => {
   const descriptor = call.arguments[DESCRIPTOR_ARGUMENT];
   if (Predicate.isUndefined(descriptor) || !isObjectLiteralExpression(descriptor)) {
@@ -151,7 +131,6 @@ const descriptorPropertyNames = (call: CallExpression): readonly string[] => {
   );
 };
 
-/** Combined symbol flags of the getter and setter a defineProperty descriptor declares. */
 const accessorFlags = (call: CallExpression): SymbolFlagPair => {
   const names = descriptorPropertyNames(call);
   const matched = pipe(
@@ -175,7 +154,6 @@ const accessorFlags = (call: CallExpression): SymbolFlagPair => {
   };
 };
 
-/** Chooses method, accessor or property flags for a member attached to a function or object. */
 const expandoMemberFlags = (declaration: Node): SymbolFlagPair => {
   if (hasFunctionLikeExpandoInitializer(declaration)) {
     return METHOD_FLAGS;
@@ -189,7 +167,6 @@ const expandoMemberFlags = (declaration: Node): SymbolFlagPair => {
   return PROPERTY_FLAGS;
 };
 
-/** Declares a member on the exports of a symbol that accepts expando assignments. */
 const bindExpandoMember = (
   binding: FileBinding,
   declaration: Node,
@@ -211,7 +188,6 @@ const bindExpandoMember = (
   });
 };
 
-/** Node that holds a chain of nested binary expressions. */
 const parentOfBinaryChain = (node: Node): Node => {
   let current = node;
   while (isBinaryExpression(current.parent)) {
@@ -220,7 +196,6 @@ const parentOfBinaryChain = (node: Node): Node => {
   return current.parent;
 };
 
-/** Tells whether a property assignment is a statement at the top of the file. */
 const isTopLevelNamespaceAssignment = (access: AccessExpression): boolean => {
   if (isBinaryExpression(access.parent)) {
     return isSourceFile(parentOfBinaryChain(access.parent).parent);
@@ -228,7 +203,6 @@ const isTopLevelNamespaceAssignment = (access: AccessExpression): boolean => {
   return isSourceFile(access.parent.parent);
 };
 
-/** Symbol that an assigned property belongs to, creating namespaces for top-level chains. */
 const namespaceFor = (
   binding: FileBinding,
   target: Node,
@@ -241,15 +215,10 @@ const namespaceFor = (
   return found;
 };
 
-/**
- * Tells whether a property assignment declares nothing, as in TypeScript outside functions or
- * through an alias.
- */
 const skipsPropertyAssignment = (binding: FileBinding, left: AccessExpression): boolean =>
   (!binding.isJs && !isFunctionSymbol(lookupSymbolForPropertyAccess(binding, left.expression))) ||
   isAliasSymbol(lookupIdentifier(binding, leftmostRoot(left)));
 
-/** Declares the member a property assignment adds to its namespace. */
 const bindPropertyOfNamespace = (binding: FileBinding, left: AccessExpression): void => {
   const namespace = namespaceFor(binding, left.expression, isTopLevelNamespaceAssignment(left));
   if (!isDynamicElementAccess(left)) {
@@ -257,7 +226,6 @@ const bindPropertyOfNamespace = (binding: FileBinding, left: AccessExpression): 
   }
 };
 
-/** Left side of an assignment when it is a property access that declares a symbol. */
 const bindableAccess = (
   binding: FileBinding,
   node: BinaryExpression,
@@ -267,11 +235,9 @@ const bindableAccess = (
     Option.filter((left) => scope.containerIsFile && !skipsPropertyAssignment(binding, left)),
   );
 
-/** Tells whether an assignment writes through exports, module.exports or an alias of them. */
 const isExportsAliasAccess = (binding: FileBinding, left: AccessExpression): boolean =>
   isIdentifier(left.expression) && isExportsOrModuleExportsOrAlias(binding, left.expression);
 
-/** Binds a JavaScript property assignment as a CommonJS export or an expando member. */
 export const bindSpecialPropertyAssignment = (
   binding: FileBinding,
   node: BinaryExpression,
@@ -288,7 +254,6 @@ export const bindSpecialPropertyAssignment = (
   bindPropertyOfNamespace(binding, left.value);
 };
 
-/** Binds the member an Object.defineProperty call adds to a file-level object. */
 export const bindObjectDefinePropertyAssignment = (
   binding: FileBinding,
   call: CallExpression,

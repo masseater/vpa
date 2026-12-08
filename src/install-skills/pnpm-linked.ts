@@ -1,37 +1,20 @@
 import { Array as Arr, Effect, FileSystem, Path, String as Str, pipe } from "effect";
 
-/**
- * Ignore file in the skills directory where pnpm lists the skills it links.
- * @internal
- * @hime5 vite-plus-adopt.pnpm-linked.ignore-file
- */
+/** @hime5 vite-plus-adopt.pnpm-linked.ignore-file Ignore file in the skills directory where pnpm lists the skills it links. @internal */
 export const PNPM_IGNORE = ".gitignore";
 
-/**
- * Comment line that starts the block of skills pnpm links.
- * @hime5 vite-plus-adopt.pnpm-linked.block-open
- */
+/** @hime5 vite-plus-adopt.pnpm-linked.block-open Comment line that starts the block of skills pnpm links. */
 const OPEN = "# pnpm";
 
-/**
- * Comment line that ends the block of skills pnpm links.
- * @hime5 vite-plus-adopt.pnpm-linked.block-close
- */
+/** @hime5 vite-plus-adopt.pnpm-linked.block-close Comment line that ends the block of skills pnpm links. */
 const CLOSE = "# pnpm end";
 
-/**
- * Leading slash that anchors each linked skill's entry to the skills directory.
- * @hime5 vite-plus-adopt.pnpm-linked.root-anchor
- */
+/** @hime5 vite-plus-adopt.pnpm-linked.root-anchor Leading slash that anchors each linked skill's entry to the skills directory. */
 const ROOT = "/";
 
-/**
- * Lines to skip past the opening comment before the linked entries begin.
- * @hime5 vite-plus-adopt.pnpm-linked.after-marker
- */
+/** @hime5 vite-plus-adopt.pnpm-linked.after-marker Lines to skip past the opening comment before the linked entries begin. */
 const AFTER_MARKER = 1;
 
-/** Reads the skill names listed between the pnpm markers of an ignore file. */
 const namesIn = (text: string): readonly string[] =>
   pipe(
     Str.split("\n")(text),
@@ -43,11 +26,7 @@ const namesIn = (text: string): readonly string[] =>
     Arr.map(Str.slice(ROOT.length)),
   );
 
-/**
- * Lists the skills that pnpm links into a skills directory, or none when its ignore file cannot be
- * read.
- * @internal
- */
+/** @internal */
 export const pnpmLinkedNames = (
   skills: string,
 ): Effect.Effect<readonly string[], never, FileSystem.FileSystem | Path.Path> =>

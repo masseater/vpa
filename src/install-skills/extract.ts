@@ -10,61 +10,30 @@ import type { TarEntry } from "#/tar-gz.ts";
 import { SEPARATOR } from "./archive.ts";
 import type { FoundSkill } from "./archive.ts";
 
-/**
- * Platform services that unpacking a skill onto disk requires.
- * @internal
- */
+/** @internal */
 export type FileServices = FileSystem.FileSystem | Path.Path;
 
-/**
- * Ways unpacking a skill or writing the skill index can fail, from the tool itself or the file
- * system.
- * @internal
- */
+/** @internal */
 export type ExtractError = VpToolsError | PlatformError.PlatformError;
 
-/**
- * File name of the list of available skills kept in the skills directory.
- * @internal
- * @hime5 vite-plus-adopt.extract.index-file
- */
+/** @hime5 vite-plus-adopt.extract.index-file File name of the list of available skills kept in the skills directory. @internal */
 export const INDEX = ".index.json";
 
-/**
- * Permission bits given to an unpacked skill file that is not executable, so nobody edits installed
- * skills by hand.
- * @hime5 vite-plus-adopt.extract.read-only-mode
- */
+/** @hime5 vite-plus-adopt.extract.read-only-mode Permission bits given to an unpacked skill file that is not executable, so nobody edits installed skills by hand. */
 const READ_ONLY = 0o444;
 
-/**
- * Permission bits given to an unpacked skill file whose archive entry was executable by its owner.
- * @hime5 vite-plus-adopt.extract.read-only-executable-mode
- */
+/** @hime5 vite-plus-adopt.extract.read-only-executable-mode Permission bits given to an unpacked skill file whose archive entry was executable by its owner. */
 const READ_ONLY_EXECUTABLE = 0o555;
 
-/**
- * Octal place of the owner's execute bit in a tar entry's mode.
- * @hime5 vite-plus-adopt.extract.owner-execute-bit
- */
+/** @hime5 vite-plus-adopt.extract.owner-execute-bit Octal place of the owner's execute bit in a tar entry's mode. */
 const OWNER_EXECUTE = 0o100;
 
-/**
- * Base of one permission bit, used to isolate the owner's execute bit.
- * @hime5 vite-plus-adopt.extract.bit-base
- */
+/** @hime5 vite-plus-adopt.extract.bit-base Base of one permission bit, used to isolate the owner's execute bit. */
 const BIT = 2;
 
-/**
- * Value of the isolated execute bit when the owner may run the file.
- * @hime5 vite-plus-adopt.extract.bit-set
- */
+/** @hime5 vite-plus-adopt.extract.bit-set Value of the isolated execute bit when the owner may run the file. */
 const SET = 1;
 
-/**
- * Picks read-only permissions for an unpacked file, keeping it executable when the archive marked
- * it so for its owner.
- */
 const modeOf = (mode: number): number => {
   if (Math.trunc(mode / OWNER_EXECUTE) % BIT === SET) {
     return READ_ONLY_EXECUTABLE;
@@ -72,10 +41,6 @@ const modeOf = (mode: number): number => {
   return READ_ONLY;
 };
 
-/**
- * Writes one archive file of a skill into the staging directory at its path below the skill's
- * directory, with read-only permissions.
- */
 const writeEntry =
   (staging: string, skill: FoundSkill) =>
   ({ header, bytes }: TarEntry): Effect.Effect<void, PlatformError.PlatformError, FileServices> =>
@@ -89,20 +54,13 @@ const writeEntry =
       yield* fs.chmod(file, modeOf(header.mode));
     });
 
-/**
- * A skill found in an archive and the directory it is installed into.
- * @internal
- */
+/** @internal */
 export interface Placement {
   readonly skill: FoundSkill;
   readonly target: string;
 }
 
-/**
- * Installs one skill's files from the archive entries into its target directory atomically,
- * ignoring entries outside the skill.
- * @internal
- */
+/** @internal */
 export const extractSkill =
   ({ skill, target }: Placement) =>
   (entries: readonly TarEntry[]): Effect.Effect<void, ExtractError, FileServices> =>
@@ -119,11 +77,7 @@ export const extractSkill =
       ),
     );
 
-/**
- * Records the names of the available skills in the skills directory, replacing the previous list in
- * one rename.
- * @internal
- */
+/** @internal */
 export const writeIndex =
   (directory: string) =>
   (available: readonly string[]): Effect.Effect<void, ExtractError, FileServices> =>

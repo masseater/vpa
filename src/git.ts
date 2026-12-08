@@ -2,17 +2,10 @@ import { Effect, Array as Arr, Option, String as Str, pipe, Function as Fn } fro
 import type { PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-/**
- * Argument count at which the dual git helpers are called data-first with the root given.
- * @hime5 vite-plus-adopt.git.data-first-arity
- */
+/** @hime5 vite-plus-adopt.git.data-first-arity Argument count at which the dual git helpers are called data-first with the root given. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Lists tracked and untracked but not ignored files matching pathspecs under a repository root,
- * through git ls-files.
- * @internal
- */
+/** @internal */
 export const listGitFiles: {
   (
     pathspecs: readonly string[],
@@ -63,36 +56,21 @@ export const listGitFiles: {
     }),
 );
 
-/**
- * Unit separator that the git log format puts between a commit's short hash and its message.
- * @hime5 vite-plus-adopt.git.field-separator
- */
+/** @hime5 vite-plus-adopt.git.field-separator Unit separator that the git log format puts between a commit's short hash and its message. */
 const FIELD = "\u001F";
 
-/**
- * Line break that ends a commit message's subject line.
- * @hime5 vite-plus-adopt.git.subject-end
- */
+/** @hime5 vite-plus-adopt.git.subject-end Line break that ends a commit message's subject line. */
 const SUBJECT_END = "\n";
 
-/**
- * Offset where a git log record begins, used to slice out the commit hash.
- * @hime5 vite-plus-adopt.git.record-start
- */
+/** @hime5 vite-plus-adopt.git.record-start Offset where a git log record begins, used to slice out the commit hash. */
 const START = 0;
 
-/**
- * Full message of one commit with a label naming the commit by hash and subject.
- * @internal
- */
+/** @internal */
 export interface CommitText {
   readonly source: string;
   readonly message: string;
 }
 
-/**
- * Splits one git log record into the commit's label and its message, if the record has a separator.
- */
 const commitTextOf = (record: string): Option.Option<CommitText> =>
   pipe(
     Str.indexOf(FIELD)(record),
@@ -104,11 +82,7 @@ const commitTextOf = (record: string): Option.Option<CommitText> =>
     }),
   );
 
-/**
- * Reads the messages of the first-parent commits in a revision range, so commit message checks can
- * run on them.
- * @internal
- */
+/** @internal */
 export const listCommitMessages: {
   (
     range: string,

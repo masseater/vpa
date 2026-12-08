@@ -22,21 +22,12 @@ import type { Finding, Report } from "#/report.ts";
 
 import { SUBJECT_SCRIPT_PLUGIN } from "./subject-script.ts";
 
-/**
- * Argument count at which the dual commit linting functions are called data-first with the config
- * leading.
- * @hime5 vite-plus-adopt.commitlint.data-first-arity
- */
+/** @hime5 vite-plus-adopt.commitlint.data-first-arity Argument count at which the dual commit linting functions are called data-first with the config leading. */
 const DATA_FIRST_ARITY_3 = 3;
 
-/**
- * Character that starts a comment line in a commit message, so commitlint skips git's template
- * comments.
- * @hime5 vite-plus-adopt.commitlint.comment-char
- */
+/** @hime5 vite-plus-adopt.commitlint.comment-char Character that starts a comment line in a commit message, so commitlint skips git's template comments. */
 const COMMENT_CHAR = "#";
 
-/** Takes the parser settings of the loaded config's preset and adds the comment character. */
 const parserOptionsOf = (loaded: QualifiedConfig): NonNullable<LintOptions["parserOpts"]> => {
   const preset = pipe(
     Option.fromNullishOr(loaded.parserPreset),
@@ -47,10 +38,6 @@ const parserOptionsOf = (loaded: QualifiedConfig): NonNullable<LintOptions["pars
   return { ...preset, commentChar: COMMENT_CHAR };
 };
 
-/**
- * Builds the options commitlint lints with from the loaded config, adding the plugin that checks
- * the subject's script.
- */
 const lintOptionsOf = (loaded: QualifiedConfig): LintOptions => ({
   parserOpts: parserOptionsOf(loaded),
   plugins: { ...loaded.plugins, "vite-plus-adopt": SUBJECT_SCRIPT_PLUGIN },
@@ -58,9 +45,6 @@ const lintOptionsOf = (loaded: QualifiedConfig): LintOptions => ({
   defaultIgnores: loaded.defaultIgnores ?? true,
 });
 
-/**
- * Turns one failed commitlint rule into a finding for the message source, marking warnings as such.
- */
 const outcomeFinding =
   (source: string) =>
   ({ name, message, level }: LintRuleOutcome): Finding => ({
@@ -72,15 +56,10 @@ const outcomeFinding =
     }),
   });
 
-/** Collects the errors and warnings commitlint reported for one message as findings. */
 const findingsOf = (source: string, outcome: LintOutcome): readonly Finding[] =>
   pipe([...outcome.errors, ...outcome.warnings], Arr.map(outcomeFinding(source)));
 
-/**
- * Loads the commitlint config from the repository and checks each commit message against it, valid
- * only when every message passes.
- * @internal
- */
+/** @internal */
 export const lintCommitMessages: {
   (
     root: string,
@@ -121,11 +100,7 @@ export const lintCommitMessages: {
     }),
 );
 
-/**
- * Reads a commit message from a file, as the commit-msg hook passes it, and checks it with
- * commitlint.
- * @internal
- */
+/** @internal */
 export const lintCommitMessageFile: {
   (
     root: string,

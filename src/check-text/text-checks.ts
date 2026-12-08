@@ -7,19 +7,12 @@ import { mergeReports } from "#/report.ts";
 import { lintCommitMessages } from "./commitlint.ts";
 import { lintTexts } from "./textlint.ts";
 
-/**
- * Pathspec of the Markdown files that textlint always checks.
- * @hime5 vite-plus-adopt.text-checks.markdown
- */
+/** @hime5 vite-plus-adopt.text-checks.markdown Pathspec of the Markdown files that textlint always checks. */
 const MARKDOWN = "*.md";
 
-/**
- * Git pathspec magic that makes a configured source pattern match as a glob.
- * @hime5 vite-plus-adopt.text-checks.glob-pathspec
- */
+/** @hime5 vite-plus-adopt.text-checks.glob-pathspec Git pathspec magic that makes a configured source pattern match as a glob. */
 const GLOB_PATHSPEC = ":(glob)";
 
-/** Lists the tracked Markdown files, leaving out the configured ignores. */
 const markdownFiles = (
   root: string,
   ignores: readonly string[] = [],
@@ -32,7 +25,6 @@ const markdownFiles = (
     ),
   ]);
 
-/** Lists the tracked files that match the globs of one configured source. */
 const sourceFiles = (root: string, files: readonly string[]): ReturnType<typeof listGitFiles> =>
   listGitFiles(
     root,
@@ -42,11 +34,7 @@ const sourceFiles = (root: string, files: readonly string[]): ReturnType<typeof 
     ),
   );
 
-/**
- * Runs textlint over the Markdown files and every configured source group, merging their reports
- * into one section.
- * @internal
- */
+/** @internal */
 export const textlintCheck = withSection("textlint", (config, { root }) => {
   const markdown = markdownFiles(root, config.ignores).pipe(
     Effect.flatMap((files) => lintTexts(config, root, files)),
@@ -72,10 +60,7 @@ export const textlintCheck = withSection("textlint", (config, { root }) => {
   return Effect.all([markdown, ...sources], { concurrency: 1 }).pipe(Effect.map(mergeReports));
 });
 
-/**
- * Lints the commit messages of the checked range with commitlint.
- * @internal
- */
+/** @internal */
 export const commitlintCheck = withSection("commitlint", (config, { root, range }) =>
   listCommitMessages(root, range).pipe(
     Effect.flatMap((messages) => lintCommitMessages(config, root, messages)),

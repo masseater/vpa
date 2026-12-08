@@ -20,25 +20,16 @@ import {
 } from "./binder-syntax.ts";
 import { EMPTY, combineFlags } from "./flags.ts";
 
-/** Tells whether a node is an object literal without properties. */
 const isEmptyObjectLiteral = (node: Node): boolean =>
   isObjectLiteralExpression(node) && !Arr.isReadonlyArrayNonEmpty(node.properties);
 
-/**
- * Flags declared for `module.exports` when it is assigned something aliasable, such as an
- * identifier or shorthand properties.
- * @hime5 vite-plus-adopt.binder-module-exports.alias-flags
- */
+/** @hime5 vite-plus-adopt.binder-module-exports.alias-flags Flags declared for `module.exports` when it is assigned something aliasable, such as an identifier or shorthand properties. */
 const MODULE_EXPORTS_ALIAS: SymbolFlagPair = {
   includes: combineFlags(SymbolFlags.Alias, SymbolFlags.Assignment),
   excludes: EMPTY,
 };
 
-/**
- * Flags declared for `module.exports` when it is assigned a plain value that becomes the module's
- * export.
- * @hime5 vite-plus-adopt.binder-module-exports.value-flags
- */
+/** @hime5 vite-plus-adopt.binder-module-exports.value-flags Flags declared for `module.exports` when it is assigned a plain value that becomes the module's export. */
 const MODULE_EXPORTS_VALUE: SymbolFlagPair = {
   includes: combineFlags(
     SymbolFlags.Property,
@@ -49,10 +40,6 @@ const MODULE_EXPORTS_VALUE: SymbolFlagPair = {
   excludes: EMPTY,
 };
 
-/**
- * Declares each shorthand property of an object assigned to `module.exports` as an exported alias,
- * and tells whether it did.
- */
 const bindShorthandExports = (binding: FileBinding, assigned: Node): boolean => {
   if (
     !isObjectLiteralExpression(assigned) ||
@@ -66,18 +53,10 @@ const bindShorthandExports = (binding: FileBinding, assigned: Node): boolean => 
   return true;
 };
 
-/**
- * Tells whether an assigned value declares nothing, as an empty object or a re-assignment of
- * exports at file level.
- */
 const isUnboundModuleExportsValue = (binding: FileBinding, assigned: Node, scope: Scope): boolean =>
   isEmptyObjectLiteral(assigned) ||
   (scope.containerIsFile && isExportsOrModuleExportsOrAlias(binding, assigned));
 
-/**
- * Binds an assignment to `module.exports` in a CommonJS file as the module's export, as the
- * TypeScript binder does.
- */
 export const bindModuleExportsAssignment = dual3(
   (binding: FileBinding, node: BinaryExpression, scope: Scope): void => {
     const assigned = getRightMostAssignedExpression(node.right);
@@ -96,28 +75,20 @@ export const bindModuleExportsAssignment = dual3(
   },
 );
 
-/**
- * Flags of the local `module` variable declared when a JavaScript file reads `module.exports`.
- * @hime5 vite-plus-adopt.binder-module-exports.module-local-flags
- */
+/** @hime5 vite-plus-adopt.binder-module-exports.module-local-flags Flags of the local `module` variable declared when a JavaScript file reads `module.exports`. */
 const MODULE_LOCAL: SymbolFlagPair = {
   includes: combineFlags(SymbolFlags.FunctionScopedVariable, SymbolFlags.ModuleExports),
   excludes: SymbolFlags.FunctionScopedVariableExcludes,
 };
 
-/** Tells whether a file-level `module` binding already exists, so no implicit one is declared. */
 const shadowsModule = (binding: FileBinding, scope: Scope): boolean =>
   scope.blockIsFile && Option.isSome(lookupSymbolForName(binding, "module"));
 
-/** Tells whether a node reads `module.exports` in a JavaScript file already marked as CommonJS. */
 const isTrackedModuleExportsAccess = (binding: FileBinding, node: Node): boolean =>
   binding.isJs &&
   Predicate.isNotUndefined(binding.commonJsModuleIndicator) &&
   isModuleExportsAccessExpression(node);
 
-/**
- * Declares the implicit `module` local when a CommonJS JavaScript file accesses `module.exports`.
- */
 export const bindModuleExportsAccess = dual3(
   (binding: FileBinding, node: Node, scope: Scope): void => {
     if (

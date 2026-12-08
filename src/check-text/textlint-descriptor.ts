@@ -11,21 +11,13 @@ import type { VpToolsError } from "#/errors.ts";
 
 import { filterRulesOf, pluginsOf, presetRulesOf, rawConfigOf } from "./textlint-presets.ts";
 
-/**
- * What a textlint kernel descriptor is built from: the repository root, the textlint settings and a
- * wrapper applied to each filter rule.
- */
 export interface DescriptorInput {
   readonly root: string;
   readonly config: TextlintConfig;
   readonly wrap: (rule: TextlintKernelFilterRule["rule"]) => TextlintKernelFilterRule["rule"];
 }
 
-/**
- * Loads the configured textlint rules, filters and plugins from node_modules, adds the built-in
- * plugins and assembles them into one kernel descriptor.
- * @internal
- */
+/** @internal */
 export const descriptorOf = ({
   root,
   config,

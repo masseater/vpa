@@ -15,10 +15,6 @@ import type { AnySymbol } from "./checker-symbols.ts";
 import { hasFlag, withFlags } from "./flags.ts";
 import { isTypeOnlyImportOrExportDeclaration } from "./type-only.ts";
 
-/**
- * Subset of the TypeScript checker the export analysis uses, accepting both binder and checker
- * symbols.
- */
 export interface TypeCheckerFacade {
   readonly resolveExternalModuleSymbol: (symbol: AnySymbol) => CheckerSymbol;
   readonly getTypeOfSymbol: (symbol: AnySymbol) => Type;
@@ -32,28 +28,19 @@ export interface TypeCheckerFacade {
   readonly dispose: () => void;
 }
 
-/**
- * Name the checker gives its placeholder for a symbol that failed to resolve.
- * @hime5 vite-plus-adopt.checker.unknown-symbol-name
- */
+/** @hime5 vite-plus-adopt.checker.unknown-symbol-name Name the checker gives its placeholder for a symbol that failed to resolve. */
 const UNKNOWN = "unknown";
 
-/**
- * Zero, for an empty declaration list or signature count.
- * @hime5 vite-plus-adopt.checker.none
- */
+/** @hime5 vite-plus-adopt.checker.none Zero, for an empty declaration list or signature count. */
 const NONE = 0;
 
-/** Tells whether a symbol is an import or export alias. */
 const isAlias = (symbol: AnySymbol): boolean => hasFlag(symbol.flags, SymbolFlags.Alias);
 
-/** Recognizes the checker's placeholder for an unresolved alias target. */
 const isUnknownSymbol = (symbol: CheckerSymbol): boolean =>
   symbol.name === UNKNOWN &&
   symbol.declarations.length === NONE &&
   symbol.flags === SymbolFlags.Property;
 
-/** Symbol a module exposes through export =, or the module itself when it has none. */
 const resolveExternalModuleSymbol = (session: CheckerSession, symbol: AnySymbol): CheckerSymbol => {
   const moduleSymbol = toCheckerSymbol(session, symbol);
   return Option.fromNullishOr(moduleSymbol.getExports().get(escapeSymbolName(EXPORT_EQUALS))).pipe(
@@ -67,24 +54,17 @@ const resolveExternalModuleSymbol = (session: CheckerSession, symbol: AnySymbol)
   );
 };
 
-/** Tells whether a type is an instance of a class. */
 const isClassInstanceType = (type: Type): boolean =>
   isObjectType(type) && hasFlag(type.objectFlags, ObjectFlags.Class);
 
-/** Tells whether a type is an array or tuple. */
 const isListType = (checker: Checker, type: Type): boolean =>
   checker.isArrayType(type) || checker.isTupleType(type);
 
-/**
- * Tells whether the properties of an export = value count as named exports, which excludes
- * primitives, class instances and lists.
- */
 const shouldTreatPropertiesAsExports = (checker: Checker, type: Type): boolean =>
   !hasFlag(type.flags, TypeFlags.Primitive) &&
   !isClassInstanceType(type) &&
   !isListType(checker, type);
 
-/** Members assigned onto a binder symbol in JavaScript that the checker's property list lacks. */
 const expandosOf = (
   symbol: AnySymbol,
   properties: readonly CheckerSymbol[],
@@ -104,7 +84,6 @@ const expandosOf = (
   );
 };
 
-/** Properties of an export = value that act as named exports of the module. */
 const propertiesAsExports = (
   session: CheckerSession,
   symbol: AnySymbol,
@@ -118,7 +97,6 @@ const propertiesAsExports = (
   return [...properties, ...expandosOf(symbol, properties)];
 };
 
-/** All names a module exports, adding properties of its export = value. */
 const exportsAndPropertiesOf = (
   session: CheckerSession,
   symbol: AnySymbol,
@@ -132,7 +110,6 @@ const exportsAndPropertiesOf = (
   return [...exports, ...propertiesAsExports(session, symbol, exportEquals)];
 };
 
-/** Tells whether any declaration of an alias is a type-only import or export. */
 const aliasHasTypeOnlyDeclaration = (session: CheckerSession, symbol: CheckerSymbol): boolean =>
   pipe(
     symbol.declarations,
@@ -144,7 +121,6 @@ const aliasHasTypeOnlyDeclaration = (session: CheckerSession, symbol: CheckerSym
     ),
   );
 
-/** Follows an alias chain and reports whether any link is type-only, guarding against cycles. */
 const aliasChainIsTypeOnly = (session: CheckerSession, symbol: CheckerSymbol): boolean => {
   const seen = new Set<number>();
   const isUnvisitedAlias = (candidate: CheckerSymbol): boolean =>
@@ -162,10 +138,6 @@ const aliasChainIsTypeOnly = (session: CheckerSession, symbol: CheckerSymbol): b
   return false;
 };
 
-/**
- * Symbol meanings of an alias merged with those of its target, or all meanings when the target is
- * unresolved.
- */
 const resolvedAliasFlags = (
   session: CheckerSession,
   symbol: AnySymbol,
@@ -181,10 +153,6 @@ const resolvedAliasFlags = (
   return withFlags(symbol.flags, resolved.flags);
 };
 
-/**
- * Symbol meanings as the checker's getSymbolFlags reports them, optionally ignoring meanings
- * reached through type-only aliases.
- */
 const symbolFlagsOf = (
   session: CheckerSession,
   symbol: AnySymbol,
@@ -200,12 +168,10 @@ const symbolFlagsOf = (
   return resolvedAliasFlags(session, symbol, target);
 };
 
-/** Tells whether a type can be called or constructed. */
 const hasCallOrConstructSignatures = (checker: Checker, type: Type): boolean =>
   checker.getSignaturesOfType(type, SignatureKind.Call).length > NONE ||
   checker.getSignaturesOfType(type, SignatureKind.Construct).length > NONE;
 
-/** Opens a checker session over a program and exposes the queries the export analysis needs. */
 export const createTypeChecker = (program: CheckerProgram): TypeCheckerFacade => {
   const session = openCheckerSession(program);
   const { checker } = session;

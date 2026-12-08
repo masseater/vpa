@@ -18,22 +18,15 @@ import { bindModuleExportsAccess, bindModuleExportsAssignment } from "./binder-m
 import { isRequireCall } from "./binder-syntax.ts";
 import { bindThisPropertyAssignment, isThisInitialized } from "./binder-this.ts";
 
-/**
- * Argument count at which the expression binder is called data-first rather than curried.
- * @hime5 vite-plus-adopt.binder-expressions.expression-arity
- */
+/** @hime5 vite-plus-adopt.binder-expressions.expression-arity Argument count at which the expression binder is called data-first rather than curried. */
 const EXPRESSION_ARITY = 3;
 
-/** Declares the symbols that one kind of expression introduces in its file. */
 type ExpressionBinder<Bound extends Node> = (
   binding: FileBinding,
   node: Bound,
   scope: Scope,
 ) => void;
 
-/**
- * Tells whether a top-level JavaScript assignment goes through this used as an alias of the module.
- */
 const isThisAliasAssignment: (
   binding: FileBinding,
   node: BinaryExpression,
@@ -41,10 +34,6 @@ const isThisAliasAssignment: (
 ) => boolean = (binding, node, scope) =>
   binding.isJs && scope.blockIsFile && isThisInitialized(binding, node);
 
-/**
- * Binds an assignment to a property, either through a this alias of the module or as an expando
- * property.
- */
 const bindPropertyAssignment: ExpressionBinder<BinaryExpression> = (binding, node, scope) => {
   if (isThisAliasAssignment(binding, node, scope)) {
     bindThisPropertyAssignment(binding, node);
@@ -53,11 +42,7 @@ const bindPropertyAssignment: ExpressionBinder<BinaryExpression> = (binding, nod
   bindSpecialPropertyAssignment(binding, node, scope);
 };
 
-/**
- * Which binder handles each kind of declaring assignment, such as exports.x, module.exports, this.x
- * or expando properties.
- * @hime5 vite-plus-adopt.binder-expressions.binary-binders
- */
+/** @hime5 vite-plus-adopt.binder-expressions.binary-binders Which binder handles each kind of declaring assignment, such as exports.x, module.exports, this.x or expando properties. */
 const BINARY_BINDERS: ReadonlyMap<
   AssignmentDeclarationKind,
   ExpressionBinder<BinaryExpression>
@@ -83,10 +68,7 @@ const BINARY_BINDERS: ReadonlyMap<
   [AssignmentKind.Property, bindPropertyAssignment],
 ]);
 
-/**
- * Which binder handles each Object.defineProperty call that declares an export or a property.
- * @hime5 vite-plus-adopt.binder-expressions.call-binders
- */
+/** @hime5 vite-plus-adopt.binder-expressions.call-binders Which binder handles each Object.defineProperty call that declares an export or a property. */
 const CALL_BINDERS: ReadonlyMap<
   AssignmentDeclarationKind,
   ExpressionBinder<CallExpression>
@@ -95,7 +77,6 @@ const CALL_BINDERS: ReadonlyMap<
   [AssignmentKind.ObjectDefinePropertyValue, bindObjectDefinePropertyAssignment],
 ]);
 
-/** Binds the symbols an assignment declares, according to the kind of declaration it is. */
 const bindBinaryExpression: ExpressionBinder<BinaryExpression> = (binding, node, scope) => {
   const binder = BINARY_BINDERS.get(getAssignmentDeclarationKind(node, binding.isJs));
   if (Predicate.isNotUndefined(binder)) {
@@ -103,16 +84,11 @@ const bindBinaryExpression: ExpressionBinder<BinaryExpression> = (binding, node,
   }
 };
 
-/** Tells whether a require call is the first in a JavaScript file and so marks it as CommonJS. */
 const marksCommonJsModule = (binding: FileBinding, node: CallExpression): boolean =>
   binding.isJs &&
   Predicate.isUndefined(binding.commonJsModuleIndicator) &&
   isRequireCall(node, false);
 
-/**
- * Binds a defineProperty call that declares a symbol, or marks the file as CommonJS on its first
- * require call.
- */
 const bindCallExpression: ExpressionBinder<CallExpression> = (binding, node, scope) => {
   const kind = getAssignmentDeclarationKind(node, binding.isJs);
   const binder = CALL_BINDERS.get(kind);
@@ -125,10 +101,6 @@ const bindCallExpression: ExpressionBinder<CallExpression> = (binding, node, sco
   }
 };
 
-/**
- * Binds the symbols that JavaScript-style declarations in an expression introduce, such as CommonJS
- * exports and expando assignments.
- */
 export const bindExpression: {
   (node: Node, scope: Scope): (binding: FileBinding) => void;
   (binding: FileBinding, node: Node, scope: Scope): void;

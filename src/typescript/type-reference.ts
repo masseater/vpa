@@ -11,35 +11,21 @@ import { loadRelativeModule, nodeLoadModuleByRelativeName } from "./resolver-rel
 import { stateFor } from "./type-reference-state.ts";
 import type { TypeReferenceRequest } from "./type-reference-state.ts";
 
-/**
- * Argument count that marks a call of a dual function as data first.
- * @hime5 vite-plus-adopt.type-reference.data-first-arity
- */
+/** @hime5 vite-plus-adopt.type-reference.data-first-arity Argument count that marks a call of a dual function as data first. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Outcome of resolving a /// <reference types> directive: the file found, its package and whether
- * it is a library.
- */
 export interface ResolvedTypeReference {
   readonly resolvedFileName: string;
   readonly packageId: Option.Option<PackageId>;
   readonly isExternalLibraryImport: boolean;
 }
 
-/**
- * Folder searched first for @types packages when resolving type reference directives.
- * @hime5 vite-plus-adopt.type-reference.type-root
- */
+/** @hime5 vite-plus-adopt.type-reference.type-root Folder searched first for `@types` packages when resolving type reference directives. */
 const TYPE_ROOT = "/node_modules/@types";
 
-/**
- * File extensions a type reference directive may resolve to, declaration files only.
- * @hime5 vite-plus-adopt.type-reference.declaration-extensions
- */
+/** @hime5 vite-plus-adopt.type-reference.declaration-extensions File extensions a type reference directive may resolve to, declaration files only. */
 const DECLARATION = extensionsOf("Declaration");
 
-/** Looks for the referenced package under the @types root. */
 const primaryLookup = (
   request: TypeReferenceRequest,
   state: ResolutionState,
@@ -58,10 +44,6 @@ const primaryLookup = (
   );
 };
 
-/**
- * Falls back to node_modules lookup from the referencing file, or a relative path for relative
- * names.
- */
 const secondaryLookup = (
   request: TypeReferenceRequest,
   state: ResolutionState,
@@ -79,10 +61,6 @@ const secondaryLookup = (
     .resolved;
 };
 
-/**
- * Resolves a types reference directive the way the TypeScript compiler does, trying the type root
- * first.
- */
 export const resolveTypeReferenceDirective: {
   (host: ResolverHost): (request: TypeReferenceRequest) => Option.Option<ResolvedTypeReference>;
   (request: TypeReferenceRequest, host: ResolverHost): Option.Option<ResolvedTypeReference>;

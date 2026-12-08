@@ -17,15 +17,9 @@ import { loadModuleFromFile } from "./resolver-files.ts";
 import { nodeLoadModuleByRelativeName } from "./resolver-relative.ts";
 import { RESOLUTION_VERSION, getVersionPaths } from "./types-versions.ts";
 
-/**
- * Argument count of the data-first form of the package loader.
- * @hime5 vite-plus-adopt.resolver-package-loader.data-first-arity
- */
+/** @hime5 vite-plus-adopt.resolver-package-loader.data-first-arity Argument count of the data-first form of the package loader. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Lookup of a module inside node_modules, with the extensions to try and whether the folder exists.
- */
 export interface SpecificRequest {
   readonly extensions: CandidateRequest["extensions"];
   readonly moduleName: string;
@@ -33,25 +27,19 @@ export interface SpecificRequest {
   readonly nodeModulesDirectoryExists: boolean;
 }
 
-/** Where a package lives and the path requested inside it. */
 export interface PackagePaths {
   readonly candidate: string;
   readonly rest: string;
   readonly packageDirectory: string;
 }
 
-/** Package paths together with the package.json read from there, if any. */
 export interface PackageLocation extends PackagePaths {
   readonly packageInfo: Option.Option<PackageJsonInfo>;
 }
 
-/**
- * Length of a subpath that names the package itself.
- * @hime5 vite-plus-adopt.resolver-package-loader.empty
- */
+/** @hime5 vite-plus-adopt.resolver-package-loader.empty Length of a subpath that names the package itself. */
 const EMPTY = 0;
 
-/** Resolves a candidate as a package directory through its package.json and typesVersions. */
 export const loadFromDirectory = (
   request: CandidateRequest,
   packageInfo: Option.Option<PackageJsonInfo>,
@@ -67,7 +55,6 @@ export const loadFromDirectory = (
     state,
   );
 
-/** Tries index.js in ESM mode for a package without exports, as TypeScript does. */
 const loadEsmIndexFallback = (
   request: CandidateRequest,
   packageInfo: Option.Option<PackageJsonInfo>,
@@ -86,7 +73,6 @@ const loadEsmIndexFallback = (
     ),
   );
 
-/** Tries the candidate as a file first, unless it is the package root in ESM mode. */
 const loadFileFirst = (
   request: CandidateRequest,
   rest: string,
@@ -98,10 +84,6 @@ const loadFileFirst = (
   return Option.none();
 };
 
-/**
- * Loads a module inside a package as a file, then as a directory, then through the ESM index
- * fallback, tagging it with the package id.
- */
 export const specificLoader: {
   (rest: string): (packageInfo: Option.Option<PackageJsonInfo>) => Loader<Resolved>;
   (packageInfo: Option.Option<PackageJsonInfo>, rest: string): Loader<Resolved>;
@@ -117,17 +99,12 @@ export const specificLoader: {
     },
 );
 
-/** Marks a file found through typesVersions paths as having no package id or original path. */
 const withoutPackageMetadata = (file: PathAndExtension): Resolved => ({
   ...file,
   packageId: Option.none(),
   originalPath: Option.none(),
 });
 
-/**
- * Resolves a subpath through the package's typesVersions mapping, tracing the match, when the
- * package has one.
- */
 export const resolveVersionPathsWithTrace = (
   request: SpecificRequest,
   location: PackageLocation,

@@ -14,20 +14,12 @@ import type { AllowedDependencies, DependencyRules } from "#/config/index.ts";
 import type { Finding } from "#/report.ts";
 import type { Dependency } from "#/workspace.ts";
 
-/**
- * Argument count at which the dependency check treats its call as data-first.
- * @hime5 vite-plus-adopt.dependency-rules.data-first-arity
- */
+/** @hime5 vite-plus-adopt.dependency-rules.data-first-arity Argument count at which the dependency check treats its call as data-first. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Count of distinct specifiers a dependency may have across workspaces before it is reported as a
- * mismatch.
- * @hime5 vite-plus-adopt.dependency-rules.single
- */
+/** @hime5 vite-plus-adopt.dependency-rules.single Count of distinct specifiers a dependency may have across workspaces before it is reported as a mismatch. */
 const SINGLE = 1;
 
-/** Reports every dependency matching a ban's globs, citing the reason the ban gives. */
 const bannedBy =
   (dependencies: readonly Dependency[]) =>
   ([reason, globs]: readonly [string, readonly string[]]): readonly Finding[] => {
@@ -47,13 +39,9 @@ const bannedBy =
     );
   };
 
-/**
- * File name of a workspace manifest, appended to workspace globs to match dependency sources.
- * @hime5 vite-plus-adopt.dependency-rules.manifest
- */
+/** @hime5 vite-plus-adopt.dependency-rules.manifest File name of a workspace manifest, appended to workspace globs to match dependency sources. */
 const MANIFEST = "package.json";
 
-/** Tells whether a value matches at least one glob. */
 const matchesAny =
   (globs: readonly string[]) =>
   (value: string): boolean =>
@@ -62,17 +50,12 @@ const matchesAny =
       Arr.some((glob) => minimatch(value, glob)),
     );
 
-/**
- * Matches a leading ./ so workspace globs compare with repository-relative manifest paths.
- * @hime5 vite-plus-adopt.dependency-rules.current-directory
- */
+/** @hime5 vite-plus-adopt.dependency-rules.current-directory Matches a leading ./ so workspace globs compare with repository-relative manifest paths. */
 const CURRENT_DIRECTORY = /^\.\//u;
 
-/** Turns a workspace glob into a glob for its package.json. */
 const manifestPattern = (glob: string): string =>
   Str.replace(CURRENT_DIRECTORY, "")(`${glob}/${MANIFEST}`);
 
-/** Tells whether a dependency is declared in a workspace matched by the globs. */
 const inWorkspace =
   (globs: readonly string[]) =>
   (dependency: Dependency): boolean =>
@@ -81,10 +64,6 @@ const inWorkspace =
       Arr.some((glob) => minimatch(dependency.manifest, manifestPattern(glob))),
     );
 
-/**
- * Tells whether a dependency's field is among those an allowance covers, any field when none are
- * listed.
- */
 const inFields =
   (fields: AllowedDependencies["fields"]) =>
   (dependency: Dependency): boolean =>
@@ -96,7 +75,6 @@ const inFields =
       }),
     );
 
-/** Tells whether one allowance exempts a dependency by its workspace, name and field. */
 const allowedBy =
   (dependency: Dependency) =>
   ({ workspaces, dependencies, fields }: AllowedDependencies): boolean =>
@@ -104,13 +82,11 @@ const allowedBy =
     matchesAny(dependencies)(dependency.name) &&
     inFields(fields)(dependency);
 
-/** Tells whether any allowance in the rules exempts a dependency from bans. */
 const isAllowed =
   (rules: DependencyRules) =>
   (dependency: Dependency): boolean =>
     pipe(Rec.values(rules.allowed ?? {}), Arr.some(allowedBy(dependency)));
 
-/** Reports banned dependencies that no allowance exempts. */
 const bannedProblems = (
   rules: DependencyRules,
   dependencies: readonly Dependency[],
@@ -120,20 +96,14 @@ const bannedProblems = (
   return pipe(Rec.toEntries(rules.banned ?? {}), Arr.flatMap(bannedBy(checked)));
 };
 
-/** Tells whether a runtime dependency belongs to a workspace matched by the globs. */
 const inWorkspaces =
   (globs: readonly string[]) =>
   (dependency: Dependency): boolean =>
     dependency.field === "dependencies" && inWorkspace(globs)(dependency);
 
-/** All workspace globs whose runtime dependencies must be exact versions. */
 const exactGlobs = (rules: DependencyRules): readonly string[] =>
   pipe(Rec.values(rules.exactDependencies ?? {}), Arr.flatten);
 
-/**
- * Reports runtime dependencies in the matched workspaces that are not pinned to an exact version,
- * citing the reason.
- */
 const notExactBy =
   (dependencies: readonly Dependency[]) =>
   ([reason, globs]: readonly [string, readonly string[]]): readonly Finding[] =>
@@ -148,24 +118,18 @@ const notExactBy =
       })),
     );
 
-/** Reports every dependency that breaks an exact version requirement. */
 const exactProblems = (
   rules: DependencyRules,
   dependencies: readonly Dependency[],
 ): readonly Finding[] =>
   pipe(Rec.toEntries(rules.exactDependencies ?? {}), Arr.flatMap(notExactBy(dependencies)));
 
-/** Groups dependency declarations by package name across workspaces. */
 const groupByName = (dependencies: readonly Dependency[]): readonly (readonly Dependency[])[] =>
   Rec.values(Arr.groupBy(dependencies, ({ name }) => name));
 
-/** Formats where and how a dependency is declared, for listing the conflicting declarations. */
 const describe = (dependency: Dependency): string =>
   `${dependency.manifest} ${dependency.field} ${dependency.specifier}`;
 
-/**
- * Reports each declaration in a conflicting group, naming the other declarations it conflicts with.
- */
 const groupFindings =
   (rule: string, problem: string) =>
   (group: readonly Dependency[]): readonly Finding[] =>
@@ -183,7 +147,6 @@ const groupFindings =
       })),
     );
 
-/** Reports packages that workspaces declare with different specifiers. */
 const mismatchProblems = (dependencies: readonly Dependency[]): readonly Finding[] =>
   pipe(
     groupByName(dependencies),
@@ -199,7 +162,6 @@ const mismatchProblems = (dependencies: readonly Dependency[]): readonly Finding
     Arr.flatMap(groupFindings("same-specifier", "other workspaces give another specifier")),
   );
 
-/** Tells whether any two of a package's peer ranges share no version. */
 const isDisjoint = (ranges: readonly Dependency[]): boolean =>
   pipe(
     ranges,
@@ -211,9 +173,6 @@ const isDisjoint = (ranges: readonly Dependency[]): boolean =>
     ),
   );
 
-/**
- * Reports peer dependencies whose ranges across workspaces cannot all be satisfied by one version.
- */
 const disjointRangeProblems = (peers: readonly Dependency[]): readonly Finding[] =>
   pipe(
     groupByName(peers),
@@ -227,20 +186,14 @@ const disjointRangeProblems = (peers: readonly Dependency[]): readonly Finding[]
     Arr.flatMap(groupFindings("peer-ranges", "the peer ranges do not intersect with")),
   );
 
-/** Tells whether a dependency is declared as a peer. */
 const isPeer = ({ field }: Dependency): boolean => field === "peerDependencies";
 
-/** Reports specifier mismatches among ordinary dependencies and disjoint ranges among peers. */
 const versionProblems = (pinned: readonly Dependency[]): readonly Finding[] => {
   const others = pipe(pinned, Arr.filter(Predicate.not(isPeer)));
   const peers = pipe(pinned, Arr.filter(isPeer));
   return [...mismatchProblems(others), ...disjointRangeProblems(peers)];
 };
 
-/**
- * Dependencies whose versions are compared across workspaces, leaving out workspace links and those
- * that must be exact.
- */
 const comparedDependencies = (
   rules: DependencyRules,
   dependencies: readonly Dependency[],
@@ -253,10 +206,6 @@ const comparedDependencies = (
   );
 };
 
-/**
- * Checks repository dependencies against the configured bans, exact version requirements and
- * cross-workspace consistency.
- */
 export const checkDependencies: {
   (dependencies: readonly Dependency[]): (rules: DependencyRules) => readonly Finding[];
   (rules: DependencyRules, dependencies: readonly Dependency[]): readonly Finding[];

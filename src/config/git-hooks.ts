@@ -1,9 +1,7 @@
 import { Schema } from "effect";
 
-/** Shell commands a Git hook runs, if any. */
 const Commands = Schema.String.pipe(Schema.Array, Schema.optional);
 
-/** Config section listing the commands for each Git hook. */
 export const GitHooksSectionSchema = Schema.Struct({
   "applypatch-msg": Commands,
   "commit-msg": Commands,
@@ -21,5 +19,4 @@ export const GitHooksSectionSchema = Schema.Struct({
   "prepare-commit-msg": Commands,
 });
 
-/** Git hooks section as written in vite.config.ts. */
 export type GitHooksSection = typeof GitHooksSectionSchema.Encoded;

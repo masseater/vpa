@@ -19,10 +19,6 @@ import {
 } from "./resolver-package-loader.ts";
 import type { PackageLocation, PackagePaths, SpecificRequest } from "./resolver-package-loader.ts";
 
-/**
- * Resolves a package subpath as a file and then as a directory, for packages whose exports map does
- * not apply.
- */
 const loadSubpathWithoutExports = (
   request: SpecificRequest,
   location: PackagePaths & { readonly packageInfo: PackageJsonInfo },
@@ -42,14 +38,9 @@ const loadSubpathWithoutExports = (
   return withPackageId(packageInfo, fromDirectory, state);
 };
 
-/** Tells whether the package root declares an exports map, which then governs every subpath. */
 const rootHasExports = (rootInfo: Option.Option<PackageJsonInfo>): boolean =>
   Option.exists(rootInfo, (info) => Rec.has(info.contents.packageJsonContent, "exports"));
 
-/**
- * Resolves the rest of a specifier inside a located package, through its exports map when the
- * features allow, otherwise through typesVersions and the main fields.
- */
 export const resolveInPackage = dual3(
   (
     request: SpecificRequest,
@@ -88,10 +79,6 @@ export const resolveInPackage = dual3(
   },
 );
 
-/**
- * Resolves a subpath found under a nested package.json, deferring to the root package's exports
- * when it has them.
- */
 const loadSubpathOfNestedPackage = (
   request: SpecificRequest,
   location: PackagePaths & { readonly packageInfo: PackageJsonInfo },
@@ -108,10 +95,6 @@ const loadSubpathOfNestedPackage = (
   return resolveInPackage(request, { ...location, packageInfo: rootInfo }, state);
 };
 
-/**
- * Resolves the part of a specifier after the package name, reading the package.json when it was not
- * yet found.
- */
 export const loadSubpath = dual3(
   (
     request: SpecificRequest,

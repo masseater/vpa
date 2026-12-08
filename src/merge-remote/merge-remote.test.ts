@@ -7,26 +7,16 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { defaultBranchOf, mergeRemote } from "./merge-remote.ts";
 
-/** Platform services the git fixtures need to spawn git and write files. */
 type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path;
 
-/**
- * Paths of the two clones of a test remote: one standing in for other pushers and one for the
- * working copy.
- */
 interface Clones {
   readonly upstream: string;
   readonly local: string;
 }
 
-/**
- * Git config flags giving every test git command a fixed author, so commits work without a global
- * identity.
- * @hime5 vite-plus-adopt.test.merge-remote.identity
- */
+/** @hime5 vite-plus-adopt.test.merge-remote.identity Git config flags giving every test git command a fixed author, so commits work without a global identity. */
 const IDENTITY = ["-c", "user.name=test", "-c", "user.email=test@example.com"];
 
-/** Runs git with the test identity in a directory and returns its output, dying on failure. */
 const run = (
   cwd: string,
   args: readonly string[],
@@ -38,7 +28,6 @@ const run = (
     Effect.orDie,
   );
 
-/** Writes a file in a clone and commits it with the file name as the subject. */
 const commit = (cwd: string, file: string, text: string): Effect.Effect<void, never, Services> =>
   Effect.gen(function* write() {
     const fs = yield* FileSystem.FileSystem;
@@ -48,13 +37,11 @@ const commit = (cwd: string, file: string, text: string): Effect.Effect<void, ne
     yield* run(cwd, ["commit", "-q", "-m", file]);
   });
 
-/** Pushes the current commit of a clone to main on the remote. */
 const pushMain = (
   cwd: string,
 ): Effect.Effect<string, never, ChildProcessSpawner.ChildProcessSpawner> =>
   run(cwd, ["push", "-q", "origin", "HEAD:main"]);
 
-/** Clones the remote into the working copy, sets its identity and starts a work branch. */
 const cloneWorking = (
   top: string,
   remote: string,
@@ -67,17 +54,12 @@ const cloneWorking = (
     yield* run(local, ["checkout", "-q", "-b", "work"]);
   });
 
-/** Paths of the upstream and local clones inside a temporary directory. */
 const clonesUnder = (path: Path.Path, top: string): Clones => ({
   upstream: path.join(top, "upstream"),
   local: path.join(top, "local"),
 });
 
-/**
- * Scoped fixture with a bare remote, an upstream clone that pushed one commit to main and a local
- * clone on a work branch.
- * @hime5 vite-plus-adopt.test.merge-remote.clones
- */
+/** @hime5 vite-plus-adopt.test.merge-remote.clones Scoped fixture with a bare remote, an upstream clone that pushed one commit to main and a local clone on a work branch. */
 const clones: Effect.Effect<Clones, never, Services | Scope.Scope> = Effect.gen(function* setUp() {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -91,10 +73,7 @@ const clones: Effect.Effect<Clones, never, Services | Scope.Scope> = Effect.gen(
   return { upstream, local };
 });
 
-/**
- * Checks that the merge succeeds when the branch already holds every remote commit.
- * @hime5 vite-plus-adopt.test.merge-remote.passes-when-current
- */
+/** @hime5 vite-plus-adopt.test.merge-remote.passes-when-current Checks that the merge succeeds when the branch already holds every remote commit. */
 const passesWhenCurrent = Effect.gen(function* current() {
   const { local } = yield* clones;
   yield* commit(local, "b.txt", "b\n");
@@ -102,11 +81,7 @@ const passesWhenCurrent = Effect.gen(function* current() {
   assertTrue(Exit.isSuccess(exit));
 });
 
-/**
- * Checks that new commits on the default branch are merged in and the push is stopped so it can be
- * retried.
- * @hime5 vite-plus-adopt.test.merge-remote.merges-new-commits
- */
+/** @hime5 vite-plus-adopt.test.merge-remote.merges-new-commits Checks that new commits on the default branch are merged in and the push is stopped so it can be retried. */
 const mergesNewCommits = Effect.gen(function* merges() {
   const { upstream, local } = yield* clones;
   yield* commit(local, "b.txt", "b\n");
@@ -118,10 +93,7 @@ const mergesNewCommits = Effect.gen(function* merges() {
   assertTrue(Str.includes("c.txt")(subjects));
 });
 
-/**
- * Checks that a conflicting merge fails and leaves the working tree clean.
- * @hime5 vite-plus-adopt.test.merge-remote.aborts-on-conflict
- */
+/** @hime5 vite-plus-adopt.test.merge-remote.aborts-on-conflict Checks that a conflicting merge fails and leaves the working tree clean. */
 const abortsOnConflict = Effect.gen(function* conflicts() {
   const { upstream, local } = yield* clones;
   yield* commit(local, "a.txt", "local\n");
@@ -133,10 +105,7 @@ const abortsOnConflict = Effect.gen(function* conflicts() {
   strictEqual(status, "");
 });
 
-/**
- * Checks that the branch is still fetched when the clone's refspec tracks only main.
- * @hime5 vite-plus-adopt.test.merge-remote.passes-with-main-only-refspec
- */
+/** @hime5 vite-plus-adopt.test.merge-remote.passes-with-main-only-refspec Checks that the branch is still fetched when the clone's refspec tracks only main. */
 const passesWithMainOnlyRefspec = Effect.gen(function* narrow() {
   const { local } = yield* clones;
   yield* run(local, ["config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main"]);
@@ -148,10 +117,7 @@ const passesWithMainOnlyRefspec = Effect.gen(function* narrow() {
   assertTrue(Exit.isSuccess(exit));
 });
 
-/**
- * Checks that commits the branch rewrote away itself are not merged back from the remote.
- * @hime5 vite-plus-adopt.test.merge-remote.skips-own-rewritten-commits
- */
+/** @hime5 vite-plus-adopt.test.merge-remote.skips-own-rewritten-commits Checks that commits the branch rewrote away itself are not merged back from the remote. */
 const skipsOwnRewrittenCommits = Effect.gen(function* rewritten() {
   const { local } = yield* clones;
   yield* commit(local, "b.txt", "b\n");
@@ -164,7 +130,6 @@ const skipsOwnRewrittenCommits = Effect.gen(function* rewritten() {
   assertTrue(!Str.includes("b.txt")(subjects));
 });
 
-/** Has another clone fetch the work branch, commit on it and push it back. */
 const pushOnTopOfWork = (cwd: string): Effect.Effect<void, never, Services> =>
   Effect.gen(function* onTop() {
     yield* run(cwd, ["fetch", "-q", "origin", "work"]);
@@ -173,10 +138,7 @@ const pushOnTopOfWork = (cwd: string): Effect.Effect<void, never, Services> =>
     yield* run(cwd, ["push", "-q", "origin", "work"]);
   });
 
-/**
- * Checks that commits someone else pushed to the same branch are merged in before the push.
- * @hime5 vite-plus-adopt.test.merge-remote.merges-commits-others-pushed
- */
+/** @hime5 vite-plus-adopt.test.merge-remote.merges-commits-others-pushed Checks that commits someone else pushed to the same branch are merged in before the push. */
 const mergesCommitsOthersPushed = Effect.gen(function* others() {
   const { upstream, local } = yield* clones;
   yield* commit(local, "b.txt", "b\n");

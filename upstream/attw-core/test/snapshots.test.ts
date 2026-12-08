@@ -4,10 +4,10 @@ import assert from "node:assert";
 import { after, describe, test } from "node:test";
 import { checkPackage, createPackageFromTarballData } from "@arethetypeswrong/core";
 
-/** @hime5 vite-plus-adopt.test.attw-snapshots.update-snapshots */
+/** @hime5 vite-plus-adopt.test.attw-snapshots.update-snapshots Whether the upstream snapshot test rewrites its snapshots instead of comparing them. */
 const updateSnapshots = process.env.UPDATE_SNAPSHOTS || process.env.U;
 
-/** @hime5 vite-plus-adopt.test.attw-snapshots.test-filter */
+/** @hime5 vite-plus-adopt.test.attw-snapshots.test-filter Part of a package name that limits which upstream snapshot tests run. */
 const testFilter = (process.env.TEST_FILTER || process.env.T)?.toLowerCase();
 
 describe("snapshots", async () => {

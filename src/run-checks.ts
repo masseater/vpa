@@ -11,25 +11,15 @@ import { loadViteConfig } from "#/vite-config/index.ts";
 
 import { CHECKS } from "./checks.ts";
 
-/**
- * Remote branches tried in order as the base of the checked commit range.
- * @hime5 vite-plus-adopt.run-checks.default-branches
- */
+/** @hime5 vite-plus-adopt.run-checks.default-branches Remote branches tried in order as the base of the checked commit range. */
 const DEFAULT_BRANCHES = ["origin/HEAD", "origin/main", "origin/master"];
 
-/**
- * Exit code of git rev-parse when the revision names a commit.
- * @hime5 vite-plus-adopt.run-checks.resolved
- */
+/** @hime5 vite-plus-adopt.run-checks.resolved Exit code of git rev-parse when the revision names a commit. */
 const RESOLVED = 0;
 
-/**
- * Range that covers all history, used when no base branch exists.
- * @hime5 vite-plus-adopt.run-checks.whole-history
- */
+/** @hime5 vite-plus-adopt.run-checks.whole-history Range that covers all history, used when no base branch exists. */
 const WHOLE_HISTORY = "HEAD";
 
-/** Tells whether a revision names a commit in the repository. */
 const isCommit = (
   root: string,
   revision: string,
@@ -44,7 +34,6 @@ const isCommit = (
     return exitCode === RESOLVED;
   }).pipe(Effect.orElseSucceed(() => false));
 
-/** Commit range to check, from VPA_BASE or the first default branch that exists up to HEAD. */
 const resolveRange = (
   root: string,
 ): Effect.Effect<string, never, ChildProcessSpawner.ChildProcessSpawner> =>
@@ -58,26 +47,19 @@ const resolveRange = (
     });
   });
 
-/** A check's name with the report it produced. */
 interface Outcome {
   readonly name: string;
   readonly report: Report;
 }
 
-/** Status line of one check's outcome. */
 const describe = ({ name, report }: Outcome): string => describeReport(name, report);
 
-/** Runs one check, naming its report when the check applies. */
 const runCheck =
   (context: CheckContext) =>
   ({ name, run }: NamedCheck): Effect.Effect<Option.Option<Outcome>, CheckError, CheckServices> =>
     run(context).pipe(Effect.map(Option.map((report) => ({ name, report }))));
 
-/**
- * Runs every configured check at once, prints their status and fails listing the checks that
- * failed.
- * @internal
- */
+/** @internal */
 export const runAllChecks = (
   root: string,
 ): Effect.Effect<void, CheckError, CheckServices | Stdio.Stdio> =>
