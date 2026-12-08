@@ -15,6 +15,10 @@ import {
   pathIsRelative,
 } from "./paths.ts";
 
+/**
+ * Visits a directory and its ancestors until the visitor finds something, returning undefined like
+ * the TypeScript API.
+ */
 const forEachAncestorDirectory = <Found>(
   directory: string,
   visit: (ancestor: string) => Found | undefined,
@@ -23,6 +27,10 @@ const forEachAncestorDirectory = <Found>(
     forEachAncestor(directory, (ancestor) => Option.fromUndefinedOr(visit(ancestor))),
   );
 
+/**
+ * Path and extension helpers that stand in for the TypeScript compiler API in adopted code.
+ * @hime5 vite-plus-adopt.typescript-paths.path-functions
+ */
 export const pathFunctions = {
   Extension,
   combinePaths,

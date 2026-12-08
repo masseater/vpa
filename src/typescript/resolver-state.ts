@@ -22,7 +22,16 @@ import type {
   TraceSink,
 } from "./resolution-types.ts";
 
+/**
+ * Argument count at which the dual resolver helpers are called data first rather than curried.
+ * @hime5 vite-plus-adopt.resolver-state.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
+
+/**
+ * Everything one module lookup is asked for: the specifier, where it is imported from, the options,
+ * extensions and conditions.
+ */
 export interface WorkerRequest {
   readonly features: Features;
   readonly moduleName: string;
@@ -32,16 +41,26 @@ export interface WorkerRequest {
   readonly conditions: Option.Option<readonly string[]>;
 }
 
+/** Host, trace sink and cache that a module lookup shares with the lookups nested in it. */
 export interface WorkerContext {
   readonly host: ResolverHost;
   readonly trace: Option.Option<TraceSink>;
   readonly cache: Option.Option<ModuleResolutionCache>;
 }
 
+/** An export condition paired with the test deciding whether the compiler options turn it on. */
 type OptionalCondition = readonly [string, (options: ResolverOptions) => boolean];
 
+/**
+ * Index of the final path component, used to see whether a specifier ends in a dot segment.
+ * @hime5 vite-plus-adopt.resolver-state.last-component
+ */
 const LAST = -1;
 
+/**
+ * Resolution features of classic node10 lookups, without package exports, imports or self names.
+ * @hime5 vite-plus-adopt.resolver-state.no-features
+ */
 export const NO_FEATURES: Features = {
   imports: false,
   selfName: false,
@@ -50,6 +69,11 @@ export const NO_FEATURES: Features = {
   esmMode: false,
 };
 
+/**
+ * Resolution features of modern lookups that honor exports, imports, self names and pattern
+ * trailers.
+ * @hime5 vite-plus-adopt.resolver-state.all-features
+ */
 export const ALL_FEATURES: Features = {
   imports: true,
   selfName: true,
@@ -58,11 +82,20 @@ export const ALL_FEATURES: Features = {
   esmMode: false,
 };
 
+/**
+ * Export conditions added only under certain options: types unless declaration lookup is off, and
+ * node outside bundler mode.
+ * @hime5 vite-plus-adopt.resolver-state.optional-conditions
+ */
 const OPTIONAL_CONDITIONS: readonly OptionalCondition[] = [
   ["types", (options): boolean => !options.noDtsResolution],
   ["node", (options): boolean => options.moduleResolution !== "Bundler"],
 ];
 
+/**
+ * Starts a mutable record of whether a lookup found a package folder and which cached result it
+ * reused.
+ */
 export const createOutcome = (): Outcome => {
   const packageDirectory = MutableRef.make(false);
   const cached = MutableRef.make(Option.none<ResolutionResult>());
@@ -78,6 +111,7 @@ export const createOutcome = (): Outcome => {
   };
 };
 
+/** Picks the import or require export condition for the module system in use. */
 const moduleCondition = (esm: boolean): string => {
   if (esm) {
     return "import";
@@ -85,9 +119,13 @@ const moduleCondition = (esm: boolean): string => {
   return "require";
 };
 
+/** Tells whether the lookup ignores export conditions, as node10 resolution without a mode does. */
 const isUnconditional = (options: ResolverOptions, mode: Option.Option<ResolutionMode>): boolean =>
   Option.isNone(mode) && options.moduleResolution === "Node10";
 
+/**
+ * Decides whether the import condition applies, from the explicit mode or else bundler resolution.
+ */
 const usesImportCondition = (
   options: ResolverOptions,
   mode: Option.Option<ResolutionMode>,
@@ -97,6 +135,10 @@ const usesImportCondition = (
     Option.getOrElse(() => options.moduleResolution === "Bundler"),
   );
 
+/**
+ * Lists the export conditions TypeScript matches package exports against for the given options and
+ * mode.
+ */
 export const getConditions: {
   (mode: Option.Option<ResolutionMode>): (options: ResolverOptions) => readonly string[];
   (options: ResolverOptions, mode: Option.Option<ResolutionMode>): readonly string[];
@@ -115,6 +157,9 @@ export const getConditions: {
   },
 );
 
+/**
+ * Joins a specifier to its folder the way CommonJS does, keeping a trailing slash for dot segments.
+ */
 export const normalizePathForCJSResolution: {
   (
     moduleName: string,
@@ -140,6 +185,7 @@ export const normalizePathForCJSResolution: {
   },
 );
 
+/** Derives the module system a node16 lookup runs in, and none for other resolution modes. */
 export const workerMode = (request: WorkerRequest): Option.Option<ResolutionMode> => {
   if (request.options.moduleResolution !== "Node16") {
     return Option.none();
@@ -150,6 +196,10 @@ export const workerMode = (request: WorkerRequest): Option.Option<ResolutionMode
   return Option.some("CommonJS");
 };
 
+/**
+ * Builds the request for a lookup started from inside another, carrying over its options and
+ * conditions.
+ */
 export const nestedRequest: {
   (nested: NestedResolution): (state: ResolutionState) => WorkerRequest;
   (state: ResolutionState, nested: NestedResolution): WorkerRequest;
@@ -165,12 +215,17 @@ export const nestedRequest: {
   }),
 );
 
+/** Takes the shared host, trace and cache out of a running lookup for a nested one. */
 export const nestedContext = (state: ResolutionState): WorkerContext => ({
   host: state.host,
   trace: state.trace,
   cache: state.cache,
 });
 
+/**
+ * Assembles the state a module lookup reads and records into, from its request, context and
+ * conditions.
+ */
 export const createState = dual3(
   (
     request: WorkerRequest,

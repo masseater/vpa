@@ -5,28 +5,43 @@ import type { ToolSections } from "#/config/index.ts";
 import type { VpToolsError } from "#/errors.ts";
 import type { Report } from "#/report.ts";
 
-/** @internal */
+/**
+ * What a check reads: repository root, its config and the commit range under review.
+ * @internal
+ */
 export interface CheckContext {
   readonly root: string;
   readonly config: ToolSections;
   readonly range: string;
 }
 
-/** @internal */
+/**
+ * Failures a repository check may end with.
+ * @internal
+ */
 export type CheckError = VpToolsError | PlatformError.PlatformError | Schema.SchemaError;
 
-/** @internal */
+/**
+ * Platform services a check needs to spawn processes and read files.
+ * @internal
+ */
 export type CheckServices =
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem
   | Path.Path;
 
-/** @internal */
+/**
+ * One repository check, yielding a report when it has something to say.
+ * @internal
+ */
 export type Check = (
   context: CheckContext,
 ) => Effect.Effect<Option.Option<Report>, CheckError, CheckServices>;
 
-/** @internal */
+/**
+ * Check paired with the label it is shown under.
+ * @internal
+ */
 export interface NamedCheck {
   readonly name: string;
   readonly run: Check;

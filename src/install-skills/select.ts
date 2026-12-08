@@ -4,13 +4,19 @@ import type { SkillSelection } from "#/config/index.ts";
 import { checksFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 
-/** @internal */
+/**
+ * A skill source's label and the skills chosen from it.
+ * @internal
+ */
 export interface Selecting {
   readonly label: string;
   readonly skills: SkillSelection;
 }
 
-/** @internal */
+/**
+ * Picks the chosen skills from those a source offers, failing when one asked for is not there.
+ * @internal
+ */
 export const selectSkills =
   ({ label, skills }: Selecting) =>
   (available: readonly string[]): Effect.Effect<readonly string[], VpToolsError> => {

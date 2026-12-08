@@ -11,8 +11,13 @@ import type { BoundSymbol } from "./binder-symbols.ts";
 import { bindSourceFile, bindingOf } from "./binder.ts";
 import { createCompilerHostWrapperWith } from "./compiler-hosts.ts";
 
+/**
+ * Entry file of the fake package whose functions carry expando members.
+ * @hime5 vite-plus-adopt.test.checker-symbols.entry
+ */
 const ENTRY = "/node_modules/sizes/index.ts";
 
+/** Fake package with functions that get callable and plain members assigned after declaration. */
 const sizesPackage = (): Package =>
   new Package(
     {
@@ -34,10 +39,15 @@ const sizesPackage = (): Package =>
     "1.0.0",
   );
 
+/** Program the compiler host wrapper builds for the fake package. */
 type SizesProgram = ReturnType<
   ReturnType<typeof createCompilerHostWrapperWith>["createAuxiliaryProgram"]
 >;
 
+/**
+ * Binds the entry file and finds a member assigned onto an exported function, failing when it is
+ * not bound.
+ */
 const expandoMember = (program: SizesProgram, owner: string, name: string): BoundSymbol => {
   const member = Arr.findFirst(program.getSourceFiles(), (file) => file.fileName === ENTRY).pipe(
     Option.flatMap((file) => {
@@ -51,6 +61,11 @@ const expandoMember = (program: SizesProgram, owner: string, name: string): Boun
   return Option.getOrThrowWith(member, () => new Error(`${owner}.${name} was not bound`));
 };
 
+/**
+ * Checks that the checker gives each expando member its own type, callable only for the
+ * function-valued one.
+ * @hime5 vite-plus-adopt.test.checker-symbols.finds-expando-members
+ */
 const findsExpandoMembersByName = Effect.sync(() => {
   const program = createCompilerHostWrapperWith(
     sizesPackage(),

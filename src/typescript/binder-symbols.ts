@@ -7,8 +7,17 @@ import { SymbolTable } from "./binder-symbol-table.ts";
 import { EMPTY, combineFlags, hasFlag, withFlags } from "./flags.ts";
 import { isSourceFileJS, sourceFileOf } from "./source-file.ts";
 
+/**
+ * Argument count at which the export lookup takes the owner first instead of returning a curried
+ * function.
+ * @hime5 vite-plus-adopt.binder-symbols.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
 
+/**
+ * Request to declare a node in a symbol table: the table, the parent symbol, the name and the flags
+ * it adds and conflicts with.
+ */
 export interface SymbolDeclaration {
   readonly table: Option.Option<SymbolTable<BoundSymbol>>;
   readonly parent: Option.Option<BoundSymbol>;
@@ -18,11 +27,33 @@ export interface SymbolDeclaration {
   readonly excludes: number;
 }
 
+/**
+ * Single underscore prepended to escape a name that starts with two underscores.
+ * @hime5 vite-plus-adopt.binder-symbols.underscore
+ */
 const UNDERSCORE = "_";
+
+/**
+ * Prefix that marks a name needing escape, because internal symbol names start with two
+ * underscores.
+ * @hime5 vite-plus-adopt.binder-symbols.double-underscore
+ */
 const DOUBLE_UNDERSCORE = "__";
+
+/**
+ * Prefix of an escaped user name, which loses one underscore when unescaped.
+ * @hime5 vite-plus-adopt.binder-symbols.triple-underscore
+ */
 const TRIPLE_UNDERSCORE = "___";
+
+/**
+ * Internal name given to a symbol whose declaration has no name or no table, matching TypeScript's
+ * placeholder.
+ * @hime5 vite-plus-adopt.binder-symbols.missing-name
+ */
 const MISSING_NAME = "__missing";
 
+/** Turns an escaped symbol name back into the name written in source. */
 export const unescapeLeadingUnderscores = (name: string): string => {
   if (Str.startsWith(TRIPLE_UNDERSCORE)(name)) {
     return Str.slice(UNDERSCORE.length)(name);
@@ -30,6 +61,7 @@ export const unescapeLeadingUnderscores = (name: string): string => {
   return name;
 };
 
+/** Escapes a source name so it cannot clash with internal names that start with two underscores. */
 export const escapeLeadingUnderscores = (name: string): string => {
   if (Str.startsWith(DOUBLE_UNDERSCORE)(name)) {
     return `${UNDERSCORE}${name}`;
@@ -37,8 +69,14 @@ export const escapeLeadingUnderscores = (name: string): string => {
   return name;
 };
 
+/** Tells whether a node sits in an ambient context such as a declaration file or declare block. */
 const isAmbientNode = (node: Node): boolean => hasFlag(node.flags, NodeFlags.Ambient);
 
+/**
+ * Syntax kinds of JavaScript assignments that declare a symbol, which a real declaration replaces
+ * as the value declaration.
+ * @hime5 vite-plus-adopt.binder-symbols.assignment-declaration-kinds
+ */
 const ASSIGNMENT_DECLARATION_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.BinaryExpression,
   SyntaxKind.PropertyAccessExpression,
@@ -47,26 +85,52 @@ const ASSIGNMENT_DECLARATION_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.CallExpression,
 ]);
 
+/**
+ * Tells whether a declaration comes from a JavaScript assignment rather than declaration syntax.
+ */
 const isAssignmentDeclarationNode = (node: Node): boolean =>
   ASSIGNMENT_DECLARATION_KINDS.has(node.kind);
 
+/**
+ * Tells whether a declaration acts as a namespace, which a declaration of another kind replaces.
+ */
 const isEffectiveModuleDeclaration = (node: Node): boolean =>
   node.kind === SyntaxKind.ModuleDeclaration || node.kind === SyntaxKind.Identifier;
 
+/**
+ * Tells whether an ambient TypeScript declaration would displace a concrete one, which must not
+ * happen.
+ */
 const isAmbientOverride = (existing: Node, node: Node): boolean =>
   isAmbientNode(node) && !isSourceFileJS(sourceFileOf(node)) && !isAmbientNode(existing);
 
+/**
+ * Tells whether a real declaration should take over from an assignment declaration as the value
+ * declaration.
+ */
 const replacesAssignmentDeclaration = (existing: Node, node: Node): boolean =>
   !isAmbientOverride(existing, node) &&
   isAssignmentDeclarationNode(existing) &&
   !isAssignmentDeclarationNode(node);
 
+/**
+ * Tells whether a declaration of another kind should take over from a namespace as the value
+ * declaration.
+ */
 const replacesModuleDeclaration = (existing: Node, node: Node): boolean =>
   existing.kind !== node.kind && isEffectiveModuleDeclaration(existing);
 
+/**
+ * Decides whether a new declaration becomes a symbol's value declaration in place of the existing
+ * one, following TypeScript's binder.
+ */
 const replacesValueDeclaration = (existing: Node, node: Node): boolean =>
   replacesAssignmentDeclaration(existing, node) || replacesModuleDeclaration(existing, node);
 
+/**
+ * Symbol kinds that own an export table: classes, enums, namespaces and variables.
+ * @hime5 vite-plus-adopt.binder-symbols.export-table-flags
+ */
 const EXPORT_TABLE_FLAGS = combineFlags(
   SymbolFlags.Class,
   SymbolFlags.Enum,
@@ -74,6 +138,7 @@ const EXPORT_TABLE_FLAGS = combineFlags(
   SymbolFlags.Variable,
 );
 
+/** Reads the name to symbol map of a symbol table. */
 const entriesOf = (table: SymbolTable<BoundSymbol>): ReadonlyMap<string, BoundSymbol> =>
   table.entries;
 
@@ -162,6 +227,10 @@ export class BoundSymbol {
   };
 }
 
+/**
+ * Tells whether an existing symbol clashes with a declaration, letting a variable merge with a
+ * JavaScript assignment.
+ */
 const conflicts = (found: BoundSymbol, declaration: SymbolDeclaration): boolean =>
   hasFlag(found.flags, declaration.excludes) &&
   !(
@@ -169,6 +238,10 @@ const conflicts = (found: BoundSymbol, declaration: SymbolDeclaration): boolean 
     hasFlag(found.flags, SymbolFlags.Assignment)
   );
 
+/**
+ * Finds or creates the symbol for a name in a table, giving a detached symbol when the declaration
+ * clashes.
+ */
 const symbolInTable = (
   table: SymbolTable<BoundSymbol>,
   name: string,
@@ -186,6 +259,7 @@ const symbolInTable = (
   return found;
 };
 
+/** Looks up an export of a symbol by name. */
 export const exportOf: {
   (name: string): (owner: BoundSymbol) => Option.Option<BoundSymbol>;
   (owner: BoundSymbol, name: string): Option.Option<BoundSymbol>;
@@ -195,6 +269,10 @@ export const exportOf: {
   ),
 );
 
+/**
+ * Declares a node in its table, merging with an existing symbol when allowed, and records the
+ * declaration and parent on the symbol.
+ */
 export const declareSymbol = (declaration: SymbolDeclaration): BoundSymbol => {
   const symbol: BoundSymbol = declaration.table.pipe(
     Option.zipWith(declaration.name, (table, name) => symbolInTable(table, name, declaration)),

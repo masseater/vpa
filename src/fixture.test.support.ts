@@ -12,15 +12,27 @@ import type { Scope } from "effect";
 import { Tar } from "effect/encoding";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+/**
+ * Argument count at which the dual git helpers of the test fixtures take the repository root first
+ * instead of returning a curried function.
+ * @hime5 vite-plus-adopt.test.fixture.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
 
-/** @internal */
+/**
+ * Effect services a test fixture needs to create a temporary git repository and run git in it.
+ * @internal
+ */
 export type FixtureServices =
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem
   | Path.Path
   | Scope.Scope;
 
+/**
+ * Writes each fixture file under a root, creating its parent folders, so a test starts from a known
+ * tree.
+ */
 const writeFiles = (
   root: string,
   files: Readonly<Record<string, string>>,
@@ -45,7 +57,11 @@ const writeFiles = (
     );
   });
 
-/** @internal */
+/**
+ * Creates a scoped temporary folder holding the given files and initializes a git repository in it
+ * for a test.
+ * @internal
+ */
 export const directoryWith = (
   files: Readonly<Record<string, string>>,
 ): Effect.Effect<string, never, FixtureServices> =>
@@ -62,7 +78,11 @@ export const directoryWith = (
     return root;
   });
 
-/** @internal */
+/**
+ * Records a commit without changes in a fixture repository, with a fixed author, so tests can give
+ * it history.
+ * @internal
+ */
 export const commitEmpty: {
   (
     message: string,
@@ -101,7 +121,10 @@ export const commitEmpty: {
     }),
 );
 
-/** @internal */
+/**
+ * Runs an arbitrary git command in a fixture repository and dies if it cannot start.
+ * @internal
+ */
 export const runGit: {
   (
     args: readonly string[],
@@ -122,10 +145,18 @@ export const runGit: {
     }),
 );
 
-/** @internal */
+/**
+ * Joins rows into text ending with a newline, for writing fixture files line by line.
+ * @internal
+ */
 export const lines = (...rows: readonly string[]): string => `${Arr.join(rows, "\n")}\n`;
 
-/** @internal */
+/**
+ * Source of a textlint rule that reports every string containing foo, used by tests to check that
+ * custom rules are loaded and run.
+ * @internal
+ * @hime5 vite-plus-adopt.test.fixture.no-foo-rule
+ */
 export const NO_FOO_RULE = lines(
   "module.exports = (context) => ({",
   "  [context.Syntax.Str](node) {",
@@ -136,7 +167,11 @@ export const NO_FOO_RULE = lines(
   "});",
 );
 
-/** @internal */
+/**
+ * Packs fixture files into a gzip-compressed tarball with executable permissions, to stand in for a
+ * downloaded archive in tests.
+ * @internal
+ */
 export const tarGzArchive = (files: Readonly<Record<string, string>>): Effect.Effect<Uint8Array> =>
   Stream.fromIterable(
     pipe(

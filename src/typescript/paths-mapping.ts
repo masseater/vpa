@@ -15,13 +15,23 @@ import { combinePaths, getDirectoryPath, normalizePath } from "./paths.ts";
 import type { CandidateRequest, PathAndExtension, ResolutionState } from "./resolution-types.ts";
 import { tryFile } from "./resolver-files.ts";
 
+/**
+ * Argument count at which the paths loader is called data-first, with the request before the
+ * resolution state.
+ * @hime5 vite-plus-adopt.paths-mapping.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
 
+/** Function that tries to load a candidate module path and returns what it found. */
 export type Loader<Found = PathAndExtension> = (
   request: CandidateRequest,
   state: ResolutionState,
 ) => Option.Option<Found>;
 
+/**
+ * Everything needed to resolve a module name through a paths mapping: the mapping, its base
+ * directory and how to load what it points at.
+ */
 export interface PathsRequest<Found> {
   readonly extensions: Extensions;
   readonly moduleName: string;
@@ -32,18 +42,31 @@ export interface PathsRequest<Found> {
   readonly fromFile: (file: PathAndExtension) => Found;
 }
 
+/** Text before and after the single wildcard of a paths key. */
 interface Pattern {
   readonly prefix: string;
   readonly suffix: string;
 }
 
+/** A paths key read either as literal text or as a wildcard pattern. */
 type PatternOrExact =
   | { readonly kind: "exact"; readonly text: string }
   | { readonly kind: "pattern"; readonly pattern: Pattern };
 
+/**
+ * Width of the wildcard character skipped when splitting a key into prefix and suffix.
+ * @hime5 vite-plus-adopt.paths-mapping.star-length
+ */
 const STAR_LENGTH = 1;
+
+/**
+ * Index where a key's prefix starts, also the length a wildcard capture must exceed to be
+ * substituted.
+ * @hime5 vite-plus-adopt.paths-mapping.start
+ */
 const START = 0;
 
+/** Splits a key at its wildcard, rejecting keys that hold a second wildcard. */
 const patternAt = (key: string, star: number): Option.Option<PatternOrExact> =>
   Option.liftPredicate(key, (text) => !Str.includes("*", star + STAR_LENGTH)(text)).pipe(
     Option.map((text) => ({
@@ -55,17 +78,23 @@ const patternAt = (key: string, star: number): Option.Option<PatternOrExact> =>
     })),
   );
 
+/** Reads a paths key as exact text when it has no wildcard, or as a pattern otherwise. */
 const tryParsePattern = (key: string): Option.Option<PatternOrExact> =>
   Option.match(Str.indexOf("*")(key), {
     onNone: () => Option.some({ kind: "exact", text: key }),
     onSome: (star) => patternAt(key, star),
   });
 
+/** Tells whether a module name starts with a pattern's prefix and ends with its suffix. */
 const isPatternMatch = ({ prefix, suffix }: Pattern, candidate: string): boolean =>
   candidate.length >= prefix.length + suffix.length &&
   Str.startsWith(prefix)(candidate) &&
   Str.endsWith(suffix)(candidate);
 
+/**
+ * Picks the matching pattern with the longest prefix, the rule TypeScript uses for overlapping
+ * paths keys.
+ */
 const bestPattern = (patterns: readonly Pattern[], candidate: string): Option.Option<Pattern> =>
   Arr.reduce(patterns, Option.none<Pattern>(), (best, pattern) =>
     Option.liftPredicate(
@@ -79,6 +108,7 @@ const bestPattern = (patterns: readonly Pattern[], candidate: string): Option.Op
     ).pipe(Option.orElse(() => best)),
   );
 
+/** Extracts the wildcard pattern from a parsed key, if it is one. */
 const patternOf = (entry: PatternOrExact): Option.Option<Pattern> => {
   if (entry.kind === "pattern") {
     return Option.some(entry.pattern);
@@ -86,11 +116,13 @@ const patternOf = (entry: PatternOrExact): Option.Option<Pattern> => {
   return Option.none();
 };
 
+/** The paths key that matched and the text its wildcard captured. */
 interface MatchedPattern {
   readonly text: string;
   readonly star: string;
 }
 
+/** Records which pattern matched a module name and what its wildcard stands for. */
 const matchedBy =
   (candidate: string) =>
   (pattern: Pattern): MatchedPattern => ({
@@ -98,6 +130,7 @@ const matchedBy =
     star: Str.slice(pattern.prefix.length, candidate.length - pattern.suffix.length)(candidate),
   });
 
+/** Finds the most specific wildcard key matching a module name. */
 const patternMatch = (
   entries: readonly PatternOrExact[],
   candidate: string,
@@ -110,6 +143,7 @@ const patternMatch = (
   return Option.map(bestPattern(patterns, candidate), matchedBy(candidate));
 };
 
+/** Matches a module name against paths keys, preferring an exact key over any pattern. */
 const matchPatternOrExact = (
   entries: readonly PatternOrExact[],
   candidate: string,
@@ -121,6 +155,7 @@ const matchPatternOrExact = (
     Option.orElse(() => patternMatch(entries, candidate)),
   );
 
+/** Reads the string targets listed under a paths key, ignoring anything that is not text. */
 const substitutionsOf = (
   paths: Readonly<Record<string, unknown>>,
   key: string,
@@ -136,11 +171,16 @@ const substitutionsOf = (
     Option.getOrElse((): readonly string[] => []),
   );
 
+/** One target of a matched paths key, together with the match it fills in. */
 interface Substitution {
   readonly text: string;
   readonly matched: MatchedPattern;
 }
 
+/**
+ * Fills a target with the wildcard capture and tries to load the resulting path as a file or
+ * module.
+ */
 const trySubstitution = <Found>(
   { text, matched }: Substitution,
   context: PathsRequest<Found>,
@@ -173,6 +213,7 @@ const trySubstitution = <Found>(
   );
 };
 
+/** Resolves a module name through a paths mapping, returning none when no key matches. */
 export const tryLoadModuleUsingPaths: {
   (
     state: ResolutionState,

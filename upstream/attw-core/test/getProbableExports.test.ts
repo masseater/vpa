@@ -3,6 +3,7 @@ import assert from "node:assert";
 import { describe, test } from "node:test";
 import ts from "typescript";
 
+/** @hime5 vite-plus-adopt.test.attw-get-probable-exports.test-cases */
 const testCases = {
   tgwf__co2: {
     expected: ["averageIntensity", "co2", "default", "hosting", "marginalIntensity"],

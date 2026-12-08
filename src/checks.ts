@@ -6,6 +6,11 @@ import { toolsLinkedCheck } from "#/install-tools/index.ts";
 import { fallowCheck } from "#/run-fallow/index.ts";
 import { h56mCheck } from "#/scan-secrets/index.ts";
 
+/**
+ * Ordered repository checks the adopt command runs, each wrapped to also report leftover configs of
+ * tools it replaces.
+ * @hime5 vite-plus-adopt.checks.checks
+ */
 export const CHECKS: readonly NamedCheck[] = [
   { name: "h56m", run: h56mCheck },
   { name: "commitlint", run: withLeftoverConfigs(ADOPTED_TOOLS.commitlint, commitlintCheck) },

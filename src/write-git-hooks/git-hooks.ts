@@ -17,29 +17,83 @@ import { checksFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 import { loadViteConfig } from "#/vite-config/index.ts";
 
+/**
+ * Directory at the repository root where Vite+ looks for the hook scripts it installs.
+ * @hime5 vite-plus-adopt.git-hooks.hooks-directory
+ */
 const HOOKS_DIRECTORY = ".vite-hooks";
+
+/**
+ * Git attributes file read to learn whether the repository uses Git LFS.
+ * @hime5 vite-plus-adopt.git-hooks.attributes
+ */
 const ATTRIBUTES = ".gitattributes";
+
+/**
+ * Pattern of an attributes line that routes files through Git LFS.
+ * @hime5 vite-plus-adopt.git-hooks.lfs-filter
+ */
 const LFS_FILTER = /filter=lfs/u;
+
+/**
+ * Hooks that Git LFS needs to run, added to the generated scripts when the repository uses LFS.
+ * @hime5 vite-plus-adopt.git-hooks.lfs-hooks
+ */
 const LFS_HOOKS: readonly string[] = ["post-checkout", "post-commit", "post-merge", "pre-push"];
+
+/**
+ * Marker line that opens the generated block in the git exclude file.
+ * @hime5 vite-plus-adopt.git-hooks.begin
+ */
 const BEGIN = "# vite-plus-adopt git hooks: begin";
+
+/**
+ * Marker line that closes the generated block in the git exclude file.
+ * @hime5 vite-plus-adopt.git-hooks.end
+ */
 const END = "# vite-plus-adopt git hooks: end";
+
+/**
+ * Path prefix of each generated script listed in the exclude block, so generated hooks stay
+ * untracked.
+ * @hime5 vite-plus-adopt.git-hooks.entry
+ */
 const ENTRY = `/${HOOKS_DIRECTORY}/`;
+
+/**
+ * Count of written scripts reported when the repository has no hooks directory.
+ * @hime5 vite-plus-adopt.git-hooks.none
+ */
 const NONE = 0;
+
+/**
+ * Number of lines to drop after the block's content so the closing marker is removed too.
+ * @hime5 vite-plus-adopt.git-hooks.end-line
+ */
 const END_LINE = 1;
 
-/** @internal */
+/**
+ * Platform services needed to read the config, run git and write the hook files.
+ * @internal
+ */
 export type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path;
 
-/** @internal */
+/**
+ * Failures that can stop hook generation, from the file system or from an invalid config.
+ * @internal
+ */
 export type HookError = PlatformError.PlatformError | VpToolsError;
 
+/** Shell commands configured for each git hook in the vite.config gitHooks section. */
 export type Commands = Readonly<Record<string, readonly string[] | undefined>>;
 
+/** A hook file to write, with its hook name and shell body. */
 export interface Script {
   readonly name: string;
   readonly text: string;
 }
 
+/** Reads a file as text, giving nothing when it is missing or unreadable. */
 const readIfPresent = (
   fs: FileSystem.FileSystem,
   file: string,
@@ -49,14 +103,20 @@ const readIfPresent = (
     Effect.orElseSucceed(() => Option.none<string>()),
   );
 
+/** Validates the gitHooks section of vite.config, rejecting unknown keys. */
 const decodeHooks = (raw: unknown): Effect.Effect<Commands, VpToolsError> =>
   Schema.decodeUnknownEffect(GitHooksSectionSchema)(raw, { onExcessProperty: "error" }).pipe(
     Effect.mapError((failure) => checksFailed(`vite.config "gitHooks": ${failure.message}`)),
   );
 
+/** Gives the commands configured for one hook, or none. */
 const commandsFor = (commands: Commands, name: string): readonly string[] =>
   Option.getOrElse(Option.fromNullishOr(commands[name]), () => []);
 
+/**
+ * Builds a hook body from the configured commands, prefixed by the Git LFS call when that hook
+ * needs it.
+ */
 const scriptOf =
   (commands: Commands, lfs: readonly string[]) =>
   (name: string): Script => ({
@@ -70,7 +130,11 @@ const scriptOf =
     ),
   });
 
-/** @internal */
+/**
+ * Lists every hook script to generate, covering configured hooks and the LFS hooks when LFS is in
+ * use.
+ * @internal
+ */
 export const scriptsOf = (commands: Commands, usesLfs: boolean): readonly Script[] => {
   const lfs = pipe(
     LFS_HOOKS,
@@ -79,7 +143,10 @@ export const scriptsOf = (commands: Commands, usesLfs: boolean): readonly Script
   return pipe(Arr.dedupe([...Rec.keys(commands), ...lfs]), Arr.map(scriptOf(commands, lfs)));
 };
 
-/** @internal */
+/**
+ * Removes the generated marker block from exclude file text, keeping the lines around it.
+ * @internal
+ */
 export const withoutBlock = (exclude: string): string => {
   const lines = Str.split(exclude, "\n");
   const before = pipe(
@@ -94,7 +161,11 @@ export const withoutBlock = (exclude: string): string => {
   return pipe([...before, ...after], Arr.join("\n"));
 };
 
-/** @internal */
+/**
+ * Lists the hook names recorded in the generated block of the exclude file, which were written by
+ * an earlier run.
+ * @internal
+ */
 export const generatedNames = (exclude: string): readonly string[] =>
   pipe(
     Str.split(exclude, "\n"),
@@ -104,6 +175,7 @@ export const generatedNames = (exclude: string): readonly string[] =>
     Arr.map(Str.slice(ENTRY.length)),
   );
 
+/** Renders the exclude file block that lists the generated scripts between the markers. */
 const blockOf = (scripts: readonly Script[]): string =>
   pipe(
     scripts,
@@ -112,6 +184,7 @@ const blockOf = (scripts: readonly Script[]): string =>
     Arr.join("\n"),
   );
 
+/** Asks git where the repository's info/exclude file lives, which differs in worktrees. */
 const excludeFileOf = (
   root: string,
 ): Effect.Effect<string, PlatformError.PlatformError, Services> =>
@@ -124,6 +197,7 @@ const excludeFileOf = (
     return path.resolve(root, Str.trim(relative));
   });
 
+/** Writes one hook file unless it already holds the same text, reporting whether it changed. */
 const writeScript =
   (fs: FileSystem.FileSystem, directory: string, path: Path.Path) =>
   (script: Script): Effect.Effect<boolean, PlatformError.PlatformError> =>
@@ -137,6 +211,7 @@ const writeScript =
       return true;
     });
 
+/** Loads vite.config and the attributes file and works out which hook scripts to generate. */
 const sectionOf = (root: string): Effect.Effect<readonly Script[], HookError, Services> =>
   Effect.gen(function* section() {
     const fs = yield* FileSystem.FileSystem;
@@ -153,6 +228,7 @@ const sectionOf = (root: string): Effect.Effect<readonly Script[], HookError, Se
     );
   });
 
+/** Deletes hook files an earlier run generated that the config no longer asks for. */
 const removeStale = (
   directory: string,
   exclude: string,
@@ -172,6 +248,7 @@ const removeStale = (
     });
   });
 
+/** Rewrites the exclude file with a fresh block listing the generated scripts. */
 const updateExclude = (
   excludeFile: string,
   exclude: string,
@@ -187,6 +264,10 @@ const updateExclude = (
     );
   });
 
+/**
+ * Brings the hooks directory and exclude block in line with the configured scripts and counts files
+ * written.
+ */
 const syncScripts = (
   root: string,
   scripts: readonly Script[],
@@ -206,7 +287,11 @@ const syncScripts = (
     return pipe(written, Arr.filter(Boolean), Arr.length);
   });
 
-/** @internal */
+/**
+ * Generates the hook scripts from vite.config into the hooks directory when that directory exists,
+ * returning how many files changed.
+ * @internal
+ */
 export const writeGitHooks = (root: string): Effect.Effect<number, HookError, Services> =>
   Effect.gen(function* write() {
     const fs = yield* FileSystem.FileSystem;

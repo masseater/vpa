@@ -6,16 +6,19 @@ import type { ResolutionMode } from "./resolution-types.ts";
 import { attachFileInfo } from "./source-file.ts";
 import { parseSourceFile } from "./ts-api.ts";
 
+/** Where the compiler host gets a file's text and its implied module format from. */
 export interface SourceFileOrigin {
   readonly read: (fileName: string) => Option.Option<string>;
   readonly impliedFormat: (fileName: string) => Option.Option<ResolutionMode>;
 }
 
+/** Parsed files the host has opened, so each path is parsed only once. */
 export interface SourceFileStore {
   readonly open: (fileName: string) => Option.Option<SourceFile>;
   readonly cached: (fileName: string) => Option.Option<SourceFile>;
 }
 
+/** Makes a store that parses a file on first open and serves the cached tree afterwards. */
 export const createSourceFileStore = (origin: SourceFileOrigin): SourceFileStore => {
   const sourceFiles = new Map<string, SourceFile>();
   const cached = (fileName: string): Option.Option<SourceFile> =>

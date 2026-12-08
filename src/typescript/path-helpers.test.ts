@@ -21,6 +21,10 @@ import {
   normalizePath,
 } from "./paths.ts";
 
+/**
+ * Checks that every port of the TypeScript path helpers gives the same root length, normalization,
+ * absolute, directory, joined and component results that TypeScript 5.6 recorded for one path.
+ */
 const matchesPath = (entry: ExpectedPathData): Effect.Effect<void> =>
   Effect.sync(() => {
     deepStrictEqual(
@@ -37,6 +41,10 @@ const matchesPath = (entry: ExpectedPathData): Effect.Effect<void> =>
     );
   });
 
+/**
+ * Checks that mangling, unmangling and the @types name of one package name agree with what
+ * TypeScript 5.6 recorded.
+ */
 const matchesPackageName = (entry: ExpectedPackageNameData): Effect.Effect<void> =>
   Effect.sync(() => {
     deepStrictEqual(
@@ -50,6 +58,11 @@ const matchesPackageName = (entry: ExpectedPackageNameData): Effect.Effect<void>
     );
   });
 
+/**
+ * Checks that the recorded TypeScript results cover exactly the paths and package names of the
+ * input fixtures, so no input goes untested.
+ * @hime5 vite-plus-adopt.test.path-helpers.covers-every-input
+ */
 const coversEveryInput = Effect.sync(() => {
   deepStrictEqual(
     [

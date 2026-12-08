@@ -11,13 +11,19 @@ import { modeKey } from "./resolution-cache.ts";
 import { modeFromNumber } from "./resolution-mode-numbers.ts";
 import type { ResolutionMode } from "./resolution-types.ts";
 
+/**
+ * Argument count at which the dual host wrapper is called data-first.
+ * @hime5 vite-plus-adopt.compiler-host-wrapper.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
 
+/** Outcome of resolving one module specifier together with the trace lines it produced. */
 export interface ModuleNameResolution {
   readonly resolution: TsResolution;
   readonly trace: readonly string[];
 }
 
+/** Positional arguments of the TypeScript-style resolveModuleName call the wrapper accepts. */
 export type ResolveModuleNameArguments = readonly [
   moduleName: string,
   containingFile: string,
@@ -25,6 +31,10 @@ export type ResolveModuleNameArguments = readonly [
   noDtsResolution?: boolean,
 ];
 
+/**
+ * TypeScript-compatible compiler host surface that attw's upstream code calls, backed by the native
+ * resolver core.
+ */
 export interface CompilerHostWrapper {
   readonly getCompilerOptions: () => Readonly<Record<string, number | boolean>>;
   readonly getSourceFile: (fileName: string) => SourceFile | undefined;
@@ -48,6 +58,7 @@ export interface CompilerHostWrapper {
   ) => TsResolution | undefined;
 }
 
+/** Store of the resolutions the primary program found, per file, specifier and mode. */
 interface ResolvedModuleTable {
   readonly record: (fileName: string, entries: readonly ResolvedModuleEntry[]) => void;
   readonly lookup: (
@@ -57,11 +68,25 @@ interface ResolvedModuleTable {
   ) => Option.Option<TsResolution>;
 }
 
+/** Returns a program for root names and options, reusing a cached one when it exists. */
 type ProgramLookup = (rootNames: readonly string[], options: ProgramOptions) => CachedProgram;
 
+/**
+ * Programs kept alive at once before the least recently used one is disposed.
+ * @hime5 vite-plus-adopt.compiler-host-wrapper.program-cache-size
+ */
 const PROGRAM_CACHE_SIZE = 2;
+
+/**
+ * Options of the primary program, which reads only TypeScript and resolves declaration files.
+ * @hime5 vite-plus-adopt.compiler-host-wrapper.primary-options
+ */
 const PRIMARY_OPTIONS: ProgramOptions = { allowJs: false, noDtsResolution: false };
 
+/**
+ * Creates a small least-recently-used cache of programs keyed by root names and options, disposing
+ * evicted ones.
+ */
 const createProgramCache = (site: Omit<ProgramSite, "options">): ProgramLookup => {
   const programs = new Map<string, CachedProgram>();
   return (rootNames, options) => {
@@ -83,6 +108,7 @@ const createProgramCache = (site: Omit<ProgramSite, "options">): ProgramLookup =
   };
 };
 
+/** Creates an empty table of resolved modules keyed by file path and specifier with mode. */
 const createResolvedModuleTable = (): ResolvedModuleTable => {
   const byFile = new Map<string, Map<string, TsResolution>>();
   return {
@@ -100,6 +126,10 @@ const createResolvedModuleTable = (): ResolvedModuleTable => {
   };
 };
 
+/**
+ * Program options for an auxiliary program, turning on JavaScript or no-declaration resolution only
+ * when asked.
+ */
 const auxiliaryOptions = (extraOptions: ExtraOptions | undefined): ProgramOptions => {
   const extra = Option.fromNullishOr(extraOptions);
   return {
@@ -108,6 +138,10 @@ const auxiliaryOptions = (extraOptions: ExtraOptions | undefined): ProgramOption
   };
 };
 
+/**
+ * Adapts the resolver core to the positional resolveModuleName call, returning the resolution and
+ * its trace.
+ */
 const resolveModuleNameWith =
   (core: HostWrapperCore) =>
   (
@@ -122,6 +156,10 @@ const resolveModuleNameWith =
     return { resolution: entry.resolution, trace: entry.trace };
   };
 
+/**
+ * Wraps the resolver core as a compiler host that creates and caches programs and remembers their
+ * resolutions.
+ */
 export const wrapHost: {
   (site: Omit<ProgramSite, "core" | "options">): (core: HostWrapperCore) => CompilerHostWrapper;
   (core: HostWrapperCore, site: Omit<ProgramSite, "core" | "options">): CompilerHostWrapper;

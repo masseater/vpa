@@ -15,12 +15,20 @@ import {
 } from "./differential-data.test.support.ts";
 import type { ExpectedLookupData, FixtureData } from "./differential-data.test.support.ts";
 
+/**
+ * Checks that the package check gives the result recorded from upstream arethetypeswrong for one
+ * fixture.
+ */
 const matchesCheckPackage = (fixture: FixtureData): Effect.Effect<void> =>
   Effect.gen(function* test() {
     const result = yield* Effect.promise(() => checkPackage(packageOf(fixture)));
     deepStrictEqual(Option.some(asJson(result)), Rec.get(expected.packages, fixture.name));
   });
 
+/**
+ * Checks that a module lookup through the compiler host resolves and traces as TypeScript 5.6
+ * recorded.
+ */
 const matchesLookup = (lookup: ExpectedLookupData): Effect.Effect<void> =>
   Effect.sync(() => {
     const host = createCompilerHostWrapperWith(
@@ -43,6 +51,11 @@ const matchesLookup = (lookup: ExpectedLookupData): Effect.Effect<void> =>
     );
   });
 
+/**
+ * Checks that building a compiler host for classic module resolution fails, since TypeScript 5.6
+ * hosts never use it.
+ * @hime5 vite-plus-adopt.test.differential.rejects-classic-resolution
+ */
 const rejectsClassicResolution = Effect.sync(() => {
   throws(
     () => {
@@ -56,6 +69,10 @@ const rejectsClassicResolution = Effect.sync(() => {
   );
 });
 
+/**
+ * Checks that the recorded lookups are exactly the lookups the fixtures ask for.
+ * @hime5 vite-plus-adopt.test.differential.covers-every-lookup
+ */
 const coversEveryLookup = Effect.sync(() => {
   deepStrictEqual(
     pipe(

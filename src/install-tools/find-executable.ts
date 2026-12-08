@@ -4,9 +4,19 @@ import type { PlatformError } from "effect";
 import { checksFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 
+/**
+ * Suffix executables have on Windows.
+ * @hime5 vite-plus-adopt.find-executable.windows-extension
+ */
 const WINDOWS_EXTENSION = ".exe";
+
+/**
+ * Matches either path separator, so depth counts work on every platform.
+ * @hime5 vite-plus-adopt.find-executable.separators
+ */
 const SEPARATORS = /[\\/]/u;
 
+/** File name an executable has on the current platform. */
 const fileNameOf = (name: string): string => {
   if (process.platform === "win32") {
     return `${name}${WINDOWS_EXTENSION}`;
@@ -14,11 +24,16 @@ const fileNameOf = (name: string): string => {
   return name;
 };
 
+/** Counts the folders an archive entry is nested in. */
 const depthOf = (entry: string): number => Arr.length(Str.split(SEPARATORS)(entry));
 
+/** Orders archive entries from the shallowest, so the top-most matching executable wins. */
 const byDepth = Order.mapInput(Order.Number, depthOf);
 
-/** @internal */
+/**
+ * Finds an executable inside an unpacked archive, preferring the least nested copy.
+ * @internal
+ */
 export const findExecutable =
   (directory: string) =>
   (

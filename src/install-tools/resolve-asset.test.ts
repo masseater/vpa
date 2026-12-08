@@ -18,8 +18,24 @@ import type { Planned } from "./plan.ts";
 import { resolveAsset } from "./resolve-asset.ts";
 import type { Resolved } from "./resolve-asset.ts";
 
+/**
+ * HTTP status the fake GitHub API answers with when no release is given, so resolution has to fall
+ * back or fail.
+ * @hime5 vite-plus-adopt.test.resolve-asset.forbidden-status
+ */
 const FORBIDDEN = 403;
+
+/**
+ * Hex length of a SHA-256 digest, used to pad fake per-platform digests to a realistic size.
+ * @hime5 vite-plus-adopt.test.resolve-asset.digest-length
+ */
 const DIGEST_LENGTH = 64;
+
+/**
+ * Archive file endings the fake release uses for each Node platform, mimicking Go-style release
+ * naming.
+ * @hime5 vite-plus-adopt.test.resolve-asset.platform-suffixes
+ */
 const SUFFIXES: Readonly<Record<string, string>> = {
   "linux-x64": "linux-amd64.tar.gz",
   "linux-arm64": "linux-arm64.tar.gz",
@@ -28,6 +44,10 @@ const SUFFIXES: Readonly<Record<string, string>> = {
   "win32-x64": "windows-amd64.zip",
 };
 
+/**
+ * Builds a distinct fake SHA-256 hex digest for a platform from its position in the known platform
+ * list.
+ */
 const digestOf = (platform: string): string =>
   pipe(
     PLATFORMS,
@@ -37,9 +57,15 @@ const digestOf = (platform: string): string =>
     (digit) => Str.padEnd(DIGEST_LENGTH, "f")(digit),
   );
 
+/** Download URL of the fake release asset for a version and platform. */
 const urlOf = (version: string, platform: string): string =>
   `https://github.com/owner/demo/releases/download/v${version}/demo-${version}-${Rec.get(SUFFIXES, platform).pipe(Option.getOrElse(() => platform))}`;
 
+/**
+ * Fake GitHub release listing that carries a checksums file and a digested asset for every
+ * platform.
+ * @hime5 vite-plus-adopt.test.resolve-asset.release
+ */
 const RELEASE = {
   assets: [
     {
@@ -57,6 +83,7 @@ const RELEASE = {
   ],
 };
 
+/** Planned tool entry for the demo repository at a version on linux-x64 with no pinned URL. */
 const plannedFor = (version: string): Planned => ({
   name: "owner/demo",
   version,
@@ -65,12 +92,19 @@ const plannedFor = (version: string): Planned => ({
   bins: ["demo"],
 });
 
+/**
+ * Answers each fake request with the release JSON, or with a forbidden response when none is given.
+ */
 const responseOf = (release: Option.Option<unknown>) => (): Response =>
   Option.match(release, {
     onNone: () => new Response("forbidden", { status: FORBIDDEN }),
     onSome: (json) => Response.json(json),
   });
 
+/**
+ * Runs asset resolution against a recording fake HTTP client and returns the result with the URLs
+ * requested.
+ */
 const resolve = (
   planned: Planned,
   lock: Lock,

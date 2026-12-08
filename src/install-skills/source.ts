@@ -19,21 +19,36 @@ import type { Declared, FoundSkill } from "./archive.ts";
 import { INDEX, extractSkill, writeIndex } from "./extract.ts";
 import { selectSkills } from "./select.ts";
 
-/** @internal */
+/**
+ * A skill source after resolution: its repository label, the chosen skill names and the folder
+ * holding them.
+ * @internal
+ */
 export interface Resolved {
   readonly repository: string;
   readonly names: readonly string[];
   readonly directory: string;
 }
 
-/** @internal */
+/**
+ * Platform services needed to resolve a remote skill source: files, paths and HTTP.
+ * @internal
+ */
 export type SourceServices = FileSystem.FileSystem | Path.Path | HttpClient.HttpClient;
 
-/** @internal */
+/**
+ * Failures that resolving a skill source can end with.
+ * @internal
+ */
 export type SourceError = VpToolsError | PlatformError.PlatformError;
 
+/** Schema of the cached index file, a JSON list of every skill name the archive offered. */
 const Index = Schema.String.pipe(Schema.Array, Schema.fromJsonString);
 
+/**
+ * Reads the cached list of available skills for a commit, or nothing when it is missing or
+ * unreadable.
+ */
 const readIndex = (
   directory: string,
 ): Effect.Effect<Option.Option<readonly string[]>, never, FileSystem.FileSystem | Path.Path> =>
@@ -44,6 +59,7 @@ const readIndex = (
     return yield* Schema.decodeEffect(Index)(text);
   }).pipe(Effect.option);
 
+/** Tells whether a skill folder already exists in the cache. */
 const isPresent =
   (directory: string) =>
   (name: string): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
@@ -53,6 +69,7 @@ const isPresent =
       return yield* fs.exists(path.join(directory, name));
     }).pipe(Effect.orElseSucceed(() => false));
 
+/** Lists the selected skills that the cache folder does not hold yet. */
 const missingFrom = (
   directory: string,
   names: readonly string[],
@@ -62,6 +79,10 @@ const missingFrom = (
     Effect.filter((name) => isPresent(directory)(name).pipe(Effect.map((present) => !present))),
   );
 
+/**
+ * Answers the selected skills from the cache alone, or nothing when the index or some skill is
+ * missing.
+ */
 const cachedNames = (
   declared: Declared,
   directory: string,
@@ -82,6 +103,7 @@ const cachedNames = (
     return Option.liftPredicate(names, () => Arr.isReadonlyArrayEmpty(missing));
   });
 
+/** Unpacks one skill from the downloaded archive unless the cache already holds it. */
 const extractMissing =
   (entries: readonly TarEntry[], directory: string) =>
   (skill: FoundSkill): Effect.Effect<void, SourceError, FileSystem.FileSystem | Path.Path> =>
@@ -93,6 +115,10 @@ const extractMissing =
       }
     });
 
+/**
+ * Downloads the repository archive, extracts the selected skills into the cache and records the
+ * index of all skills found.
+ */
 const fetchNames = (
   declared: Declared,
   directory: string,
@@ -120,7 +146,11 @@ const fetchNames = (
     return selected;
   });
 
-/** @internal */
+/**
+ * Resolves a declared repository at a pinned commit to its selected skills, reusing the cache and
+ * downloading only when needed.
+ * @internal
+ */
 export const resolveSource =
   (cache: string) =>
   (declared: Declared): Effect.Effect<Resolved, SourceError, SourceServices> =>

@@ -27,18 +27,58 @@ import type {
   ResolutionState,
 } from "./resolution-types.ts";
 
+/**
+ * Argument count at which the dual package scope lookup is called data-first, with the directory
+ * before the resolution state.
+ * @hime5 vite-plus-adopt.package-json.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
+
+/**
+ * A package directory paired with the manifest path inside it, so cache and trace helpers report
+ * the same file.
+ */
 interface PackageJsonLocation {
   readonly packageDirectory: string;
   readonly packageJsonPath: string;
 }
 
+/**
+ * File name of the manifest looked for in each package directory.
+ * @hime5 vite-plus-adopt.package-json.manifest-file-name
+ */
 const PACKAGE_JSON = "package.json";
+
+/**
+ * Directory segment that marks where installed packages live, used to find the folder peer
+ * dependencies resolve from.
+ * @hime5 vite-plus-adopt.package-json.node-modules-segment
+ */
 const NODE_MODULES = "node_modules";
+
+/**
+ * Width of the slash between a package directory and the path of a file inside it, skipped when
+ * deriving the submodule name.
+ * @hime5 vite-plus-adopt.package-json.separator-length
+ */
 const SEPARATOR_LENGTH = 1;
+
+/**
+ * Zero length, used to test for a missing submodule name and to slice from the start of a path.
+ * @hime5 vite-plus-adopt.package-json.empty
+ */
 const EMPTY = 0;
+
+/**
+ * Leading UTF-8 byte order mark stripped from a manifest before parsing it as JSON.
+ * @hime5 vite-plus-adopt.package-json.byte-order-mark
+ */
 const BYTE_ORDER_MARK = /^\uFEFF/u;
 
+/**
+ * Makes a lazy cell that computes an optional value on first use and returns the stored result
+ * afterwards.
+ */
 const memo = <Value>(): ((compute: () => Option.Option<Value>) => Option.Option<Value>) => {
   const cell = MutableRef.make(Option.none<Option.Option<Value>>());
   return (compute) => {
@@ -48,12 +88,17 @@ const memo = <Value>(): ((compute: () => Option.Option<Value>) => Option.Option<
   };
 };
 
+/** Wraps parsed manifest JSON with lazily computed typesVersions paths and peer dependency text. */
 const createContents = (packageJsonContent: PackageJsonContent): PackageJsonContents => ({
   packageJsonContent,
   versionPaths: memo(),
   peerDependencies: memo(),
 });
 
+/**
+ * Makes a cache of found and missing manifests keyed by normalized path, shared across resolutions
+ * like TypeScript's.
+ */
 export const createPackageJsonCache = (): PackageJsonCache => {
   const entries = new Map<string, PackageJsonCacheEntry>();
   return {
@@ -64,9 +109,14 @@ export const createPackageJsonCache = (): PackageJsonCache => {
   };
 };
 
+/** Parses manifest text as JSON after dropping a byte order mark. */
 const parseText = (text: string): Option.Option<unknown> =>
   parseJson(Str.replace(BYTE_ORDER_MARK, "")(text));
 
+/**
+ * Reads and parses a manifest from the host, falling back to an empty object when it cannot be read
+ * or parsed.
+ */
 const readJson = (path: string, state: ResolutionState): PackageJsonContent =>
   state.host.readFile(path).pipe(
     Option.flatMap((text) => parseText(text)),
@@ -74,6 +124,7 @@ const readJson = (path: string, state: ResolutionState): PackageJsonContent =>
     Option.getOrElse(() => ({})),
   );
 
+/** Answers from a cached manifest lookup, tracing the cached hit or miss as TypeScript does. */
 const reuseCachedWithTrace = (
   { packageDirectory, packageJsonPath }: PackageJsonLocation,
   entry: PackageJsonCacheEntry,
@@ -89,6 +140,7 @@ const reuseCachedWithTrace = (
   return Option.none();
 };
 
+/** Stores a manifest lookup result in the resolution's cache when one is configured. */
 const remember = (
   state: ResolutionState,
   packageJsonPath: string,
@@ -99,6 +151,7 @@ const remember = (
   }
 };
 
+/** Reads an existing manifest, traces that it was found and caches the result. */
 const cacheFoundWithTrace = (
   { packageDirectory, packageJsonPath }: PackageJsonLocation,
   state: ResolutionState,
@@ -110,6 +163,9 @@ const cacheFoundWithTrace = (
   return Option.some(info);
 };
 
+/**
+ * Checks the file system for a manifest in a directory and caches whether it was found or missing.
+ */
 const resolveAndCacheWithTrace = (
   location: PackageJsonLocation,
   state: ResolutionState,
@@ -129,6 +185,10 @@ const resolveAndCacheWithTrace = (
   return Option.none();
 };
 
+/**
+ * Finds and reads the manifest of a package directory through the cache, unless the caller only
+ * records failures.
+ */
 export const resolvePackageJsonInfo = dual3(
   (
     packageDirectory: string,
@@ -152,6 +212,10 @@ export const resolvePackageJsonInfo = dual3(
   },
 );
 
+/**
+ * Finds the nearest manifest in a directory or its ancestors, which decides the package that owns a
+ * file.
+ */
 export const getPackageScopeForPath: {
   (state: ResolutionState): (directory: string) => Option.Option<PackageJsonInfo>;
   (directory: string, state: ResolutionState): Option.Option<PackageJsonInfo>;
@@ -163,6 +227,10 @@ export const getPackageScopeForPath: {
     ),
 );
 
+/**
+ * Resolves the installed version of one peer dependency and formats it as a package id suffix,
+ * tracing failures.
+ */
 const peerVersion = (peer: string, nodeModules: string, state: ResolutionState): string =>
   resolvePackageJsonInfo(`${nodeModules}${peer}`, false, state).pipe(
     Option.match({
@@ -178,6 +246,9 @@ const peerVersion = (peer: string, nodeModules: string, state: ResolutionState):
     }),
   );
 
+/**
+ * Cuts a package directory back to the enclosing installed-packages folder where its peers live.
+ */
 const nodeModulesOf = (packageDirectory: string): string => {
   const end = Option.match(Str.lastIndexOf(NODE_MODULES)(packageDirectory), {
     onNone: () => packageDirectory.length,
@@ -186,6 +257,7 @@ const nodeModulesOf = (packageDirectory: string): string => {
   return `${Str.slice(EMPTY, end)(packageDirectory)}/`;
 };
 
+/** Builds the suffix listing the installed versions of every peer dependency of a package. */
 const resolvePeerDependenciesWithTrace = (
   info: PackageJsonInfo,
   state: ResolutionState,
@@ -207,11 +279,18 @@ const resolvePeerDependenciesWithTrace = (
     Option.filter((joined) => Str.isNonEmpty(joined)),
   );
 
+/**
+ * Returns the memoized peer dependency suffix of a package, or an empty string when it has none.
+ */
 const getPeerDependencies = (info: PackageJsonInfo, state: ResolutionState): string =>
   info.contents
     .peerDependencies(() => resolvePeerDependenciesWithTrace(info, state))
     .pipe(Option.getOrElse(() => ""));
 
+/**
+ * Builds the identity of a resolved file from its package's name, version, submodule path and
+ * peers.
+ */
 const packageIdOf = (
   info: PackageJsonInfo,
   resolved: PathAndExtension,
@@ -229,6 +308,10 @@ const packageIdOf = (
   });
 };
 
+/**
+ * Attaches the owning package's identity to a resolved file, as TypeScript records it for
+ * deduplication.
+ */
 export const withPackageId = dual3(
   (
     info: Option.Option<PackageJsonInfo>,
@@ -248,6 +331,9 @@ export const withPackageId = dual3(
     ),
 );
 
+/**
+ * Joins a package name with its submodule path when the resolved file is not at the package root.
+ */
 const qualifiedName = (packageId: PackageId): string => {
   if (packageId.subModuleName.length > EMPTY) {
     return `${packageId.name}/${packageId.subModuleName}`;
@@ -255,5 +341,6 @@ const qualifiedName = (packageId: PackageId): string => {
   return packageId.name;
 };
 
+/** Formats a package identity as name, version and peers, matching TypeScript's string form. */
 export const packageIdToString = (packageId: PackageId): string =>
   `${qualifiedName(packageId)}@${packageId.version}${packageId.peerDependencies}`;

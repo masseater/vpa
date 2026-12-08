@@ -3,6 +3,10 @@ import { Option } from "effect";
 
 import { pickAsset } from "./pick-asset.ts";
 
+/**
+ * Release assets of Weaver, named by Rust target triples with installers and checksums mixed in.
+ * @hime5 vite-plus-adopt.test.pick-asset.weaver-assets
+ */
 const WEAVER = [
   "dist-manifest.json",
   "sha256.sum",
@@ -21,6 +25,11 @@ const WEAVER = [
   "weaver-x86_64-unknown-linux-musl.tar.xz",
 ];
 
+/**
+ * Release assets of the OpenTelemetry Collector, where the plain binary sits among other
+ * distributions.
+ * @hime5 vite-plus-adopt.test.pick-asset.otelcol-assets
+ */
 const OTELCOL = [
   "checksums.txt",
   "otelcol-contrib_0.166.0_linux_amd64.tar.gz",
@@ -41,6 +50,10 @@ const OTELCOL = [
   "otelcol_0.166.0_windows_amd64.tar.gz",
 ];
 
+/**
+ * Release assets of ripgrep, offering only musl on Linux and both gnu and msvc on Windows.
+ * @hime5 vite-plus-adopt.test.pick-asset.ripgrep-assets
+ */
 const RIPGREP = [
   "ripgrep-15.1.0-aarch64-apple-darwin.tar.gz",
   "ripgrep-15.1.0-aarch64-unknown-linux-gnu.tar.gz",
@@ -51,6 +64,10 @@ const RIPGREP = [
   "ripgrep_15.1.0-1_amd64.deb",
 ];
 
+/**
+ * Release assets of the GitHub CLI, named with macOS and shipping zips for macOS and Windows.
+ * @hime5 vite-plus-adopt.test.pick-asset.gh-assets
+ */
 const GH = [
   "gh_2.83.0_checksums.txt",
   "gh_2.83.0_linux_amd64.deb",

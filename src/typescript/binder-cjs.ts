@@ -19,7 +19,17 @@ import {
 import type { AccessExpression } from "./binder-syntax.ts";
 import { EMPTY, combineFlags } from "./flags.ts";
 
+/**
+ * Argument count at which the dual CommonJS binding helpers are called with the file binding first
+ * instead of curried.
+ * @hime5 vite-plus-adopt.binder-cjs.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
+
+/**
+ * Walk over the identifiers of an entity name such as `a.b.c`, calling an action on each with its
+ * resolved symbol and parent.
+ */
 export interface EntityNameWalk {
   readonly node: Node;
   readonly containerIsFile: boolean;
@@ -30,22 +40,57 @@ export interface EntityNameWalk {
   ) => Option.Option<BoundSymbol>;
 }
 
+/**
+ * Limit on alias hops followed when checking whether a variable stands for `exports`, so cyclic
+ * aliases end.
+ * @hime5 vite-plus-adopt.binder-cjs.max-alias-steps
+ */
 const MAX_ALIAS_STEPS = 100;
+
+/**
+ * Amount the alias search counter grows per hop.
+ * @hime5 vite-plus-adopt.binder-cjs.alias-step
+ */
 const ALIAS_STEP = 1;
+
+/**
+ * Matches the file extension stripped from a file name to form its module symbol name.
+ * @hime5 vite-plus-adopt.binder-cjs.extension-pattern
+ */
 const EXTENSION = /\.[^./]*$/u;
+
+/**
+ * Flags added to a symbol that receives CommonJS property assignments, making it a module.
+ * @hime5 vite-plus-adopt.binder-cjs.module-assignment-flags
+ */
 const MODULE_ASSIGNMENT = combineFlags(SymbolFlags.Module, SymbolFlags.Assignment);
+
+/**
+ * Flags of a value exported by assigning to a property of `exports`.
+ * @hime5 vite-plus-adopt.binder-cjs.export-property-flags
+ */
 const EXPORT_PROPERTY: SymbolFlagPair = {
   includes: combineFlags(SymbolFlags.Property, SymbolFlags.ExportValue),
   excludes: EMPTY,
 };
+
+/**
+ * Flags of an export that re-exports another entity by assigning it to `exports`.
+ * @hime5 vite-plus-adopt.binder-cjs.export-alias-flags
+ */
 const EXPORT_ALIAS: SymbolFlagPair = { includes: SymbolFlags.Alias, excludes: EMPTY };
 
+/** Gives a CommonJS file its module symbol, named by the quoted file path without extension. */
 export const createFileSymbol = (binding: FileBinding): void => {
   const symbol = new BoundSymbol(EMPTY, `"${Str.replace(EXTENSION, "")(binding.file.fileName)}"`);
   symbol.addDeclaration(binding.file, SymbolFlags.ValueModule);
   binding.attach(symbol);
 };
 
+/**
+ * Finds a name among the file's locals, preferring their export symbols, and then among the file
+ * module's exports.
+ */
 export const lookupSymbolForName: {
   (name: string): (binding: FileBinding) => Option.Option<BoundSymbol>;
   (binding: FileBinding, name: string): Option.Option<BoundSymbol>;
@@ -60,6 +105,7 @@ export const lookupSymbolForName: {
   );
 });
 
+/** Resolves an identifier node to the file-level symbol with its name. */
 export const lookupIdentifier: {
   (node: Node): (binding: FileBinding) => Option.Option<BoundSymbol>;
   (binding: FileBinding, node: Node): Option.Option<BoundSymbol>;
@@ -69,6 +115,7 @@ export const lookupIdentifier: {
   ),
 );
 
+/** Gives the initializer of the variable an identifier refers to. */
 export const variableInitializer: {
   (node: Node): (binding: FileBinding) => Option.Option<Node>;
   (binding: FileBinding, node: Node): Option.Option<Node>;
@@ -80,6 +127,10 @@ export const variableInitializer: {
   ),
 );
 
+/**
+ * Expressions a variable may stand for: its initializer and, when that is an assignment, both of
+ * its sides.
+ */
 const aliasSources = (binding: FileBinding, node: Node): readonly Node[] =>
   variableInitializer(binding, node).pipe(
     Option.map((initializer): readonly Node[] =>
@@ -91,9 +142,14 @@ const aliasSources = (binding: FileBinding, node: Node): readonly Node[] =>
     Option.getOrElse((): readonly Node[] => []),
   );
 
+/** Recognizes `exports` or `module.exports` itself. */
 const isExportsReference = (node: Node): boolean =>
   isExportsIdentifier(node) || isModuleExportsAccessExpression(node);
 
+/**
+ * Searches breadth-first through variable initializers for a reference to `exports`, stopping after
+ * a bounded number of hops.
+ */
 const searchExportsAlias = (
   binding: FileBinding,
   queue: readonly Node[],
@@ -109,6 +165,7 @@ const searchExportsAlias = (
   );
 };
 
+/** Tells whether an expression is `exports`, `module.exports`, or a variable that aliases them. */
 export const isExportsOrModuleExportsOrAlias: {
   (node: Node): (binding: FileBinding) => boolean;
   (binding: FileBinding, node: Node): boolean;
@@ -116,6 +173,10 @@ export const isExportsOrModuleExportsOrAlias: {
   searchExportsAlias(binding, [node], EMPTY),
 );
 
+/**
+ * Marks a script as a CommonJS module at its first export assignment and reports whether CommonJS
+ * binding applies.
+ */
 export const setCommonJsModuleIndicator: {
   (node: Node): (binding: FileBinding) => boolean;
   (binding: FileBinding, node: Node): boolean;
@@ -130,6 +191,7 @@ export const setCommonJsModuleIndicator: {
   return true;
 });
 
+/** Node that names the member of an access: the property name or the element argument. */
 const accessNameOrArgument = (node: AccessExpression): Node => {
   if (isPropertyAccessExpression(node)) {
     return node.name;
@@ -137,6 +199,7 @@ const accessNameOrArgument = (node: AccessExpression): Node => {
   return node.argumentExpression;
 };
 
+/** Resolves the root of an entity name only when it sits in a file-level container. */
 const lookupInFileContainer = (
   binding: FileBinding,
   walk: EntityNameWalk,
@@ -145,6 +208,7 @@ const lookupInFileContainer = (
     Option.flatMap((bound) => lookupIdentifier(bound, walk.node)),
   );
 
+/** Finds the export of a parent symbol that an access expression names. */
 export const memberOfAccess =
   (parent: Option.Option<BoundSymbol>) =>
   (node: AccessExpression): Option.Option<BoundSymbol> =>
@@ -152,6 +216,10 @@ export const memberOfAccess =
       Option.flatMap((key) => parent.pipe(Option.flatMap((symbol) => exportOf(symbol, key)))),
     );
 
+/**
+ * Resolves an entity name from its root outward, calling the walk's action on each part and
+ * returning the last symbol.
+ */
 export const forEachIdentifierInEntityName: {
   (walk: EntityNameWalk): (binding: FileBinding) => Option.Option<BoundSymbol>;
   (binding: FileBinding, walk: EntityNameWalk): Option.Option<BoundSymbol>;
@@ -173,6 +241,7 @@ export const forEachIdentifierInEntityName: {
   },
 );
 
+/** Marks a symbol as a module that receives property assignments. */
 const markModuleAssignment = (
   name: Node,
   symbol: Option.Option<BoundSymbol>,
@@ -184,6 +253,10 @@ const markModuleAssignment = (
     }),
   );
 
+/**
+ * Chooses alias flags when an aliasable value is assigned directly onto exports, and value property
+ * flags otherwise.
+ */
 const exportsPropertyFlags = (node: BinaryExpression): SymbolFlagPair => {
   const target = node.left;
   const isAlias =
@@ -196,6 +269,9 @@ const exportsPropertyFlags = (node: BinaryExpression): SymbolFlagPair => {
   );
 };
 
+/**
+ * Binds `exports.x = ...` or `module.exports.x = ...` as an export of the module it is assigned on.
+ */
 export const bindExportsPropertyAssignment = dual3(
   (binding: FileBinding, node: BinaryExpression, scope: Scope): void => {
     const { left } = node;
@@ -213,6 +289,7 @@ export const bindExportsPropertyAssignment = dual3(
   },
 );
 
+/** Binds `Object.defineProperty(exports, ...)` as an exported property of its target module. */
 export const bindObjectDefinePropertyExport = (
   binding: FileBinding,
   node: CallExpression,

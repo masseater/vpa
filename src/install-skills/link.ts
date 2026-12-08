@@ -8,23 +8,41 @@ import type { VpToolsError } from "#/errors.ts";
 
 import { PNPM_IGNORE, pnpmLinkedNames } from "./pnpm-linked.ts";
 
-/** @internal */
+/**
+ * A skill to expose under .agents/skills, by name and the folder it points to.
+ * @internal
+ */
 export interface Link {
   readonly name: string;
   readonly target: string;
 }
 
-/** @internal */
+/**
+ * Platform services needed to create skill links, including a process spawner for Windows
+ * junctions.
+ * @internal
+ */
 export type LinkServices =
   | FileSystem.FileSystem
   | Path.Path
   | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @internal */
+/**
+ * Failures that linking skills can end with.
+ * @internal
+ */
 export type LinkError = VpToolsError | PlatformError.PlatformError;
 
+/**
+ * Placeholder file that keeps an empty skills folder tracked by git, preserved across refreshes.
+ * @hime5 vite-plus-adopt.link.keep-file
+ */
 const KEEP = ".gitkeep";
 
+/**
+ * Creates a Windows directory junction with mklink, which needs no administrator rights unlike
+ * symlinks.
+ */
 const junction = (
   target: string,
   link: string,
@@ -41,6 +59,7 @@ const junction = (
     Effect.asVoid,
   );
 
+/** Creates one skill link inside a folder, as a junction on Windows and a symlink elsewhere. */
 const linkTo =
   (directory: string) =>
   ({ name, target }: Link): Effect.Effect<void, LinkError, LinkServices> =>
@@ -54,6 +73,7 @@ const linkTo =
       return yield* fs.symlink(target, link);
     });
 
+/** Tells whether an existing skill link resolves to its intended target. */
 const pointsAt =
   (directory: string) =>
   ({
@@ -71,6 +91,10 @@ const pointsAt =
       return path.resolve(directory, found) === path.resolve(target);
     });
 
+/**
+ * Tells whether the skills folder already holds exactly the expected links and kept files, so no
+ * rebuild is needed.
+ */
 const isCurrent = (
   directory: string,
   links: readonly Link[],
@@ -92,6 +116,10 @@ const isCurrent = (
     return onlyExpected && pipe(linked, Arr.every(Boolean));
   }).pipe(Effect.orElseSucceed(() => false));
 
+/**
+ * Inputs for rebuilding the skills folder: the .agents and skills folders, the links to create and
+ * the pnpm-owned names to keep.
+ */
 interface Plan {
   readonly agents: string;
   readonly skills: string;
@@ -99,6 +127,7 @@ interface Plan {
   readonly owned: readonly string[];
 }
 
+/** Copies one link that pnpm placed into the staging folder so the rebuild does not drop it. */
 const keepOwned =
   (skills: string, next: string) =>
   (name: string): Effect.Effect<void, LinkError, LinkServices> =>
@@ -112,6 +141,7 @@ const keepOwned =
       return yield* linkTo(next)({ name, target: found });
     });
 
+/** Carries pnpm's ignore file over to the staging folder when there is one. */
 const keepIgnoreFile = (
   skills: string,
   next: string,
@@ -123,6 +153,7 @@ const keepIgnoreFile = (
     yield* fs.writeFileString(path.join(next, PNPM_IGNORE), text);
   }).pipe(Effect.ignore);
 
+/** Assembles a fresh skills folder in a temporary staging location next to the current one. */
 const buildNext = ({
   agents,
   skills,
@@ -142,6 +173,10 @@ const buildNext = ({
     return next;
   });
 
+/**
+ * Replaces the skills folder with the staged one by renames, so readers never see a half-built
+ * folder.
+ */
 const swapIn = (
   agents: string,
   skills: string,
@@ -159,6 +194,10 @@ const swapIn = (
     return yield* fs.remove(previous, { recursive: true });
   });
 
+/**
+ * Fails when a skill to link has a name pnpm already links there, since one skill must come from
+ * one place.
+ */
 const rejectTaken = (
   links: readonly Link[],
   owned: readonly string[],
@@ -178,6 +217,7 @@ const rejectTaken = (
   return Effect.void;
 };
 
+/** Rebuilds the skills folder from a plan and swaps it into place. */
 const refresh = (plan: Plan): Effect.Effect<void, LinkError, LinkServices> =>
   Effect.gen(function* replaceLinks() {
     const fs = yield* FileSystem.FileSystem;
@@ -186,7 +226,11 @@ const refresh = (plan: Plan): Effect.Effect<void, LinkError, LinkServices> =>
     yield* swapIn(plan.agents, plan.skills, next);
   });
 
-/** @internal */
+/**
+ * Makes .agents/skills under a repository hold the given skill links, rebuilding it only when it
+ * differs.
+ * @internal
+ */
 export const linkSkills =
   (root: string) =>
   (links: readonly Link[]): Effect.Effect<void, LinkError, LinkServices> =>

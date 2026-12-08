@@ -2,8 +2,18 @@ import { Array as Arr, Option, String as Str, Function as Fn, pipe } from "effec
 
 import type { ResolutionState, TraceSink } from "./resolution-types.ts";
 
+/**
+ * Argument count at which the dual trace emitter takes the sink first instead of returning a
+ * curried function.
+ * @hime5 vite-plus-adopt.messages.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
 
+/**
+ * Templates of the resolution trace lines, worded like TypeScript's own diagnostics so traces can
+ * be compared with tsc.
+ * @hime5 vite-plus-adopt.messages.trace-templates
+ */
 export const Messages = {
   directoryDoesNotExist: "Directory '{0}' does not exist, skipping all lookups in it.",
   directoryHasNoPackageScope:
@@ -77,12 +87,32 @@ export const Messages = {
   packageJsonNoImports: "package.json scope '{0}' has no imports defined.",
 } as const;
 
+/** Any one of the resolution trace templates. */
 export type Message = (typeof Messages)[keyof typeof Messages];
 
+/**
+ * Matches a numbered placeholder such as {0} in a trace template and captures its index.
+ * @hime5 vite-plus-adopt.messages.placeholder
+ */
 const PLACEHOLDER = /\{(?<index>\d+)\}/u;
+
+/**
+ * Period of the parts produced by splitting a template on placeholders, where text and captured
+ * indexes alternate.
+ * @hime5 vite-plus-adopt.messages.placeholder-step
+ */
 const PLACEHOLDER_STEP = 2;
+
+/**
+ * Position within that period where a literal text part sits, as opposed to a placeholder index.
+ * @hime5 vite-plus-adopt.messages.text-part
+ */
 const TEXT_PART = 0;
 
+/**
+ * Replaces a placeholder part with its argument, leaving literal text as it is and unknown indexes
+ * unreplaced.
+ */
 const filled =
   (args: readonly string[]) =>
   (part: string, position: number): string => {
@@ -92,9 +122,11 @@ const filled =
     return args[Number(part)] ?? `{${part}}`;
   };
 
+/** Fills the numbered placeholders of a trace template with the given arguments. */
 export const formatMessage = (message: Message, ...args: readonly string[]): string =>
   pipe(Str.split(message, PLACEHOLDER), Arr.map(filled(args)), Arr.join(""));
 
+/** Sends a line to the trace sink when tracing is enabled. */
 export const emitTrace: {
   (message: string): (trace: Option.Option<TraceSink>) => void;
   (trace: Option.Option<TraceSink>, message: string): void;
@@ -104,6 +136,7 @@ export const emitTrace: {
   }
 });
 
+/** Formats a trace template and sends it to the trace of a resolution. */
 export const traceMessage = (
   state: Pick<ResolutionState, "trace">,
   message: Message,

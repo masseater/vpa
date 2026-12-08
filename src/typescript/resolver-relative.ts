@@ -11,18 +11,29 @@ import type { RelativeRequest } from "./resolver-directory.ts";
 import { loadModuleFromFile } from "./resolver-files.ts";
 import { normalizePathForCJSResolution } from "./resolver-state.ts";
 
+/**
+ * Argument count at which the relative loaders are called data-first, with the request before the
+ * resolution state.
+ * @hime5 vite-plus-adopt.resolver-relative.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
 
+/** Result of resolving a relative import, with whether the path runs through installed packages. */
 export interface RelativeModule {
   readonly resolved: Option.Option<Resolved>;
   readonly insideNodeModules: boolean;
 }
 
+/**
+ * Outcome of trying a candidate as a file, carrying whether later lookups should only record
+ * failures.
+ */
 interface FileAttempt {
   readonly found: Option.Option<Resolved>;
   readonly onlyRecordFailures: boolean;
 }
 
+/** Tells whether a directory is absent, tracing it so later lookups skip the file system. */
 export const directoryMissing: {
   (state: ResolutionState): (directory: string) => boolean;
   (directory: string, state: ResolutionState): boolean;
@@ -34,6 +45,9 @@ export const directoryMissing: {
   return true;
 });
 
+/**
+ * Loads a candidate as a file and attaches its package identity when asked to consult manifests.
+ */
 const loadAsFile = (request: RelativeRequest, state: ResolutionState): Option.Option<Resolved> =>
   loadModuleFromFile(request, state).pipe(
     Option.flatMap((resolved) => {
@@ -47,6 +61,7 @@ const loadAsFile = (request: RelativeRequest, state: ResolutionState): Option.Op
     }),
   );
 
+/** Tries a candidate as a file unless it ends with a slash, noting whether its directory exists. */
 const fileAttempt = (request: RelativeRequest, state: ResolutionState): FileAttempt => {
   if (hasTrailingDirectorySeparator(request.candidate)) {
     return { found: Option.none(), onlyRecordFailures: request.onlyRecordFailures };
@@ -56,6 +71,9 @@ const fileAttempt = (request: RelativeRequest, state: ResolutionState): FileAtte
   return { found: loadAsFile({ ...request, onlyRecordFailures }, state), onlyRecordFailures };
 };
 
+/**
+ * Resolves a relative candidate as a file and then as a directory, following Node's CommonJS rules.
+ */
 export const nodeLoadModuleByRelativeName: {
   (state: ResolutionState): (request: RelativeRequest) => Option.Option<Resolved>;
   (request: RelativeRequest, state: ResolutionState): Option.Option<Resolved>;
@@ -84,6 +102,7 @@ export const nodeLoadModuleByRelativeName: {
   },
 );
 
+/** Resolves a relative module name from an importing directory. */
 export const loadRelativeModule: {
   (state: ResolutionState): (lookup: ModuleLookup) => RelativeModule;
   (lookup: ModuleLookup, state: ResolutionState): RelativeModule;

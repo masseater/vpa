@@ -15,29 +15,49 @@ import type {
 } from "./resolution-types.ts";
 import { resolveModuleName } from "./resolver.ts";
 
+/** Resolver host, resolution kind and shared cache that one compiler host resolves imports with. */
 export interface ResolutionSource {
   readonly host: ResolverHost;
   readonly kind: ResolutionKind;
   readonly normalCache: ModuleResolutionCache;
 }
 
+/** Per-host memo of module resolutions that also keeps the trace lines each one produced. */
 export interface ResolutionStore {
   readonly resolve: (request: ModuleNameRequest) => CachedResolution;
   readonly getTrace: (request: ModuleNameRequest) => Option.Option<readonly string[]>;
 }
 
+/**
+ * Numeric resolution mode used in a key when an import carries no explicit mode.
+ * @hime5 vite-plus-adopt.host-resolutions.default-mode
+ */
 const DEFAULT_MODE = 1;
+
+/**
+ * Fixed allowJs component of a resolution key, since these hosts never resolve with allowJs on.
+ * @hime5 vite-plus-adopt.host-resolutions.allow-js-flag
+ */
 const ALLOW_JS_FLAG = 0;
 
+/** Converts an optional resolution mode to the number that keys a cached resolution. */
 const modeNumber = (mode: Option.Option<ResolutionMode>): number =>
   mode.pipe(
     Option.map((value) => modeToNumber(value)),
     Option.getOrElse(() => DEFAULT_MODE),
   );
 
+/**
+ * Key that identifies one import request within its containing file, combining mode, declaration
+ * resolution and module name.
+ */
 const resolutionKey = (request: ModuleNameRequest): string =>
   `${String(modeNumber(request.mode))}:${String(Number(request.noDtsResolution))}:${String(ALLOW_JS_FLAG)}:${request.moduleName}`;
 
+/**
+ * Converts a resolved package id to the shape the TypeScript API expects, dropping empty peer
+ * dependencies.
+ */
 const toTsPackageId = (packageId: PackageId): TsPackageId => ({
   name: packageId.name,
   subModuleName: packageId.subModuleName,
@@ -47,6 +67,7 @@ const toTsPackageId = (packageId: PackageId): TsPackageId => ({
   ),
 });
 
+/** Converts an internal resolution result to the plain object TypeScript's host API returns. */
 export const toTsResolution = (result: ResolutionResult): TsResolution => ({
   resolvedModule: result.resolvedModule.pipe(
     Option.map((module) => ({
@@ -61,6 +82,9 @@ export const toTsResolution = (result: ResolutionResult): TsResolution => ({
   ),
 });
 
+/**
+ * Resolves one import while collecting every trace message, so the explanation can be shown later.
+ */
 const resolveWithTrace = (
   source: ResolutionSource,
   request: ModuleNameRequest,
@@ -87,6 +111,10 @@ const resolveWithTrace = (
   return { result, resolution: toTsResolution(result), trace: MutableRef.get(lines) };
 };
 
+/**
+ * Creates the memo that resolves each import once per containing file, using a separate cache when
+ * declaration files are excluded.
+ */
 export const createResolutionStore = (source: ResolutionSource): ResolutionStore => {
   const noDtsCache = createModuleResolutionCache();
   const byFile = new Map<string, Map<string, CachedResolution>>();

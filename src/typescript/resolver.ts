@@ -1,6 +1,6 @@
 import { Option, Array as Arr, pipe, Function as Fn } from "effect";
 
-import { extensionsOf } from "./extensions.ts";
+import { EXTENSION_KIND, extensionsOf } from "./extensions.ts";
 import type { Extensions } from "./extensions.ts";
 import { Messages, emitTrace, formatMessage, traceMessage } from "./messages.ts";
 import { packageIdToString } from "./package-json.ts";
@@ -29,8 +29,14 @@ import {
 } from "./resolver-state.ts";
 import type { WorkerContext, WorkerRequest } from "./resolver-state.ts";
 
+/**
+ * Argument count at which the resolver entry points are called with the request first rather than
+ * curried.
+ * @hime5 vite-plus-adopt.resolver.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
 
+/** An import to resolve: specifier, importing file, options and resolution mode. */
 export interface ResolveModuleNameRequest {
   readonly moduleName: string;
   readonly containingFile: string;
@@ -38,6 +44,7 @@ export interface ResolveModuleNameRequest {
   readonly mode: Option.Option<ResolutionMode>;
 }
 
+/** An import to resolve from a directory rather than from a file. */
 export interface DirectoryRequest {
   readonly moduleName: string;
   readonly containingDirectory: string;
@@ -45,9 +52,11 @@ export interface DirectoryRequest {
   readonly mode: Option.Option<ResolutionMode>;
 }
 
+/** Tells whether the resolution mode honors package exports and imports, which Node10 does not. */
 const supportsExportsAndImports = (request: WorkerRequest): boolean =>
   request.options.moduleResolution !== "Node10";
 
+/** Says whether resolution runs in ESM or CJS mode, for the trace. */
 const modeLabel = (features: Features): string => {
   if (features.esmMode) {
     return "ESM";
@@ -55,6 +64,7 @@ const modeLabel = (features: Features): string => {
   return "CJS";
 };
 
+/** Records in the trace which mode and conditions resolution uses, when exports apply. */
 const announceMode = (request: WorkerRequest, state: ResolutionState): void => {
   if (!supportsExportsAndImports(request)) {
     return;
@@ -71,6 +81,7 @@ const announceMode = (request: WorkerRequest, state: ResolutionState): void => {
   );
 };
 
+/** Turns what was found, plus any alternate result, into a resolution result. */
 const toResolutionResult = (
   found: Option.Option<Found>,
   alternateResult: Option.Option<string>,
@@ -88,6 +99,7 @@ const toResolutionResult = (
   alternateResult,
 });
 
+/** Looks for a result the other mode would find for a package import, used to explain failures. */
 const alternateResultOf = (
   request: WorkerRequest,
   result: Option.Option<Found>,
@@ -102,6 +114,10 @@ const alternateResultOf = (
   return resolveAlternateResultWithTrace(request, result, state);
 };
 
+/**
+ * Core of node-style resolution: builds the state, tries each extension group and prefers a cached
+ * outcome.
+ */
 const nodeModuleNameResolverWorker = (
   request: WorkerRequest,
   context: WorkerContext,
@@ -122,6 +138,7 @@ const nodeModuleNameResolverWorker = (
     .pipe(Option.getOrElse(() => toResolutionResult(result, alternateResult)));
 };
 
+/** Resolves a module from inside another resolution, such as a self reference within a package. */
 export const resolveNestedModule: {
   (nested: NestedResolution): (state: ResolutionState) => ResolutionResult;
   (state: ResolutionState, nested: NestedResolution): ResolutionResult;
@@ -131,13 +148,15 @@ export const resolveNestedModule: {
     nodeModuleNameResolverWorker(nestedRequest(state, nested), nestedContext(state)),
 );
 
+/** File kinds to look for, leaving out declaration files when they are not wanted. */
 const extensionsFor = (options: ResolverOptions): Extensions => {
   if (options.noDtsResolution) {
-    return extensionsOf("TypeScript", "JavaScript", "Json");
+    return extensionsOf(EXTENSION_KIND.TypeScript, "JavaScript", "Json");
   }
-  return extensionsOf("TypeScript", "JavaScript", "Declaration", "Json");
+  return extensionsOf(EXTENSION_KIND.TypeScript, "JavaScript", "Declaration", "Json");
 };
 
+/** Which package.json features apply in a directory, by resolution kind and import mode. */
 const featuresFor = (request: DirectoryRequest): Features => {
   if (request.options.moduleResolution === "Node16") {
     return { ...ALL_FEATURES, esmMode: Option.contains(request.mode, "ESNext") };
@@ -148,6 +167,7 @@ const featuresFor = (request: DirectoryRequest): Features => {
   return NO_FEATURES;
 };
 
+/** Export conditions to match, when they come from the import mode rather than defaults. */
 const conditionsFor = (request: DirectoryRequest): Option.Option<readonly string[]> => {
   if (request.options.moduleResolution === "Node16") {
     return Option.none();
@@ -155,6 +175,7 @@ const conditionsFor = (request: DirectoryRequest): Option.Option<readonly string
   return request.mode.pipe(Option.map((mode) => getConditions(request.options, Option.some(mode))));
 };
 
+/** Resolves an import from a directory with the features and extensions its options imply. */
 export const resolveInDirectory: {
   (context: WorkerContext): (request: DirectoryRequest) => ResolutionResult;
   (request: DirectoryRequest, context: WorkerContext): ResolutionResult;
@@ -174,12 +195,17 @@ export const resolveInDirectory: {
     ),
 );
 
+/** Cache key for an import: its name, mode and the importing file's directory. */
 const cacheKeyOf = (request: ResolveModuleNameRequest): ResolutionCacheKey => ({
   name: request.moduleName,
   mode: request.mode,
   directory: getDirectoryPath(request.containingFile),
 });
 
+/**
+ * Resolves an import that is not cached and stores the result for its directory and, for bare
+ * specifiers, its ancestors.
+ */
 const resolveUncached = (
   request: ResolveModuleNameRequest,
   context: WorkerContext,
@@ -196,6 +222,7 @@ const resolveUncached = (
   return result;
 };
 
+/** Trace line saying where a module was resolved, with its package id when known. */
 const resolvedMessage = (moduleName: string, module: ResolvedModule): string =>
   module.packageId.pipe(
     Option.match({
@@ -210,6 +237,7 @@ const resolvedMessage = (moduleName: string, module: ResolvedModule): string =>
     }),
   );
 
+/** Records in the trace whether and where a module resolved. */
 const traceOutcome = (
   moduleName: string,
   result: ResolutionResult,
@@ -224,6 +252,7 @@ const traceOutcome = (
   emitTrace(trace, message);
 };
 
+/** Returns a cached result for the import's directory and notes the cache hit in the trace. */
 const reuseCachedWithTrace = (
   request: ResolveModuleNameRequest,
   context: WorkerContext,
@@ -238,6 +267,7 @@ const reuseCachedWithTrace = (
   );
 };
 
+/** Resolves an import the way TypeScript does, using the cache and tracing each step. */
 export const resolveModuleName: {
   (context: WorkerContext): (request: ResolveModuleNameRequest) => ResolutionResult;
   (request: ResolveModuleNameRequest, context: WorkerContext): ResolutionResult;

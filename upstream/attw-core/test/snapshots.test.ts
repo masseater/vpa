@@ -4,7 +4,10 @@ import assert from "node:assert";
 import { after, describe, test } from "node:test";
 import { checkPackage, createPackageFromTarballData } from "@arethetypeswrong/core";
 
+/** @hime5 vite-plus-adopt.test.attw-snapshots.update-snapshots */
 const updateSnapshots = process.env.UPDATE_SNAPSHOTS || process.env.U;
+
+/** @hime5 vite-plus-adopt.test.attw-snapshots.test-filter */
 const testFilter = (process.env.TEST_FILTER || process.env.T)?.toLowerCase();
 
 describe("snapshots", async () => {

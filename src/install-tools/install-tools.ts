@@ -16,8 +16,13 @@ import type { Planned } from "./plan.ts";
 import { resolveAsset } from "./resolve-asset.ts";
 import { decodeSection, toolsEnabled } from "./section.ts";
 
+/**
+ * How many tools are resolved, installed and searched for executables at once.
+ * @hime5 vite-plus-adopt.install-tools.concurrency
+ */
 const CONCURRENCY = 4;
 
+/** Finds each command an installed tool provides inside its unpacked directory. */
 const executablesOf = ({
   planned,
   directory,
@@ -33,6 +38,10 @@ const executablesOf = ({
     { concurrency: 1 },
   );
 
+/**
+ * Writes newly learned asset checksums into the lock file, leaving it untouched when nothing
+ * changed.
+ */
 const record =
   (root: string, lock: Lock) =>
   (
@@ -51,7 +60,11 @@ const record =
     return writeLock(root)({ ...lock, ...Rec.fromEntries(recorded) });
   };
 
-/** @internal */
+/**
+ * Reads the tools section of vite.config.ts and plans the downloads for this platform, or nothing
+ * when tools are off or absent.
+ * @internal
+ */
 export const plannedTools = (
   root: string,
 ): Effect.Effect<
@@ -71,6 +84,10 @@ export const plannedTools = (
     return Option.some(planned);
   });
 
+/**
+ * Resolves, downloads and links every planned tool, records new checksums and counts the linked
+ * executables.
+ */
 const installAll = (
   root: string,
   planned: readonly Planned[],
@@ -93,7 +110,11 @@ const installAll = (
     return Arr.length(executables);
   });
 
-/** @internal */
+/**
+ * Entry point that installs the configured tools and reports how many executables it linked, if any
+ * were configured.
+ * @internal
+ */
 export const installTools = (
   root: string,
 ): Effect.Effect<Option.Option<number>, InstallError, InstallServices> =>

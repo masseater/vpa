@@ -9,9 +9,19 @@ import { fetchBytes } from "#/http.ts";
 
 import type { Planned } from "./plan.ts";
 
+/**
+ * Radix of the digits a checksum is written in.
+ * @hime5 vite-plus-adopt.download.hex
+ */
 const HEX = 16;
+
+/**
+ * Number of hex digits each checksum byte is padded to.
+ * @hime5 vite-plus-adopt.download.byte-digits
+ */
 const BYTE_DIGITS = 2;
 
+/** Writes a digest as a lowercase hex string. */
 const hexOf = (digest: ArrayBuffer): string =>
   pipe(
     [...new Uint8Array(digest)],
@@ -19,17 +29,25 @@ const hexOf = (digest: ArrayBuffer): string =>
     Arr.join(""),
   );
 
+/** Computes the SHA-256 checksum of downloaded bytes as hex. */
 const sha256Of = (bytes: Uint8Array): Effect.Effect<string, VpToolsError> =>
   attempt("sha256")(() => crypto.subtle.digest("SHA-256", new Uint8Array(bytes))).pipe(
     Effect.map(hexOf),
   );
 
-/** @internal */
+/**
+ * Bytes of a downloaded tool archive with their computed checksum.
+ * @internal
+ */
 export interface Downloaded {
   readonly bytes: Uint8Array;
   readonly sha256: string;
 }
 
+/**
+ * Checks a download against the checksum pinned in vpa-lock.json and fails on a mismatch, passing
+ * it through when nothing is pinned.
+ */
 const verified =
   (url: string, expected: Option.Option<string>) =>
   (downloaded: Downloaded): Effect.Effect<Downloaded, VpToolsError> =>
@@ -44,7 +62,10 @@ const verified =
         ),
     });
 
-/** @internal */
+/**
+ * Downloads a tool release asset, computes its checksum and verifies it against the pinned one.
+ * @internal
+ */
 export const downloadAsset =
   (expected: Option.Option<string>) =>
   (

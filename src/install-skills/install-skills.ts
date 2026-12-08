@@ -24,35 +24,69 @@ import { resolveLocal } from "./local.ts";
 import { resolveSource } from "./source.ts";
 import type { Resolved } from "./source.ts";
 
-/** @internal */
+/**
+ * Effect services that installing skills needs to read the config, download remote sources, run git
+ * and create links.
+ * @internal
+ */
 export type InstallServices =
   | FileSystem.FileSystem
   | Path.Path
   | HttpClient.HttpClient
   | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @internal */
+/**
+ * Failures that installing skills can end with: an invalid config or source, or a file system
+ * error.
+ * @internal
+ */
 export type InstallError = VpToolsError | PlatformError.PlatformError;
 
+/** Decoded skills section of vite.config, mapping each source to the skills taken from it. */
 type Section = typeof SkillsSectionSchema.Type;
 
+/** One source of the skills section together with its settings. */
 type Entry = readonly [string, Section[string]];
 
+/**
+ * Tells a skill source pinned to a commit of another repository from a folder in this repository.
+ */
 const isRemote = Schema.is(RemoteSkillSourceSchema);
 
+/**
+ * Prefix that marks a skills source key as a folder of this repository rather than a remote
+ * repository.
+ * @hime5 vite-plus-adopt.install-skills.local-prefix
+ */
 const LOCAL_PREFIX = "./";
 
+/**
+ * Largest number of sources that may provide a skill of one name before installation reports a
+ * clash.
+ * @hime5 vite-plus-adopt.install-skills.single-provider
+ */
 const SINGLE = 1;
 
+/**
+ * Validates the skills section of vite.config, rejecting unknown keys, and reports a failure as a
+ * check error.
+ */
 const decodeSection = (raw: unknown): Effect.Effect<Section, VpToolsError> =>
   Schema.decodeUnknownEffect(SkillsSectionSchema)(raw, { onExcessProperty: "error" }).pipe(
     Effect.mapError((failure) => checksFailed(`vite.config "skills": ${failure.message}`)),
   );
 
+/**
+ * Skill link that also remembers which source repository provides it, so clashes can name their
+ * sources.
+ */
 interface Named extends Link {
   readonly repository: string;
 }
 
+/**
+ * Lists the links to create for every skill a resolved source provides, tagged with that source.
+ */
 const namedLinks =
   (path: Path.Path) =>
   ({ repository, names, directory }: Resolved): readonly Named[] =>
@@ -61,6 +95,10 @@ const namedLinks =
       Arr.map((name) => ({ name, repository, target: path.join(directory, name) })),
     );
 
+/**
+ * Formats a skill name provided by several sources, listing those sources, for the clash error
+ * message.
+ */
 const describeClash = ([name, group]: readonly [string, readonly Named[]]): string =>
   `${name} (${Arr.join(
     pipe(
@@ -70,6 +108,10 @@ const describeClash = ([name, group]: readonly [string, readonly Named[]]): stri
     ", ",
   )})`;
 
+/**
+ * Collects the links of all resolved sources and fails when two sources provide a skill of the same
+ * name.
+ */
 const linksOf = (
   resolved: readonly Resolved[],
 ): Effect.Effect<readonly Link[], VpToolsError, Path.Path> =>
@@ -92,6 +134,10 @@ const linksOf = (
     );
   });
 
+/**
+ * Resolves one skills source into a folder of skills, fetching a remote repository at its commit or
+ * reading a local folder, and rejects a key whose form does not match its settings.
+ */
 const resolveEntry =
   (root: string, cache: string) =>
   ([key, source]: Entry): Effect.Effect<Resolved, InstallError, InstallServices> => {
@@ -112,7 +158,11 @@ const resolveEntry =
     return resolveLocal(root)({ directory: key, skills: source.skills });
   };
 
-/** @internal */
+/**
+ * Links the skills declared in vite.config into the repository and returns how many were linked, or
+ * nothing when the config declares no skills.
+ * @internal
+ */
 export const installSkills = (
   root: string,
 ): Effect.Effect<Option.Option<number>, InstallError, InstallServices> =>

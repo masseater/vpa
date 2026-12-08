@@ -26,24 +26,45 @@ import { comparePatternKeys, expandedSubpath, hasOneAsterisk } from "./resolver-
 import { loadTarget, notFound } from "./resolver-target.ts";
 import type { TargetContext } from "./resolver-target.ts";
 
+/**
+ * Argument count at which the dual resolvers in the exports resolver are called data-first rather
+ * than curried.
+ * @hime5 vite-plus-adopt.resolver-exports.data-first-arity
+ */
 const DATA_FIRST_ARITY = 2;
+
+/**
+ * Comparison result meaning two pattern keys rank equally.
+ * @hime5 vite-plus-adopt.resolver-exports.same-order
+ */
 const SAME_ORDER = 0;
 
+/**
+ * Sorts wildcard and trailing-slash keys of an exports or imports map so the most specific pattern
+ * is tried first, as Node.js does.
+ */
 const patternKeyOrder: Order.Order<string> = (left, right) =>
   Order.Number(comparePatternKeys(left, right), SAME_ORDER);
 
+/** An exports or imports map of a package.json, keyed by subpath or pattern. */
 type LookupTable = Readonly<Record<string, unknown>>;
 
+/** A package's exports or imports map together with the request being resolved against it. */
 interface LookupSite {
   readonly lookupTable: LookupTable;
   readonly context: TargetContext;
 }
 
+/** The subpath asked of a package's exports map and the file extensions acceptable for it. */
 export interface ExportsRequest {
   readonly extensions: Extensions;
   readonly subpath: string;
 }
 
+/**
+ * Tries one pattern key against the requested name and loads its target with the matched part
+ * substituted.
+ */
 const expandKey = (
   key: string,
   site: LookupSite,
@@ -59,6 +80,10 @@ const expandKey = (
     ),
   );
 
+/**
+ * Resolves a name against an exports or imports map, first as an exact key and then through the
+ * pattern keys in priority order.
+ */
 const loadModuleFromImportsOrExports = (site: LookupSite, state: ResolutionState): SearchResult => {
   const { context, lookupTable } = site;
   const name = context.moduleName;
@@ -77,21 +102,31 @@ const loadModuleFromImportsOrExports = (site: LookupSite, state: ResolutionState
   return Arr.findFirst(expandingKeys, (key) => expandKey(key, site, state)).pipe(Option.flatten);
 };
 
+/** Tells whether an exports object is a set of conditions rather than a map of subpaths. */
 const noKeyStartsWithDot = (value: LookupTable): boolean =>
   !pipe(
     Rec.keys(value),
     Arr.some((key) => Str.startsWith(".")(key)),
   );
 
+/**
+ * Tells whether an exports object maps subpaths, which is required before resolving a subpath
+ * through it.
+ */
 const allKeysStartWithDot = (value: LookupTable): boolean =>
   pipe(
     Rec.keys(value),
     Arr.every((key) => Str.startsWith(".")(key)),
   );
 
+/** Tells whether the exports field names its target directly as a string or a fallback array. */
 const isDirectExport = (exports: unknown): boolean =>
   Predicate.isString(exports) || Arr.isArray(exports);
 
+/**
+ * Picks the target for the package root out of an exports object, either the whole condition set or
+ * its "." entry.
+ */
 const objectMainExport = (exports: LookupTable): Option.Option<unknown> => {
   if (noKeyStartsWithDot(exports)) {
     return Option.some(exports);
@@ -101,6 +136,7 @@ const objectMainExport = (exports: LookupTable): Option.Option<unknown> => {
   );
 };
 
+/** Picks the target that the package root resolves to from any form of the exports field. */
 const mainExportOf = (exports: unknown): Option.Option<unknown> => {
   if (isDirectExport(exports)) {
     return Option.some(exports);
@@ -108,6 +144,10 @@ const mainExportOf = (exports: unknown): Option.Option<unknown> => {
   return Option.liftPredicate(exports, Predicate.isObject).pipe(Option.flatMap(objectMainExport));
 };
 
+/**
+ * Records in the trace that the package does not export the requested subpath and reports nothing
+ * found.
+ */
 const exportDoesNotExist = (context: TargetContext, state: ResolutionState): SearchResult => {
   traceMessage(
     state,
@@ -118,6 +158,10 @@ const exportDoesNotExist = (context: TargetContext, state: ResolutionState): Sea
   return notFound;
 };
 
+/**
+ * Resolves a non-root subpath through the exports field, failing when the field does not map
+ * subpaths.
+ */
 const loadSubpathExport = (
   exports: unknown,
   context: TargetContext,
@@ -131,6 +175,10 @@ const loadSubpathExport = (
   );
 };
 
+/**
+ * Resolves a subpath of a package through its package.json exports field, tracing why a lookup
+ * fails.
+ */
 export const loadModuleFromExports = dual3(
   (
     scope: PackageJsonInfo,
@@ -159,9 +207,14 @@ export const loadModuleFromExports = dual3(
   },
 );
 
+/** Treats an imports field as a map, falling back to an empty one when it is not an object. */
 const asLookupTable = (value: unknown): LookupTable =>
   Option.liftPredicate(value, Predicate.isObject).pipe(Option.getOrElse(() => ({})));
 
+/**
+ * Records in the trace that the package's imports map has no entry for the specifier and reports
+ * nothing found.
+ */
 const reportMissingImport = (context: TargetContext, state: ResolutionState): SearchResult => {
   traceMessage(
     state,
@@ -172,6 +225,10 @@ const reportMissingImport = (context: TargetContext, state: ResolutionState): Se
   return notFound;
 };
 
+/**
+ * Resolves a hash specifier through the imports field of its package scope, tracing a missing field
+ * or entry.
+ */
 const resolveImportsWithTrace = (
   lookup: ModuleLookup,
   scope: PackageJsonInfo,
@@ -194,11 +251,19 @@ const resolveImportsWithTrace = (
   ).pipe(Option.orElse(() => reportMissingImport(context, state)));
 };
 
+/**
+ * Records in the trace that no package.json encloses the importing directory and reports nothing
+ * found.
+ */
 const reportMissingScope = (directoryPath: string, state: ResolutionState): SearchResult => {
   traceMessage(state, Messages.directoryHasNoPackageScope, directoryPath);
   return notFound;
 };
 
+/**
+ * Resolves a hash specifier through the imports of the enclosing package, rejecting the bare and
+ * slash forms Node.js forbids.
+ */
 export const resolvePackageImportWithTrace: {
   (state: ResolutionState): (lookup: ModuleLookup) => SearchResult;
   (lookup: ModuleLookup, state: ResolutionState): SearchResult;
@@ -217,6 +282,9 @@ export const resolvePackageImportWithTrace: {
   );
 });
 
+/**
+ * Turns a specifier that begins with the package's own name into the exports subpath it refers to.
+ */
 const selfNameSubpath = (moduleName: string, packageName: string): Option.Option<string> => {
   const parts = getPathComponents(moduleName);
   const nameParts = getPathComponents(packageName);
@@ -235,6 +303,10 @@ const selfNameSubpath = (moduleName: string, packageName: string): Option.Option
   return Option.some(".");
 };
 
+/**
+ * Resolves a subpath through the package's own exports, trying TypeScript and declaration
+ * extensions before the rest.
+ */
 const loadFromOwnExports = (
   scope: PackageJsonInfo,
   { extensions, subpath }: ExportsRequest,
@@ -254,6 +326,7 @@ const loadFromOwnExports = (
     ),
   );
 
+/** Resolves a package importing itself by name through its own exports field, as Node.js allows. */
 export const loadModuleFromSelfNameReference: {
   (state: ResolutionState): (lookup: ModuleLookup) => SearchResult;
   (lookup: ModuleLookup, state: ResolutionState): SearchResult;

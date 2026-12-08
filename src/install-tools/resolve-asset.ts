@@ -18,33 +18,60 @@ import { PLATFORMS, pickAsset } from "./pick-asset.ts";
 import { releaseBase } from "./plan.ts";
 import type { Planned } from "./plan.ts";
 
-/** @internal */
+/**
+ * A planned tool with the download URL chosen for it and the checksums its release listed for every
+ * platform.
+ * @internal
+ */
 export interface Resolved {
   readonly planned: Planned;
   readonly url: string;
   readonly listed: Lock;
 }
 
+/** One release asset as GitHub lists it, with its digest when published. */
 interface Listed {
   readonly name: string;
   readonly url: string;
   readonly sha256: Option.Option<string>;
 }
 
+/**
+ * Path separator used to take the last segment of a URL or repository name.
+ * @hime5 vite-plus-adopt.resolve-asset.separator
+ */
 const SEPARATOR = "/";
+
+/**
+ * Pattern of a GitHub asset digest that carries a SHA-256.
+ * @hime5 vite-plus-adopt.resolve-asset.sha256-digest
+ */
 const SHA256_DIGEST = /^sha256:(?<hex>[0-9a-f]{64})$/u;
+
+/**
+ * Pattern of a GitHub release download URL, capturing the repository, version and file.
+ * @hime5 vite-plus-adopt.resolve-asset.release-url
+ */
 const RELEASE_URL =
   /^https:\/\/github\.com\/(?<repo>[^/]+\/[^/]+)\/releases\/download\/v(?<version>[^/]+)\/(?<file>[^/]+)$/u;
+
+/**
+ * Base of the GitHub REST API for repositories.
+ * @hime5 vite-plus-adopt.resolve-asset.api
+ */
 const API = "https://api.github.com/repos";
 
+/** Decodes one asset of a GitHub release response. */
 const AssetSchema = Schema.Struct({
   name: Schema.String,
   browser_download_url: Schema.String,
   digest: Schema.String.pipe(Schema.NullOr, Schema.optional),
 });
 
+/** Decodes the asset list of a GitHub release response. */
 const ReleaseSchema = Schema.Struct({ assets: Schema.Array(AssetSchema) });
 
+/** Last path segment of a download URL. */
 const fileOf = (url: string): string =>
   pipe(
     Str.split(SEPARATOR)(url),
@@ -52,6 +79,7 @@ const fileOf = (url: string): string =>
     Option.getOrElse(() => url),
   );
 
+/** Names an asset file may carry for a tool: its commands and the repository name. */
 const namesOf = ({ name, bins }: Planned): readonly string[] => [
   ...bins,
   pipe(
@@ -61,6 +89,7 @@ const namesOf = ({ name, bins }: Planned): readonly string[] => [
   ),
 ];
 
+/** Chooses the URL whose file fits a platform and the tool's names. */
 const pickFrom = (
   planned: Planned,
   platform: string,
@@ -77,12 +106,14 @@ const pickFrom = (
   );
 };
 
+/** Finds an asset of the planned version already pinned in the lock, so no API call is needed. */
 const lockedOfThisVersion = (planned: Planned, lock: Lock): Option.Option<string> => {
   const prefix = `${releaseBase(planned.name, planned.version)}/`;
   const urls = pipe(Rec.keys(lock), Arr.filter(Str.startsWith(prefix)));
   return pickFrom(planned, planned.platform, urls);
 };
 
+/** Extracts the hex checksum from a GitHub digest string, if it is SHA-256. */
 const sha256Of = (digest: string | null | undefined): Option.Option<string> =>
   pipe(
     Option.fromNullishOr(digest),
@@ -91,18 +122,24 @@ const sha256Of = (digest: string | null | undefined): Option.Option<string> =>
     Option.flatMap(({ hex }) => Option.fromNullishOr(hex)),
   );
 
+/** Turns a decoded release asset into a listed asset. */
 const listedOf = (asset: typeof AssetSchema.Type): Listed => ({
   name: asset.name,
   url: asset.browser_download_url,
   sha256: sha256Of(asset.digest),
 });
 
+/**
+ * GitHub token from GITHUB_TOKEN or GH_TOKEN, so API calls avoid anonymous rate limits.
+ * @hime5 vite-plus-adopt.resolve-asset.token
+ */
 const tokenOf: Effect.Effect<Option.Option<string>> = Effect.gen(function* token() {
   const github = yield* Config.option(Config.NonEmptyString("GITHUB_TOKEN"));
   const gh = yield* Config.option(Config.NonEmptyString("GH_TOKEN"));
   return Option.orElse(github, () => gh);
 }).pipe(Effect.orElseSucceed(() => Option.none()));
 
+/** Fetches the assets of the tool's tagged release from GitHub. */
 const listRelease = ({
   name,
   version,
@@ -129,12 +166,14 @@ const listRelease = ({
     ),
   );
 
+/** Download URLs of listed assets. */
 const urlsOf = (assets: readonly Listed[]): readonly string[] =>
   pipe(
     assets,
     Arr.map(({ url }) => url),
   );
 
+/** Checksum GitHub published for the asset at a URL. */
 const shaOf = (assets: readonly Listed[], url: string): Option.Option<string> =>
   pipe(
     assets,
@@ -142,6 +181,7 @@ const shaOf = (assets: readonly Listed[], url: string): Option.Option<string> =>
     Option.flatMap(({ sha256 }) => sha256),
   );
 
+/** Checksums of the assets that every supported platform would pick, to pin them all at once. */
 const listedLock = (planned: Planned, assets: readonly Listed[]): Lock => {
   const urls = urlsOf(assets);
   return pipe(
@@ -157,12 +197,14 @@ const listedLock = (planned: Planned, assets: readonly Listed[]): Lock => {
   );
 };
 
+/** Parts of a GitHub release download URL. */
 interface ReleaseUrl {
   readonly repo: string;
   readonly version: string;
   readonly file: string;
 }
 
+/** Splits a URL into repository, version and file when it is a release download. */
 const releaseUrlOf = (url: string): Option.Option<ReleaseUrl> =>
   pipe(
     Option.fromNullishOr(RELEASE_URL.exec(url)),
@@ -176,6 +218,7 @@ const releaseUrlOf = (url: string): Option.Option<ReleaseUrl> =>
     ),
   );
 
+/** Rewrites a pinned asset URL of another version of the same tool to the planned version. */
 const followed =
   (planned: Planned) =>
   ({ repo, version, file }: ReleaseUrl): Option.Option<string> =>
@@ -184,6 +227,7 @@ const followed =
       () => repo === planned.name && version !== planned.version,
     );
 
+/** Candidate URLs for the planned version derived from assets of other versions in the lock. */
 const otherVersions = (planned: Planned, lock: Lock): readonly string[] =>
   pipe(
     Rec.keys(lock),
@@ -191,6 +235,10 @@ const otherVersions = (planned: Planned, lock: Lock): readonly string[] =>
     Arr.dedupe,
   );
 
+/**
+ * Falls back to an asset name pinned for another version when the release cannot be listed, failing
+ * with advice when none exists.
+ */
 const followOtherVersion =
   (planned: Planned, lock: Lock) =>
   (reason: string): Effect.Effect<Resolved, VpToolsError> =>
@@ -207,6 +255,10 @@ const followOtherVersion =
       }),
     );
 
+/**
+ * Chooses the platform's asset from the listed release and pins every platform's checksum, failing
+ * when none fits.
+ */
 const pickListed =
   (planned: Planned) =>
   (assets: readonly Listed[]): Effect.Effect<Resolved, VpToolsError> =>
@@ -224,6 +276,9 @@ const pickListed =
       }),
     );
 
+/**
+ * Resolves the asset from the GitHub release, falling back to the lock's other versions on failure.
+ */
 const fromRelease = (
   planned: Planned,
   lock: Lock,
@@ -235,7 +290,10 @@ const fromRelease = (
     }),
   );
 
-/** @internal */
+/**
+ * Chooses a download URL for a planned tool from its fixed URL, the lock or the GitHub release.
+ * @internal
+ */
 export const resolveAsset =
   (lock: Lock) =>
   (planned: Planned): Effect.Effect<Resolved, VpToolsError, HttpClient.HttpClient> => {

@@ -16,12 +16,24 @@ import {
 import { attempt } from "./attempt.ts";
 import type { VpToolsError } from "./errors.ts";
 
+/**
+ * File name of a workspace's npm manifest, joined onto each project directory to report where a
+ * dependency is declared.
+ * @hime5 vite-plus-adopt.workspace.manifest-file
+ */
 const MANIFEST_FILE = "package.json";
 
-/** @internal */
+/**
+ * Section of a manifest a dependency is declared in, such as dependencies or devDependencies.
+ * @internal
+ */
 export type DependencyField = DependencySection;
 
-/** @internal */
+/**
+ * One package a workspace manifest declares, with the manifest, section and version range it
+ * appears under.
+ * @internal
+ */
 export interface Dependency {
   readonly manifest: string;
   readonly field: DependencyField;
@@ -29,19 +41,30 @@ export interface Dependency {
   readonly specifier: string;
 }
 
+/**
+ * Dependency sections of a manifest as pnpm reads them, each mapping package names to version
+ * ranges.
+ */
 type DeclaredDependencies = Readonly<
   Partial<Record<DependencyField, Readonly<Record<string, string>>>>
 >;
 
+/** Manifest path of one workspace project together with every package it declares. */
 interface ListedManifest {
   readonly file: string;
   readonly dependencies: readonly Dependency[];
 }
 
+/** Runs a pnpm reader call and turns its failure into the tool's error. */
 const pnpm = attempt("pnpm");
 
+/** Sorts listed manifests by path so the dependency list comes out in a stable order. */
 const byFile = Order.mapInput(Str.Order, ({ file }: ListedManifest) => file);
 
+/**
+ * Path of the manifest of a project, relative to the repository root, falling back to the root
+ * manifest for the root project.
+ */
 const manifestIn = (directory: string): string =>
   pipe(
     Option.liftPredicate(directory, Str.isNonEmpty),
@@ -49,6 +72,10 @@ const manifestIn = (directory: string): string =>
     Option.getOrElse(() => MANIFEST_FILE),
   );
 
+/**
+ * Flattens every dependency section of one manifest into entries that remember the manifest and
+ * section.
+ */
 const dependenciesIn = (file: string, declared: DeclaredDependencies): readonly Dependency[] =>
   pipe(
     DEPENDENCY_SECTIONS,
@@ -64,7 +91,11 @@ const dependenciesIn = (file: string, declared: DeclaredDependencies): readonly 
     }),
   );
 
-/** @internal */
+/**
+ * Reads the pnpm workspace under a root and lists every dependency each project declares, ordered
+ * by manifest path.
+ * @internal
+ */
 export const listDependencies = (
   root: string,
 ): Effect.Effect<readonly Dependency[], VpToolsError, Path.Path> =>
