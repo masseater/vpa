@@ -11,10 +11,10 @@ import { generatedNames, scriptsOf, withoutBlock, writeGitHooks } from "./git-ho
 
 type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path;
 
-/** @hime5 vite-plus-adopt.test.git-hooks.none Count of hooks written when nothing changed. */
+/** @hime5 vite-plus-adopt.test.git-hooks.none */
 const NONE = 0;
 
-/** @hime5 vite-plus-adopt.test.git-hooks.two Count of hooks written on the first run of the two-hook configuration. */
+/** @hime5 vite-plus-adopt.test.git-hooks.two */
 const TWO = 2;
 
 const configWith = (hooks: string): string => `export default { gitHooks: ${hooks} };\n`;
@@ -43,7 +43,7 @@ const repositoryWith = (
     ...extra,
   });
 
-/** @hime5 vite-plus-adopt.test.git-hooks.writes-from-config Checks that each configured hook is written once, a second run writes nothing, and the hooks are excluded from git. */
+/** @hime5 vite-plus-adopt.test.git-hooks.writes-from-config */
 const writesFromConfig = Effect.gen(function* writes() {
   const root = yield* repositoryWith(`{ "post-merge": ["vp install"], "pre-push": ["a", "b"] }`);
   const first = yield* writeGitHooks(root).pipe(Effect.orDie);
@@ -56,7 +56,7 @@ const writesFromConfig = Effect.gen(function* writes() {
   deepStrictEqual(generatedNames(exclude), ["post-merge", "pre-push"]);
 });
 
-/** @hime5 vite-plus-adopt.test.git-hooks.removes-dropped-hooks Checks that a hook file is deleted once the config stops listing it. */
+/** @hime5 vite-plus-adopt.test.git-hooks.removes-dropped-hooks */
 const removesDroppedHooks = Effect.gen(function* removes() {
   const root = yield* repositoryWith(`{ "post-merge": ["vp install"] }`);
   yield* writeGitHooks(root).pipe(Effect.orDie);
@@ -70,7 +70,7 @@ const removesDroppedHooks = Effect.gen(function* removes() {
   assertFalse(kept);
 });
 
-/** @hime5 vite-plus-adopt.test.git-hooks.skips-without-hooks Checks that nothing is written when the repository has no .vite-hooks directory. */
+/** @hime5 vite-plus-adopt.test.git-hooks.skips-without-hooks */
 const skipsWithoutHooks = Effect.gen(function* skips() {
   const root = yield* directoryWith({ "vite.config.mjs": configWith("{}") });
   const written = yield* writeGitHooks(root).pipe(Effect.orDie);

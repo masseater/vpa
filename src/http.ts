@@ -2,13 +2,13 @@ import { Effect, Option, Schedule, pipe } from "effect";
 import { HttpClient } from "effect/http";
 import type { HttpClientRequest, HttpClientError } from "effect/http";
 
-/** @hime5 vite-plus-adopt.http.retry-delay First wait before retrying a failed download, doubled on each retry. */
+/** @hime5 vite-plus-adopt.http.retry-delay */
 const RETRY_DELAY = "1 second";
 
-/** @hime5 vite-plus-adopt.http.retries Most times a failed download is tried again. */
+/** @hime5 vite-plus-adopt.http.retries */
 const RETRIES = 4;
 
-/** @hime5 vite-plus-adopt.http.expired-signed-url Status a release host answers with when the signed download URL it redirected to has expired. */
+/** @hime5 vite-plus-adopt.http.expired-signed-url */
 const EXPIRED_SIGNED_URL = 618;
 
 const signedUrlExpired = (error: HttpClientError.HttpClientError): boolean =>

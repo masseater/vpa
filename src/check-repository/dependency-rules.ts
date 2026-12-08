@@ -14,10 +14,10 @@ import type { AllowedDependencies, DependencyRules } from "#/config/index.ts";
 import type { Finding } from "#/report.ts";
 import type { Dependency } from "#/workspace.ts";
 
-/** @hime5 vite-plus-adopt.dependency-rules.data-first-arity Argument count at which the dependency check treats its call as data-first. */
+/** @hime5 vite-plus-adopt.dependency-rules.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.dependency-rules.single Count of distinct specifiers a dependency may have across workspaces before it is reported as a mismatch. */
+/** @hime5 vite-plus-adopt.dependency-rules.single */
 const SINGLE = 1;
 
 const bannedBy =
@@ -39,7 +39,7 @@ const bannedBy =
     );
   };
 
-/** @hime5 vite-plus-adopt.dependency-rules.manifest File name of a workspace manifest, appended to workspace globs to match dependency sources. */
+/** @hime5 vite-plus-adopt.dependency-rules.manifest */
 const MANIFEST = "package.json";
 
 const matchesAny =
@@ -50,7 +50,7 @@ const matchesAny =
       Arr.some((glob) => minimatch(value, glob)),
     );
 
-/** @hime5 vite-plus-adopt.dependency-rules.current-directory Matches a leading ./ so workspace globs compare with repository-relative manifest paths. */
+/** @hime5 vite-plus-adopt.dependency-rules.current-directory */
 const CURRENT_DIRECTORY = /^\.\//u;
 
 const manifestPattern = (glob: string): string =>

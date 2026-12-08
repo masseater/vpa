@@ -26,7 +26,7 @@ import {
 import type { AccessExpression } from "./binder-syntax.ts";
 import { EMPTY, hasFlag, withFlags } from "./flags.ts";
 
-/** @hime5 vite-plus-adopt.binder-names.data-first-arity Argument count that marks a call of a dual function as data first. */
+/** @hime5 vite-plus-adopt.binder-names.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export const isNodeValue = (value: unknown): value is Node =>

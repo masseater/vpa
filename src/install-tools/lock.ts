@@ -12,7 +12,7 @@ import {
 } from "effect";
 import type { PlatformError } from "effect";
 
-/** @hime5 vite-plus-adopt.lock.lock-file Name of the file at the repository root that pins each tool asset URL to its SHA-256. @internal */
+/** @hime5 vite-plus-adopt.lock.lock-file @internal */
 export const LOCK_FILE = "vpa-lock.json";
 
 /** @internal */

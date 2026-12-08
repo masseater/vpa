@@ -41,22 +41,22 @@ export interface TargetSite {
 
 type TargetLoader = (target: unknown, site: TargetSite, state: ResolutionState) => SearchResult;
 
-/** @hime5 vite-plus-adopt.resolver-target.forbidden-segments Path segments a package target or subpath may not contain, since they would escape or reach into dependencies. */
+/** @hime5 vite-plus-adopt.resolver-target.forbidden-segments */
 const FORBIDDEN_SEGMENTS: ReadonlySet<string> = new Set(["..", ".", "node_modules"]);
 
-/** @hime5 vite-plus-adopt.resolver-target.versioned-types-prefix Prefix of a condition such as types@>=5.0 that applies only to TypeScript versions in a range. */
+/** @hime5 vite-plus-adopt.resolver-target.versioned-types-prefix */
 const VERSIONED_TYPES_PREFIX = "types@";
 
-/** @hime5 vite-plus-adopt.resolver-target.range-options Semver options that let prerelease compiler versions satisfy a versioned types condition. */
+/** @hime5 vite-plus-adopt.resolver-target.range-options */
 const RANGE_OPTIONS = { includePrerelease: true } as const;
 
-/** @hime5 vite-plus-adopt.resolver-target.first-segment Index past the leading segment of a target path, used to skip the root or the dot of a relative target. */
+/** @hime5 vite-plus-adopt.resolver-target.first-segment */
 const FIRST_SEGMENT = 1;
 
-/** @hime5 vite-plus-adopt.resolver-target.empty Length of an empty subpath or an empty target array. */
+/** @hime5 vite-plus-adopt.resolver-target.empty */
 const EMPTY = 0;
 
-/** @hime5 vite-plus-adopt.resolver-target.not-found Search result saying a target resolved to nothing, so the search goes on. */
+/** @hime5 vite-plus-adopt.resolver-target.not-found */
 export const notFound: SearchResult = Option.none();
 
 const asSearchResult = (resolved: Option.Option<Resolved>): SearchResult =>
@@ -166,7 +166,7 @@ type StringTargetLoader = (
   state: ResolutionState,
 ) => SearchResult;
 
-/** @hime5 vite-plus-adopt.resolver-target.string-target-loaders Which loader handles a string target: relative paths for both fields, bare packages only for imports. */
+/** @hime5 vite-plus-adopt.resolver-target.string-target-loaders */
 const STRING_TARGET_LOADERS: readonly (readonly [
   (target: string, context: TargetContext) => boolean,
   StringTargetLoader,

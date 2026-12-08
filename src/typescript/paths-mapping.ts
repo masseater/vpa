@@ -15,7 +15,7 @@ import { combinePaths, getDirectoryPath, normalizePath } from "./paths.ts";
 import type { CandidateRequest, PathAndExtension, ResolutionState } from "./resolution-types.ts";
 import { tryFile } from "./resolver-files.ts";
 
-/** @hime5 vite-plus-adopt.paths-mapping.data-first-arity Argument count at which the paths loader is called data-first, with the request before the resolution state. */
+/** @hime5 vite-plus-adopt.paths-mapping.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export type Loader<Found = PathAndExtension> = (
@@ -42,10 +42,10 @@ type PatternOrExact =
   | { readonly kind: "exact"; readonly text: string }
   | { readonly kind: "pattern"; readonly pattern: Pattern };
 
-/** @hime5 vite-plus-adopt.paths-mapping.star-length Width of the wildcard character skipped when splitting a key into prefix and suffix. */
+/** @hime5 vite-plus-adopt.paths-mapping.star-length */
 const STAR_LENGTH = 1;
 
-/** @hime5 vite-plus-adopt.paths-mapping.start Index where a key's prefix starts, also the length a wildcard capture must exceed to be substituted. */
+/** @hime5 vite-plus-adopt.paths-mapping.start */
 const START = 0;
 
 const patternAt = (key: string, star: number): Option.Option<PatternOrExact> =>

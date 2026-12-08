@@ -15,13 +15,13 @@ import type { SymbolFlagPair } from "./binder-declarations.ts";
 import { bindJSDocTypeAliases } from "./binder-jsdoc.ts";
 import { bindFileNodes } from "./binder-walk.ts";
 
-/** @hime5 vite-plus-adopt.binder.use-strict Directive prologue text that makes a script strict. */
+/** @hime5 vite-plus-adopt.binder.use-strict */
 const USE_STRICT = "use strict";
 
-/** @hime5 vite-plus-adopt.binder.json-export Symbol flags a JSON file's single export is declared with. */
+/** @hime5 vite-plus-adopt.binder.json-export */
 const JSON_EXPORT: SymbolFlagPair = { includes: SymbolFlags.Property, excludes: SymbolFlags.All };
 
-/** @hime5 vite-plus-adopt.binder.bindings Binding of each source file already bound, so a file is bound once and can be looked up later. */
+/** @hime5 vite-plus-adopt.binder.bindings */
 const bindings = new WeakMap<SourceFile, FileBinding>();
 
 const isJsFile = (file: SourceFile): boolean =>

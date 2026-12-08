@@ -37,7 +37,7 @@ const inRepository = Effect.fn("inRepository")(function* inRepository(hook: Hook
   return yield* hook(path.resolve("."));
 });
 
-/** @hime5 vite-plus-adopt.cli.command The vpa command that installs pinned tools and runs the git hooks and checks set in vite.config.ts. */
+/** @hime5 vite-plus-adopt.cli.command */
 const vpa = Command.make("vpa", hookFlags, (input) => inRepository(hookOf(input))).pipe(
   Command.withDescription("Runs every check configured in vite.config.ts"),
 );

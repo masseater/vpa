@@ -23,7 +23,7 @@ import type { BoundSymbol } from "./binder-symbols.ts";
 import { nameText } from "./binder-syntax.ts";
 import { hasFlag } from "./flags.ts";
 
-/** @hime5 vite-plus-adopt.binder-declarations.data-first-arity Argument count at which the dual declaring function is called with the file binding first instead of curried. */
+/** @hime5 vite-plus-adopt.binder-declarations.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface FileFacts {
@@ -97,7 +97,7 @@ export interface DeclareRequest {
   readonly flags: SymbolFlagPair;
 }
 
-/** @hime5 vite-plus-adopt.binder-declarations.default-export-name Symbol name under which a default export is declared. */
+/** @hime5 vite-plus-adopt.binder-declarations.default-export-name */
 const DEFAULT_NAME = "default";
 
 export const exportsOf = (owner: Option.Option<BoundSymbol>): DeclarationTarget => ({
@@ -224,7 +224,7 @@ export const declareBlockScoped = dual3(
   },
 );
 
-/** @hime5 vite-plus-adopt.binder-declarations.alias-flags Symbol flags of an import or export alias declaration. */
+/** @hime5 vite-plus-adopt.binder-declarations.alias-flags */
 export const ALIAS: SymbolFlagPair = {
   includes: SymbolFlags.Alias,
   excludes: SymbolFlags.AliasExcludes,

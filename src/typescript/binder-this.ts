@@ -10,10 +10,10 @@ import type { FileBinding, SymbolFlagPair } from "./binder-declarations.ts";
 import { isAccessExpression, isDynamicElementAccess, isThisKeyword } from "./binder-syntax.ts";
 import { EMPTY, combineFlags } from "./flags.ts";
 
-/** @hime5 vite-plus-adopt.binder-this.data-first-arity Argument count at which the dual helpers take the binding first instead of returning a curried function. */
+/** @hime5 vite-plus-adopt.binder-this.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.binder-this.this-container-kinds Syntax kinds that give `this` a new meaning, used to find what a `this` refers to. */
+/** @hime5 vite-plus-adopt.binder-this.this-container-kinds */
 const THIS_CONTAINER_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.FunctionDeclaration,
   SyntaxKind.FunctionExpression,
@@ -33,13 +33,13 @@ const THIS_CONTAINER_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.SourceFile,
 ]);
 
-/** @hime5 vite-plus-adopt.binder-this.this-property-export Symbol flags of a top-level `this.x` assignment in a CommonJS file, which exports a value. */
+/** @hime5 vite-plus-adopt.binder-this.this-property-export */
 const THIS_PROPERTY_EXPORT: SymbolFlagPair = {
   includes: combineFlags(SymbolFlags.Property, SymbolFlags.ExportValue),
   excludes: EMPTY,
 };
 
-/** @hime5 vite-plus-adopt.binder-this.this-property-local Symbol flags of a top-level `this.x` assignment in a script, which declares a global variable. */
+/** @hime5 vite-plus-adopt.binder-this.this-property-local */
 const THIS_PROPERTY_LOCAL: SymbolFlagPair = {
   includes: SymbolFlags.FunctionScopedVariable,
   excludes: SymbolFlags.FunctionScopedVariableExcludes,

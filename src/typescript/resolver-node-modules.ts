@@ -29,7 +29,7 @@ import type { PackageLocation, SpecificRequest } from "./resolver-package-loader
 import { loadSubpath, resolveInPackage } from "./resolver-package.ts";
 import { directoryMissing } from "./resolver-relative.ts";
 
-/** @hime5 vite-plus-adopt.resolver-node-modules.data-first-arity Argument count at which the dual node_modules lookup is called data-first. */
+/** @hime5 vite-plus-adopt.resolver-node-modules.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface NodeModulesSearch extends ModuleLookup {
@@ -42,10 +42,10 @@ interface NodeModulesFolder {
   readonly exists: boolean;
 }
 
-/** @hime5 vite-plus-adopt.resolver-node-modules.empty-length Length of an empty list or subpath, which means nothing is left to look at. */
+/** @hime5 vite-plus-adopt.resolver-node-modules.empty-length */
 const EMPTY = 0;
 
-/** @hime5 vite-plus-adopt.resolver-node-modules.feature-names Resolution features whose state decides the mode a cached non-relative resolution is stored under. */
+/** @hime5 vite-plus-adopt.resolver-node-modules.feature-names */
 const FEATURE_NAMES: readonly (keyof ResolutionState["features"])[] = [
   "imports",
   "selfName",

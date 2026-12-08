@@ -8,25 +8,25 @@ import type { CheckPackageOptions, CheckResult, attwModule } from "#/attw.ts";
 
 const local = (path: string): string => new URL(path, import.meta.url).pathname;
 
-/** @hime5 vite-plus-adopt.vite-config.attw-lib Folder of the vendored arethetypeswrong core library. */
+/** @hime5 vite-plus-adopt.vite-config.attw-lib */
 const ATTW_LIB = local("upstream/attw-core/lib/");
 
-/** @hime5 vite-plus-adopt.vite-config.attw-tests Folder of the vendored arethetypeswrong core tests, which run here too. */
+/** @hime5 vite-plus-adopt.vite-config.attw-tests */
 const ATTW_TESTS = local("upstream/attw-core/test/");
 
-/** @hime5 vite-plus-adopt.vite-config.virtual-hosts Virtual module that replaces the upstream compiler hosts with ones built on the local TypeScript. */
+/** @hime5 vite-plus-adopt.vite-config.virtual-hosts */
 const VIRTUAL_HOSTS = "\0attw-compiler-hosts";
 
-/** @hime5 vite-plus-adopt.vite-config.node-test-shim Name node:test imports are aliased to so the upstream tests run under Vitest. */
+/** @hime5 vite-plus-adopt.vite-config.node-test-shim */
 const NODE_TEST_SHIM = "attw-node-test";
 
-/** @hime5 vite-plus-adopt.vite-config.virtual-node-test Virtual module behind the node:test alias, exporting Vitest's functions under node:test names. */
+/** @hime5 vite-plus-adopt.vite-config.virtual-node-test */
 const VIRTUAL_NODE_TEST = `\0${NODE_TEST_SHIM}`;
 
-/** @hime5 vite-plus-adopt.vite-config.virtual-typescript Virtual module that hands upstream code the bundled TypeScript instead of the typescript package. */
+/** @hime5 vite-plus-adopt.vite-config.virtual-typescript */
 const VIRTUAL_TYPESCRIPT = "\0attw-typescript";
 
-/** @hime5 vite-plus-adopt.vite-config.attw-roots Folders whose imports are upstream code and so get redirected. */
+/** @hime5 vite-plus-adopt.vite-config.attw-roots */
 const ATTW_ROOTS: readonly string[] = [ATTW_LIB, ATTW_TESTS];
 
 const isAttwUpstream = (importer: string | undefined): boolean =>
@@ -39,7 +39,7 @@ const isAttwUpstream = (importer: string | undefined): boolean =>
     ),
   );
 
-/** @hime5 vite-plus-adopt.vite-config.attw-redirects Which upstream imports go to which virtual module. */
+/** @hime5 vite-plus-adopt.vite-config.attw-redirects */
 const ATTW_REDIRECTS: readonly (readonly [(id: string) => boolean, string])[] = [
   [(id): boolean => Str.endsWith("/multiCompilerHost.js")(id), VIRTUAL_HOSTS],
   [(id): boolean => id === "typescript", VIRTUAL_TYPESCRIPT],
@@ -56,7 +56,7 @@ const redirect = (id: string, importer: string | undefined): Option.Option<strin
     Option.orElse(() => attwRedirect(id, importer)),
   );
 
-/** @hime5 vite-plus-adopt.vite-config.virtual-modules Source code of each virtual module the redirects point at. */
+/** @hime5 vite-plus-adopt.vite-config.virtual-modules */
 const VIRTUAL_MODULES: Readonly<Record<string, string>> = {
   [VIRTUAL_HOSTS]: pipe(
     [
@@ -81,7 +81,7 @@ const VIRTUAL_MODULES: Readonly<Record<string, string>> = {
     'export { afterAll as after, describe, test, test as default } from "vite-plus/test";',
 };
 
-/** @hime5 vite-plus-adopt.vite-config.attw-upstream Vite plugin that serves the redirects and virtual modules so upstream code runs on the local TypeScript. */
+/** @hime5 vite-plus-adopt.vite-config.attw-upstream */
 const attwUpstream = {
   name: "attw-upstream-redirects",
   enforce: "pre",
@@ -96,7 +96,7 @@ const attwUpstream = {
 const loadBuiltAttw = (): Promise<{ readonly attwModule: typeof attwModule }> =>
   import(new URL("./dist/attw.mjs", import.meta.url).href);
 
-/** @hime5 vite-plus-adopt.vite-config.built-attw Type-export checker for the pack step that runs through the freshly built bundle instead of the upstream package. */
+/** @hime5 vite-plus-adopt.vite-config.built-attw */
 const builtAttw = {
   createPackageFromTarballData: Function.identity,
   checkPackage: (tarball: Uint8Array, options: CheckPackageOptions): Promise<CheckResult> =>

@@ -9,7 +9,7 @@ import { Array as Arr, Option, Predicate, Record as Rec, pipe } from "effect";
 
 import type { TextlintConfig } from "#/config/index.ts";
 
-/** @hime5 vite-plus-adopt.textlint-presets.no-options Empty settings used for a preset that is turned on with true instead of an object of per-rule settings. */
+/** @hime5 vite-plus-adopt.textlint-presets.no-options */
 const NO_OPTIONS: Readonly<Record<string, unknown>> = {};
 
 const isRuleOptions = Predicate.or(Predicate.isBoolean, Predicate.isReadonlyObject);
@@ -48,7 +48,7 @@ export interface FilterInput {
   readonly wrap: (rule: TextlintKernelFilterRule["rule"]) => TextlintKernelFilterRule["rule"];
 }
 
-/** @hime5 vite-plus-adopt.textlint-presets.directive-filter Filter that honors comments switching textlint off for a range, wrapped so that switches hiding nothing can be reported. */
+/** @hime5 vite-plus-adopt.textlint-presets.directive-filter */
 const DIRECTIVE_FILTER = "comments";
 
 /** @internal */

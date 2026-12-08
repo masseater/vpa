@@ -2,7 +2,7 @@ import { Option, String as Str } from "effect";
 
 import { dual3 } from "#/dual.ts";
 
-/** @hime5 vite-plus-adopt.text-search.start Offset of the first character of a text. */
+/** @hime5 vite-plus-adopt.text-search.start */
 const START = 0;
 
 export const indexFrom = dual3(

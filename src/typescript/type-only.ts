@@ -37,7 +37,7 @@ const isTypeOnlyReexportAll = (node: ExportDeclaration): boolean =>
     Arr.every(Boolean),
   );
 
-/** @hime5 vite-plus-adopt.type-only.rules Checks for each kind of import or export node, telling whether it is erased as type-only. */
+/** @hime5 vite-plus-adopt.type-only.rules */
 const TYPE_ONLY_RULES: readonly TypeOnlyRule[] = [
   rule(
     isImportSpecifier,

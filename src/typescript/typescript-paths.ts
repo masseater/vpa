@@ -23,7 +23,7 @@ const forEachAncestorDirectory = <Found>(
     forEachAncestor(directory, (ancestor) => Option.fromUndefinedOr(visit(ancestor))),
   );
 
-/** @hime5 vite-plus-adopt.typescript-paths.path-functions Path and extension helpers that stand in for the TypeScript compiler API in adopted code. */
+/** @hime5 vite-plus-adopt.typescript-paths.path-functions */
 export const pathFunctions = {
   Extension,
   combinePaths,

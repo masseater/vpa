@@ -16,7 +16,7 @@ import type { Planned } from "./plan.ts";
 import { resolveAsset } from "./resolve-asset.ts";
 import { decodeSection, toolsEnabled } from "./section.ts";
 
-/** @hime5 vite-plus-adopt.install-tools.concurrency How many tools are resolved, installed and searched for executables at once. */
+/** @hime5 vite-plus-adopt.install-tools.concurrency */
 const CONCURRENCY = 4;
 
 const executablesOf = ({

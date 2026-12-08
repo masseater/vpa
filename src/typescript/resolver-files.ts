@@ -15,7 +15,7 @@ import { Messages, traceMessage } from "./messages.ts";
 import { getBaseFileName, getDirectoryPath } from "./paths.ts";
 import type { CandidateRequest, PathAndExtension, ResolutionState } from "./resolution-types.ts";
 
-/** @hime5 vite-plus-adopt.resolver-files.data-first-arity Argument count at which the dual file loaders take the request first instead of returning a curried function. */
+/** @hime5 vite-plus-adopt.resolver-files.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 interface ExtensionAttempt {
@@ -75,19 +75,19 @@ const jsonAttempts = (): readonly ExtensionAttempt[] => [
   attempt(EXTENSION_KIND.Json, Extension.Json),
 ];
 
-/** @hime5 vite-plus-adopt.resolver-files.ts-file TypeScript source probe with the .ts extension. */
+/** @hime5 vite-plus-adopt.resolver-files.ts-file */
 const TS_FILE: Listed = ["TypeScript", Extension.Ts];
 
-/** @hime5 vite-plus-adopt.resolver-files.tsx-file TypeScript JSX source probe with the .tsx extension. */
+/** @hime5 vite-plus-adopt.resolver-files.tsx-file */
 const TSX_FILE: Listed = ["TypeScript", Extension.Tsx];
 
-/** @hime5 vite-plus-adopt.resolver-files.dts-file Declaration file probe with the .d.ts extension. */
+/** @hime5 vite-plus-adopt.resolver-files.dts-file */
 const DTS_FILE: Listed = ["Declaration", Extension.Dts];
 
-/** @hime5 vite-plus-adopt.resolver-files.js-file JavaScript source probe with the .js extension. */
+/** @hime5 vite-plus-adopt.resolver-files.js-file */
 const JS_FILE: Listed = ["JavaScript", Extension.Js];
 
-/** @hime5 vite-plus-adopt.resolver-files.jsx-file JavaScript JSX source probe with the .jsx extension. */
+/** @hime5 vite-plus-adopt.resolver-files.jsx-file */
 const JSX_FILE: Listed = ["JavaScript", Extension.Jsx];
 
 const jsxAttempts = family([Extension.Tsx], [TSX_FILE, TS_FILE, DTS_FILE], [JSX_FILE, JS_FILE]);
@@ -106,7 +106,7 @@ const arbitraryAttempts = (candidate: string, original: string): readonly Extens
     }),
   );
 
-/** @hime5 vite-plus-adopt.resolver-files.attempts-by-extension Maps the extension an import was written with to the order in which replacement extensions are probed, mirroring TypeScript's resolver. */
+/** @hime5 vite-plus-adopt.resolver-files.attempts-by-extension */
 const ATTEMPTS_BY_EXTENSION: Readonly<
   Record<string, (original: string) => readonly ExtensionAttempt[]>
 > = {
@@ -133,7 +133,7 @@ const attemptsFor = (candidate: string, original: string): readonly ExtensionAtt
     }),
   );
 
-/** @hime5 vite-plus-adopt.resolver-files.none Zero length, meaning an empty folder path or the start of a string. */
+/** @hime5 vite-plus-adopt.resolver-files.none */
 const NONE = 0;
 
 export const tryFile = dual3(

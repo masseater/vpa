@@ -1,7 +1,7 @@
 import type { Plugin, RuleConfigCondition, RuleOutcome, SyncRule } from "@commitlint/types";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
-/** @hime5 vite-plus-adopt.subject-script.always Rule condition meaning the subject must contain a character of the listed scripts. */
+/** @hime5 vite-plus-adopt.subject-script.always */
 const ALWAYS: RuleConfigCondition = "always";
 
 const scriptPattern = (script: string): RegExp => new RegExp(`\\p{Script=${script}}`, "u");
@@ -37,5 +37,5 @@ export const subjectScript: SyncRule<readonly string[]> = (parsed, when = ALWAYS
     }),
   );
 
-/** @hime5 vite-plus-adopt.subject-script.plugin Commitlint plugin that registers the subject script rule. @internal */
+/** @hime5 vite-plus-adopt.subject-script.plugin @internal */
 export const SUBJECT_SCRIPT_PLUGIN: Plugin = { rules: { "subject-script": subjectScript } };

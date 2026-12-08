@@ -29,7 +29,7 @@ import { loadRelativeModule } from "./resolver-relative.ts";
 import { ALL_FEATURES, createOutcome, getConditions } from "./resolver-state.ts";
 import type { WorkerRequest } from "./resolver-state.ts";
 
-/** @hime5 vite-plus-adopt.resolver-attempt.data-first-arity Argument count at which the priority resolver is called data-first rather than curried. */
+/** @hime5 vite-plus-adopt.resolver-attempt.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface Found {
@@ -39,7 +39,7 @@ export interface Found {
 
 export type FoundResult = Option.Option<Option.Option<Found>>;
 
-/** @hime5 vite-plus-adopt.resolver-attempt.empty Length of an extension list with nothing to try. */
+/** @hime5 vite-plus-adopt.resolver-attempt.empty */
 const EMPTY = 0;
 
 const resolveFromNodeModulesWithTrace = (

@@ -16,13 +16,13 @@ import {
 import { hasSyntacticModifier, isNodeValue } from "./binder-names.ts";
 import { nameText } from "./binder-syntax.ts";
 
-/** @hime5 vite-plus-adopt.binder-module-state.non-instantiated Module state of a namespace that holds only types and emits no runtime value. */
+/** @hime5 vite-plus-adopt.binder-module-state.non-instantiated */
 export const NON_INSTANTIATED = 0;
 
-/** @hime5 vite-plus-adopt.binder-module-state.instantiated Module state of a namespace that emits a runtime value. */
+/** @hime5 vite-plus-adopt.binder-module-state.instantiated */
 const INSTANTIATED = 1;
 
-/** @hime5 vite-plus-adopt.binder-module-state.const-enum-only Module state of a namespace whose only values are const enums, inlined at use sites. */
+/** @hime5 vite-plus-adopt.binder-module-state.const-enum-only */
 const CONST_ENUM_ONLY = 2;
 
 export type ModuleInstanceState =
@@ -109,7 +109,7 @@ const isUnexportedImport = (node: Node): boolean =>
   (isImportDeclaration(node) || isImportEqualsDeclaration(node)) &&
   !hasSyntacticModifier(node, ModifierFlags.Export);
 
-/** @hime5 vite-plus-adopt.binder-module-state.declaration-states Declaration kinds whose state is known without looking inside them. */
+/** @hime5 vite-plus-adopt.binder-module-state.declaration-states */
 const DECLARATION_STATES: readonly (readonly [
   matches: (node: Node) => boolean,
   state: ModuleInstanceState,

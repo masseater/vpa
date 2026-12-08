@@ -7,10 +7,10 @@ import { mergeReports } from "#/report.ts";
 import { lintCommitMessages } from "./commitlint.ts";
 import { lintTexts } from "./textlint.ts";
 
-/** @hime5 vite-plus-adopt.text-checks.markdown Pathspec of the Markdown files that textlint always checks. */
+/** @hime5 vite-plus-adopt.text-checks.markdown */
 const MARKDOWN = "*.md";
 
-/** @hime5 vite-plus-adopt.text-checks.glob-pathspec Git pathspec magic that makes a configured source pattern match as a glob. */
+/** @hime5 vite-plus-adopt.text-checks.glob-pathspec */
 const GLOB_PATHSPEC = ":(glob)";
 
 const markdownFiles = (

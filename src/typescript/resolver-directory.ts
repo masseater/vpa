@@ -25,7 +25,7 @@ import type {
 import { loadFileNameFromPackageJsonField, loadModuleFromFile } from "./resolver-files.ts";
 import { RESOLUTION_VERSION, getVersionPaths } from "./types-versions.ts";
 
-/** @hime5 vite-plus-adopt.resolver-directory.data-first-arity Argument count at which the directory loaders are called data-first, with the request before the resolution state. */
+/** @hime5 vite-plus-adopt.resolver-directory.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface RelativeRequest extends CandidateRequest {
@@ -57,10 +57,10 @@ interface PackageEntry {
   readonly onlyRecordFailuresForIndex: boolean;
 }
 
-/** @hime5 vite-plus-adopt.resolver-directory.declaration-only-size Number of extension kinds when a lookup asks for declaration files alone. */
+/** @hime5 vite-plus-adopt.resolver-directory.declaration-only-size */
 const DECLARATION_ONLY_SIZE = 1;
 
-/** @hime5 vite-plus-adopt.resolver-directory.index-file-name File name without extension tried when a directory has no usable manifest entry. */
+/** @hime5 vite-plus-adopt.resolver-directory.index-file-name */
 const INDEX = "index";
 
 const expandDeclarationOnly = (extensions: Extensions): Extensions => {

@@ -20,10 +20,10 @@ import {
 } from "./binder-syntax.ts";
 import type { AccessExpression } from "./binder-syntax.ts";
 
-/** @hime5 vite-plus-adopt.binder-assignment.data-first-arity Argument count at which the dual assignment classifier is called with the node first instead of curried. */
+/** @hime5 vite-plus-adopt.binder-assignment.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.binder-assignment.assignment-kind Kinds of JavaScript assignment that the binder treats as declarations, mirroring the TypeScript compiler's classification of CommonJS exports, prototype members and expando properties. */
+/** @hime5 vite-plus-adopt.binder-assignment.assignment-kind */
 export const AssignmentKind = {
   None: "None",
   ExportsProperty: "ExportsProperty",
@@ -39,7 +39,7 @@ export const AssignmentKind = {
 
 export type AssignmentDeclarationKind = (typeof AssignmentKind)[keyof typeof AssignmentKind];
 
-/** @hime5 vite-plus-adopt.binder-assignment.prototype-property-name Property name that marks an access as reaching a constructor's prototype object. */
+/** @hime5 vite-plus-adopt.binder-assignment.prototype-property-name */
 const PROTOTYPE = "prototype";
 
 export const isPrototypeAccess = (node: Node): boolean =>
@@ -133,7 +133,7 @@ const onStaticName =
   ({ left }: AccessAssignment): boolean =>
     isBindableStatic(left.expression, STATIC_NAME) && matches(left);
 
-/** @hime5 vite-plus-adopt.binder-assignment.access-assignment-kinds Ordered rules that classify an assignment to a property access, checked from the most specific pattern to the most general. */
+/** @hime5 vite-plus-adopt.binder-assignment.access-assignment-kinds */
 const ACCESS_ASSIGNMENT_KINDS: readonly KindRule<AccessAssignment>[] = [
   [({ node, left }): boolean => isPrototypeObjectAssignment(node, left), AssignmentKind.Prototype],
   [({ left }): boolean => isThisKeyword(left.expression), AssignmentKind.ThisProperty],

@@ -12,7 +12,7 @@ import type {
 } from "./resolution-types.ts";
 import type { ResolvedTypeReference } from "./type-reference.ts";
 
-/** @hime5 vite-plus-adopt.program-build.data-first-arity Argument count at which the dual program build constructor is called with the host first instead of curried. */
+/** @hime5 vite-plus-adopt.program-build.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface ProgramOptions {
@@ -97,7 +97,7 @@ export type IncludeSourceFile = (
   request: FileRequest,
 ) => Option.Option<SourceFile>;
 
-/** @hime5 vite-plus-adopt.program-build.outside-node-modules Starting depth of external package nesting, before any file inside node_modules is entered. */
+/** @hime5 vite-plus-adopt.program-build.outside-node-modules */
 const OUTSIDE_NODE_MODULES = 0;
 
 const createDepthCounter = (): DepthCounter => {

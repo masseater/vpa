@@ -18,13 +18,13 @@ import { parseJson } from "#/json.ts";
 import { mergeReports, reportOf } from "#/report.ts";
 import type { Finding } from "#/report.ts";
 
-/** @hime5 vite-plus-adopt.leftover-configs.rule Rule id reported for a tool's settings kept somewhere other than vite.config.ts. */
+/** @hime5 vite-plus-adopt.leftover-configs.rule */
 const RULE = "config-outside-vite-config";
 
-/** @hime5 vite-plus-adopt.leftover-configs.manifest Manifest file name whose fields may still hold settings of an adopted tool. */
+/** @hime5 vite-plus-adopt.leftover-configs.manifest */
 const MANIFEST = "package.json";
 
-/** @hime5 vite-plus-adopt.leftover-configs.concurrency How many manifests are read at once while looking for leftover tool fields. */
+/** @hime5 vite-plus-adopt.leftover-configs.concurrency */
 const CONCURRENCY = 8;
 
 /** @internal */
@@ -35,7 +35,7 @@ export interface AdoptedTool {
   readonly effect: string;
 }
 
-/** @hime5 vite-plus-adopt.leftover-configs.commitlint Where commitlint settings can linger outside vite.config.ts and why they change the rules commitlint applies. */
+/** @hime5 vite-plus-adopt.leftover-configs.commitlint */
 const COMMITLINT: AdoptedTool = {
   section: "commitlint",
   files: ["**/.commitlintrc*", "**/commitlint.config.*"],
@@ -44,7 +44,7 @@ const COMMITLINT: AdoptedTool = {
     "commitlint loads it too and merges `commitlint` of vite.config.ts over it, so the rules in effect differ from what vite.config.ts shows.",
 };
 
-/** @hime5 vite-plus-adopt.leftover-configs.textlint Where textlint settings can linger outside vite.config.ts, which vpa ignores but editors still read. */
+/** @hime5 vite-plus-adopt.leftover-configs.textlint */
 const TEXTLINT: AdoptedTool = {
   section: "textlint",
   files: ["**/.textlintrc*", "**/.textlintignore"],
@@ -53,7 +53,7 @@ const TEXTLINT: AdoptedTool = {
     "vpa runs textlint with `textlint` of vite.config.ts and never reads it, while an editor or a hand-run textlint still does.",
 };
 
-/** @hime5 vite-plus-adopt.leftover-configs.fallow Where fallow settings can linger outside vite.config.ts, which vpa ignores but a hand-run fallow still reads. */
+/** @hime5 vite-plus-adopt.leftover-configs.fallow */
 const FALLOW: AdoptedTool = {
   section: "fallow",
   files: ["**/.fallowrc.json*", "**/fallow.toml", "**/.fallow.toml"],
@@ -62,7 +62,7 @@ const FALLOW: AdoptedTool = {
     "vpa runs fallow with `fallow` of vite.config.ts and never reads it, while an editor or a hand-run fallow still does.",
 };
 
-/** @hime5 vite-plus-adopt.leftover-configs.adopted-tools Tools moved into vite.config.ts, keyed by their section, so each check can look for its leftover configs. @internal */
+/** @hime5 vite-plus-adopt.leftover-configs.adopted-tools @internal */
 export const ADOPTED_TOOLS = { commitlint: COMMITLINT, textlint: TEXTLINT, fallow: FALLOW };
 
 const moveHint = (tool: AdoptedTool): string =>

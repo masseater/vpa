@@ -17,24 +17,24 @@ export interface HostSource {
   readonly minimalLib: string;
 }
 
-/** @hime5 vite-plus-adopt.host-wrapper.target-latest Compile target number for the newest ECMAScript, so no syntax is rejected as too new. */
+/** @hime5 vite-plus-adopt.host-wrapper.target-latest */
 const TARGET_LATEST = 99;
 
-/** @hime5 vite-plus-adopt.host-wrapper.module-kinds Module emit kind TypeScript pairs with each resolution mode being checked. */
+/** @hime5 vite-plus-adopt.host-wrapper.module-kinds */
 const MODULE_KINDS: Readonly<Record<ResolutionKind, number>> = {
   Node10: ModuleKind.CommonJS,
   Node16: ModuleKind.Node16,
   Bundler: ModuleKind.ESNext,
 };
 
-/** @hime5 vite-plus-adopt.host-wrapper.resolution-kinds TypeScript's module resolution setting for each resolution mode being checked. */
+/** @hime5 vite-plus-adopt.host-wrapper.resolution-kinds */
 const RESOLUTION_KINDS: Readonly<Record<ResolutionKind, number>> = {
   Node10: ModuleResolutionKind.Node10,
   Node16: ModuleResolutionKind.Node16,
   Bundler: ModuleResolutionKind.Bundler,
 };
 
-/** @hime5 vite-plus-adopt.host-wrapper.mode-modules Module option, by name, that decides the import mode of each file under each resolution mode. */
+/** @hime5 vite-plus-adopt.host-wrapper.mode-modules */
 const MODE_MODULES: Readonly<Record<ResolutionKind, ModeOptions["module"]>> = {
   Node10: "CommonJS",
   Node16: "Node16",

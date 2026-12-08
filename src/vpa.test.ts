@@ -18,10 +18,10 @@ import {
   statusLines,
 } from "./vpa.test.support.ts";
 
-/** @hime5 vite-plus-adopt.test.vpa.leak Fake AWS access key, split in the source so the scanner of this repository does not flag it, that the secret scan must catch. */
+/** @hime5 vite-plus-adopt.test.vpa.leak */
 const LEAK = Arr.join(["AKIA", "Z7XQ2JN4VBD3KPLM"], "");
 
-/** @hime5 vite-plus-adopt.test.vpa.passes-every-configured-check Checks that a clean repository passes every configured check and lists each as passed. */
+/** @hime5 vite-plus-adopt.test.vpa.passes-every-configured-check */
 const passesEveryConfiguredCheck = Effect.gen(function* passesEveryConfiguredCheck() {
   const root = yield* repositoryWith({ commits: ["feat: second"] });
   const { exit, output } = yield* run(root, []);
@@ -29,7 +29,7 @@ const passesEveryConfiguredCheck = Effect.gen(function* passesEveryConfiguredChe
   deepStrictEqual(statusLines(output), ["✓ h56m", "✓ commitlint", "✓ dependencies", "✓ textlint"]);
 });
 
-/** @hime5 vite-plus-adopt.test.vpa.names-the-failing-checks Checks that failing checks are named and their findings listed by rule and file. */
+/** @hime5 vite-plus-adopt.test.vpa.names-the-failing-checks */
 const namesTheFailingChecks = Effect.gen(function* namesTheFailingChecks() {
   const root = yield* repositoryWith({
     files: { "libs/a/package.json": manifest({ "left-pad": "1.0.0" }) },
@@ -52,7 +52,7 @@ const namesTheFailingChecks = Effect.gen(function* namesTheFailingChecks() {
   assertTrue(Str.includes(" no type  type may not be empty")(output));
 });
 
-/** @hime5 vite-plus-adopt.test.vpa.reports-config-files-left-outside Checks that tool config kept outside vite.config.ts is reported, except for files in nested directories. */
+/** @hime5 vite-plus-adopt.test.vpa.reports-config-files-left-outside */
 const reportsConfigFilesLeftOutside = Effect.gen(function* reportsConfigFilesLeftOutside() {
   const root = yield* repositoryWith({
     files: {
@@ -69,13 +69,13 @@ const reportsConfigFilesLeftOutside = Effect.gen(function* reportsConfigFilesLef
   assertTrue(Str.includes("    package.json  The `commitlint` field")(output));
 });
 
-/** @hime5 vite-plus-adopt.test.vpa.source-config Root config whose textlint applies a rule only to text files under notes. */
+/** @hime5 vite-plus-adopt.test.vpa.source-config */
 const SOURCE_CONFIG = lines(
   'export default { textlint: { rules: {}, sources: [{ files: ["notes/**/*.txt"],',
   '  rules: { "no-foo": true } }] } };',
 );
 
-/** @hime5 vite-plus-adopt.test.vpa.lints-the-configured-sources Checks that textlint runs on the files a source entry names and not on other documents. */
+/** @hime5 vite-plus-adopt.test.vpa.lints-the-configured-sources */
 const lintsTheConfiguredSources = Effect.gen(function* lintsTheConfiguredSources() {
   const root = yield* repositoryWith({
     files: {
@@ -96,7 +96,7 @@ const lintsTheConfiguredSources = Effect.gen(function* lintsTheConfiguredSources
   assertFalse(Str.includes("docs/foo.md")(output));
 });
 
-/** @hime5 vite-plus-adopt.test.vpa.lints-the-commit-message-file Checks that the commit-msg mode accepts a good message file and rejects a bad one, a missing path and an unknown flag. */
+/** @hime5 vite-plus-adopt.test.vpa.lints-the-commit-message-file */
 const lintsTheCommitMessageFile = Effect.gen(function* lintsTheCommitMessageFile() {
   const root = yield* repositoryWith({ files: { GOOD_MSG: "feat: add\n", BAD_MSG: "no type\n" } });
   const results = yield* Effect.forEach(
@@ -118,7 +118,7 @@ const lintsTheCommitMessageFile = Effect.gen(function* lintsTheCommitMessageFile
   );
 });
 
-/** @hime5 vite-plus-adopt.test.vpa.lints-a-given-message Checks that a message passed on the command line is linted and that a missing message fails. */
+/** @hime5 vite-plus-adopt.test.vpa.lints-a-given-message */
 const lintsAGivenMessage = Effect.gen(function* lintsAGivenMessage() {
   const root = yield* repositoryWith();
   const results = yield* Effect.forEach(
@@ -135,13 +135,13 @@ const lintsAGivenMessage = Effect.gen(function* lintsAGivenMessage() {
   );
 });
 
-/** @hime5 vite-plus-adopt.test.vpa.sha-length Hex length of a full Git object id. */
+/** @hime5 vite-plus-adopt.test.vpa.sha-length */
 const SHA_LENGTH = 40;
 
-/** @hime5 vite-plus-adopt.test.vpa.zero-sha All-zero object id that Git's pre-push input uses for a missing ref. */
+/** @hime5 vite-plus-adopt.test.vpa.zero-sha */
 const ZERO = pipe("0", Str.repeat(SHA_LENGTH));
 
-/** @hime5 vite-plus-adopt.test.vpa.refuses-refs-other-than-head Checks that the pre-push mode fails when pushing a ref other than HEAD but allows deletions, tags and empty input. */
+/** @hime5 vite-plus-adopt.test.vpa.refuses-refs-other-than-head */
 const refusesRefsOtherThanHead = Effect.gen(function* refusesRefsOtherThanHead() {
   const root = yield* repositoryWith({ commits: ["feat: lower", "feat: upper"] });
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -181,7 +181,7 @@ const withAheadRemote = (root: string): Effect.Effect<void, never, CommandServic
     yield* runGit(root, ["remote", "add", "origin", `${parent}/remote.git`]);
   });
 
-/** @hime5 vite-plus-adopt.test.vpa.skips-the-merge-without-a-branch-update Checks that a push which only deletes a branch passes without merging the ahead remote. */
+/** @hime5 vite-plus-adopt.test.vpa.skips-the-merge-without-a-branch-update */
 const skipsTheMergeWithoutABranchUpdate = Effect.gen(function* skipsTheMerge() {
   const root = yield* repositoryWith({ remoteRefs: [] });
   yield* withAheadRemote(root);
@@ -198,7 +198,7 @@ const skipsTheMergeWithoutABranchUpdate = Effect.gen(function* skipsTheMerge() {
   deepStrictEqual(after, before);
 });
 
-/** @hime5 vite-plus-adopt.test.vpa.scans-the-staged-changes Checks that the staged mode passes on clean staged files and fails once a leaked key is staged. */
+/** @hime5 vite-plus-adopt.test.vpa.scans-the-staged-changes */
 const scansTheStagedChanges = Effect.gen(function* scansTheStagedChanges() {
   const root = yield* repositoryWith({
     files: { "clean.txt": "hello\n", "leak.txt": `${LEAK}\n` },
@@ -224,7 +224,7 @@ const shallowCloneOf = (
     return `${parent}/clone`;
   });
 
-/** @hime5 vite-plus-adopt.test.vpa.scans-the-tree-of-a-shallow-clone Checks that a shallow clone's tree is scanned for secrets, passing when clean and failing on a leaked key. */
+/** @hime5 vite-plus-adopt.test.vpa.scans-the-tree-of-a-shallow-clone */
 const scansTheTreeOfAShallowClone = Effect.gen(function* scansTheTreeOfAShallowClone() {
   const clean = yield* shallowCloneOf({ "clean.txt": "hello\n" });
   const leaked = yield* shallowCloneOf({ "leak.txt": `${LEAK}\n` });

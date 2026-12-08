@@ -8,7 +8,7 @@ import { installTools } from "#/install-tools/index.ts";
 import { writeTo } from "#/output.ts";
 import { writeGitHooks } from "#/write-git-hooks/index.ts";
 
-/** @hime5 vite-plus-adopt.prepare.none Count of written git hooks below which nothing is reported. */
+/** @hime5 vite-plus-adopt.prepare.none */
 const NONE = 0;
 
 const reportLinked =

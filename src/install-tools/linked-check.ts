@@ -7,13 +7,13 @@ import type { Finding, Report } from "#/report.ts";
 import { plannedTools } from "./install-tools.ts";
 import type { Planned } from "./plan.ts";
 
-/** @hime5 vite-plus-adopt.linked-check.bin-directory Path segments of the folder where package managers link executables. */
+/** @hime5 vite-plus-adopt.linked-check.bin-directory */
 const BIN_DIRECTORY = ["node_modules", ".bin"];
 
-/** @hime5 vite-plus-adopt.linked-check.windows-launcher Suffix of the launcher scripts linked on Windows. */
+/** @hime5 vite-plus-adopt.linked-check.windows-launcher */
 const WINDOWS_LAUNCHER = ".cmd";
 
-/** @hime5 vite-plus-adopt.linked-check.concurrency How many link checks run at the same time. */
+/** @hime5 vite-plus-adopt.linked-check.concurrency */
 const CONCURRENCY = 4;
 
 const entryOf = (name: string): string => {
@@ -49,7 +49,7 @@ const missingIn =
       );
     });
 
-/** @hime5 vite-plus-adopt.linked-check.message Explanation shown for an unlinked tool, saying why it matters and how to link it again. */
+/** @hime5 vite-plus-adopt.linked-check.message */
 const MESSAGE =
   'This tool from "tools" in vite.config.ts is not linked, so a task that runs it gets another copy from PATH or none. A package manager command that skips the prepare script, such as an update, removes these links. Run vp exec msch --prepare to link them again.';
 

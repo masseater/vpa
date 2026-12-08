@@ -10,7 +10,7 @@ export interface Dual2<Self, Other, Result> {
   (self: Self, other: Other): Result;
 }
 
-/** @hime5 vite-plus-adopt.dual.arity-3 Argument count at which a three-parameter dual is called data-first. */
+/** @hime5 vite-plus-adopt.dual.arity-3 */
 const ARITY_3 = 3;
 
 export const dual3 = <Self, First, Second, Result>(

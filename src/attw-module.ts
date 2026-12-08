@@ -14,7 +14,7 @@ const checkWith =
       upstream.checkPackage(upstream.createPackageFromTarballData(tarball), options),
     );
 
-/** @hime5 vite-plus-adopt.attw-module.module Stand-in for the are-the-types-wrong core API that defers loading it until a check runs and takes the raw tarball as the package. */
+/** @hime5 vite-plus-adopt.attw-module.module */
 export const attwModule = {
   createPackageFromTarballData: Function.identity,
   checkPackage: (tarball: Uint8Array, options: CheckPackageOptions): Promise<CheckResult> =>

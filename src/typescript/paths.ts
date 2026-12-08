@@ -2,37 +2,37 @@ import { Array as Arr, Option, String as Str, pipe, Function as Fn } from "effec
 
 import { getRootLength, isRootedDiskPath } from "./path-roots.ts";
 
-/** @hime5 vite-plus-adopt.paths.data-first-arity Argument count at which the dual path helpers take the path first instead of returning a curried function. */
+/** @hime5 vite-plus-adopt.paths.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.paths.separator Directory separator used in every normalized path. */
+/** @hime5 vite-plus-adopt.paths.separator */
 const SEPARATOR = "/";
 
-/** @hime5 vite-plus-adopt.paths.root-length Length of one separator character, also used as the step when walking path components. */
+/** @hime5 vite-plus-adopt.paths.root-length */
 const ROOT_LENGTH = 1;
 
-/** @hime5 vite-plus-adopt.paths.not-found Negative index meaning not found, also used as a slice end that drops the last element. */
+/** @hime5 vite-plus-adopt.paths.not-found */
 const NOT_FOUND = -1;
 
-/** @hime5 vite-plus-adopt.paths.first Index of the first component or character, and the length of an empty path. */
+/** @hime5 vite-plus-adopt.paths.first */
 const FIRST = 0;
 
-/** @hime5 vite-plus-adopt.paths.second Index of the second component, below which a parent segment cannot pop past the root. */
+/** @hime5 vite-plus-adopt.paths.second */
 const SECOND = 1;
 
-/** @hime5 vite-plus-adopt.paths.parent Segment that steps up to the parent folder. */
+/** @hime5 vite-plus-adopt.paths.parent */
 const PARENT = "..";
 
-/** @hime5 vite-plus-adopt.paths.current Segment that refers to the current folder. */
+/** @hime5 vite-plus-adopt.paths.current */
 const CURRENT = ".";
 
-/** @hime5 vite-plus-adopt.paths.relative-segment Detects a doubled slash or a dot segment, meaning a path still needs normalizing. */
+/** @hime5 vite-plus-adopt.paths.relative-segment */
 export const RELATIVE_SEGMENT = /\/\/|(?:^|\/)\.\.?(?:$|\/)/u;
 
-/** @hime5 vite-plus-adopt.paths.relative-names Module names that are bare current or parent folder references. */
+/** @hime5 vite-plus-adopt.paths.relative-names */
 const RELATIVE_NAMES: ReadonlySet<string> = new Set([".", ".."]);
 
-/** @hime5 vite-plus-adopt.paths.relative-prefixes Starts of a module name that make it relative to the importing file, with either separator. */
+/** @hime5 vite-plus-adopt.paths.relative-prefixes */
 const RELATIVE_PREFIXES: readonly string[] = ["./", ".\\", "../", "..\\"];
 
 export const normalizeSlashes = (path: string): string => Str.replaceAll("\\", SEPARATOR)(path);

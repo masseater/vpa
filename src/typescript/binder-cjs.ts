@@ -19,7 +19,7 @@ import {
 import type { AccessExpression } from "./binder-syntax.ts";
 import { EMPTY, combineFlags } from "./flags.ts";
 
-/** @hime5 vite-plus-adopt.binder-cjs.data-first-arity Argument count at which the dual CommonJS binding helpers are called with the file binding first instead of curried. */
+/** @hime5 vite-plus-adopt.binder-cjs.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface EntityNameWalk {
@@ -32,25 +32,25 @@ export interface EntityNameWalk {
   ) => Option.Option<BoundSymbol>;
 }
 
-/** @hime5 vite-plus-adopt.binder-cjs.max-alias-steps Limit on alias hops followed when checking whether a variable stands for `exports`, so cyclic aliases end. */
+/** @hime5 vite-plus-adopt.binder-cjs.max-alias-steps */
 const MAX_ALIAS_STEPS = 100;
 
-/** @hime5 vite-plus-adopt.binder-cjs.alias-step Amount the alias search counter grows per hop. */
+/** @hime5 vite-plus-adopt.binder-cjs.alias-step */
 const ALIAS_STEP = 1;
 
-/** @hime5 vite-plus-adopt.binder-cjs.extension-pattern Matches the file extension stripped from a file name to form its module symbol name. */
+/** @hime5 vite-plus-adopt.binder-cjs.extension-pattern */
 const EXTENSION = /\.[^./]*$/u;
 
-/** @hime5 vite-plus-adopt.binder-cjs.module-assignment-flags Flags added to a symbol that receives CommonJS property assignments, making it a module. */
+/** @hime5 vite-plus-adopt.binder-cjs.module-assignment-flags */
 const MODULE_ASSIGNMENT = combineFlags(SymbolFlags.Module, SymbolFlags.Assignment);
 
-/** @hime5 vite-plus-adopt.binder-cjs.export-property-flags Flags of a value exported by assigning to a property of `exports`. */
+/** @hime5 vite-plus-adopt.binder-cjs.export-property-flags */
 const EXPORT_PROPERTY: SymbolFlagPair = {
   includes: combineFlags(SymbolFlags.Property, SymbolFlags.ExportValue),
   excludes: EMPTY,
 };
 
-/** @hime5 vite-plus-adopt.binder-cjs.export-alias-flags Flags of an export that re-exports another entity by assigning it to `exports`. */
+/** @hime5 vite-plus-adopt.binder-cjs.export-alias-flags */
 const EXPORT_ALIAS: SymbolFlagPair = { includes: SymbolFlags.Alias, excludes: EMPTY };
 
 export const createFileSymbol = (binding: FileBinding): void => {

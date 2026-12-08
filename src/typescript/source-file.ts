@@ -6,7 +6,7 @@ import { isSourceFile } from "tsrs/ast/is";
 import { hasFlag } from "./flags.ts";
 import type { PackageJsonInfo, ResolutionMode } from "./resolution-types.ts";
 
-/** @hime5 vite-plus-adopt.source-file.data-first-arity Argument count that marks a call of a dual function as data first. */
+/** @hime5 vite-plus-adopt.source-file.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 interface FileInfo {
@@ -16,10 +16,10 @@ interface FileInfo {
   readonly moduleAugmentations: readonly Node[];
 }
 
-/** @hime5 vite-plus-adopt.source-file.infos Side table holding module data for each parsed source without changing the parser's objects. */
+/** @hime5 vite-plus-adopt.source-file.infos */
 const infos = new WeakMap<SourceFile, FileInfo>();
 
-/** @hime5 vite-plus-adopt.source-file.unset-descriptor Property descriptor that lets imports and module augmentations be redefined later, as when the compiler collects them lazily. */
+/** @hime5 vite-plus-adopt.source-file.unset-descriptor */
 const UNSET = Object.freeze({
   writable: true,
   configurable: true,

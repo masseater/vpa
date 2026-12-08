@@ -31,14 +31,14 @@ import type { CheckerSession } from "./checker-session.ts";
 import { hasFlag } from "./flags.ts";
 import { sourceFileOf } from "./source-file.ts";
 
-/** @hime5 vite-plus-adopt.checker-symbols.data-first-arity Argument count at which the symbol converter is called data-first rather than curried. */
+/** @hime5 vite-plus-adopt.checker-symbols.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export type AnySymbol = BoundSymbol | CheckerSymbol;
 
 type SymbolConverter = (session: CheckerSession, symbol: AnySymbol) => CheckerSymbol;
 
-/** @hime5 vite-plus-adopt.checker-symbols.export-equals Symbol name TypeScript gives to a CommonJS export assignment. */
+/** @hime5 vite-plus-adopt.checker-symbols.export-equals */
 export const EXPORT_EQUALS = "export=";
 
 export const isCheckerSymbol = (symbol: AnySymbol): symbol is CheckerSymbol =>
@@ -49,7 +49,7 @@ const firstDeclaration = (symbol: BoundSymbol): Option.Option<Node> =>
     Option.flatMap((declarations) => Arr.head(declarations)),
   );
 
-/** @hime5 vite-plus-adopt.checker-symbols.nameable-guards Kinds of declaration or expression that TypeScript can find a name node for. */
+/** @hime5 vite-plus-adopt.checker-symbols.nameable-guards */
 const NAMEABLE_GUARDS: readonly ((node: Node) => boolean)[] = [
   isExpression,
   isFunctionDeclaration,

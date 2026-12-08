@@ -3,13 +3,13 @@ import { Option, String as Str } from "effect";
 import { normalizePath } from "./paths.ts";
 import { indexFrom } from "./text-search.ts";
 
-/** @hime5 vite-plus-adopt.node-modules-paths.start Index the package directory prefix is sliced from. */
+/** @hime5 vite-plus-adopt.node-modules-paths.start */
 const START = 0;
 
-/** @hime5 vite-plus-adopt.node-modules-paths.separator-step Offset past the current slash when searching for the following one. */
+/** @hime5 vite-plus-adopt.node-modules-paths.separator-step */
 const SEPARATOR_STEP = 1;
 
-/** @hime5 vite-plus-adopt.node-modules-paths.node-modules-segment Path segment that marks a file as installed inside a dependency folder. */
+/** @hime5 vite-plus-adopt.node-modules-paths.node-modules-segment */
 const NODE_MODULES_PART = "/node_modules/";
 
 const nextSeparator = (path: string, previous: number): number =>

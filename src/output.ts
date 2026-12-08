@@ -5,7 +5,7 @@ import type { VpToolsError } from "./errors.ts";
 import { formatFindings } from "./report.ts";
 import type { Report } from "./report.ts";
 
-/** @hime5 vite-plus-adopt.output.data-first-arity Argument count at which the output writer is called with the stream first rather than curried. */
+/** @hime5 vite-plus-adopt.output.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 /** @internal */

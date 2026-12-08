@@ -7,7 +7,7 @@ import { SymbolTable } from "./binder-symbol-table.ts";
 import { EMPTY, combineFlags, hasFlag, withFlags } from "./flags.ts";
 import { isSourceFileJS, sourceFileOf } from "./source-file.ts";
 
-/** @hime5 vite-plus-adopt.binder-symbols.data-first-arity Argument count at which the export lookup takes the owner first instead of returning a curried function. */
+/** @hime5 vite-plus-adopt.binder-symbols.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface SymbolDeclaration {
@@ -19,16 +19,16 @@ export interface SymbolDeclaration {
   readonly excludes: number;
 }
 
-/** @hime5 vite-plus-adopt.binder-symbols.underscore Single underscore prepended to escape a name that starts with two underscores. */
+/** @hime5 vite-plus-adopt.binder-symbols.underscore */
 const UNDERSCORE = "_";
 
-/** @hime5 vite-plus-adopt.binder-symbols.double-underscore Prefix that marks a name needing escape, because internal symbol names start with two underscores. */
+/** @hime5 vite-plus-adopt.binder-symbols.double-underscore */
 const DOUBLE_UNDERSCORE = "__";
 
-/** @hime5 vite-plus-adopt.binder-symbols.triple-underscore Prefix of an escaped user name, which loses one underscore when unescaped. */
+/** @hime5 vite-plus-adopt.binder-symbols.triple-underscore */
 const TRIPLE_UNDERSCORE = "___";
 
-/** @hime5 vite-plus-adopt.binder-symbols.missing-name Internal name given to a symbol whose declaration has no name or no table, matching TypeScript's placeholder. */
+/** @hime5 vite-plus-adopt.binder-symbols.missing-name */
 const MISSING_NAME = "__missing";
 
 export const unescapeLeadingUnderscores = (name: string): string => {
@@ -47,7 +47,7 @@ export const escapeLeadingUnderscores = (name: string): string => {
 
 const isAmbientNode = (node: Node): boolean => hasFlag(node.flags, NodeFlags.Ambient);
 
-/** @hime5 vite-plus-adopt.binder-symbols.assignment-declaration-kinds Syntax kinds of JavaScript assignments that declare a symbol, which a real declaration replaces as the value declaration. */
+/** @hime5 vite-plus-adopt.binder-symbols.assignment-declaration-kinds */
 const ASSIGNMENT_DECLARATION_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.BinaryExpression,
   SyntaxKind.PropertyAccessExpression,
@@ -76,7 +76,7 @@ const replacesModuleDeclaration = (existing: Node, node: Node): boolean =>
 const replacesValueDeclaration = (existing: Node, node: Node): boolean =>
   replacesAssignmentDeclaration(existing, node) || replacesModuleDeclaration(existing, node);
 
-/** @hime5 vite-plus-adopt.binder-symbols.export-table-flags Symbol kinds that own an export table: classes, enums, namespaces and variables. */
+/** @hime5 vite-plus-adopt.binder-symbols.export-table-flags */
 const EXPORT_TABLE_FLAGS = combineFlags(
   SymbolFlags.Class,
   SymbolFlags.Enum,

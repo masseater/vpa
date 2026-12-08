@@ -50,7 +50,7 @@ const matchesPackageName = (entry: ExpectedPackageNameData): Effect.Effect<void>
     );
   });
 
-/** @hime5 vite-plus-adopt.test.path-helpers.covers-every-input Checks that the recorded TypeScript results cover exactly the paths and package names of the input fixtures, so no input goes untested. */
+/** @hime5 vite-plus-adopt.test.path-helpers.covers-every-input */
 const coversEveryInput = Effect.sync(() => {
   deepStrictEqual(
     [

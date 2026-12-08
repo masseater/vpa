@@ -26,25 +26,25 @@ export interface MountedFileSystem {
   readonly root: string;
 }
 
-/** @hime5 vite-plus-adopt.ts-api.mount-root Directory under which every in-memory package tree appears to the shared TypeScript server. */
+/** @hime5 vite-plus-adopt.ts-api.mount-root */
 const MOUNT_ROOT = "/attw";
 
-/** @hime5 vite-plus-adopt.ts-api.separator Path separator of the virtual paths the shared server sees, which also stands for the server's root directory. */
+/** @hime5 vite-plus-adopt.ts-api.separator */
 const SEPARATOR = "/";
 
-/** @hime5 vite-plus-adopt.ts-api.start Index of the first character, used when slicing virtual paths. */
+/** @hime5 vite-plus-adopt.ts-api.start */
 const START = 0;
 
-/** @hime5 vite-plus-adopt.ts-api.second Smallest index a mount id may end at, and the step by which mount ids grow. */
+/** @hime5 vite-plus-adopt.ts-api.second */
 const SECOND = 1;
 
-/** @hime5 vite-plus-adopt.ts-api.mount-directory Name of the top-level directory that holds all mounts, as listed when the server reads the root. */
+/** @hime5 vite-plus-adopt.ts-api.mount-directory */
 const MOUNT_DIRECTORY = Str.slice(SEPARATOR.length)(MOUNT_ROOT);
 
-/** @hime5 vite-plus-adopt.ts-api.mounts Registry of the package trees mounted on the shared server by id, held weakly so a tree no longer used can be collected. */
+/** @hime5 vite-plus-adopt.ts-api.mounts */
 const mounts = new Map<string, WeakRef<VirtualFileSystem>>();
 
-/** @hime5 vite-plus-adopt.ts-api.mount-counter Running source of ids for new mounts, so each mount gets its own directory. */
+/** @hime5 vite-plus-adopt.ts-api.mount-counter */
 const counter = { next: 0 };
 
 const mountOf = (path: string): Option.Option<Mount> => {
@@ -111,7 +111,7 @@ const liveMountIds = (): string[] =>
     Arr.map(([id]) => id),
   );
 
-/** @hime5 vite-plus-adopt.ts-api.ancestor-directories Listings of the directories above the mounts, so the server can walk from its root down to each mounted tree. */
+/** @hime5 vite-plus-adopt.ts-api.ancestor-directories */
 const ANCESTOR_DIRECTORIES: ReadonlyMap<string, () => readonly string[]> = new Map([
   [SEPARATOR, (): readonly string[] => [MOUNT_DIRECTORY]],
   [MOUNT_ROOT, liveMountIds],
@@ -129,7 +129,7 @@ const ancestorEntries = (path: string): FileSystemEntries => ({
 const isMountAncestor = (path: string): boolean =>
   path === SEPARATOR || path === MOUNT_ROOT || Option.isSome(mountOf(`${path}${SEPARATOR}`));
 
-/** @hime5 vite-plus-adopt.ts-api.routed-file-system File system callbacks for the shared server that send each request to the mounted tree its path falls in, and refuse writes. */
+/** @hime5 vite-plus-adopt.ts-api.routed-file-system */
 const routedFileSystem: FileSystemCallbacks = {
   fileExists: (path) =>
     Option.match(mountOf(path), {
@@ -156,7 +156,7 @@ const routedFileSystem: FileSystemCallbacks = {
   removeFile: serverFS.error,
 };
 
-/** @hime5 vite-plus-adopt.ts-api.api-holder Lazily created TypeScript server shared by every check in the process, so it starts only once. */
+/** @hime5 vite-plus-adopt.ts-api.api-holder */
 const holder: { api: Option.Option<API> } = { api: Option.none() };
 
 export const sharedApi = (): API =>

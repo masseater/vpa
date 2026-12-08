@@ -23,7 +23,7 @@ export type LinkServices =
 /** @internal */
 export type LinkError = VpToolsError | PlatformError.PlatformError;
 
-/** @hime5 vite-plus-adopt.link.keep-file Placeholder file that keeps an empty skills folder tracked by git, preserved across refreshes. */
+/** @hime5 vite-plus-adopt.link.keep-file */
 const KEEP = ".gitkeep";
 
 const junction = (

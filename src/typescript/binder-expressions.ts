@@ -18,7 +18,7 @@ import { bindModuleExportsAccess, bindModuleExportsAssignment } from "./binder-m
 import { isRequireCall } from "./binder-syntax.ts";
 import { bindThisPropertyAssignment, isThisInitialized } from "./binder-this.ts";
 
-/** @hime5 vite-plus-adopt.binder-expressions.expression-arity Argument count at which the expression binder is called data-first rather than curried. */
+/** @hime5 vite-plus-adopt.binder-expressions.expression-arity */
 const EXPRESSION_ARITY = 3;
 
 type ExpressionBinder<Bound extends Node> = (
@@ -42,7 +42,7 @@ const bindPropertyAssignment: ExpressionBinder<BinaryExpression> = (binding, nod
   bindSpecialPropertyAssignment(binding, node, scope);
 };
 
-/** @hime5 vite-plus-adopt.binder-expressions.binary-binders Which binder handles each kind of declaring assignment, such as exports.x, module.exports, this.x or expando properties. */
+/** @hime5 vite-plus-adopt.binder-expressions.binary-binders */
 const BINARY_BINDERS: ReadonlyMap<
   AssignmentDeclarationKind,
   ExpressionBinder<BinaryExpression>
@@ -68,7 +68,7 @@ const BINARY_BINDERS: ReadonlyMap<
   [AssignmentKind.Property, bindPropertyAssignment],
 ]);
 
-/** @hime5 vite-plus-adopt.binder-expressions.call-binders Which binder handles each Object.defineProperty call that declares an export or a property. */
+/** @hime5 vite-plus-adopt.binder-expressions.call-binders */
 const CALL_BINDERS: ReadonlyMap<
   AssignmentDeclarationKind,
   ExpressionBinder<CallExpression>

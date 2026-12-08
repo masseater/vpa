@@ -4,10 +4,10 @@ import type { Dual2 } from "#/dual.ts";
 
 import { getBaseFileName } from "./paths.ts";
 
-/** @hime5 vite-plus-adopt.extensions.data-first-arity Argument count at which the dual helpers are called data-first rather than curried. */
+/** @hime5 vite-plus-adopt.extensions.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.extensions.extension File suffixes the TypeScript compiler recognizes, ported from its own table. */
+/** @hime5 vite-plus-adopt.extensions.extension */
 export const Extension = {
   Ts: ".ts",
   Tsx: ".tsx",
@@ -24,7 +24,7 @@ export const Extension = {
   Dcts: ".d.cts",
 } as const;
 
-/** @hime5 vite-plus-adopt.extensions.extension-kind-by-name Kinds of source file a module can resolve to, keyed by themselves, so the resolver names a kind rather than spelling it. */
+/** @hime5 vite-plus-adopt.extensions.extension-kind-by-name */
 export const EXTENSION_KIND = {
   TypeScript: "TypeScript",
   JavaScript: "JavaScript",
@@ -32,7 +32,7 @@ export const EXTENSION_KIND = {
   Json: "Json",
 } as const;
 
-/** @hime5 vite-plus-adopt.extensions.kind-order Every family of files a module resolution may accept, in the canonical order used to normalize and print sets of them. */
+/** @hime5 vite-plus-adopt.extensions.kind-order */
 const EXTENSION_KIND_ORDER = [
   EXTENSION_KIND.TypeScript,
   EXTENSION_KIND.JavaScript,
@@ -44,7 +44,7 @@ export type ExtensionKind = (typeof EXTENSION_KIND_ORDER)[number];
 
 export type Extensions = readonly ExtensionKind[];
 
-/** @hime5 vite-plus-adopt.extensions.kind-names Human-readable label of each file family for messages. */
+/** @hime5 vite-plus-adopt.extensions.kind-names */
 const EXTENSION_KIND_NAMES: Readonly<Record<ExtensionKind, string>> = {
   TypeScript: "TypeScript",
   JavaScript: "JavaScript",
@@ -58,7 +58,7 @@ export const extensionsOf = (...kinds: readonly ExtensionKind[]): Extensions =>
     Arr.filter((kind) => kinds.includes(kind)),
   );
 
-/** @hime5 vite-plus-adopt.extensions.priority-kinds Families tried first when resolving, TypeScript sources and declarations. */
+/** @hime5 vite-plus-adopt.extensions.priority-kinds */
 export const PRIORITY_KINDS: Extensions = extensionsOf("TypeScript", "Declaration");
 
 export const intersectExtensions: Dual2<Extensions, Extensions, Extensions> = Arr.intersection;
@@ -72,7 +72,7 @@ export const formatExtensions = (extensions: Extensions): string =>
     Arr.join(", "),
   );
 
-/** @hime5 vite-plus-adopt.extensions.supported-ts Suffixes of every TypeScript source and declaration file. */
+/** @hime5 vite-plus-adopt.extensions.supported-ts */
 const SUPPORTED_TS: readonly string[] = [
   Extension.Ts,
   Extension.Tsx,
@@ -83,13 +83,13 @@ const SUPPORTED_TS: readonly string[] = [
   Extension.Dmts,
 ];
 
-/** @hime5 vite-plus-adopt.extensions.supported-js Suffixes of every JavaScript source file. */
+/** @hime5 vite-plus-adopt.extensions.supported-js */
 const SUPPORTED_JS: readonly string[] = [Extension.Js, Extension.Jsx, Extension.Mjs, Extension.Cjs];
 
-/** @hime5 vite-plus-adopt.extensions.supported-declaration Suffixes of TypeScript declaration files. */
+/** @hime5 vite-plus-adopt.extensions.supported-declaration */
 const SUPPORTED_DECLARATION: readonly string[] = [Extension.Dts, Extension.Dcts, Extension.Dmts];
 
-/** @hime5 vite-plus-adopt.extensions.supported-ts-implementation Suffixes of TypeScript files that carry code rather than only declarations. */
+/** @hime5 vite-plus-adopt.extensions.supported-ts-implementation */
 const SUPPORTED_TS_IMPLEMENTATION: readonly string[] = [
   Extension.Ts,
   Extension.Cts,
@@ -97,7 +97,7 @@ const SUPPORTED_TS_IMPLEMENTATION: readonly string[] = [
   Extension.Tsx,
 ];
 
-/** @hime5 vite-plus-adopt.extensions.extractable-ts TypeScript suffixes in matching order, longest declaration forms first so .d.ts wins over .ts. */
+/** @hime5 vite-plus-adopt.extensions.extractable-ts */
 const EXTRACTABLE_TS: readonly string[] = [
   Extension.Dts,
   Extension.Dcts,
@@ -108,7 +108,7 @@ const EXTRACTABLE_TS: readonly string[] = [
   Extension.Tsx,
 ];
 
-/** @hime5 vite-plus-adopt.extensions.removable Every known suffix in matching order, used to strip or read a file's extension. */
+/** @hime5 vite-plus-adopt.extensions.removable */
 const REMOVABLE: readonly string[] = [
   Extension.Dts,
   Extension.Dmts,
@@ -124,7 +124,7 @@ const REMOVABLE: readonly string[] = [
   Extension.Json,
 ];
 
-/** @hime5 vite-plus-adopt.extensions.zero Start index when slicing the suffix off a path. */
+/** @hime5 vite-plus-adopt.extensions.zero */
 const ZERO = 0;
 
 const fileExtensionIs = (path: string, extension: string): boolean =>
@@ -149,7 +149,7 @@ export const hasTSFileExtension = (fileName: string): boolean =>
 export const hasJSFileExtension = (fileName: string): boolean =>
   fileExtensionIsOneOf(fileName, SUPPORTED_JS);
 
-/** @hime5 vite-plus-adopt.extensions.arbitrary-declaration Marker inside a name such as foo.d.css.ts that makes a declaration for an arbitrary file type. */
+/** @hime5 vite-plus-adopt.extensions.arbitrary-declaration */
 const ARBITRARY_DECLARATION = ".d.";
 
 const getDeclarationFileExtension = (fileName: string): Option.Option<string> =>
@@ -202,7 +202,7 @@ export const isTSFileExtensionForPackageField: {
     (extensions.includes("Declaration") && fileExtensionIsOneOf(candidate, SUPPORTED_DECLARATION)),
 );
 
-/** @hime5 vite-plus-adopt.extensions.for-kind Suffixes that belong to each file family. */
+/** @hime5 vite-plus-adopt.extensions.for-kind */
 const EXTENSIONS_FOR_KIND: Readonly<Record<ExtensionKind, readonly string[]>> = {
   TypeScript: [Extension.Ts, Extension.Tsx, Extension.Mts, Extension.Cts],
   JavaScript: [Extension.Js, Extension.Jsx, Extension.Mjs, Extension.Cjs],

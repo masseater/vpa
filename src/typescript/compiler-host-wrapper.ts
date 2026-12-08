@@ -11,7 +11,7 @@ import { modeKey } from "./resolution-cache.ts";
 import { modeFromNumber } from "./resolution-mode-numbers.ts";
 import type { ResolutionMode } from "./resolution-types.ts";
 
-/** @hime5 vite-plus-adopt.compiler-host-wrapper.data-first-arity Argument count at which the dual host wrapper is called data-first. */
+/** @hime5 vite-plus-adopt.compiler-host-wrapper.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface ModuleNameResolution {
@@ -60,10 +60,10 @@ interface ResolvedModuleTable {
 
 type ProgramLookup = (rootNames: readonly string[], options: ProgramOptions) => CachedProgram;
 
-/** @hime5 vite-plus-adopt.compiler-host-wrapper.program-cache-size Programs kept alive at once before the least recently used one is disposed. */
+/** @hime5 vite-plus-adopt.compiler-host-wrapper.program-cache-size */
 const PROGRAM_CACHE_SIZE = 2;
 
-/** @hime5 vite-plus-adopt.compiler-host-wrapper.primary-options Options of the primary program, which reads only TypeScript and resolves declaration files. */
+/** @hime5 vite-plus-adopt.compiler-host-wrapper.primary-options */
 const PRIMARY_OPTIONS: ProgramOptions = { allowJs: false, noDtsResolution: false };
 
 const createProgramCache = (site: Omit<ProgramSite, "options">): ProgramLookup => {

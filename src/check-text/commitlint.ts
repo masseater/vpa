@@ -22,10 +22,10 @@ import type { Finding, Report } from "#/report.ts";
 
 import { SUBJECT_SCRIPT_PLUGIN } from "./subject-script.ts";
 
-/** @hime5 vite-plus-adopt.commitlint.data-first-arity Argument count at which the dual commit linting functions are called data-first with the config leading. */
+/** @hime5 vite-plus-adopt.commitlint.data-first-arity */
 const DATA_FIRST_ARITY_3 = 3;
 
-/** @hime5 vite-plus-adopt.commitlint.comment-char Character that starts a comment line in a commit message, so commitlint skips git's template comments. */
+/** @hime5 vite-plus-adopt.commitlint.comment-char */
 const COMMENT_CHAR = "#";
 
 const parserOptionsOf = (loaded: QualifiedConfig): NonNullable<LintOptions["parserOpts"]> => {

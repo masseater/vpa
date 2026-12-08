@@ -7,52 +7,52 @@ interface PathRoot {
   readonly isUrl: boolean;
 }
 
-/** @hime5 vite-plus-adopt.path-roots.first Index of the first character, and the root length of a relative path. */
+/** @hime5 vite-plus-adopt.path-roots.first */
 const FIRST = 0;
 
-/** @hime5 vite-plus-adopt.path-roots.next Offset of one character, used to step past a separator. */
+/** @hime5 vite-plus-adopt.path-roots.next */
 const NEXT = 1;
 
-/** @hime5 vite-plus-adopt.path-roots.after-next Offset of two characters, used to skip a double separator or a volume letter and colon. */
+/** @hime5 vite-plus-adopt.path-roots.after-next */
 const AFTER_NEXT = 2;
 
-/** @hime5 vite-plus-adopt.path-roots.dos-root-length Root length of a drive path such as C:/. */
+/** @hime5 vite-plus-adopt.path-roots.dos-root-length */
 const DOS_ROOT_LENGTH = 3;
 
-/** @hime5 vite-plus-adopt.path-roots.dos-drive-length Root length of a bare drive such as C: with no separator. */
+/** @hime5 vite-plus-adopt.path-roots.dos-drive-length */
 const DOS_DRIVE_LENGTH = 2;
 
-/** @hime5 vite-plus-adopt.path-roots.encoded-separator-length Length of %3A, the percent-encoded colon after a volume letter in a file URL. */
+/** @hime5 vite-plus-adopt.path-roots.encoded-separator-length */
 const ENCODED_SEPARATOR_LENGTH = 3;
 
-/** @hime5 vite-plus-adopt.path-roots.slash Forward separator of POSIX paths and URLs. */
+/** @hime5 vite-plus-adopt.path-roots.slash */
 const SLASH = "/";
 
-/** @hime5 vite-plus-adopt.path-roots.backslash Windows separator that also starts UNC paths. */
+/** @hime5 vite-plus-adopt.path-roots.backslash */
 const BACKSLASH = "\\";
 
-/** @hime5 vite-plus-adopt.path-roots.scheme-separator Text between a URL scheme and its authority. */
+/** @hime5 vite-plus-adopt.path-roots.scheme-separator */
 const SCHEME_SEPARATOR = "://";
 
-/** @hime5 vite-plus-adopt.path-roots.dos-root Matches a drive letter, colon and separator at the start of a path. */
+/** @hime5 vite-plus-adopt.path-roots.dos-root */
 const DOS_ROOT = /^[A-Za-z]:[/\\]/u;
 
-/** @hime5 vite-plus-adopt.path-roots.dos-drive Matches a path made only of a drive letter and colon. */
+/** @hime5 vite-plus-adopt.path-roots.dos-drive */
 const DOS_DRIVE = /^[A-Za-z]:$/u;
 
-/** @hime5 vite-plus-adopt.path-roots.volume-character Matches a single letter that can name a Windows volume. */
+/** @hime5 vite-plus-adopt.path-roots.volume-character */
 const VOLUME_CHARACTER = /^[A-Za-z]$/u;
 
-/** @hime5 vite-plus-adopt.path-roots.encoded-volume-separator Matches a percent-encoded colon after a volume letter in a file URL. */
+/** @hime5 vite-plus-adopt.path-roots.encoded-volume-separator */
 const ENCODED_VOLUME_SEPARATOR = /^%3[Aa]/u;
 
-/** @hime5 vite-plus-adopt.path-roots.file-scheme URL scheme of local file URLs, whose volume is part of the root. */
+/** @hime5 vite-plus-adopt.path-roots.file-scheme */
 const FILE_SCHEME = "file";
 
-/** @hime5 vite-plus-adopt.path-roots.local-authorities Hosts that mean the local machine in a file URL. */
+/** @hime5 vite-plus-adopt.path-roots.local-authorities */
 const LOCAL_AUTHORITIES: ReadonlySet<string> = new Set(["", "localhost"]);
 
-/** @hime5 vite-plus-adopt.path-roots.relative Root of a path that has none, so it resolves against a base. */
+/** @hime5 vite-plus-adopt.path-roots.relative */
 const RELATIVE: PathRoot = { length: FIRST, isUrl: false };
 
 const diskRoot = (length: number): PathRoot => ({ length, isUrl: false });

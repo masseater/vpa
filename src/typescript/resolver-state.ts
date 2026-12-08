@@ -22,7 +22,7 @@ import type {
   TraceSink,
 } from "./resolution-types.ts";
 
-/** @hime5 vite-plus-adopt.resolver-state.data-first-arity Argument count at which the dual resolver helpers are called data first rather than curried. */
+/** @hime5 vite-plus-adopt.resolver-state.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface WorkerRequest {
@@ -42,10 +42,10 @@ export interface WorkerContext {
 
 type OptionalCondition = readonly [string, (options: ResolverOptions) => boolean];
 
-/** @hime5 vite-plus-adopt.resolver-state.last-component Index of the final path component, used to see whether a specifier ends in a dot segment. */
+/** @hime5 vite-plus-adopt.resolver-state.last-component */
 const LAST = -1;
 
-/** @hime5 vite-plus-adopt.resolver-state.no-features Resolution features of classic node10 lookups, without package exports, imports or self names. */
+/** @hime5 vite-plus-adopt.resolver-state.no-features */
 export const NO_FEATURES: Features = {
   imports: false,
   selfName: false,
@@ -54,7 +54,7 @@ export const NO_FEATURES: Features = {
   esmMode: false,
 };
 
-/** @hime5 vite-plus-adopt.resolver-state.all-features Resolution features of modern lookups that honor exports, imports, self names and pattern trailers. */
+/** @hime5 vite-plus-adopt.resolver-state.all-features */
 export const ALL_FEATURES: Features = {
   imports: true,
   selfName: true,
@@ -63,7 +63,7 @@ export const ALL_FEATURES: Features = {
   esmMode: false,
 };
 
-/** @hime5 vite-plus-adopt.resolver-state.optional-conditions Export conditions added only under certain options: types unless declaration lookup is off, and node outside bundler mode. */
+/** @hime5 vite-plus-adopt.resolver-state.optional-conditions */
 const OPTIONAL_CONDITIONS: readonly OptionalCondition[] = [
   ["types", (options): boolean => !options.noDtsResolution],
   ["node", (options): boolean => options.moduleResolution !== "Bundler"],

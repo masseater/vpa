@@ -12,7 +12,7 @@ import type { Scope } from "effect";
 import { Tar } from "effect/encoding";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-/** @hime5 vite-plus-adopt.test.fixture.data-first-arity Argument count at which the dual git helpers of the test fixtures take the repository root first instead of returning a curried function. */
+/** @hime5 vite-plus-adopt.test.fixture.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 /** @internal */
@@ -126,7 +126,7 @@ export const runGit: {
 /** @internal */
 export const lines = (...rows: readonly string[]): string => `${Arr.join(rows, "\n")}\n`;
 
-/** @hime5 vite-plus-adopt.test.fixture.no-foo-rule Source of a textlint rule that reports every string containing foo, used by tests to check that custom rules are loaded and run. @internal */
+/** @hime5 vite-plus-adopt.test.fixture.no-foo-rule @internal */
 export const NO_FOO_RULE = lines(
   "module.exports = (context) => ({",
   "  [context.Syntax.Str](node) {",

@@ -11,7 +11,7 @@ import type { RelativeRequest } from "./resolver-directory.ts";
 import { loadModuleFromFile } from "./resolver-files.ts";
 import { normalizePathForCJSResolution } from "./resolver-state.ts";
 
-/** @hime5 vite-plus-adopt.resolver-relative.data-first-arity Argument count at which the relative loaders are called data-first, with the request before the resolution state. */
+/** @hime5 vite-plus-adopt.resolver-relative.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface RelativeModule {

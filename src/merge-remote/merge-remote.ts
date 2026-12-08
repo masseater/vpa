@@ -5,19 +5,19 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import type { CommandEffect } from "#/command.ts";
 import { checksFailed } from "#/errors.ts";
 
-/** @hime5 vite-plus-adopt.merge-remote.success Exit code git returns when a command worked. */
+/** @hime5 vite-plus-adopt.merge-remote.success */
 const SUCCESS = 0;
 
-/** @hime5 vite-plus-adopt.merge-remote.remote Name of the git remote whose branches are fetched and merged before a push. */
+/** @hime5 vite-plus-adopt.merge-remote.remote */
 const REMOTE = "origin";
 
-/** @hime5 vite-plus-adopt.merge-remote.detached What git prints for the current branch when HEAD points at a commit instead of a branch, in which case nothing is merged. */
+/** @hime5 vite-plus-adopt.merge-remote.detached */
 const DETACHED = "HEAD";
 
-/** @hime5 vite-plus-adopt.merge-remote.fallback-base Base branch assumed when the remote does not say which branch is its default. */
+/** @hime5 vite-plus-adopt.merge-remote.fallback-base */
 const FALLBACK_BASE = "main";
 
-/** @hime5 vite-plus-adopt.merge-remote.default-branch Pattern that picks the remote's default branch out of the symbolic HEAD line of git ls-remote. */
+/** @hime5 vite-plus-adopt.merge-remote.default-branch */
 const DEFAULT_BRANCH = /^ref: refs\/heads\/(?<branch>\S+)\s+HEAD$/mu;
 
 type Spawned<Success> = Effect.Effect<

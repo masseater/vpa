@@ -3,13 +3,13 @@ import { Array as Arr, Option, String as Str, pipe, Function as Fn } from "effec
 import { getRootLength } from "./path-roots.ts";
 import { RELATIVE_SEGMENT, getPathComponents, reducePathComponents } from "./paths.ts";
 
-/** @hime5 vite-plus-adopt.path-compare.data-first-arity Argument count at which the path comparison runs directly instead of returning a curried function. */
+/** @hime5 vite-plus-adopt.path-compare.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.path-compare.first Index of the start of a path and the result meaning two parts compare equal. */
+/** @hime5 vite-plus-adopt.path-compare.first */
 const FIRST = 0;
 
-/** @hime5 vite-plus-adopt.path-compare.second Index of the first path component after the root, where the component comparison starts. */
+/** @hime5 vite-plus-adopt.path-compare.second */
 const SECOND = 1;
 
 const compareStrings = (left: string, right: string): number =>

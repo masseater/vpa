@@ -23,13 +23,13 @@ import { EMPTY, combineFlags } from "./flags.ts";
 const isEmptyObjectLiteral = (node: Node): boolean =>
   isObjectLiteralExpression(node) && !Arr.isReadonlyArrayNonEmpty(node.properties);
 
-/** @hime5 vite-plus-adopt.binder-module-exports.alias-flags Flags declared for `module.exports` when it is assigned something aliasable, such as an identifier or shorthand properties. */
+/** @hime5 vite-plus-adopt.binder-module-exports.alias-flags */
 const MODULE_EXPORTS_ALIAS: SymbolFlagPair = {
   includes: combineFlags(SymbolFlags.Alias, SymbolFlags.Assignment),
   excludes: EMPTY,
 };
 
-/** @hime5 vite-plus-adopt.binder-module-exports.value-flags Flags declared for `module.exports` when it is assigned a plain value that becomes the module's export. */
+/** @hime5 vite-plus-adopt.binder-module-exports.value-flags */
 const MODULE_EXPORTS_VALUE: SymbolFlagPair = {
   includes: combineFlags(
     SymbolFlags.Property,
@@ -75,7 +75,7 @@ export const bindModuleExportsAssignment = dual3(
   },
 );
 
-/** @hime5 vite-plus-adopt.binder-module-exports.module-local-flags Flags of the local `module` variable declared when a JavaScript file reads `module.exports`. */
+/** @hime5 vite-plus-adopt.binder-module-exports.module-local-flags */
 const MODULE_LOCAL: SymbolFlagPair = {
   includes: combineFlags(SymbolFlags.FunctionScopedVariable, SymbolFlags.ModuleExports),
   excludes: SymbolFlags.FunctionScopedVariableExcludes,

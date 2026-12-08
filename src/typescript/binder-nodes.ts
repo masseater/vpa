@@ -28,28 +28,28 @@ export type NodeBinder = (binding: FileBinding, node: Node, scope: Scope) => voi
 
 const flagPair = (includes: number, excludes: number): SymbolFlagPair => ({ includes, excludes });
 
-/** @hime5 vite-plus-adopt.binder-nodes.function Symbol flags of a function declaration. */
+/** @hime5 vite-plus-adopt.binder-nodes.function */
 const FUNCTION = flagPair(SymbolFlags.Function, SymbolFlags.FunctionExcludes);
 
-/** @hime5 vite-plus-adopt.binder-nodes.value-module Symbol flags of a namespace or ambient module that has a runtime value. */
+/** @hime5 vite-plus-adopt.binder-nodes.value-module */
 const VALUE_MODULE = flagPair(SymbolFlags.ValueModule, SymbolFlags.ValueModuleExcludes);
 
-/** @hime5 vite-plus-adopt.binder-nodes.namespace-module Symbol flags of a namespace that holds only types and emits nothing. */
+/** @hime5 vite-plus-adopt.binder-nodes.namespace-module */
 const NAMESPACE_MODULE = flagPair(SymbolFlags.NamespaceModule, SymbolFlags.NamespaceModuleExcludes);
 
-/** @hime5 vite-plus-adopt.binder-nodes.const-enum Symbol flags of a const enum, which is inlined at use sites. */
+/** @hime5 vite-plus-adopt.binder-nodes.const-enum */
 const CONST_ENUM = flagPair(SymbolFlags.ConstEnum, SymbolFlags.ConstEnumExcludes);
 
-/** @hime5 vite-plus-adopt.binder-nodes.regular-enum Symbol flags of an enum that exists at runtime. */
+/** @hime5 vite-plus-adopt.binder-nodes.regular-enum */
 const REGULAR_ENUM = flagPair(SymbolFlags.RegularEnum, SymbolFlags.RegularEnumExcludes);
 
-/** @hime5 vite-plus-adopt.binder-nodes.export-star Symbol flags of an export-all declaration, which conflicts with nothing. */
+/** @hime5 vite-plus-adopt.binder-nodes.export-star */
 const EXPORT_STAR = flagPair(SymbolFlags.ExportStar, EMPTY);
 
-/** @hime5 vite-plus-adopt.binder-nodes.export-alias Symbol flags of an export assignment that refers to another entity, so it re-exports that entity. */
+/** @hime5 vite-plus-adopt.binder-nodes.export-alias */
 const EXPORT_ALIAS = flagPair(SymbolFlags.Alias, SymbolFlags.All);
 
-/** @hime5 vite-plus-adopt.binder-nodes.export-property Symbol flags of an export assignment of an arbitrary expression, which exports a value. */
+/** @hime5 vite-plus-adopt.binder-nodes.export-property */
 const EXPORT_PROPERTY = flagPair(SymbolFlags.Property, SymbolFlags.All);
 
 const bindFunction: NodeBinder = (binding, node, scope) => {
@@ -127,7 +127,7 @@ const bindExportAssignment: NodeBinder = (binding, node, scope) => {
   }
 };
 
-/** @hime5 vite-plus-adopt.binder-nodes.declaration-binders Which binder declares the symbol of each kind of declaration node. */
+/** @hime5 vite-plus-adopt.binder-nodes.declaration-binders */
 export const DECLARATION_BINDERS: ReadonlyMap<SyntaxKind, NodeBinder> = new Map([
   [SyntaxKind.FunctionDeclaration, bindFunction],
   [SyntaxKind.ClassDeclaration, inBlock(flagPair(SymbolFlags.Class, SymbolFlags.ClassExcludes))],

@@ -26,22 +26,22 @@ interface ReferenceWalk {
   readonly isDefaultLib: boolean;
 }
 
-/** @hime5 vite-plus-adopt.program.ts-extensions TypeScript source and declaration extensions a program always accepts. */
+/** @hime5 vite-plus-adopt.program.ts-extensions */
 const TS_EXTENSIONS = [".ts", ".tsx", ".d.ts", ".cts", ".d.cts", ".mts", ".d.mts"];
 
-/** @hime5 vite-plus-adopt.program.js-extensions JavaScript extensions a program accepts only when allowJs is on. */
+/** @hime5 vite-plus-adopt.program.js-extensions */
 const JS_EXTENSIONS = [".js", ".jsx", ".mjs", ".cjs"];
 
-/** @hime5 vite-plus-adopt.program.implicit-extensions Extensions tried in order when a referenced file name has none. */
+/** @hime5 vite-plus-adopt.program.implicit-extensions */
 const IMPLICIT_EXTENSIONS = [".ts", ".tsx", ".d.ts"];
 
-/** @hime5 vite-plus-adopt.program.outside-node-modules node_modules nesting depth of a file reached directly from the project. */
+/** @hime5 vite-plus-adopt.program.outside-node-modules */
 const OUTSIDE_NODE_MODULES = 0;
 
-/** @hime5 vite-plus-adopt.program.no-roots Root count of an empty program, which then gets no default library. */
+/** @hime5 vite-plus-adopt.program.no-roots */
 const NO_ROOTS = 0;
 
-/** @hime5 vite-plus-adopt.program.max-node-module-js-depth How deep into node_modules JavaScript imports are followed, zero as in the compiler's default. */
+/** @hime5 vite-plus-adopt.program.max-node-module-js-depth */
 const MAX_NODE_MODULE_JS_DEPTH = 0;
 
 const supportedExtensions = (options: ProgramOptions): readonly string[] => {
@@ -139,7 +139,7 @@ const promoteToRoot = (walk: ReferenceWalk): void => {
   resumeImports(walk);
 };
 
-/** @hime5 vite-plus-adopt.program.revisits Conditions under which an already included file is processed again, each paired with the work to do. */
+/** @hime5 vite-plus-adopt.program.revisits */
 const REVISITS: readonly (readonly [
   (walk: ReferenceWalk) => boolean,
   (walk: ReferenceWalk) => void,

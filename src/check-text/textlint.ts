@@ -11,7 +11,7 @@ import { descriptorOf } from "./textlint-descriptor.ts";
 import { filesWithDirectives, recording, unusedIn } from "./unused-directives.ts";
 import type { Recording, Unused } from "./unused-directives.ts";
 
-/** @hime5 vite-plus-adopt.textlint.data-first-arity Argument count that marks a data-first call of the dual lint function. */
+/** @hime5 vite-plus-adopt.textlint.data-first-arity */
 const DATA_FIRST_ARITY_3 = 3;
 
 const unusedOf = (
@@ -35,7 +35,7 @@ const wrapperOf = (config: TextlintConfig, recorder: Recording): Recording["wrap
     Option.getOrElse(() => Fn.identity),
   );
 
-/** @hime5 vite-plus-adopt.textlint.unused-directive Rule name reported for a disable directive that silenced nothing. */
+/** @hime5 vite-plus-adopt.textlint.unused-directive */
 const UNUSED_DIRECTIVE = "unused-directive";
 
 interface Located {

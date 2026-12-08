@@ -3,7 +3,7 @@ import { SyntaxKind } from "tsrs/ast";
 import type { Node } from "tsrs/ast";
 import { isSourceFile } from "tsrs/ast/is";
 
-/** @hime5 vite-plus-adopt.binder-scopes.container-kinds Syntax kinds that open a new container for symbols, such as classes, interfaces, modules, functions and the source file. */
+/** @hime5 vite-plus-adopt.binder-scopes.container-kinds */
 const CONTAINER_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.ClassExpression,
   SyntaxKind.ClassDeclaration,
@@ -34,7 +34,7 @@ const CONTAINER_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.ArrowFunction,
 ]);
 
-/** @hime5 vite-plus-adopt.binder-scopes.function-like-kinds Syntax kinds of functions, methods, accessors and signatures, whose body block is not a separate block scope. */
+/** @hime5 vite-plus-adopt.binder-scopes.function-like-kinds */
 const FUNCTION_LIKE_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.FunctionDeclaration,
   SyntaxKind.FunctionExpression,
@@ -53,7 +53,7 @@ const FUNCTION_LIKE_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.JSDocSignature,
 ]);
 
-/** @hime5 vite-plus-adopt.binder-scopes.block-scope-kinds Syntax kinds besides containers that open a scope for let, const and class declarations. */
+/** @hime5 vite-plus-adopt.binder-scopes.block-scope-kinds */
 const BLOCK_SCOPE_KINDS: ReadonlySet<SyntaxKind> = new Set([
   SyntaxKind.ModuleBlock,
   SyntaxKind.CatchClause,

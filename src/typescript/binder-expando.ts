@@ -28,28 +28,28 @@ import { isAccessExpression, isDynamicElementAccess, leftmostRoot } from "./bind
 import type { AccessExpression } from "./binder-syntax.ts";
 import { EMPTY, combineFlags, hasFlag, withFlags, withoutFlags } from "./flags.ts";
 
-/** @hime5 vite-plus-adopt.binder-expando.descriptor-argument Position of the property descriptor among the arguments of Object.defineProperty. */
+/** @hime5 vite-plus-adopt.binder-expando.descriptor-argument */
 const DESCRIPTOR_ARGUMENT = 2;
 
-/** @hime5 vite-plus-adopt.binder-expando.namespace-flags Symbol flags of a namespace that a JavaScript property assignment creates implicitly. */
+/** @hime5 vite-plus-adopt.binder-expando.namespace-flags */
 const NAMESPACE_FLAGS: SymbolFlagPair = {
   includes: combineFlags(SymbolFlags.Module, SymbolFlags.Assignment),
   excludes: withoutFlags(SymbolFlags.ValueModuleExcludes, SymbolFlags.Assignment),
 };
 
-/** @hime5 vite-plus-adopt.binder-expando.method-flags Symbol flags of an expando member assigned a function. */
+/** @hime5 vite-plus-adopt.binder-expando.method-flags */
 const METHOD_FLAGS: SymbolFlagPair = {
   includes: SymbolFlags.Method,
   excludes: SymbolFlags.MethodExcludes,
 };
 
-/** @hime5 vite-plus-adopt.binder-expando.property-flags Symbol flags of an expando member assigned any other value. */
+/** @hime5 vite-plus-adopt.binder-expando.property-flags */
 const PROPERTY_FLAGS: SymbolFlagPair = {
   includes: SymbolFlags.Property,
   excludes: SymbolFlags.PropertyExcludes,
 };
 
-/** @hime5 vite-plus-adopt.binder-expando.accessor-flags Symbol flags a get or set entry in a property descriptor adds to the defined member. */
+/** @hime5 vite-plus-adopt.binder-expando.accessor-flags */
 const ACCESSOR_FLAGS: readonly (readonly [string, SymbolFlagPair])[] = [
   [
     "set",

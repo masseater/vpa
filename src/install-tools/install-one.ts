@@ -28,13 +28,13 @@ export interface Installed {
   readonly recorded: Lock;
 }
 
-/** @hime5 vite-plus-adopt.install-one.short-hash Characters of the archive checksum kept in a cache folder name. */
+/** @hime5 vite-plus-adopt.install-one.short-hash */
 const SHORT_HASH = 12;
 
-/** @hime5 vite-plus-adopt.install-one.start Index the checksum is shortened from. */
+/** @hime5 vite-plus-adopt.install-one.start */
 const START = 0;
 
-/** @hime5 vite-plus-adopt.install-one.separator Slash that splits a scoped tool name into nested cache folders. */
+/** @hime5 vite-plus-adopt.install-one.separator */
 const SEPARATOR = "/";
 
 const directoryFor = (

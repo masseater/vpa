@@ -29,7 +29,7 @@ import {
 } from "./resolver-state.ts";
 import type { WorkerContext, WorkerRequest } from "./resolver-state.ts";
 
-/** @hime5 vite-plus-adopt.resolver.data-first-arity Argument count at which the resolver entry points are called with the request first rather than curried. */
+/** @hime5 vite-plus-adopt.resolver.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface ResolveModuleNameRequest {

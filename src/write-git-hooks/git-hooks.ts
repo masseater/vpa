@@ -17,31 +17,31 @@ import { checksFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 import { loadViteConfig } from "#/vite-config/index.ts";
 
-/** @hime5 vite-plus-adopt.git-hooks.hooks-directory Directory at the repository root where Vite+ looks for the hook scripts it installs. */
+/** @hime5 vite-plus-adopt.git-hooks.hooks-directory */
 const HOOKS_DIRECTORY = ".vite-hooks";
 
-/** @hime5 vite-plus-adopt.git-hooks.attributes Git attributes file read to learn whether the repository uses Git LFS. */
+/** @hime5 vite-plus-adopt.git-hooks.attributes */
 const ATTRIBUTES = ".gitattributes";
 
-/** @hime5 vite-plus-adopt.git-hooks.lfs-filter Pattern of an attributes line that routes files through Git LFS. */
+/** @hime5 vite-plus-adopt.git-hooks.lfs-filter */
 const LFS_FILTER = /filter=lfs/u;
 
-/** @hime5 vite-plus-adopt.git-hooks.lfs-hooks Hooks that Git LFS needs to run, added to the generated scripts when the repository uses LFS. */
+/** @hime5 vite-plus-adopt.git-hooks.lfs-hooks */
 const LFS_HOOKS: readonly string[] = ["post-checkout", "post-commit", "post-merge", "pre-push"];
 
-/** @hime5 vite-plus-adopt.git-hooks.begin Marker line that opens the generated block in the git exclude file. */
+/** @hime5 vite-plus-adopt.git-hooks.begin */
 const BEGIN = "# vite-plus-adopt git hooks: begin";
 
-/** @hime5 vite-plus-adopt.git-hooks.end Marker line that closes the generated block in the git exclude file. */
+/** @hime5 vite-plus-adopt.git-hooks.end */
 const END = "# vite-plus-adopt git hooks: end";
 
-/** @hime5 vite-plus-adopt.git-hooks.entry Path prefix of each generated script listed in the exclude block, so generated hooks stay untracked. */
+/** @hime5 vite-plus-adopt.git-hooks.entry */
 const ENTRY = `/${HOOKS_DIRECTORY}/`;
 
-/** @hime5 vite-plus-adopt.git-hooks.none Count of written scripts reported when the repository has no hooks directory. */
+/** @hime5 vite-plus-adopt.git-hooks.none */
 const NONE = 0;
 
-/** @hime5 vite-plus-adopt.git-hooks.end-line Number of lines to drop after the block's content so the closing marker is removed too. */
+/** @hime5 vite-plus-adopt.git-hooks.end-line */
 const END_LINE = 1;
 
 /** @internal */

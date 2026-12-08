@@ -11,7 +11,7 @@ import type { BoundSymbol } from "./binder-symbols.ts";
 import { bindSourceFile, bindingOf } from "./binder.ts";
 import { createCompilerHostWrapperWith } from "./compiler-hosts.ts";
 
-/** @hime5 vite-plus-adopt.test.checker-symbols.entry Entry file of the fake package whose functions carry expando members. */
+/** @hime5 vite-plus-adopt.test.checker-symbols.entry */
 const ENTRY = "/node_modules/sizes/index.ts";
 
 const sizesPackage = (): Package =>
@@ -52,7 +52,7 @@ const expandoMember = (program: SizesProgram, owner: string, name: string): Boun
   return Option.getOrThrowWith(member, () => new Error(`${owner}.${name} was not bound`));
 };
 
-/** @hime5 vite-plus-adopt.test.checker-symbols.finds-expando-members Checks that the checker gives each expando member its own type, callable only for the function-valued one. */
+/** @hime5 vite-plus-adopt.test.checker-symbols.finds-expando-members */
 const findsExpandoMembersByName = Effect.sync(() => {
   const program = createCompilerHostWrapperWith(
     sizesPackage(),

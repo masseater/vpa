@@ -29,22 +29,22 @@ export interface FileFormats {
   readonly packageJsonScopeFor: (fileName: string) => Option.Option<PackageJsonInfo>;
 }
 
-/** @hime5 vite-plus-adopt.host-files.esm-extensions File extensions that always mean an ES module. */
+/** @hime5 vite-plus-adopt.host-files.esm-extensions */
 const ESM_EXTENSIONS = [".d.mts", ".mts", ".mjs"];
 
-/** @hime5 vite-plus-adopt.host-files.cjs-extensions File extensions that always mean a CommonJS module. */
+/** @hime5 vite-plus-adopt.host-files.cjs-extensions */
 const CJS_EXTENSIONS = [".d.cts", ".cts", ".cjs"];
 
-/** @hime5 vite-plus-adopt.host-files.explicit-format-extensions Extensions that fix the module format on their own, without reading package.json. */
+/** @hime5 vite-plus-adopt.host-files.explicit-format-extensions */
 const EXPLICIT_FORMAT_EXTENSIONS = [...ESM_EXTENSIONS, ...CJS_EXTENSIONS];
 
-/** @hime5 vite-plus-adopt.host-files.lookup-extensions Extensions whose module format comes from the type field of the nearest package.json. */
+/** @hime5 vite-plus-adopt.host-files.lookup-extensions */
 const LOOKUP_EXTENSIONS = [".d.ts", ".ts", ".tsx", ".js", ".jsx"];
 
-/** @hime5 vite-plus-adopt.host-files.module-syntax-extensions Extensions that make the extension itself the reason a file's module kind was detected. */
+/** @hime5 vite-plus-adopt.host-files.module-syntax-extensions */
 const MODULE_SYNTAX_EXTENSIONS: ReadonlySet<string> = new Set(EXPLICIT_FORMAT_EXTENSIONS);
 
-/** @hime5 vite-plus-adopt.host-files.detected-kinds Compiler module kind reported for each implied resolution mode. */
+/** @hime5 vite-plus-adopt.host-files.detected-kinds */
 const DETECTED_KINDS: Readonly<Record<ResolutionMode, number>> = {
   ESNext: ModuleKind.ESNext,
   CommonJS: ModuleKind.CommonJS,

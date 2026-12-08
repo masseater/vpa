@@ -5,7 +5,7 @@ import type { ToolsSection } from "#/config/index.ts";
 import { checksFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 
-/** @hime5 vite-plus-adopt.section.disabled-values Values of VPA_TOOLS, compared case-insensitively, that turn tool installation off. */
+/** @hime5 vite-plus-adopt.section.disabled-values */
 const DISABLED = ["false", "0", "off"];
 
 /** @internal */
@@ -14,7 +14,7 @@ export const decodeSection = (raw: unknown): Effect.Effect<ToolsSection, VpTools
     Effect.mapError((failure) => checksFailed(`vite.config "tools": ${failure.message}`)),
   );
 
-/** @hime5 vite-plus-adopt.section.tools-enabled Whether tool installation runs, false only when the VPA_TOOLS environment variable holds an off value. @internal */
+/** @hime5 vite-plus-adopt.section.tools-enabled @internal */
 export const toolsEnabled: Effect.Effect<boolean> = Config.option(Config.String("VPA_TOOLS")).pipe(
   Effect.map(Option.exists((value) => Arr.contains(DISABLED, Str.toLowerCase(value)))),
   Effect.map((disabled) => !disabled),

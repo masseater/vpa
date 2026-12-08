@@ -26,10 +26,10 @@ import { comparePatternKeys, expandedSubpath, hasOneAsterisk } from "./resolver-
 import { loadTarget, notFound } from "./resolver-target.ts";
 import type { TargetContext } from "./resolver-target.ts";
 
-/** @hime5 vite-plus-adopt.resolver-exports.data-first-arity Argument count at which the dual resolvers in the exports resolver are called data-first rather than curried. */
+/** @hime5 vite-plus-adopt.resolver-exports.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.resolver-exports.same-order Comparison result meaning two pattern keys rank equally. */
+/** @hime5 vite-plus-adopt.resolver-exports.same-order */
 const SAME_ORDER = 0;
 
 const patternKeyOrder: Order.Order<string> = (left, right) =>

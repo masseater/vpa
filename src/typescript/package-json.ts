@@ -27,7 +27,7 @@ import type {
   ResolutionState,
 } from "./resolution-types.ts";
 
-/** @hime5 vite-plus-adopt.package-json.data-first-arity Argument count at which the dual package scope lookup is called data-first, with the directory before the resolution state. */
+/** @hime5 vite-plus-adopt.package-json.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 interface PackageJsonLocation {
@@ -35,19 +35,19 @@ interface PackageJsonLocation {
   readonly packageJsonPath: string;
 }
 
-/** @hime5 vite-plus-adopt.package-json.manifest-file-name File name of the manifest looked for in each package directory. */
+/** @hime5 vite-plus-adopt.package-json.manifest-file-name */
 const PACKAGE_JSON = "package.json";
 
-/** @hime5 vite-plus-adopt.package-json.node-modules-segment Directory segment that marks where installed packages live, used to find the folder peer dependencies resolve from. */
+/** @hime5 vite-plus-adopt.package-json.node-modules-segment */
 const NODE_MODULES = "node_modules";
 
-/** @hime5 vite-plus-adopt.package-json.separator-length Width of the slash between a package directory and the path of a file inside it, skipped when deriving the submodule name. */
+/** @hime5 vite-plus-adopt.package-json.separator-length */
 const SEPARATOR_LENGTH = 1;
 
-/** @hime5 vite-plus-adopt.package-json.empty Zero length, used to test for a missing submodule name and to slice from the start of a path. */
+/** @hime5 vite-plus-adopt.package-json.empty */
 const EMPTY = 0;
 
-/** @hime5 vite-plus-adopt.package-json.byte-order-mark Leading UTF-8 byte order mark stripped from a manifest before parsing it as JSON. */
+/** @hime5 vite-plus-adopt.package-json.byte-order-mark */
 const BYTE_ORDER_MARK = /^\uFEFF/u;
 
 const memo = <Value>(): ((compute: () => Option.Option<Value>) => Option.Option<Value>) => {

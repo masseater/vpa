@@ -21,7 +21,7 @@ export interface Report {
   readonly findings: readonly Finding[];
 }
 
-/** @hime5 vite-plus-adopt.report.no-line Line a finding without a position sorts at, so file-level findings come before positioned ones. */
+/** @hime5 vite-plus-adopt.report.no-line */
 const NO_LINE = 0;
 
 export const reportOf = (findings: readonly Finding[]): Report => ({

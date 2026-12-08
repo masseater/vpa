@@ -26,20 +26,20 @@ import {
 
 import { escapeLeadingUnderscores } from "./binder-symbols.ts";
 
-/** @hime5 vite-plus-adopt.binder-syntax.data-first-arity Argument count at which the syntax predicates take the node first instead of returning a curried function. */
+/** @hime5 vite-plus-adopt.binder-syntax.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export type AccessExpression = PropertyAccessExpression | ElementAccessExpression;
 
 export type LiteralLike = StringLiteral | NoSubstitutionTemplateLiteral | NumericLiteral;
 
-/** @hime5 vite-plus-adopt.binder-syntax.require-arguments Count of arguments a CommonJS require call must have to be treated as a module import. */
+/** @hime5 vite-plus-adopt.binder-syntax.require-arguments */
 const REQUIRE_ARGUMENTS = 1;
 
-/** @hime5 vite-plus-adopt.binder-syntax.define-property-arguments Count of arguments an Object.defineProperty call must have to declare an export. */
+/** @hime5 vite-plus-adopt.binder-syntax.define-property-arguments */
 const DEFINE_PROPERTY_ARGUMENTS = 3;
 
-/** @hime5 vite-plus-adopt.binder-syntax.zero-text Source text of the numeric literal in void 0, the idiom for undefined. */
+/** @hime5 vite-plus-adopt.binder-syntax.zero-text */
 const ZERO_TEXT = "0";
 
 export const isStringOrNumericLiteralLike = (node: Node): node is LiteralLike =>
@@ -80,13 +80,13 @@ export interface BindableStaticRules {
   readonly allowEntityName: boolean;
 }
 
-/** @hime5 vite-plus-adopt.binder-syntax.static-access-rules Rules for the outermost access of an assignment, which accepts a leading this and requires a member access. */
+/** @hime5 vite-plus-adopt.binder-syntax.static-access-rules */
 export const STATIC_ACCESS: BindableStaticRules = {
   excludeThisKeyword: false,
   allowEntityName: false,
 };
 
-/** @hime5 vite-plus-adopt.binder-syntax.static-name-rules Rules for the owner of an access, which accepts plain entity names and rejects this. */
+/** @hime5 vite-plus-adopt.binder-syntax.static-name-rules */
 export const STATIC_NAME: BindableStaticRules = { excludeThisKeyword: true, allowEntityName: true };
 
 const isAllowedEntityName = (node: Node, rules: BindableStaticRules): boolean =>

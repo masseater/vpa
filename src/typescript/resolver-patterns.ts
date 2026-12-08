@@ -5,25 +5,25 @@ import { dual3 } from "#/dual.ts";
 import type { ResolutionState } from "./resolution-types.ts";
 import type { TargetRequest } from "./resolver-target.ts";
 
-/** @hime5 vite-plus-adopt.resolver-patterns.data-first-arity Argument count at which the pattern key comparator is called data-first rather than curried. */
+/** @hime5 vite-plus-adopt.resolver-patterns.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.resolver-patterns.drop-last-char Negative slice end that drops the trailing asterisk from a pattern key when matching its prefix. */
+/** @hime5 vite-plus-adopt.resolver-patterns.drop-last-char */
 const NOT_FOUND = -1;
 
-/** @hime5 vite-plus-adopt.resolver-patterns.star-length Width of the wildcard character in an exports or imports pattern key, used when slicing around it. */
+/** @hime5 vite-plus-adopt.resolver-patterns.star-length */
 const STAR_LENGTH = 1;
 
-/** @hime5 vite-plus-adopt.resolver-patterns.start Index where the part of a pattern before the wildcard begins. */
+/** @hime5 vite-plus-adopt.resolver-patterns.start */
 const START = 0;
 
-/** @hime5 vite-plus-adopt.resolver-patterns.before Comparator result that sorts the left pattern key ahead of the right one. */
+/** @hime5 vite-plus-adopt.resolver-patterns.before */
 const BEFORE = -1;
 
-/** @hime5 vite-plus-adopt.resolver-patterns.after Comparator result that sorts the left pattern key behind the right one. */
+/** @hime5 vite-plus-adopt.resolver-patterns.after */
 const AFTER = 1;
 
-/** @hime5 vite-plus-adopt.resolver-patterns.equal Comparator result meaning two pattern keys tie on a rule, so the next rule decides. */
+/** @hime5 vite-plus-adopt.resolver-patterns.equal */
 const EQUAL = 0;
 
 const baseLength = (key: string): number =>
@@ -37,7 +37,7 @@ interface KeyPair {
   readonly right: string;
 }
 
-/** @hime5 vite-plus-adopt.resolver-patterns.key-order-rules Node's ordering rules for subpath pattern keys in turn: longer prefix first, then keys without a wildcard after, then before. */
+/** @hime5 vite-plus-adopt.resolver-patterns.key-order-rules */
 const KEY_ORDER_RULES: readonly ((pair: KeyPair) => Option.Option<number>)[] = [
   ({ left, right }): Option.Option<number> =>
     Option.liftPredicate(Math.sign(baseLength(right) - baseLength(left)), (sign) => sign !== EQUAL),

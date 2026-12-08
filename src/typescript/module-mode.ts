@@ -27,7 +27,7 @@ import { fileExtensionIsOneOf } from "./extensions.ts";
 import type { EmitModuleKind, ResolutionKind, ResolutionMode } from "./resolution-types.ts";
 import { impliedNodeFormatOf, packageJsonScopeOf } from "./source-file.ts";
 
-/** @hime5 vite-plus-adopt.module-mode.data-first-arity Argument count that marks a call of a dual function as data first. */
+/** @hime5 vite-plus-adopt.module-mode.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface ModeOptions {
@@ -35,10 +35,10 @@ export interface ModeOptions {
   readonly module: EmitModuleKind;
 }
 
-/** @hime5 vite-plus-adopt.module-mode.single Count of exactly one, used for a lone resolution-mode attribute and a one-argument require call. */
+/** @hime5 vite-plus-adopt.module-mode.single */
 const SINGLE = 1;
 
-/** @hime5 vite-plus-adopt.module-mode.resolution-modes Values of the resolution-mode import attribute and the module format each selects. */
+/** @hime5 vite-plus-adopt.module-mode.resolution-modes */
 const RESOLUTION_MODES: ReadonlyMap<string, ResolutionMode> = new Map([
   ["import", "ESNext"],
   ["require", "CommonJS"],
@@ -102,7 +102,7 @@ interface ExplicitFormat {
   readonly extensions: readonly string[];
 }
 
-/** @hime5 vite-plus-adopt.module-mode.explicit-formats Package type values and file extensions that pin a file to CommonJS or ESM. */
+/** @hime5 vite-plus-adopt.module-mode.explicit-formats */
 const EXPLICIT_FORMATS: readonly ExplicitFormat[] = [
   { format: "CommonJS", scopeType: "commonjs", extensions: [".cjs", ".cts"] },
   { format: "ESNext", scopeType: "module", extensions: [".mjs", ".mts"] },

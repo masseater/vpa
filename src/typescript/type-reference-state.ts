@@ -10,7 +10,7 @@ import type {
 import { ALL_FEATURES, NO_FEATURES, createOutcome, getConditions } from "./resolver-state.ts";
 import { resolveNestedModule } from "./resolver.ts";
 
-/** @hime5 vite-plus-adopt.type-reference-state.data-first-arity Argument count at which the dual state builder is called with the request first rather than curried by host. */
+/** @hime5 vite-plus-adopt.type-reference-state.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface TypeReferenceRequest {

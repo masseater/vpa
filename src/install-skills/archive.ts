@@ -34,25 +34,25 @@ export interface FoundSkill {
   readonly directory: string;
 }
 
-/** @hime5 vite-plus-adopt.archive.path-separator Path separator used in archive entry paths. @internal */
+/** @hime5 vite-plus-adopt.archive.path-separator @internal */
 export const SEPARATOR = "/";
 
-/** @hime5 vite-plus-adopt.archive.skill-file File whose presence marks a folder as a skill. */
+/** @hime5 vite-plus-adopt.archive.skill-file */
 const SKILL_FILE = "SKILL.md";
 
-/** @hime5 vite-plus-adopt.archive.frontmatter-pattern Pattern capturing the YAML block at the top of a skill file. */
+/** @hime5 vite-plus-adopt.archive.frontmatter-pattern */
 const FRONTMATTER = /^---\r?\n(?<yaml>[\s\S]*?)\r?\n---/u;
 
-/** @hime5 vite-plus-adopt.archive.next-offset Offset past a separator to the following segment. */
+/** @hime5 vite-plus-adopt.archive.next-offset */
 const NEXT = 1;
 
-/** @hime5 vite-plus-adopt.archive.start Index slices begin at for parents and short commits. */
+/** @hime5 vite-plus-adopt.archive.start */
 const START = 0;
 
-/** @hime5 vite-plus-adopt.archive.single Count of folders a skill name may appear in before it is duplicated. */
+/** @hime5 vite-plus-adopt.archive.single */
 const SINGLE = 1;
 
-/** @hime5 vite-plus-adopt.archive.short-commit Length a commit hash is cut to in labels. */
+/** @hime5 vite-plus-adopt.archive.short-commit */
 const SHORT_COMMIT = 7;
 
 const Frontmatter = Schema.Struct({ name: Schema.String });
@@ -101,7 +101,7 @@ const isSkillFile =
       Arr.some((root) => isInside(root)(entry.header.path)),
     );
 
-/** @hime5 vite-plus-adopt.archive.whole-repository Folder list meaning the whole repository when none is declared. */
+/** @hime5 vite-plus-adopt.archive.whole-repository */
 const WHOLE_REPOSITORY: readonly string[] = [""];
 
 const rootsOf = (root: Declared["source"]["root"]): readonly string[] =>
@@ -178,7 +178,7 @@ const api =
       `https://api.github.com/repos/${repository}/tarball/${source.commit}`,
     ).pipe(HttpClientRequest.bearerToken(Redacted.value(token)));
 
-/** @hime5 vite-plus-adopt.archive.github-token Token from the environment used when the public download fails. */
+/** @hime5 vite-plus-adopt.archive.github-token */
 const githubToken: Effect.Effect<Option.Option<Redacted.Redacted>> = Config.option(
   Config.Redacted("GITHUB_TOKEN"),
 ).pipe(Effect.orElseSucceed(Option.none));

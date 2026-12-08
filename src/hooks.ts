@@ -11,7 +11,7 @@ import { loadSection } from "#/vite-config/index.ts";
 import { prePush } from "./pre-push.ts";
 import { prepare } from "./prepare.ts";
 
-/** @hime5 vite-plus-adopt.hooks.usage-text Help text listing the vpa command and each git hook flag. */
+/** @hime5 vite-plus-adopt.hooks.usage-text */
 const USAGE = pipe(
   [
     "Usage: vpa                       run every check configured in vite.config.ts",
@@ -24,7 +24,7 @@ const USAGE = pipe(
   Arr.join("\n"),
 );
 
-/** @hime5 vite-plus-adopt.hooks.usage Failure that prints the help text, for an unknown flag or a missing argument. @internal */
+/** @hime5 vite-plus-adopt.hooks.usage @internal */
 export const usage: CommandEffect = Effect.fail(checksFailed(USAGE));
 
 /** @internal */
@@ -71,7 +71,7 @@ const withArgument =
       Option.match({ onNone: () => usage, onSome: (argument) => hook(argument)(root) }),
     );
 
-/** @hime5 vite-plus-adopt.hooks.hooks Hook to run for each vpa flag. @internal */
+/** @hime5 vite-plus-adopt.hooks.hooks @internal */
 export const HOOKS: Readonly<
   Record<string, (root: string, rest: readonly string[]) => CommandEffect>
 > = {

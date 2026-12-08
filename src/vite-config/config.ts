@@ -9,7 +9,7 @@ import type { VpToolsError } from "#/errors.ts";
 /** @internal */
 export type FileServices = FileSystem.FileSystem | Path.Path;
 
-/** @hime5 vite-plus-adopt.vite-config.config-files Config file names checked in a root, in order of preference. */
+/** @hime5 vite-plus-adopt.vite-config.config-files */
 const CONFIG_FILES = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"];
 
 const findConfigFile = (root: string): Effect.Effect<string, VpToolsError, FileServices> =>
@@ -41,7 +41,7 @@ const requireSection =
       Effect.mapError(() => configMissing(`vite.config has no "${key}" section`)),
     );
 
-/** @hime5 vite-plus-adopt.vite-config.data-first-arity Argument count at which section loading is called data first rather than curried. */
+/** @hime5 vite-plus-adopt.vite-config.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 /** @internal */

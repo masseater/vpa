@@ -11,13 +11,13 @@ type Context = FirstParameter<Reporter>;
 
 export type Range = readonly [start: number, end: number];
 
-/** @hime5 vite-plus-adopt.unused-directives.wildcard Rule id a disable comment gets when it names no rule, matching messages of every rule. */
+/** @hime5 vite-plus-adopt.unused-directives.wildcard */
 const WILDCARD = "*";
 
-/** @hime5 vite-plus-adopt.unused-directives.first-column Offset that turns a zero-based column into the one-based column reported to the user. */
+/** @hime5 vite-plus-adopt.unused-directives.first-column */
 const FIRST = 1;
 
-/** @hime5 vite-plus-adopt.unused-directives.start Index of the start offset in a range and the start of the text. */
+/** @hime5 vite-plus-adopt.unused-directives.start */
 const START = 0;
 
 export interface Ignored {

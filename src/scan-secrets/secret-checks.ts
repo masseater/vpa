@@ -18,22 +18,22 @@ import { toolFailed } from "#/errors.ts";
 import { reportOf } from "#/report.ts";
 import type { Finding, Report } from "#/report.ts";
 
-/** @hime5 vite-plus-adopt.secret-checks.data-first-arity Argument count that tells the dual staged scan it was called with the config first. */
+/** @hime5 vite-plus-adopt.secret-checks.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.secret-checks.short-commit Length of the abbreviated commit hash shown in a secret finding. */
+/** @hime5 vite-plus-adopt.secret-checks.short-commit */
 const SHORT_COMMIT = 12;
 
-/** @hime5 vite-plus-adopt.secret-checks.hash-start Offset where the abbreviated commit hash begins. */
+/** @hime5 vite-plus-adopt.secret-checks.hash-start */
 const START = 0;
 
-/** @hime5 vite-plus-adopt.secret-checks.success-exit Exit code git gives when the promisor setting exists, meaning a partial clone. */
+/** @hime5 vite-plus-adopt.secret-checks.success-exit */
 const SUCCESS = 0;
 
-/** @hime5 vite-plus-adopt.secret-checks.range-separator Separator between base and head in a git revision range. */
+/** @hime5 vite-plus-adopt.secret-checks.range-separator */
 const RANGE = "..";
 
-/** @hime5 vite-plus-adopt.secret-checks.head Current commit, scanned when no range is given or history is incomplete. */
+/** @hime5 vite-plus-adopt.secret-checks.head */
 const HEAD = "HEAD";
 
 const lacksHistory = (

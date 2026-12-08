@@ -16,7 +16,7 @@ import {
 import { attempt } from "./attempt.ts";
 import type { VpToolsError } from "./errors.ts";
 
-/** @hime5 vite-plus-adopt.workspace.manifest-file File name of a workspace's npm manifest, joined onto each project directory to report where a dependency is declared. */
+/** @hime5 vite-plus-adopt.workspace.manifest-file */
 const MANIFEST_FILE = "package.json";
 
 /** @internal */

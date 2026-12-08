@@ -26,7 +26,7 @@ export interface Captured {
   readonly output: string;
 }
 
-/** @hime5 vite-plus-adopt.test.vpa.config Fixture config that turns on commitlint, dependency bans, secret scanning and textlint for the test repository. */
+/** @hime5 vite-plus-adopt.test.vpa.config */
 const CONFIG = lines(
   "export default {",
   '  commitlint: { rules: { "type-empty": [2, "never"] } },',
@@ -40,7 +40,7 @@ const CONFIG = lines(
 export const manifest = (dependencies: Readonly<Record<string, string>>): string =>
   toJson({ name: "fixture", dependencies });
 
-/** @hime5 vite-plus-adopt.test.vpa.repository Files every fixture repository starts with: the config, a workspace with one package, and docs one of which is ignored. */
+/** @hime5 vite-plus-adopt.test.vpa.repository */
 const REPOSITORY = {
   "vite.config.ts": CONFIG,
   "package.json": manifest({}),
@@ -50,7 +50,7 @@ const REPOSITORY = {
   "skip/notes.md": "#Notes\n",
 };
 
-/** @hime5 vite-plus-adopt.test.vpa.origin-main Git command that points origin/main at the base commit, so checks see a range from the base. */
+/** @hime5 vite-plus-adopt.test.vpa.origin-main */
 const ORIGIN_MAIN: readonly (readonly string[])[] = [
   ["update-ref", "refs/remotes/origin/main", "HEAD"],
 ];
@@ -78,7 +78,7 @@ export const repositoryWith = ({
     return root;
   });
 
-/** @hime5 vite-plus-adopt.test.vpa.data-first-arity Argument count at which the dual runner is called with the repository root first. */
+/** @hime5 vite-plus-adopt.test.vpa.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 /** @internal */

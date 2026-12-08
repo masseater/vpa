@@ -11,13 +11,13 @@ import { loadViteConfig } from "#/vite-config/index.ts";
 
 import { CHECKS } from "./checks.ts";
 
-/** @hime5 vite-plus-adopt.run-checks.default-branches Remote branches tried in order as the base of the checked commit range. */
+/** @hime5 vite-plus-adopt.run-checks.default-branches */
 const DEFAULT_BRANCHES = ["origin/HEAD", "origin/main", "origin/master"];
 
-/** @hime5 vite-plus-adopt.run-checks.resolved Exit code of git rev-parse when the revision names a commit. */
+/** @hime5 vite-plus-adopt.run-checks.resolved */
 const RESOLVED = 0;
 
-/** @hime5 vite-plus-adopt.run-checks.whole-history Range that covers all history, used when no base branch exists. */
+/** @hime5 vite-plus-adopt.run-checks.whole-history */
 const WHOLE_HISTORY = "HEAD";
 
 const isCommit = (

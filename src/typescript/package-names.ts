@@ -4,7 +4,7 @@ import { Messages, traceMessage } from "./messages.ts";
 import type { ResolutionState } from "./resolution-types.ts";
 import { indexFrom } from "./text-search.ts";
 
-/** @hime5 vite-plus-adopt.package-names.data-first-arity Argument count at which the traced mangler is called with the package name first rather than curried. */
+/** @hime5 vite-plus-adopt.package-names.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface PackageNameParts {
@@ -12,16 +12,16 @@ export interface PackageNameParts {
   readonly rest: string;
 }
 
-/** @hime5 vite-plus-adopt.package-names.next Offset of the character after a separator. */
+/** @hime5 vite-plus-adopt.package-names.next */
 const NEXT = 1;
 
-/** @hime5 vite-plus-adopt.package-names.start Index of the first character of a specifier. */
+/** @hime5 vite-plus-adopt.package-names.start */
 const START = 0;
 
-/** @hime5 vite-plus-adopt.package-names.scope-separator Double underscore that replaces the slash of a scoped package in its `@types` name, as in babel__core. */
+/** @hime5 vite-plus-adopt.package-names.scope-separator */
 const SCOPE_SEPARATOR = "__";
 
-/** @hime5 vite-plus-adopt.package-names.scope-marker-length Length of the leading "@" dropped when a scoped package name is mangled. */
+/** @hime5 vite-plus-adopt.package-names.scope-marker-length */
 const SCOPE_MARKER_LENGTH = 1;
 
 const packageNameEnd = (moduleName: string): Option.Option<number> => {

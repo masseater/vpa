@@ -2,10 +2,10 @@ import { Array as Arr, Option, String as Str, Function as Fn, pipe } from "effec
 
 import type { ResolutionState, TraceSink } from "./resolution-types.ts";
 
-/** @hime5 vite-plus-adopt.messages.data-first-arity Argument count at which the dual trace emitter takes the sink first instead of returning a curried function. */
+/** @hime5 vite-plus-adopt.messages.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.messages.trace-templates Templates of the resolution trace lines, worded like TypeScript's own diagnostics so traces can be compared with tsc. */
+/** @hime5 vite-plus-adopt.messages.trace-templates */
 export const Messages = {
   directoryDoesNotExist: "Directory '{0}' does not exist, skipping all lookups in it.",
   directoryHasNoPackageScope:
@@ -81,13 +81,13 @@ export const Messages = {
 
 export type Message = (typeof Messages)[keyof typeof Messages];
 
-/** @hime5 vite-plus-adopt.messages.placeholder Matches a numbered placeholder such as {0} in a trace template and captures its index. */
+/** @hime5 vite-plus-adopt.messages.placeholder */
 const PLACEHOLDER = /\{(?<index>\d+)\}/u;
 
-/** @hime5 vite-plus-adopt.messages.placeholder-step Period of the parts produced by splitting a template on placeholders, where text and captured indexes alternate. */
+/** @hime5 vite-plus-adopt.messages.placeholder-step */
 const PLACEHOLDER_STEP = 2;
 
-/** @hime5 vite-plus-adopt.messages.text-part Position within that period where a literal text part sits, as opposed to a placeholder index. */
+/** @hime5 vite-plus-adopt.messages.text-part */
 const TEXT_PART = 0;
 
 const filled =

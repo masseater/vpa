@@ -26,41 +26,41 @@ import { installTools } from "./install-tools.ts";
 
 type InstallExit = Effect.Success<ReturnType<typeof install>>;
 
-/** @hime5 vite-plus-adopt.test.install-tools.none No tools installed, and no expired URLs served before the archive. */
+/** @hime5 vite-plus-adopt.test.install-tools.none */
 const NONE = 0;
 
-/** @hime5 vite-plus-adopt.test.install-tools.one One tool installed or one request made. */
+/** @hime5 vite-plus-adopt.test.install-tools.one */
 const ONE = 1;
 
-/** @hime5 vite-plus-adopt.test.install-tools.hex Base of the hexadecimal digits of a checksum. */
+/** @hime5 vite-plus-adopt.test.install-tools.hex */
 const HEX = 16;
 
-/** @hime5 vite-plus-adopt.test.install-tools.byte-digits Hexadecimal digits that write one byte. */
+/** @hime5 vite-plus-adopt.test.install-tools.byte-digits */
 const BYTE_DIGITS = 2;
 
-/** @hime5 vite-plus-adopt.test.install-tools.server-error Status the fake response is built with before its status is overwritten. */
+/** @hime5 vite-plus-adopt.test.install-tools.server-error */
 const SERVER_ERROR = 500;
 
-/** @hime5 vite-plus-adopt.test.install-tools.expired-signed-url Status a release host answers with when a signed download URL has expired. */
+/** @hime5 vite-plus-adopt.test.install-tools.expired-signed-url */
 const EXPIRED_SIGNED_URL = 618;
 
-/** @hime5 vite-plus-adopt.test.install-tools.platform Platform the tests run on, as asset keys name it. */
+/** @hime5 vite-plus-adopt.test.install-tools.platform */
 const PLATFORM = `${process.platform}-${process.arch}`;
 
-/** @hime5 vite-plus-adopt.test.install-tools.other-platform A platform other than the current one, for an asset that must be skipped. */
+/** @hime5 vite-plus-adopt.test.install-tools.other-platform */
 const OTHER = pipe(
   ["linux-x64", "darwin-arm64"],
   Arr.findFirst((platform) => platform !== PLATFORM),
   Option.getOrElse(() => "linux-x64"),
 );
 
-/** @hime5 vite-plus-adopt.test.install-tools.url-of-demo Release download the demo tool's config resolves to on this platform. */
+/** @hime5 vite-plus-adopt.test.install-tools.url-of-demo */
 const URL_OF_DEMO = "https://github.com/owner/demo/releases/download/v1.2.3/demo-1.2.3.tar.gz";
 
-/** @hime5 vite-plus-adopt.test.install-tools.archive Files of the demo tool's release archive. */
+/** @hime5 vite-plus-adopt.test.install-tools.archive */
 const ARCHIVE = { "demo-1.2.3/bin/demo": "#!/bin/sh\necho demo\n", "demo-1.2.3/README.md": "x\n" };
 
-/** @hime5 vite-plus-adopt.test.install-tools.config Vite config that declares the demo tool with assets for this platform and another. */
+/** @hime5 vite-plus-adopt.test.install-tools.config */
 const config = lines(
   "export default {",
   "  tools: {",
@@ -156,7 +156,7 @@ const messageOf = (exit: InstallExit): Option.Option<string> =>
     Option.map(({ message }) => message),
   );
 
-/** @hime5 vite-plus-adopt.test.install-tools.links-the-binary Checks that installing links the tool's binary from the cache into node_modules/.bin. */
+/** @hime5 vite-plus-adopt.test.install-tools.links-the-binary */
 const linksTheBinary = Effect.gen(function* linksTheBinary() {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -171,7 +171,7 @@ const linksTheBinary = Effect.gen(function* linksTheBinary() {
   }
 });
 
-/** @hime5 vite-plus-adopt.test.install-tools.records-the-checksum Checks that the lock file pins the checksum of the downloaded archive. */
+/** @hime5 vite-plus-adopt.test.install-tools.records-the-checksum */
 const recordsTheChecksum = Effect.gen(function* recordsTheChecksum() {
   const archive = yield* tarGzArchive(ARCHIVE);
   const run = yield* prepare(config);
@@ -183,7 +183,7 @@ const recordsTheChecksum = Effect.gen(function* recordsTheChecksum() {
   deepStrictEqual(requested, [URL_OF_DEMO]);
 });
 
-/** @hime5 vite-plus-adopt.test.install-tools.reuses-the-cache Checks that a second install downloads nothing once the checksum is locked. */
+/** @hime5 vite-plus-adopt.test.install-tools.reuses-the-cache */
 const reusesTheCacheOnceLocked = Effect.gen(function* reusesTheCacheOnceLocked() {
   const archive = yield* tarGzArchive(ARCHIVE);
   const run = yield* prepare(config);
@@ -193,7 +193,7 @@ const reusesTheCacheOnceLocked = Effect.gen(function* reusesTheCacheOnceLocked()
   strictEqual(requested.length, ONE);
 });
 
-/** @hime5 vite-plus-adopt.test.install-tools.asks-again-when-expired Checks that an expired signed URL is retried until the download succeeds. */
+/** @hime5 vite-plus-adopt.test.install-tools.asks-again-when-expired */
 const asksAgainWhenTheSignedUrlExpired = Effect.gen(function* asksAgainWhenTheSignedUrlExpired() {
   const archive = yield* tarGzArchive(ARCHIVE);
   const run = yield* prepare(config);
@@ -203,7 +203,7 @@ const asksAgainWhenTheSignedUrlExpired = Effect.gen(function* asksAgainWhenTheSi
   deepStrictEqual(requested, [URL_OF_DEMO, URL_OF_DEMO]);
 });
 
-/** @hime5 vite-plus-adopt.test.install-tools.fails-when-the-asset-changed Checks that an archive whose checksum differs from the lock fails with a message about the pin. */
+/** @hime5 vite-plus-adopt.test.install-tools.fails-when-the-asset-changed */
 const failsWhenTheAssetChanged = Effect.gen(function* failsWhenTheAssetChanged() {
   const archive = yield* tarGzArchive(ARCHIVE);
   const replaced = yield* tarGzArchive({ "demo-1.2.3/bin/demo": "tampered\n" });
@@ -216,7 +216,7 @@ const failsWhenTheAssetChanged = Effect.gen(function* failsWhenTheAssetChanged()
   assertTrue(mentionsPin);
 });
 
-/** @hime5 vite-plus-adopt.test.install-tools.skips-when-disabled Checks that turning tools off through the environment installs and downloads nothing. */
+/** @hime5 vite-plus-adopt.test.install-tools.skips-when-disabled */
 const skipsWhenDisabled = Effect.gen(function* skipsWhenDisabled() {
   const archive = yield* tarGzArchive(ARCHIVE);
   const run = yield* prepare(config);
@@ -226,7 +226,7 @@ const skipsWhenDisabled = Effect.gen(function* skipsWhenDisabled() {
   deepStrictEqual(requested, []);
 });
 
-/** @hime5 vite-plus-adopt.test.install-tools.skips-other-platforms Checks that a tool without an asset for this platform is skipped without a download. */
+/** @hime5 vite-plus-adopt.test.install-tools.skips-other-platforms */
 const skipsAToolWithoutThisPlatform = Effect.gen(function* skipsAToolWithoutThisPlatform() {
   const archive = yield* tarGzArchive(ARCHIVE);
   const run = yield* prepare(
@@ -242,7 +242,7 @@ const skipsAToolWithoutThisPlatform = Effect.gen(function* skipsAToolWithoutThis
   deepStrictEqual(requested, []);
 });
 
-/** @hime5 vite-plus-adopt.test.install-tools.needs-a-base Checks that a tool named without an owner asks for a base URL. */
+/** @hime5 vite-plus-adopt.test.install-tools.needs-a-base */
 const needsABaseWithoutAnOwner = Effect.gen(function* needsABaseWithoutAnOwner() {
   const archive = yield* tarGzArchive(ARCHIVE);
   const run = yield* prepare(

@@ -28,10 +28,10 @@ export interface TypeCheckerFacade {
   readonly dispose: () => void;
 }
 
-/** @hime5 vite-plus-adopt.checker.unknown-symbol-name Name the checker gives its placeholder for a symbol that failed to resolve. */
+/** @hime5 vite-plus-adopt.checker.unknown-symbol-name */
 const UNKNOWN = "unknown";
 
-/** @hime5 vite-plus-adopt.checker.none Zero, for an empty declaration list or signature count. */
+/** @hime5 vite-plus-adopt.checker.none */
 const NONE = 0;
 
 const isAlias = (symbol: AnySymbol): boolean => hasFlag(symbol.flags, SymbolFlags.Alias);

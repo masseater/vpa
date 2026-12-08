@@ -24,7 +24,7 @@ import {
 } from "./binder-syntax.ts";
 import { combineFlags, hasFlag } from "./flags.ts";
 
-/** @hime5 vite-plus-adopt.binder-expando-symbol.expando-flags Symbol kinds that can always carry properties assigned after their declaration. */
+/** @hime5 vite-plus-adopt.binder-expando-symbol.expando-flags */
 const EXPANDO_FLAGS = combineFlags(
   SymbolFlags.Function,
   SymbolFlags.Class,

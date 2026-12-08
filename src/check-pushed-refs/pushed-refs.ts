@@ -4,10 +4,10 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import type { CommandError, CommandServices } from "#/command.ts";
 import { checksFailed } from "#/errors.ts";
 
-/** @hime5 vite-plus-adopt.pushed-refs.deleted All-zero sha git sends for a ref that the push deletes. */
+/** @hime5 vite-plus-adopt.pushed-refs.deleted */
 const DELETED = /^0+$/u;
 
-/** @hime5 vite-plus-adopt.pushed-refs.tag-prefix Prefix of tag refs, which the pushed tree check ignores. */
+/** @hime5 vite-plus-adopt.pushed-refs.tag-prefix */
 const TAG = "refs/tags/";
 
 interface PushedRef {

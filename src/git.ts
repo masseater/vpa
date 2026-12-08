@@ -2,7 +2,7 @@ import { Effect, Array as Arr, Option, String as Str, pipe, Function as Fn } fro
 import type { PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-/** @hime5 vite-plus-adopt.git.data-first-arity Argument count at which the dual git helpers are called data-first with the root given. */
+/** @hime5 vite-plus-adopt.git.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 /** @internal */
@@ -56,13 +56,13 @@ export const listGitFiles: {
     }),
 );
 
-/** @hime5 vite-plus-adopt.git.field-separator Unit separator that the git log format puts between a commit's short hash and its message. */
+/** @hime5 vite-plus-adopt.git.field-separator */
 const FIELD = "\u001F";
 
-/** @hime5 vite-plus-adopt.git.subject-end Line break that ends a commit message's subject line. */
+/** @hime5 vite-plus-adopt.git.subject-end */
 const SUBJECT_END = "\n";
 
-/** @hime5 vite-plus-adopt.git.record-start Offset where a git log record begins, used to slice out the commit hash. */
+/** @hime5 vite-plus-adopt.git.record-start */
 const START = 0;
 
 /** @internal */

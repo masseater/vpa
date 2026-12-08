@@ -8,7 +8,7 @@ import type { ProgramFile, ProgramFiles, ProgramOptions } from "./program-build.
 import { createProgramFiles } from "./program.ts";
 import type { MountedFileSystem } from "./ts-api.ts";
 
-/** @hime5 vite-plus-adopt.compiler-program.data-first-arity Argument count at which the dual program constructor is called with the site first instead of curried. */
+/** @hime5 vite-plus-adopt.compiler-program.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface Program {

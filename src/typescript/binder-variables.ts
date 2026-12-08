@@ -21,13 +21,13 @@ import { hasFlag } from "./flags.ts";
 
 export type VariableLike = VariableDeclaration | BindingElement;
 
-/** @hime5 vite-plus-adopt.binder-variables.block-variable Symbol flags declared and excluded by a let, const or catch variable. */
+/** @hime5 vite-plus-adopt.binder-variables.block-variable */
 const BLOCK_VARIABLE: SymbolFlagPair = {
   includes: SymbolFlags.BlockScopedVariable,
   excludes: SymbolFlags.BlockScopedVariableExcludes,
 };
 
-/** @hime5 vite-plus-adopt.binder-variables.function-variable Symbol flags declared and excluded by a var variable, scoped to its function. */
+/** @hime5 vite-plus-adopt.binder-variables.function-variable */
 const FUNCTION_VARIABLE: SymbolFlagPair = {
   includes: SymbolFlags.FunctionScopedVariable,
   excludes: SymbolFlags.FunctionScopedVariableExcludes,

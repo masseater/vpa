@@ -8,7 +8,7 @@ import { SEPARATOR } from "./archive.ts";
 import { selectSkills } from "./select.ts";
 import type { Resolved } from "./source.ts";
 
-/** @hime5 vite-plus-adopt.local.skill-file File whose presence marks a folder as a skill. */
+/** @hime5 vite-plus-adopt.local.skill-file */
 const SKILL_FILE = "SKILL.md";
 
 /** @internal */

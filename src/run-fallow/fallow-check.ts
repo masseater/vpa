@@ -9,10 +9,10 @@ import { toolFailed } from "#/errors.ts";
 import { mergeReports } from "#/report.ts";
 import type { Finding, Report } from "#/report.ts";
 
-/** @hime5 vite-plus-adopt.fallow-check.sarif-flags Flags that make fallow print only SARIF output. */
+/** @hime5 vite-plus-adopt.fallow-check.sarif-flags */
 const SARIF = ["--quiet", "--format", "sarif"];
 
-/** @hime5 vite-plus-adopt.fallow-check.runs Arguments of each fallow run of the check: the main analysis, dead code including dev files, duplicates and security. */
+/** @hime5 vite-plus-adopt.fallow-check.runs */
 const RUNS: readonly (readonly string[])[] = [
   ["--skip", "dupes", "--fail-on-issues", ...SARIF],
   ["dead-code", "--no-production", "--fail-on-issues", ...SARIF],
@@ -54,7 +54,7 @@ const Sarif = Schema.Struct({ runs: Schema.Array(Run) });
 
 const decodeSarif = Schema.decodeUnknownEffect(Schema.fromJsonString(Sarif));
 
-/** @hime5 vite-plus-adopt.fallow-check.root File a finding is reported on when it names none. */
+/** @hime5 vite-plus-adopt.fallow-check.root */
 const ROOT = ".";
 
 const physicalOf = (result: SarifResult): Physical =>

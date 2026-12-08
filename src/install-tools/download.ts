@@ -9,10 +9,10 @@ import { fetchBytes } from "#/http.ts";
 
 import type { Planned } from "./plan.ts";
 
-/** @hime5 vite-plus-adopt.download.hex Radix of the digits a checksum is written in. */
+/** @hime5 vite-plus-adopt.download.hex */
 const HEX = 16;
 
-/** @hime5 vite-plus-adopt.download.byte-digits Number of hex digits each checksum byte is padded to. */
+/** @hime5 vite-plus-adopt.download.byte-digits */
 const BYTE_DIGITS = 2;
 
 const hexOf = (digest: ArrayBuffer): string =>

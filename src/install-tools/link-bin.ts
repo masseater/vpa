@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Path } from "effect";
 import type { PlatformError } from "effect";
 
-/** @hime5 vite-plus-adopt.link-bin.bin-directory Path segments, under the project root, of the folder where package managers put command shims. */
+/** @hime5 vite-plus-adopt.link-bin.bin-directory */
 const BIN_DIRECTORY = ["node_modules", ".bin"];
 
 const launcher = (target: string): string => `@"${target}" %*\r\n`;

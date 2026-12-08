@@ -13,10 +13,10 @@ interface Frame {
   readonly scope: Scope;
 }
 
-/** @hime5 vite-plus-adopt.binder-walk.file-scope Scope of the nodes directly under a source file, where both the container and the block are the file. */
+/** @hime5 vite-plus-adopt.binder-walk.file-scope */
 const FILE_SCOPE: Scope = { containerIsFile: true, blockIsFile: true };
 
-/** @hime5 vite-plus-adopt.binder-walk.nested-container-scope Scope of nodes inside a function, class or other container, where declarations no longer reach the file. */
+/** @hime5 vite-plus-adopt.binder-walk.nested-container-scope */
 const NESTED_CONTAINER_SCOPE: Scope = { containerIsFile: false, blockIsFile: false };
 
 const childScope = (node: Node, scope: Scope): Scope => {

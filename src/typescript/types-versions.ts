@@ -10,16 +10,16 @@ import type {
   VersionPaths,
 } from "./resolution-types.ts";
 
-/** @hime5 vite-plus-adopt.types-versions.data-first-arity Argument count at which the typesVersions lookup is called data-first, with the package before the resolution state. */
+/** @hime5 vite-plus-adopt.types-versions.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.types-versions.resolution-version TypeScript version whose resolution behavior is reproduced, matched against typesVersions ranges. */
+/** @hime5 vite-plus-adopt.types-versions.resolution-version */
 export const RESOLUTION_VERSION = "5.6.1-rc";
 
-/** @hime5 vite-plus-adopt.types-versions.resolution-version-major-minor Short form of the emulated TypeScript version printed when no typesVersions range matches. */
+/** @hime5 vite-plus-adopt.types-versions.resolution-version-major-minor */
 const RESOLUTION_VERSION_MAJOR_MINOR = "5.6";
 
-/** @hime5 vite-plus-adopt.types-versions.range-options Semver options that let prerelease versions satisfy typesVersions ranges, as TypeScript does. */
+/** @hime5 vite-plus-adopt.types-versions.range-options */
 const RANGE_OPTIONS = { includePrerelease: true } as const;
 
 const isValidRange = (key: string): boolean =>

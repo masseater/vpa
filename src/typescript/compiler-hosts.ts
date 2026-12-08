@@ -12,7 +12,7 @@ import type { ResolutionKind } from "./resolution-types.ts";
 import { mount } from "./ts-api.ts";
 import type { MountedFileSystem } from "./ts-api.ts";
 
-/** @hime5 vite-plus-adopt.compiler-hosts.data-first-arity Argument count at which the host factory is called with the file system first rather than curried. */
+/** @hime5 vite-plus-adopt.compiler-hosts.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface CompilerHosts {
@@ -22,7 +22,7 @@ export interface CompilerHosts {
   readonly findHostForFiles: (files: readonly string[]) => CompilerHostWrapper | undefined;
 }
 
-/** @hime5 vite-plus-adopt.compiler-hosts.resolution-kinds-by-option Maps TypeScript's moduleResolution setting to the resolution kind a host uses, treating NodeNext as Node16. */
+/** @hime5 vite-plus-adopt.compiler-hosts.resolution-kinds-by-option */
 const RESOLUTION_KINDS_BY_OPTION: ReadonlyMap<number, ResolutionKind> = new Map([
   [ModuleResolutionKind.Node10, "Node10"],
   [ModuleResolutionKind.Node16, "Node16"],

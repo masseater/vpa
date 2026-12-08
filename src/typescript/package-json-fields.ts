@@ -16,7 +16,7 @@ interface PathFieldRequest {
   readonly baseDirectory: string;
 }
 
-/** @hime5 vite-plus-adopt.package-json-fields.empty-length Length of a blank file name, which a path field treats as unset and reports in the trace. */
+/** @hime5 vite-plus-adopt.package-json-fields.empty-length */
 const EMPTY = 0;
 
 const typeName = (value: unknown): string => {

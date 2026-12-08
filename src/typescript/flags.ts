@@ -1,15 +1,15 @@
 import { Array as Arr, Function as Fn } from "effect";
 
-/** @hime5 vite-plus-adopt.flags.data-first-arity Argument count at which the flag helpers take the flags first instead of returning a curried function. */
+/** @hime5 vite-plus-adopt.flags.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.flags.empty Bit set with no flag raised, the start of every combination and the result of disjoint masks. */
+/** @hime5 vite-plus-adopt.flags.empty */
 export const EMPTY = 0;
 
-/** @hime5 vite-plus-adopt.flags.set-bit Remainder that marks the lowest bit as raised when a number is split into binary digits. */
+/** @hime5 vite-plus-adopt.flags.set-bit */
 const SET_BIT = 1;
 
-/** @hime5 vite-plus-adopt.flags.binary-base Base used to walk a bit set one binary digit at a time without bitwise operators. */
+/** @hime5 vite-plus-adopt.flags.binary-base */
 const BINARY = 2;
 
 const sharedFlags = (left: number, right: number): number => {

@@ -5,7 +5,7 @@ import type { CommandEffect } from "#/command.ts";
 import { HOOKS, usage } from "./hooks.ts";
 import { runAllChecks } from "./run-checks.ts";
 
-/** @hime5 vite-plus-adopt.vpa.data-first-arity Argument count at which the dual entry point is called with the repository root first. */
+/** @hime5 vite-plus-adopt.vpa.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 /** @internal */

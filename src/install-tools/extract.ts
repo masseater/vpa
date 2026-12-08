@@ -16,13 +16,13 @@ export type ExtractServices =
 /** @internal */
 export type ExtractError = VpToolsError | PlatformError.PlatformError;
 
-/** @hime5 vite-plus-adopt.extract.archive-suffix Extension appended to the staging directory's name for the archive file written next to it before unpacking. */
+/** @hime5 vite-plus-adopt.extract.archive-suffix */
 const ARCHIVE_SUFFIX = ".archive";
 
-/** @hime5 vite-plus-adopt.extract.default-system-root Windows directory assumed when the SystemRoot variable is unset, used to find the bundled tar. */
+/** @hime5 vite-plus-adopt.extract.default-system-root */
 const DEFAULT_SYSTEM_ROOT = String.raw`C:\Windows`;
 
-/** @hime5 vite-plus-adopt.extract.tar-file Command that unpacks archives, the tar shipped with Windows on that platform and tar from the path elsewhere. */
+/** @hime5 vite-plus-adopt.extract.tar-file */
 const tarFile: Effect.Effect<string, never, Path.Path> = Effect.gen(function* tarFile() {
   if (process.platform !== "win32") {
     return "tar";

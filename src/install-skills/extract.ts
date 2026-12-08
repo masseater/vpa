@@ -16,22 +16,22 @@ export type FileServices = FileSystem.FileSystem | Path.Path;
 /** @internal */
 export type ExtractError = VpToolsError | PlatformError.PlatformError;
 
-/** @hime5 vite-plus-adopt.extract.index-file File name of the list of available skills kept in the skills directory. @internal */
+/** @hime5 vite-plus-adopt.extract.index-file @internal */
 export const INDEX = ".index.json";
 
-/** @hime5 vite-plus-adopt.extract.read-only-mode Permission bits given to an unpacked skill file that is not executable, so nobody edits installed skills by hand. */
+/** @hime5 vite-plus-adopt.extract.read-only-mode */
 const READ_ONLY = 0o444;
 
-/** @hime5 vite-plus-adopt.extract.read-only-executable-mode Permission bits given to an unpacked skill file whose archive entry was executable by its owner. */
+/** @hime5 vite-plus-adopt.extract.read-only-executable-mode */
 const READ_ONLY_EXECUTABLE = 0o555;
 
-/** @hime5 vite-plus-adopt.extract.owner-execute-bit Octal place of the owner's execute bit in a tar entry's mode. */
+/** @hime5 vite-plus-adopt.extract.owner-execute-bit */
 const OWNER_EXECUTE = 0o100;
 
-/** @hime5 vite-plus-adopt.extract.bit-base Base of one permission bit, used to isolate the owner's execute bit. */
+/** @hime5 vite-plus-adopt.extract.bit-base */
 const BIT = 2;
 
-/** @hime5 vite-plus-adopt.extract.bit-set Value of the isolated execute bit when the owner may run the file. */
+/** @hime5 vite-plus-adopt.extract.bit-set */
 const SET = 1;
 
 const modeOf = (mode: number): number => {

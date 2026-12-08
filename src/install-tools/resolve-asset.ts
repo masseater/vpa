@@ -31,17 +31,17 @@ interface Listed {
   readonly sha256: Option.Option<string>;
 }
 
-/** @hime5 vite-plus-adopt.resolve-asset.separator Path separator used to take the last segment of a URL or repository name. */
+/** @hime5 vite-plus-adopt.resolve-asset.separator */
 const SEPARATOR = "/";
 
-/** @hime5 vite-plus-adopt.resolve-asset.sha256-digest Pattern of a GitHub asset digest that carries a SHA-256. */
+/** @hime5 vite-plus-adopt.resolve-asset.sha256-digest */
 const SHA256_DIGEST = /^sha256:(?<hex>[0-9a-f]{64})$/u;
 
-/** @hime5 vite-plus-adopt.resolve-asset.release-url Pattern of a GitHub release download URL, capturing the repository, version and file. */
+/** @hime5 vite-plus-adopt.resolve-asset.release-url */
 const RELEASE_URL =
   /^https:\/\/github\.com\/(?<repo>[^/]+\/[^/]+)\/releases\/download\/v(?<version>[^/]+)\/(?<file>[^/]+)$/u;
 
-/** @hime5 vite-plus-adopt.resolve-asset.api Base of the GitHub REST API for repositories. */
+/** @hime5 vite-plus-adopt.resolve-asset.api */
 const API = "https://api.github.com/repos";
 
 const AssetSchema = Schema.Struct({
@@ -104,7 +104,7 @@ const listedOf = (asset: typeof AssetSchema.Type): Listed => ({
   sha256: sha256Of(asset.digest),
 });
 
-/** @hime5 vite-plus-adopt.resolve-asset.token GitHub token from GITHUB_TOKEN or GH_TOKEN, so API calls avoid anonymous rate limits. */
+/** @hime5 vite-plus-adopt.resolve-asset.token */
 const tokenOf: Effect.Effect<Option.Option<string>> = Effect.gen(function* token() {
   const github = yield* Config.option(Config.NonEmptyString("GITHUB_TOKEN"));
   const gh = yield* Config.option(Config.NonEmptyString("GH_TOKEN"));

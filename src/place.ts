@@ -14,7 +14,7 @@ const renameOrKeep = (
     return yield* fs.remove(staging, { recursive: true });
   });
 
-/** @hime5 vite-plus-adopt.place.data-first-arity Argument count that tells the data-first call apart from the curried one. */
+/** @hime5 vite-plus-adopt.place.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 /** @internal */

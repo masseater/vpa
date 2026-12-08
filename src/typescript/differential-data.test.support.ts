@@ -74,12 +74,12 @@ export type ExpectedPackageNameData = typeof ExpectedPackageName.Type;
 
 const undecodable = (): TypeError => new TypeError("The differential test data does not decode");
 
-/** @hime5 vite-plus-adopt.test.differential-data.inputs Decoded inputs shared by the differential tests against upstream. */
+/** @hime5 vite-plus-adopt.test.differential-data.inputs */
 export const inputs = Schema.decodeOption(Fixtures)(fixturesJson).pipe(
   Option.getOrThrowWith(undecodable),
 );
 
-/** @hime5 vite-plus-adopt.test.differential-data.expected Decoded upstream results the port must reproduce. */
+/** @hime5 vite-plus-adopt.test.differential-data.expected */
 export const expected = Schema.decodeOption(Expected)(expectedJson).pipe(
   Option.getOrThrowWith(undecodable),
 );

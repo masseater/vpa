@@ -32,13 +32,13 @@ interface ImportWalk {
   readonly importer: SourceFile;
 }
 
-/** @hime5 vite-plus-adopt.program-imports.max-node-module-js-depth How deep into node_modules a JavaScript resolution is still followed; at zero, JavaScript reached from a package is elided rather than added to the program. */
+/** @hime5 vite-plus-adopt.program-imports.max-node-module-js-depth */
 const MAX_NODE_MODULE_JS_DEPTH = 0;
 
-/** @hime5 vite-plus-adopt.program-imports.empty Count of module specifiers meaning a file imports nothing, so resolution is skipped. */
+/** @hime5 vite-plus-adopt.program-imports.empty */
 const EMPTY = 0;
 
-/** @hime5 vite-plus-adopt.program-imports.ts-extensions File extensions of TypeScript sources and declaration files, whose resolutions are always added to the program. */
+/** @hime5 vite-plus-adopt.program-imports.ts-extensions */
 const TS_EXTENSIONS: ReadonlySet<string> = new Set([
   ".ts",
   ".tsx",
@@ -49,10 +49,10 @@ const TS_EXTENSIONS: ReadonlySet<string> = new Set([
   ".d.mts",
 ]);
 
-/** @hime5 vite-plus-adopt.program-imports.js-extensions File extensions of JavaScript sources, which join the program only when allowJs is on. */
+/** @hime5 vite-plus-adopt.program-imports.js-extensions */
 const JS_EXTENSIONS: ReadonlySet<string> = new Set([".js", ".jsx", ".mjs", ".cjs"]);
 
-/** @hime5 vite-plus-adopt.program-imports.jsx-extensions File extensions of JSX sources, whose resolution yields a diagnostic instead of a program file. */
+/** @hime5 vite-plus-adopt.program-imports.jsx-extensions */
 const JSX_EXTENSIONS: ReadonlySet<string> = new Set([".tsx", ".jsx"]);
 
 const isTsOrJsonResolution = (extension: string): boolean =>

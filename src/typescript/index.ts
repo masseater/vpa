@@ -8,7 +8,7 @@ import { fileFunctions } from "./typescript-files.ts";
 import { nodeFunctions } from "./typescript-guards.ts";
 import { pathFunctions } from "./typescript-paths.ts";
 
-/** @hime5 vite-plus-adopt.typescript.ts-namespace Subset of the TypeScript compiler API, backed by tsrs, that the vendored adopt code calls in place of the typescript package. */
+/** @hime5 vite-plus-adopt.typescript.ts-namespace */
 export const ts = {
   ...fileFunctions,
   ...nodeFunctions,

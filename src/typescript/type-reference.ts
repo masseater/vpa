@@ -11,7 +11,7 @@ import { loadRelativeModule, nodeLoadModuleByRelativeName } from "./resolver-rel
 import { stateFor } from "./type-reference-state.ts";
 import type { TypeReferenceRequest } from "./type-reference-state.ts";
 
-/** @hime5 vite-plus-adopt.type-reference.data-first-arity Argument count that marks a call of a dual function as data first. */
+/** @hime5 vite-plus-adopt.type-reference.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface ResolvedTypeReference {
@@ -20,10 +20,10 @@ export interface ResolvedTypeReference {
   readonly isExternalLibraryImport: boolean;
 }
 
-/** @hime5 vite-plus-adopt.type-reference.type-root Folder searched first for `@types` packages when resolving type reference directives. */
+/** @hime5 vite-plus-adopt.type-reference.type-root */
 const TYPE_ROOT = "/node_modules/@types";
 
-/** @hime5 vite-plus-adopt.type-reference.declaration-extensions File extensions a type reference directive may resolve to, declaration files only. */
+/** @hime5 vite-plus-adopt.type-reference.declaration-extensions */
 const DECLARATION = extensionsOf("Declaration");
 
 const primaryLookup = (

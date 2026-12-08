@@ -21,13 +21,13 @@ export interface Planned {
   readonly bins: readonly string[];
 }
 
-/** @hime5 vite-plus-adopt.plan.owner-separator Slash between a GitHub owner and repository in a tool name, which also marks a tool as hosted on GitHub. */
+/** @hime5 vite-plus-adopt.plan.owner-separator */
 const SEPARATOR = "/";
 
-/** @hime5 vite-plus-adopt.plan.version-placeholder Token in a configured base URL or asset file that the tool version replaces. */
+/** @hime5 vite-plus-adopt.plan.version-placeholder */
 const PLACEHOLDER = "{version}";
 
-/** @hime5 vite-plus-adopt.plan.data-first-arity Argument count at which the tool planner is called with the section first instead of curried. */
+/** @hime5 vite-plus-adopt.plan.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 const withVersion =

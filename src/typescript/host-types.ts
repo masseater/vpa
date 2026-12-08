@@ -73,5 +73,5 @@ export interface HostWrapperCore {
   ) => Option.Option<ResolvedTypeReference>;
 }
 
-/** @hime5 vite-plus-adopt.host-types.lib-file-name Virtual path the default library file is served from. */
+/** @hime5 vite-plus-adopt.host-types.lib-file-name */
 export const LIB_FILE_NAME = "/node_modules/typescript/lib/lib.d.ts";

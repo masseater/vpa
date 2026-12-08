@@ -9,7 +9,7 @@ export const SkillCacheDirectory = Context.Reference<Option.Option<string>>(
   { defaultValue: Option.none },
 );
 
-/** @hime5 vite-plus-adopt.install-skills.skill-cache-directory Folder that downloaded skill sources are kept in: the configured override if one is set, otherwise the skills folder under the tool's cache. @internal */
+/** @hime5 vite-plus-adopt.install-skills.skill-cache-directory @internal */
 export const skillCacheDirectory: Effect.Effect<string, VpToolsError, Path.Path> = Effect.gen(
   function* skillCache() {
     const configured = yield* SkillCacheDirectory;

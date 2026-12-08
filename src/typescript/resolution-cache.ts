@@ -9,16 +9,16 @@ import type {
 } from "./resolution-types.ts";
 import { lastIndexUpTo } from "./text-search.ts";
 
-/** @hime5 vite-plus-adopt.resolution-cache.data-first-arity Argument count at which the dual key builder is called with the module name first rather than curried. */
+/** @hime5 vite-plus-adopt.resolution-cache.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.resolution-cache.next Step that advances a character index by one while comparing two paths. */
+/** @hime5 vite-plus-adopt.resolution-cache.next */
 const NEXT = 1;
 
-/** @hime5 vite-plus-adopt.resolution-cache.start Index of the first character, where path comparison and slicing begin. */
+/** @hime5 vite-plus-adopt.resolution-cache.start */
 const START = 0;
 
-/** @hime5 vite-plus-adopt.resolution-cache.root-length Length of the filesystem root "/", the shortest directory a shared prefix may shrink to. */
+/** @hime5 vite-plus-adopt.resolution-cache.root-length */
 const ROOT_LENGTH = 1;
 
 export const modeKey: {

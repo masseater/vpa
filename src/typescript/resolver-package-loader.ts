@@ -17,7 +17,7 @@ import { loadModuleFromFile } from "./resolver-files.ts";
 import { nodeLoadModuleByRelativeName } from "./resolver-relative.ts";
 import { RESOLUTION_VERSION, getVersionPaths } from "./types-versions.ts";
 
-/** @hime5 vite-plus-adopt.resolver-package-loader.data-first-arity Argument count of the data-first form of the package loader. */
+/** @hime5 vite-plus-adopt.resolver-package-loader.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface SpecificRequest {
@@ -37,7 +37,7 @@ export interface PackageLocation extends PackagePaths {
   readonly packageInfo: Option.Option<PackageJsonInfo>;
 }
 
-/** @hime5 vite-plus-adopt.resolver-package-loader.empty Length of a subpath that names the package itself. */
+/** @hime5 vite-plus-adopt.resolver-package-loader.empty */
 const EMPTY = 0;
 
 export const loadFromDirectory = (

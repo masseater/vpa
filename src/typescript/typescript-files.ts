@@ -13,13 +13,13 @@ import { parseSourceFile } from "./ts-api.ts";
 /** @internal */
 export type CompilerOptionsLike = Readonly<Partial<Record<"module" | "moduleResolution", number>>>;
 
-/** @hime5 vite-plus-adopt.typescript-files.root Directory that relative file names given to the parser are resolved against. */
+/** @hime5 vite-plus-adopt.typescript-files.root */
 const ROOT = "/";
 
-/** @hime5 vite-plus-adopt.typescript-files.script-kind-position Position of the script kind among the arguments after the text in the TypeScript createSourceFile signature. */
+/** @hime5 vite-plus-adopt.typescript-files.script-kind-position */
 const SCRIPT_KIND_AFTER_TEXT = 2;
 
-/** @hime5 vite-plus-adopt.typescript-files.resolution-names Maps numeric module resolution kinds to the names the module mode check understands, treating NodeNext as Node16. */
+/** @hime5 vite-plus-adopt.typescript-files.resolution-names */
 const RESOLUTION_NAMES: ReadonlyMap<number, ModeOptions["moduleResolution"]> = new Map([
   [ModuleResolutionKind.Node10, "Node10"],
   [ModuleResolutionKind.Node16, "Node16"],
@@ -27,7 +27,7 @@ const RESOLUTION_NAMES: ReadonlyMap<number, ModeOptions["moduleResolution"]> = n
   [ModuleResolutionKind.Bundler, "Bundler"],
 ]);
 
-/** @hime5 vite-plus-adopt.typescript-files.module-names Maps numeric module kinds to the names the module mode check understands, treating NodeNext as Node16. */
+/** @hime5 vite-plus-adopt.typescript-files.module-names */
 const MODULE_NAMES: ReadonlyMap<number, ModeOptions["module"]> = new Map([
   [ModuleKind.CommonJS, "CommonJS"],
   [ModuleKind.ESNext, "ESNext"],
@@ -35,7 +35,7 @@ const MODULE_NAMES: ReadonlyMap<number, ModeOptions["module"]> = new Map([
   [ModuleKind.NodeNext, "Node16"],
 ]);
 
-/** @hime5 vite-plus-adopt.typescript-files.script-kinds Every valid numeric script kind, used to recognize one among loosely typed arguments. */
+/** @hime5 vite-plus-adopt.typescript-files.script-kinds */
 const SCRIPT_KINDS: ReadonlySet<unknown> = new Set(Rec.values(ScriptKind));
 
 const resolutionNameOf = (kind: number | undefined): ModeOptions["moduleResolution"] =>
@@ -80,5 +80,5 @@ const createSourceFile = (
     Option.liftPredicate(parseArguments[SCRIPT_KIND_AFTER_TEXT], isScriptKind),
   );
 
-/** @hime5 vite-plus-adopt.typescript-files.file-functions Source file functions that stand in for the TypeScript compiler API in adopted code. */
+/** @hime5 vite-plus-adopt.typescript-files.file-functions */
 export const fileFunctions = { bindSourceFile, createSourceFile, getModeForUsageLocation };

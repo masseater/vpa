@@ -26,10 +26,10 @@ export interface ResolutionStore {
   readonly getTrace: (request: ModuleNameRequest) => Option.Option<readonly string[]>;
 }
 
-/** @hime5 vite-plus-adopt.host-resolutions.default-mode Numeric resolution mode used in a key when an import carries no explicit mode. */
+/** @hime5 vite-plus-adopt.host-resolutions.default-mode */
 const DEFAULT_MODE = 1;
 
-/** @hime5 vite-plus-adopt.host-resolutions.allow-js-flag Fixed allowJs component of a resolution key, since these hosts never resolve with allowJs on. */
+/** @hime5 vite-plus-adopt.host-resolutions.allow-js-flag */
 const ALLOW_JS_FLAG = 0;
 
 const modeNumber = (mode: Option.Option<ResolutionMode>): number =>

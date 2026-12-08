@@ -40,10 +40,10 @@ type Entry = readonly [string, Section[string]];
 
 const isRemote = Schema.is(RemoteSkillSourceSchema);
 
-/** @hime5 vite-plus-adopt.install-skills.local-prefix Prefix that marks a skills source key as a folder of this repository rather than a remote repository. */
+/** @hime5 vite-plus-adopt.install-skills.local-prefix */
 const LOCAL_PREFIX = "./";
 
-/** @hime5 vite-plus-adopt.install-skills.single-provider Largest number of sources that may provide a skill of one name before installation reports a clash. */
+/** @hime5 vite-plus-adopt.install-skills.single-provider */
 const SINGLE = 1;
 
 const decodeSection = (raw: unknown): Effect.Effect<Section, VpToolsError> =>

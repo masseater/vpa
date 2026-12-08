@@ -34,37 +34,37 @@ type InstallFailure = Effect.Error<ReturnType<typeof installSkills>>;
 
 type InstallExit = Exit.Exit<Option.Option<number>, InstallFailure>;
 
-/** @hime5 vite-plus-adopt.test.install-skills.sha-length Length of a full git commit hash. */
+/** @hime5 vite-plus-adopt.test.install-skills.sha-length */
 const SHA_LENGTH = 40;
 
-/** @hime5 vite-plus-adopt.test.install-skills.commit Fake commit the fixtures pin the skills repository to. */
+/** @hime5 vite-plus-adopt.test.install-skills.commit */
 const COMMIT = Str.repeat(SHA_LENGTH)("a");
 
-/** @hime5 vite-plus-adopt.test.install-skills.top Top directory of the downloaded archive, named after the repository and commit as GitHub names it. */
+/** @hime5 vite-plus-adopt.test.install-skills.top */
 const TOP = `skills-${COMMIT}`;
 
-/** @hime5 vite-plus-adopt.test.install-skills.none Count before any download request is made. */
+/** @hime5 vite-plus-adopt.test.install-skills.none */
 const NONE = 0;
 
-/** @hime5 vite-plus-adopt.test.install-skills.one Single skill or download request. */
+/** @hime5 vite-plus-adopt.test.install-skills.one */
 const ONE = 1;
 
-/** @hime5 vite-plus-adopt.test.install-skills.two Pair of skills or download requests. */
+/** @hime5 vite-plus-adopt.test.install-skills.two */
 const TWO = 2;
 
-/** @hime5 vite-plus-adopt.test.install-skills.read-only-executable File mode that lets everyone read and run a cached file but nobody write it. */
+/** @hime5 vite-plus-adopt.test.install-skills.read-only-executable */
 const READ_ONLY_EXECUTABLE = 0o555;
 
-/** @hime5 vite-plus-adopt.test.install-skills.permissions Divisor that keeps only the permission bits of a file mode. */
+/** @hime5 vite-plus-adopt.test.install-skills.permissions */
 const PERMISSIONS = 0o1000;
 
-/** @hime5 vite-plus-adopt.test.install-skills.unavailable HTTP status of a download that fails for now and should be retried. */
+/** @hime5 vite-plus-adopt.test.install-skills.unavailable */
 const UNAVAILABLE = 503;
 
 const skill = (name: string): string =>
   lines("---", `name: ${name}`, "description: x", "---", `# ${name}`);
 
-/** @hime5 vite-plus-adopt.test.install-skills.archive Files of the downloaded skills archive, with nested, renamed and second-root skills. */
+/** @hime5 vite-plus-adopt.test.install-skills.archive */
 const ARCHIVE = {
   [`${TOP}/skills/alpha/SKILL.md`]: skill("alpha"),
   [`${TOP}/skills/alpha/references/notes.md`]: "notes\n",
@@ -152,7 +152,7 @@ const linkedNames = (
     return Arr.sort(names, Str.Order);
   });
 
-/** @hime5 vite-plus-adopt.test.install-skills.installs-selected-skills Case where the named skills from one root are linked into the skills folder. */
+/** @hime5 vite-plus-adopt.test.install-skills.installs-selected-skills */
 const installsSelectedSkills = Effect.gen(function* installsSelectedSkills() {
   const run = yield* prepare(configWith('root: "skills", skills: ["alpha", "beta"]'));
   const exit = yield* install(run);
@@ -161,7 +161,7 @@ const installsSelectedSkills = Effect.gen(function* installsSelectedSkills() {
   deepStrictEqual(names, [".gitkeep", "alpha", "beta"]);
 });
 
-/** @hime5 vite-plus-adopt.test.install-skills.links-read-only-cached-files Case where linked skills point into the cache and their files cannot be written. */
+/** @hime5 vite-plus-adopt.test.install-skills.links-read-only-cached-files */
 const linksReadOnlyCachedFiles = Effect.gen(function* linksReadOnlyCachedFiles() {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -174,7 +174,7 @@ const linksReadOnlyCachedFiles = Effect.gen(function* linksReadOnlyCachedFiles()
   assertTrue(Str.startsWith(run.cache)(target));
 });
 
-/** @hime5 vite-plus-adopt.test.install-skills.all-takes-every-outermost-skill Case where selecting all takes every top-level skill of a root and not skills nested inside them. */
+/** @hime5 vite-plus-adopt.test.install-skills.all-takes-every-outermost-skill */
 const allTakesEveryOutermostSkill = Effect.gen(function* allTakesEveryOutermostSkill() {
   const run = yield* prepare(configWith('root: "skills", skills: "all"'));
   yield* install(run);
@@ -182,7 +182,7 @@ const allTakesEveryOutermostSkill = Effect.gen(function* allTakesEveryOutermostS
   deepStrictEqual(names, [".gitkeep", "alpha", "beta"]);
 });
 
-/** @hime5 vite-plus-adopt.test.install-skills.all-takes-every-skill-under-each-root Case where selecting all with several roots takes the skills under each of them. */
+/** @hime5 vite-plus-adopt.test.install-skills.all-takes-every-skill-under-each-root */
 const allTakesEverySkillUnderEachRoot = Effect.gen(function* allTakesEverySkillUnderEachRoot() {
   const run = yield* prepare(configWith('root: ["skills", "other"], skills: "all"'));
   yield* install(run);
@@ -190,7 +190,7 @@ const allTakesEverySkillUnderEachRoot = Effect.gen(function* allTakesEverySkillU
   deepStrictEqual(names, [".gitkeep", "alpha", "beta", "gamma"]);
 });
 
-/** @hime5 vite-plus-adopt.test.install-skills.reuses-the-cache Case where a second install of the same commit reads the cache instead of downloading again. */
+/** @hime5 vite-plus-adopt.test.install-skills.reuses-the-cache */
 const reusesTheCache = Effect.gen(function* reusesTheCache() {
   const run = yield* prepare(configWith('skills: "all"'));
   yield* install(run);
@@ -202,7 +202,7 @@ const reusesTheCache = Effect.gen(function* reusesTheCache() {
   deepStrictEqual(names, [".gitkeep", "gamma"]);
 });
 
-/** @hime5 vite-plus-adopt.test.install-skills.replaces-undeclared-links Case where links to skills no longer selected are removed on the next install. */
+/** @hime5 vite-plus-adopt.test.install-skills.replaces-undeclared-links */
 const replacesUndeclaredLinks = Effect.gen(function* replacesUndeclaredLinks() {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -215,7 +215,7 @@ const replacesUndeclaredLinks = Effect.gen(function* replacesUndeclaredLinks() {
   deepStrictEqual(names, [".gitkeep", "beta"]);
 });
 
-/** @hime5 vite-plus-adopt.test.install-skills.fails-on-an-unknown-name Case where naming a missing skill fails with the list of available ones. */
+/** @hime5 vite-plus-adopt.test.install-skills.fails-on-an-unknown-name */
 const failsOnAnUnknownName = Effect.gen(function* failsOnAnUnknownName() {
   const run = yield* prepare(configWith('root: "skills", skills: ["missing"]'));
   const exit = yield* install(run);
@@ -226,7 +226,7 @@ const failsOnAnUnknownName = Effect.gen(function* failsOnAnUnknownName() {
   assertTrue(listsAvailable);
 });
 
-/** @hime5 vite-plus-adopt.test.install-skills.local-files Repository files holding a local skill folder next to a stray note. */
+/** @hime5 vite-plus-adopt.test.install-skills.local-files */
 const LOCAL_FILES = {
   "docs/skills/delta/SKILL.md": skill("delta"),
   "docs/skills/notes.md": "not a skill\n",
@@ -242,7 +242,7 @@ const localConfig = (source: string): string =>
     "};",
   );
 
-/** @hime5 vite-plus-adopt.test.install-skills.links-local-folders Case where skills from a local folder are linked by relative path next to remote ones. */
+/** @hime5 vite-plus-adopt.test.install-skills.links-local-folders */
 const linksLocalFolders = Effect.gen(function* linksLocalFolders() {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -258,7 +258,7 @@ const linksLocalFolders = Effect.gen(function* linksLocalFolders() {
   );
 });
 
-/** @hime5 vite-plus-adopt.test.install-skills.rejects-a-commit-on-a-local-folder Case where pinning a commit on a local folder fails, since a local folder has no commit. */
+/** @hime5 vite-plus-adopt.test.install-skills.rejects-a-commit-on-a-local-folder */
 const rejectsACommitOnALocalFolder = Effect.gen(function* rejectsACommitOnALocalFolder() {
   const run = yield* prepare(localConfig(`{ commit: "${COMMIT}", skills: "all" }`), LOCAL_FILES);
   const exit = yield* install(run);
@@ -269,7 +269,7 @@ const rejectsACommitOnALocalFolder = Effect.gen(function* rejectsACommitOnALocal
   assertTrue(saysNoCommit);
 });
 
-/** @hime5 vite-plus-adopt.test.install-skills.retries-an-unavailable-download Case where a download answered as unavailable is retried and then succeeds. */
+/** @hime5 vite-plus-adopt.test.install-skills.retries-an-unavailable-download */
 const retriesAnUnavailableDownload = Effect.gen(function* retriesAnUnavailableDownload() {
   const run = yield* prepare(configWith('root: "skills", skills: ["alpha"]'));
   const exit = yield* install(run, respondUnavailableFirst);
@@ -278,7 +278,7 @@ const retriesAnUnavailableDownload = Effect.gen(function* retriesAnUnavailableDo
   strictEqual(requests, TWO);
 });
 
-/** @hime5 vite-plus-adopt.test.install-skills.does-nothing-without-a-section Case where a config without a skills section installs nothing and downloads nothing. */
+/** @hime5 vite-plus-adopt.test.install-skills.does-nothing-without-a-section */
 const doesNothingWithoutASection = Effect.gen(function* doesNothingWithoutASection() {
   const run = yield* prepare(lines("export default {};"));
   const exit = yield* install(run);

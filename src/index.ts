@@ -14,5 +14,3 @@ export type {
 export { runVpa } from "./vpa.ts";
 /** @internal */
 export { VpToolsError } from "#/errors.ts";
-/** @internal */
-/** @internal */

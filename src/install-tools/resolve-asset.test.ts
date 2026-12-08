@@ -18,13 +18,13 @@ import type { Planned } from "./plan.ts";
 import { resolveAsset } from "./resolve-asset.ts";
 import type { Resolved } from "./resolve-asset.ts";
 
-/** @hime5 vite-plus-adopt.test.resolve-asset.forbidden-status HTTP status the fake GitHub API answers with when no release is given, so resolution has to fall back or fail. */
+/** @hime5 vite-plus-adopt.test.resolve-asset.forbidden-status */
 const FORBIDDEN = 403;
 
-/** @hime5 vite-plus-adopt.test.resolve-asset.digest-length Hex length of a SHA-256 digest, used to pad fake per-platform digests to a realistic size. */
+/** @hime5 vite-plus-adopt.test.resolve-asset.digest-length */
 const DIGEST_LENGTH = 64;
 
-/** @hime5 vite-plus-adopt.test.resolve-asset.platform-suffixes Archive file endings the fake release uses for each Node platform, mimicking Go-style release naming. */
+/** @hime5 vite-plus-adopt.test.resolve-asset.platform-suffixes */
 const SUFFIXES: Readonly<Record<string, string>> = {
   "linux-x64": "linux-amd64.tar.gz",
   "linux-arm64": "linux-arm64.tar.gz",
@@ -45,7 +45,7 @@ const digestOf = (platform: string): string =>
 const urlOf = (version: string, platform: string): string =>
   `https://github.com/owner/demo/releases/download/v${version}/demo-${version}-${Rec.get(SUFFIXES, platform).pipe(Option.getOrElse(() => platform))}`;
 
-/** @hime5 vite-plus-adopt.test.resolve-asset.release Fake GitHub release listing that carries a checksums file and a digested asset for every platform. */
+/** @hime5 vite-plus-adopt.test.resolve-asset.release */
 const RELEASE = {
   assets: [
     {

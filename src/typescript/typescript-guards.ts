@@ -33,7 +33,7 @@ import type { AccessExpression } from "./binder-syntax.ts";
 /** @internal */
 export type AncestorVerdict = boolean | "quit";
 
-/** @hime5 vite-plus-adopt.typescript-guards.quit-verdict Verdict that ends an ancestor search with no match, as TypeScript's findAncestor allows. */
+/** @hime5 vite-plus-adopt.typescript-guards.quit-verdict */
 const QUIT = "quit";
 
 const toleratingAbsence =
@@ -71,7 +71,7 @@ const getNameOfAccessExpression = (node: AccessExpression): Node => {
   return skipParentheses(node.argumentExpression);
 };
 
-/** @hime5 vite-plus-adopt.typescript-guards.node-functions Node helpers with the shapes the ported TypeScript binder expects, built over the tsrs syntax guards. */
+/** @hime5 vite-plus-adopt.typescript-guards.node-functions */
 export const nodeFunctions = {
   findAncestor: (
     node: Node | undefined,

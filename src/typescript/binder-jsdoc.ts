@@ -7,7 +7,7 @@ import { declareBlockScoped } from "./binder-declarations.ts";
 import type { FileBinding, SymbolFlagPair } from "./binder-declarations.ts";
 import { blockScopeIsFile, containerIsFile } from "./binder-scopes.ts";
 
-/** @hime5 vite-plus-adopt.binder-jsdoc.data-first-arity Argument count at which the JSDoc type alias binder is called data-first rather than curried. */
+/** @hime5 vite-plus-adopt.binder-jsdoc.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 type TypeAliasTag = JSDocCallbackTag | JSDocTypedefTag;
@@ -17,13 +17,13 @@ interface TypeAliasTagSite {
   readonly host: Node;
 }
 
-/** @hime5 vite-plus-adopt.binder-jsdoc.type-alias-flags Symbol flags a JSDoc type alias is declared with and the flags it may not share a name with. */
+/** @hime5 vite-plus-adopt.binder-jsdoc.type-alias-flags */
 const TYPE_ALIAS: SymbolFlagPair = {
   includes: SymbolFlags.TypeAlias,
   excludes: SymbolFlags.TypeAliasExcludes,
 };
 
-/** @hime5 vite-plus-adopt.binder-jsdoc.no-tags Stand-in for a JSDoc comment that carries no tags. */
+/** @hime5 vite-plus-adopt.binder-jsdoc.no-tags */
 const NO_TAGS: readonly JSDocTag[] = [];
 
 const isTypeAliasTag = (tag: JSDocTag): tag is TypeAliasTag =>
