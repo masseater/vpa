@@ -14,6 +14,7 @@ import type {
   ResolutionState,
   ResolverHost,
 } from "./resolution-types.ts";
+import { EMIT_MODULE_KIND } from "./resolution-types.ts";
 import { NO_FEATURES, createOutcome } from "./resolver-state.ts";
 import { resolveNestedModule } from "./resolver.ts";
 
@@ -77,9 +78,9 @@ const isModuleScope = (info: PackageJsonInfo): boolean =>
 
 const formatOfScope = (scope: Option.Option<PackageJsonInfo>): ResolutionMode => {
   if (Option.exists(scope, isModuleScope)) {
-    return "ESNext";
+    return EMIT_MODULE_KIND.ESNext;
   }
-  return "CommonJS";
+  return EMIT_MODULE_KIND.CommonJS;
 };
 
 const cachedScope = (source: FileFormatSource, path: string): Option.Option<PackageJsonInfo> =>

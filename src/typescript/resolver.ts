@@ -16,6 +16,7 @@ import type {
   ResolverOptions,
   TraceSink,
 } from "./resolution-types.ts";
+import { EMIT_MODULE_KIND } from "./resolution-types.ts";
 import { resolveAlternateResultWithTrace, resolveWithPriority } from "./resolver-attempt.ts";
 import type { Found } from "./resolver-attempt.ts";
 import {
@@ -143,7 +144,7 @@ const extensionsFor = (options: ResolverOptions): Extensions => {
 
 const featuresFor = (request: DirectoryRequest): Features => {
   if (request.options.moduleResolution === "Node16") {
-    return { ...ALL_FEATURES, esmMode: Option.contains(request.mode, "ESNext") };
+    return { ...ALL_FEATURES, esmMode: Option.contains(request.mode, EMIT_MODULE_KIND.ESNext) };
   }
   if (request.options.moduleResolution === "Bundler" || Option.isSome(request.mode)) {
     return ALL_FEATURES;

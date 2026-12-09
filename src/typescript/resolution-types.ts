@@ -6,8 +6,14 @@ import type { Extensions } from "./extensions.ts";
 /** @hime5 vite-plus-adopt.resolution-types.resolution-kind */
 export type ResolutionKind = "Node10" | "Node16" | "Bundler";
 
-/** @hime5 vite-plus-adopt.resolution-types.emit-module-kind */
-export type EmitModuleKind = "CommonJS" | "ESNext" | "Node16";
+/** @hime5 vite-plus-adopt.resolution-types.emit-module-kind-by-name */
+export const EMIT_MODULE_KIND = {
+  CommonJS: "CommonJS",
+  ESNext: "ESNext",
+  Node16: "Node16",
+} as const;
+
+export type EmitModuleKind = (typeof EMIT_MODULE_KIND)[keyof typeof EMIT_MODULE_KIND];
 
 export type ResolutionMode = Exclude<EmitModuleKind, "Node16">;
 

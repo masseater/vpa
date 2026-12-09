@@ -8,6 +8,7 @@ import { getModeForUsageLocation as modeForUsage } from "./module-mode.ts";
 import type { ModeOptions } from "./module-mode.ts";
 import { getNormalizedAbsolutePath } from "./paths.ts";
 import { modeToNumber } from "./resolution-mode-numbers.ts";
+import { EMIT_MODULE_KIND } from "./resolution-types.ts";
 import { parseSourceFile } from "./ts-api.ts";
 
 /**
@@ -50,7 +51,7 @@ const resolutionNameOf = (kind: number | undefined): ModeOptions["moduleResoluti
 const moduleNameOf = (kind: number | undefined): ModeOptions["module"] =>
   Option.fromNullishOr(kind).pipe(
     Option.flatMapNullishOr((value) => MODULE_NAMES.get(value)),
-    Option.getOrElse((): ModeOptions["module"] => "CommonJS"),
+    Option.getOrElse((): ModeOptions["module"] => EMIT_MODULE_KIND.CommonJS),
   );
 
 const modeOptionsOf = (options: CompilerOptionsLike): ModeOptions => ({

@@ -1,4 +1,4 @@
-import { DEPENDENCY_SECTIONS } from "@r_masseater/node-repo/kestrion";
+import { DEPENDENCY_SECTION } from "@r_masseater/node-repo/kestrion";
 import {
   Array as Arr,
   Option,
@@ -14,12 +14,6 @@ import { intersects, valid, validRange } from "semver";
 import type { AllowedDependencies, DependencyRules } from "#/config/index.ts";
 import type { Finding } from "#/report.ts";
 import type { Dependency } from "#/workspace.ts";
-
-/** @hime5 vite-plus-adopt.dependency-rules.dependencies-section-index */
-const DEPENDENCIES_SECTION_INDEX = 0;
-
-/** @hime5 vite-plus-adopt.dependency-rules.dependencies-section */
-const DEPENDENCIES_SECTION = DEPENDENCY_SECTIONS[DEPENDENCIES_SECTION_INDEX];
 
 /** @hime5 vite-plus-adopt.dependency-rules.data-first-arity */
 const DATA_FIRST_ARITY = 2;
@@ -106,7 +100,7 @@ const bannedProblems = (
 const inWorkspaces =
   (globs: readonly string[]) =>
   (dependency: Dependency): boolean =>
-    dependency.field === DEPENDENCIES_SECTION && inWorkspace(globs)(dependency);
+    dependency.field === DEPENDENCY_SECTION.dependencies && inWorkspace(globs)(dependency);
 
 const exactGlobs = (rules: DependencyRules): readonly string[] =>
   pipe(Rec.values(rules.exactDependencies ?? {}), Arr.flatten);

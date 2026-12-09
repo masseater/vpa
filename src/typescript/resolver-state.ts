@@ -21,6 +21,7 @@ import type {
   ResolverOptions,
   TraceSink,
 } from "./resolution-types.ts";
+import { EMIT_MODULE_KIND } from "./resolution-types.ts";
 
 /** @hime5 vite-plus-adopt.resolver-state.data-first-arity */
 const DATA_FIRST_ARITY = 2;
@@ -102,7 +103,7 @@ const usesImportCondition = (
   mode: Option.Option<ResolutionMode>,
 ): boolean =>
   mode.pipe(
-    Option.map((kind) => kind === "ESNext"),
+    Option.map((kind) => kind === EMIT_MODULE_KIND.ESNext),
     Option.getOrElse(() => options.moduleResolution === "Bundler"),
   );
 

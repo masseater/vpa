@@ -7,6 +7,7 @@ import type {
   ResolverHost,
   ResolverOptions,
 } from "./resolution-types.ts";
+import { EMIT_MODULE_KIND } from "./resolution-types.ts";
 import { ALL_FEATURES, NO_FEATURES, createOutcome, getConditions } from "./resolver-state.ts";
 import { resolveNestedModule } from "./resolver.ts";
 
@@ -47,7 +48,7 @@ export const stateFor: {
     const kind = request.options.moduleResolution;
     const features = {
       ...featuresFor(request),
-      esmMode: kind === "Node16" && Option.contains(request.mode, "ESNext"),
+      esmMode: kind === "Node16" && Option.contains(request.mode, EMIT_MODULE_KIND.ESNext),
     };
     return {
       host,

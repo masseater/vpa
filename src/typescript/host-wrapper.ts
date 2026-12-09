@@ -8,6 +8,7 @@ import { LIB_FILE_NAME } from "./host-types.ts";
 import type { HostWrapperCore, PackageFileSystem } from "./host-types.ts";
 import type { ModeOptions } from "./module-mode.ts";
 import { createModuleResolutionCache } from "./resolution-cache.ts";
+import { EMIT_MODULE_KIND } from "./resolution-types.ts";
 import type { ResolutionKind, ResolverHost } from "./resolution-types.ts";
 import { resolveTypeReferenceDirective } from "./type-reference.ts";
 
@@ -35,11 +36,10 @@ const RESOLUTION_KINDS: Readonly<Record<ResolutionKind, number>> = {
   Bundler: ModuleResolutionKind.Bundler,
 };
 
-/** @hime5 vite-plus-adopt.host-wrapper.mode-modules */
 const MODE_MODULES: Readonly<Record<ResolutionKind, ModeOptions["module"]>> = {
-  Node10: "CommonJS",
-  Node16: "Node16",
-  Bundler: "ESNext",
+  Node10: EMIT_MODULE_KIND.CommonJS,
+  Node16: EMIT_MODULE_KIND.Node16,
+  Bundler: EMIT_MODULE_KIND.ESNext,
 };
 
 const resolverHostOf = (fs: PackageFileSystem): ResolverHost => ({

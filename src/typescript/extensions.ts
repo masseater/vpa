@@ -32,7 +32,6 @@ export const EXTENSION_KIND = {
   Json: "Json",
 } as const;
 
-/** @hime5 vite-plus-adopt.extensions.kind-order */
 const EXTENSION_KIND_ORDER = [
   EXTENSION_KIND.TypeScript,
   EXTENSION_KIND.JavaScript,

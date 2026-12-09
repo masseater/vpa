@@ -24,6 +24,7 @@ import {
 import { dual3 } from "#/dual.ts";
 
 import { fileExtensionIsOneOf } from "./extensions.ts";
+import { EMIT_MODULE_KIND } from "./resolution-types.ts";
 import type { EmitModuleKind, ResolutionKind, ResolutionMode } from "./resolution-types.ts";
 import { impliedNodeFormatOf, packageJsonScopeOf } from "./source-file.ts";
 
@@ -107,8 +108,8 @@ interface ExplicitFormat {
 
 /** @hime5 vite-plus-adopt.module-mode.explicit-formats */
 const EXPLICIT_FORMATS: readonly ExplicitFormat[] = [
-  { format: "CommonJS", scopeType: "commonjs", extensions: [".cjs", ".cts"] },
-  { format: "ESNext", scopeType: "module", extensions: [".mjs", ".mts"] },
+  { format: EMIT_MODULE_KIND.CommonJS, scopeType: "commonjs", extensions: [".cjs", ".cts"] },
+  { format: EMIT_MODULE_KIND.ESNext, scopeType: "module", extensions: [".mjs", ".mts"] },
 ];
 
 const declaresFormat = (
@@ -138,7 +139,7 @@ const impliedNodeFormatForEmit = (
   options: ModeOptions,
 ): Option.Option<ResolutionMode> => {
   const implied = impliedNodeFormatOf(sourceFile);
-  if (options.module === "Node16") {
+  if (options.module === EMIT_MODULE_KIND.Node16) {
     return implied;
   }
   return explicitFormatOf(sourceFile, implied);
@@ -165,10 +166,13 @@ const isImportCall = (node: Node): boolean =>
   isCallExpression(node) && node.expression.kind === SyntaxKind.ImportKeyword;
 
 const importCallMode = (sourceFile: SourceFile, options: ModeOptions): ResolutionMode => {
-  if (options.module !== "Node16" && emitModuleFormat(sourceFile, options) === "CommonJS") {
-    return "CommonJS";
+  if (
+    options.module !== EMIT_MODULE_KIND.Node16 &&
+    emitModuleFormat(sourceFile, options) === EMIT_MODULE_KIND.CommonJS
+  ) {
+    return EMIT_MODULE_KIND.CommonJS;
   }
-  return "ESNext";
+  return EMIT_MODULE_KIND.ESNext;
 };
 
 const isCommonJsSyntax = (container: Node, usage: Node): boolean =>
@@ -181,14 +185,14 @@ const emitSyntaxForUsage = (
 ): Option.Option<ResolutionMode> => {
   const container = walkUpParentheses(usage.parent);
   if (isCommonJsSyntax(container, usage)) {
-    return Option.some("CommonJS");
+    return Option.some(EMIT_MODULE_KIND.CommonJS);
   }
   if (isImportCall(container)) {
     return Option.some(importCallMode(sourceFile, options));
   }
   return Option.liftPredicate(
     emitModuleFormat(sourceFile, options),
-    (format): format is ResolutionMode => format !== "Node16",
+    (format): format is ResolutionMode => format !== EMIT_MODULE_KIND.Node16,
   );
 };
 

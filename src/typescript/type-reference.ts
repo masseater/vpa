@@ -1,6 +1,6 @@
 import { Option, Function as Fn } from "effect";
 
-import { extensionsOf } from "./extensions.ts";
+import { EXTENSION_KIND, extensionsOf } from "./extensions.ts";
 import { pathContainsNodeModules } from "./node-modules-paths.ts";
 import { mangleScopedPackageName } from "./package-names.ts";
 import { combinePaths, getDirectoryPath, isExternalModuleNameRelative } from "./paths.ts";
@@ -25,7 +25,7 @@ export interface ResolvedTypeReference {
 const TYPE_ROOT = "/node_modules/@types";
 
 /** @hime5 vite-plus-adopt.type-reference.declaration-extensions */
-const DECLARATION = extensionsOf("Declaration");
+const DECLARATION = extensionsOf(EXTENSION_KIND.Declaration);
 
 const primaryLookup = (
   request: TypeReferenceRequest,

@@ -25,6 +25,7 @@ const INSTANTIATED = 1;
 /** @hime5 vite-plus-adopt.binder-module-state.const-enum-only */
 const CONST_ENUM_ONLY = 2;
 
+/** @hime5 vite-plus-adopt.binder-module-state.module-instance-state */
 export type ModuleInstanceState =
   | typeof NON_INSTANTIATED
   | typeof INSTANTIATED
