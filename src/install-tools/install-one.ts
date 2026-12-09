@@ -11,17 +11,26 @@ import type { Lock } from "./lock.ts";
 import type { Planned } from "./plan.ts";
 import type { Resolved } from "./resolve-asset.ts";
 
-/** @hime5 vite-plus-adopt.install-one.install-services @internal */
+/**
+ * @hime5 vite-plus-adopt.install-one.install-services
+ * @internal
+ */
 export type InstallServices =
   | FileSystem.FileSystem
   | Path.Path
   | HttpClient.HttpClient
   | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @hime5 vite-plus-adopt.install-one.install-error @internal */
+/**
+ * @hime5 vite-plus-adopt.install-one.install-error
+ * @internal
+ */
 export type InstallError = VpToolsError | PlatformError.PlatformError;
 
-/** @hime5 vite-plus-adopt.install-one.installed @internal */
+/**
+ * @hime5 vite-plus-adopt.install-one.installed
+ * @internal
+ */
 export interface Installed {
   readonly planned: Planned;
   readonly directory: string;

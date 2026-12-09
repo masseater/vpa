@@ -6,7 +6,10 @@ import type { ToolSection, ToolSections } from "#/config/index.ts";
 import { configMissing } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 
-/** @hime5 vite-plus-adopt.vite-config.file-services @internal */
+/**
+ * @hime5 vite-plus-adopt.vite-config.file-services
+ * @internal
+ */
 export type FileServices = FileSystem.FileSystem | Path.Path;
 
 /** @hime5 vite-plus-adopt.vite-config.config-files */

@@ -1,6 +1,9 @@
 import { Array as Arr, Effect, FileSystem, Path, String as Str, pipe } from "effect";
 
-/** @hime5 vite-plus-adopt.pnpm-linked.ignore-file @internal */
+/**
+ * @hime5 vite-plus-adopt.pnpm-linked.ignore-file
+ * @internal
+ */
 export const PNPM_IGNORE = ".gitignore";
 
 /** @hime5 vite-plus-adopt.pnpm-linked.block-open */

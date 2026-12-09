@@ -25,7 +25,10 @@ type Patterns = readonly (readonly [string, RegExp])[];
 /** @hime5 vite-plus-adopt.pick-asset.scored */
 type Scored = readonly [number, string];
 
-/** @hime5 vite-plus-adopt.pick-asset.platforms @internal */
+/**
+ * @hime5 vite-plus-adopt.pick-asset.platforms
+ * @internal
+ */
 export const PLATFORMS: readonly string[] = [
   "linux-x64",
   "linux-arm64",

@@ -4,7 +4,10 @@ import type { SkillSelection } from "#/config/index.ts";
 import { checksFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 
-/** @hime5 vite-plus-adopt.select.selecting @internal */
+/**
+ * @hime5 vite-plus-adopt.select.selecting
+ * @internal
+ */
 export interface Selecting {
   readonly label: string;
   readonly skills: SkillSelection;

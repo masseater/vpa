@@ -24,14 +24,20 @@ import { resolveLocal } from "./local.ts";
 import { resolveSource } from "./source.ts";
 import type { Resolved } from "./source.ts";
 
-/** @hime5 vite-plus-adopt.install-skills.install-services @internal */
+/**
+ * @hime5 vite-plus-adopt.install-skills.install-services
+ * @internal
+ */
 export type InstallServices =
   | FileSystem.FileSystem
   | Path.Path
   | HttpClient.HttpClient
   | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @hime5 vite-plus-adopt.install-skills.install-error @internal */
+/**
+ * @hime5 vite-plus-adopt.install-skills.install-error
+ * @internal
+ */
 export type InstallError = VpToolsError | PlatformError.PlatformError;
 
 type Section = typeof SkillsSectionSchema.Type;

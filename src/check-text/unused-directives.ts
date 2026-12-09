@@ -1,7 +1,6 @@
 import type { TextlintKernelFilterRule, TextlintMessage, TextlintResult } from "@textlint/kernel";
 import { Array as Arr, Match, Option, String as Str, pipe } from "effect";
 
-/** @hime5 vite-plus-adopt.unused-directives.reporter */
 export type Reporter = TextlintKernelFilterRule["rule"];
 
 type FirstParameter<Fn> = Fn extends (first: infer First, ...rest: readonly never[]) => unknown

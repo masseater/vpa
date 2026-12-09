@@ -20,24 +20,31 @@ const RUNS: readonly (readonly string[])[] = [
   ["security", "--fail-on-issues", ...SARIF],
 ];
 
+/** @hime5 vite-plus-adopt.fallow-check.region */
 const Region = Schema.Struct({
   startLine: Schema.optionalKey(Schema.Finite),
   startColumn: Schema.optionalKey(Schema.Finite),
 });
 
+/** @hime5 vite-plus-adopt.fallow-check.artifact-location */
 const ArtifactLocation = Schema.Struct({ uri: Schema.String });
 
+/** @hime5 vite-plus-adopt.fallow-check.physical-location */
 const PhysicalLocation = Schema.Struct({
   artifactLocation: Schema.optionalKey(ArtifactLocation),
   region: Schema.optionalKey(Region),
 });
 
+/** @hime5 vite-plus-adopt.fallow-check.location */
 const Location = Schema.Struct({ physicalLocation: Schema.optionalKey(PhysicalLocation) });
 
+/** @hime5 vite-plus-adopt.fallow-check.locations */
 const Locations = Location.pipe(Schema.Array, Schema.optionalKey);
 
+/** @hime5 vite-plus-adopt.fallow-check.message */
 const Message = Schema.Struct({ text: Schema.String });
 
+/** @hime5 vite-plus-adopt.fallow-check.result */
 const Result = Schema.Struct({
   ruleId: Schema.String,
   message: Message,
@@ -48,8 +55,10 @@ type SarifResult = typeof Result.Type;
 
 type Physical = typeof PhysicalLocation.Type;
 
+/** @hime5 vite-plus-adopt.fallow-check.run */
 const Run = Schema.Struct({ results: Schema.Array(Result) });
 
+/** @hime5 vite-plus-adopt.fallow-check.sarif */
 const Sarif = Schema.Struct({ runs: Schema.Array(Run) });
 
 const decodeSarif = Schema.decodeUnknownEffect(Schema.fromJsonString(Sarif));

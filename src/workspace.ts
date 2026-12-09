@@ -19,10 +19,16 @@ import type { VpToolsError } from "./errors.ts";
 /** @hime5 vite-plus-adopt.workspace.manifest-file */
 const MANIFEST_FILE = "package.json";
 
-/** @hime5 vite-plus-adopt.workspace.dependency-field @internal */
+/**
+ * @hime5 vite-plus-adopt.workspace.dependency-field
+ * @internal
+ */
 export type DependencyField = DependencySection;
 
-/** @hime5 vite-plus-adopt.workspace.dependency @internal */
+/**
+ * @hime5 vite-plus-adopt.workspace.dependency
+ * @internal
+ */
 export interface Dependency {
   readonly manifest: string;
   readonly field: DependencyField;

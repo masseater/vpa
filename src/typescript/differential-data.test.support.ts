@@ -7,6 +7,7 @@ import { Package } from "#attw-upstream/index.js";
 import expectedJson from "./differential.expected.json" with { type: "json" };
 import fixturesJson from "./differential.fixtures.json" with { type: "json" };
 
+/** @hime5 vite-plus-adopt.test.differential-data.fixture */
 const Fixture = Schema.Struct({
   name: Schema.String,
   packageName: Schema.String,
@@ -18,6 +19,7 @@ const Fixture = Schema.Struct({
   files: Schema.Record(Schema.String, Schema.String),
 });
 
+/** @hime5 vite-plus-adopt.test.differential-data.host-lookup */
 const HostLookup = Schema.Struct({
   fixture: Schema.String,
   moduleResolution: Schema.Finite,
@@ -27,6 +29,7 @@ const HostLookup = Schema.Struct({
   noDtsResolution: Schema.Boolean,
 });
 
+/** @hime5 vite-plus-adopt.test.differential-data.fixtures */
 const Fixtures = Schema.Struct({
   fixtures: Schema.Array(Fixture),
   paths: Schema.Array(Schema.String),
@@ -34,6 +37,7 @@ const Fixtures = Schema.Struct({
   packageNames: Schema.Array(Schema.String),
 });
 
+/** @hime5 vite-plus-adopt.test.differential-data.expected-path */
 const ExpectedPath = Schema.Struct({
   path: Schema.String,
   rootLength: Schema.Finite,
@@ -44,12 +48,14 @@ const ExpectedPath = Schema.Struct({
   components: Schema.Array(Schema.String),
 });
 
+/** @hime5 vite-plus-adopt.test.differential-data.expected-lookup */
 const ExpectedLookup = Schema.Struct({
   ...HostLookup.fields,
   resolution: Schema.Unknown,
   trace: Schema.Array(Schema.String),
 });
 
+/** @hime5 vite-plus-adopt.test.differential-data.expected-package-name */
 const ExpectedPackageName = Schema.Struct({
   name: Schema.String,
   mangled: Schema.String,
@@ -57,6 +63,7 @@ const ExpectedPackageName = Schema.Struct({
   typesPackage: Schema.String,
 });
 
+/** @hime5 vite-plus-adopt.test.differential-data.expected-schema */
 const Expected = Schema.Struct({
   packages: Schema.Record(Schema.String, Schema.Unknown),
   paths: Schema.Array(ExpectedPath),

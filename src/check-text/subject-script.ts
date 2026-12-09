@@ -37,5 +37,8 @@ export const subjectScript: SyncRule<readonly string[]> = (parsed, when = ALWAYS
     }),
   );
 
-/** @hime5 vite-plus-adopt.subject-script.plugin @internal */
+/**
+ * @hime5 vite-plus-adopt.subject-script.plugin
+ * @internal
+ */
 export const SUBJECT_SCRIPT_PLUGIN: Plugin = { rules: { "subject-script": subjectScript } };

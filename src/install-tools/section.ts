@@ -14,7 +14,10 @@ export const decodeSection = (raw: unknown): Effect.Effect<ToolsSection, VpTools
     Effect.mapError((failure) => checksFailed(`vite.config "tools": ${failure.message}`)),
   );
 
-/** @hime5 vite-plus-adopt.section.tools-enabled @internal */
+/**
+ * @hime5 vite-plus-adopt.section.tools-enabled
+ * @internal
+ */
 export const toolsEnabled: Effect.Effect<boolean> = Config.option(Config.String("VPA_TOOLS")).pipe(
   Effect.map(Option.exists((value) => Arr.contains(DISABLED, Str.toLowerCase(value)))),
   Effect.map((disabled) => !disabled),

@@ -12,14 +12,22 @@ import {
 } from "effect";
 import type { PlatformError } from "effect";
 
-/** @hime5 vite-plus-adopt.lock.lock-file @internal */
+/**
+ * @hime5 vite-plus-adopt.lock.lock-file
+ * @internal
+ */
 export const LOCK_FILE = "vpa-lock.json";
 
-/** @hime5 vite-plus-adopt.lock.lock @internal */
+/**
+ * @hime5 vite-plus-adopt.lock.lock
+ * @internal
+ */
 export type Lock = Readonly<Record<string, string>>;
 
+/** @hime5 vite-plus-adopt.lock.sha256 */
 const Sha256 = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/u));
 
+/** @hime5 vite-plus-adopt.lock.lock-file-schema */
 const LockFile = Schema.Record(Schema.String, Sha256).pipe(Schema.fromJsonString);
 
 const byUrl = Order.mapInput(Str.Order, ([url]: readonly [string, string]) => url);

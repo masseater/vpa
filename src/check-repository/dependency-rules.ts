@@ -1,3 +1,4 @@
+import { DEPENDENCY_SECTION } from "@r_masseater/node-repo/kestrion";
 import {
   Array as Arr,
   Option,
@@ -99,7 +100,7 @@ const bannedProblems = (
 const inWorkspaces =
   (globs: readonly string[]) =>
   (dependency: Dependency): boolean =>
-    dependency.field === "dependencies" && inWorkspace(globs)(dependency);
+    dependency.field === DEPENDENCY_SECTION.dependencies && inWorkspace(globs)(dependency);
 
 const exactGlobs = (rules: DependencyRules): readonly string[] =>
   pipe(Rec.values(rules.exactDependencies ?? {}), Arr.flatten);

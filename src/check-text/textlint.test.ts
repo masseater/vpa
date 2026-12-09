@@ -184,10 +184,8 @@ const reportsUnusedDirectives = Effect.gen(function* reportsUnusedDirectives() {
   assertFalse(Str.includes("marked.md")(formatFindings(report.findings)));
 });
 
-/** @hime5 vite-plus-adopt.test.textlint.textlint-plugin */
 type TextlintPlugin = NonNullable<TextlintConfig["pluginModules"]>[string];
 
-/** @hime5 vite-plus-adopt.test.textlint.processing */
 type Processing = ReturnType<InstanceType<TextlintPlugin["Processor"]>["processor"]>;
 
 /** @hime5 vite-plus-adopt.test.textlint.document-head */

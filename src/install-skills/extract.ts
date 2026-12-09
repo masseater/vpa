@@ -10,13 +10,22 @@ import type { TarEntry } from "#/tar-gz.ts";
 import { SEPARATOR } from "./archive.ts";
 import type { FoundSkill } from "./archive.ts";
 
-/** @hime5 vite-plus-adopt.extract.file-services @internal */
+/**
+ * @hime5 vite-plus-adopt.extract.file-services
+ * @internal
+ */
 export type FileServices = FileSystem.FileSystem | Path.Path;
 
-/** @hime5 vite-plus-adopt.extract.extract-error @internal */
+/**
+ * @hime5 vite-plus-adopt.extract.extract-error
+ * @internal
+ */
 export type ExtractError = VpToolsError | PlatformError.PlatformError;
 
-/** @hime5 vite-plus-adopt.extract.index-file @internal */
+/**
+ * @hime5 vite-plus-adopt.extract.index-file
+ * @internal
+ */
 export const INDEX = ".index.json";
 
 /** @hime5 vite-plus-adopt.extract.read-only-mode */
@@ -54,7 +63,10 @@ const writeEntry =
       yield* fs.chmod(file, modeOf(header.mode));
     });
 
-/** @hime5 vite-plus-adopt.extract.placement @internal */
+/**
+ * @hime5 vite-plus-adopt.extract.placement
+ * @internal
+ */
 export interface Placement {
   readonly skill: FoundSkill;
   readonly target: string;

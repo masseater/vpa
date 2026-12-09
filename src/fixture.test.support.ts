@@ -15,7 +15,10 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 /** @hime5 vite-plus-adopt.test.fixture.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 vite-plus-adopt.test.fixture.fixture-services @internal */
+/**
+ * @hime5 vite-plus-adopt.test.fixture.fixture-services
+ * @internal
+ */
 export type FixtureServices =
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem
@@ -126,7 +129,10 @@ export const runGit: {
 /** @internal */
 export const lines = (...rows: readonly string[]): string => `${Arr.join(rows, "\n")}\n`;
 
-/** @hime5 vite-plus-adopt.test.fixture.no-foo-rule @internal */
+/**
+ * @hime5 vite-plus-adopt.test.fixture.no-foo-rule
+ * @internal
+ */
 export const NO_FOO_RULE = lines(
   "module.exports = (context) => ({",
   "  [context.Syntax.Str](node) {",

@@ -7,13 +7,19 @@ import { toolFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 import { placeAtomically } from "#/place.ts";
 
-/** @hime5 vite-plus-adopt.extract.extract-services @internal */
+/**
+ * @hime5 vite-plus-adopt.extract.extract-services
+ * @internal
+ */
 export type ExtractServices =
   | FileSystem.FileSystem
   | Path.Path
   | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @hime5 vite-plus-adopt.extract.extract-error-type @internal */
+/**
+ * @hime5 vite-plus-adopt.extract.extract-error-type
+ * @internal
+ */
 export type ExtractError = VpToolsError | PlatformError.PlatformError;
 
 /** @hime5 vite-plus-adopt.extract.archive-suffix */

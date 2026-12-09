@@ -73,10 +73,8 @@ export const filterRulesOf = ({ config, wrap }: FilterInput): TextlintKernelFilt
   );
 };
 
-/** @hime5 vite-plus-adopt.textlint-presets.plugin-settings */
 type PluginSettings = Readonly<NonNullable<TextlintConfig["plugins"]>>;
 
-/** @hime5 vite-plus-adopt.textlint-presets.plugin-record */
 type PluginRecord = Exclude<PluginSettings, readonly string[]>;
 
 const isNames = (plugins: PluginSettings): plugins is readonly string[] => Arr.isArray(plugins);

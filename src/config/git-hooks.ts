@@ -1,7 +1,9 @@
 import { Schema } from "effect";
 
+/** @hime5 vite-plus-adopt.config.git-hooks.commands */
 const Commands = Schema.String.pipe(Schema.Array, Schema.optional);
 
+/** @hime5 vite-plus-adopt.git-hooks.section-schema */
 export const GitHooksSectionSchema = Schema.Struct({
   "applypatch-msg": Commands,
   "commit-msg": Commands,

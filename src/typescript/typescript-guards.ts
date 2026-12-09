@@ -30,7 +30,10 @@ import {
 } from "./binder-syntax.ts";
 import type { AccessExpression } from "./binder-syntax.ts";
 
-/** @hime5 vite-plus-adopt.typescript-guards.ancestor-verdict @internal */
+/**
+ * @hime5 vite-plus-adopt.typescript-guards.ancestor-verdict
+ * @internal
+ */
 export type AncestorVerdict = boolean | "quit";
 
 /** @hime5 vite-plus-adopt.typescript-guards.quit-verdict */

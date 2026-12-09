@@ -11,7 +11,10 @@ import type { Resolved } from "./source.ts";
 /** @hime5 vite-plus-adopt.local.skill-file */
 const SKILL_FILE = "SKILL.md";
 
-/** @hime5 vite-plus-adopt.local.local-declared @internal */
+/**
+ * @hime5 vite-plus-adopt.local.local-declared
+ * @internal
+ */
 export interface LocalDeclared {
   readonly directory: string;
   readonly skills: SkillSelection;

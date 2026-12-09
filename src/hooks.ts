@@ -24,7 +24,10 @@ const USAGE = pipe(
   Arr.join("\n"),
 );
 
-/** @hime5 vite-plus-adopt.hooks.usage @internal */
+/**
+ * @hime5 vite-plus-adopt.hooks.usage
+ * @internal
+ */
 export const usage: CommandEffect = Effect.fail(checksFailed(USAGE));
 
 /** @internal */
@@ -71,7 +74,10 @@ const withArgument =
       Option.match({ onNone: () => usage, onSome: (argument) => hook(argument)(root) }),
     );
 
-/** @hime5 vite-plus-adopt.hooks.hooks @internal */
+/**
+ * @hime5 vite-plus-adopt.hooks.hooks
+ * @internal
+ */
 export const HOOKS: Readonly<
   Record<string, (root: string, rest: readonly string[]) => CommandEffect>
 > = {

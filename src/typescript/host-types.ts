@@ -12,7 +12,6 @@ import type {
 } from "./resolution-types.ts";
 import type { ResolvedTypeReference } from "./type-reference.ts";
 
-/** @hime5 vite-plus-adopt.host-types.extra-options */
 export type ExtraOptions = Readonly<
   Pick<RawCompilerOptions, "allowJs" | "checkJs" | "noDtsResolution">
 >;

@@ -19,19 +19,29 @@ import type { Declared, FoundSkill } from "./archive.ts";
 import { INDEX, extractSkill, writeIndex } from "./extract.ts";
 import { selectSkills } from "./select.ts";
 
-/** @hime5 vite-plus-adopt.source.resolved @internal */
+/**
+ * @hime5 vite-plus-adopt.source.resolved
+ * @internal
+ */
 export interface Resolved {
   readonly repository: string;
   readonly names: readonly string[];
   readonly directory: string;
 }
 
-/** @hime5 vite-plus-adopt.source.source-services @internal */
+/**
+ * @hime5 vite-plus-adopt.source.source-services
+ * @internal
+ */
 export type SourceServices = FileSystem.FileSystem | Path.Path | HttpClient.HttpClient;
 
-/** @hime5 vite-plus-adopt.source.source-error @internal */
+/**
+ * @hime5 vite-plus-adopt.source.source-error
+ * @internal
+ */
 export type SourceError = VpToolsError | PlatformError.PlatformError;
 
+/** @hime5 vite-plus-adopt.source.index */
 const Index = Schema.String.pipe(Schema.Array, Schema.fromJsonString);
 
 const readIndex = (

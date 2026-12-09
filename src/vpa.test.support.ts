@@ -20,7 +20,10 @@ import { commitEmpty, directoryWith, lines, runGit } from "#/fixture.test.suppor
 
 import { runVpa } from "./vpa.ts";
 
-/** @hime5 vite-plus-adopt.test.vpa.captured @internal */
+/**
+ * @hime5 vite-plus-adopt.test.vpa.captured
+ * @internal
+ */
 export interface Captured {
   readonly exit: Exit.Exit<void, CommandError>;
   readonly output: string;
@@ -55,7 +58,10 @@ const ORIGIN_MAIN: readonly (readonly string[])[] = [
   ["update-ref", "refs/remotes/origin/main", "HEAD"],
 ];
 
-/** @hime5 vite-plus-adopt.test.vpa.history @internal */
+/**
+ * @hime5 vite-plus-adopt.test.vpa.history
+ * @internal
+ */
 export interface History {
   readonly files?: Readonly<Record<string, string>>;
   readonly commits?: readonly string[];

@@ -27,7 +27,10 @@ const MANIFEST = "package.json";
 /** @hime5 vite-plus-adopt.leftover-configs.concurrency */
 const CONCURRENCY = 8;
 
-/** @hime5 vite-plus-adopt.leftover-configs.adopted-tool @internal */
+/**
+ * @hime5 vite-plus-adopt.leftover-configs.adopted-tool
+ * @internal
+ */
 export interface AdoptedTool {
   readonly section: ToolSection;
   readonly files: readonly string[];
@@ -62,7 +65,10 @@ const FALLOW: AdoptedTool = {
     "vpa runs fallow with `fallow` of vite.config.ts and never reads it, while an editor or a hand-run fallow still does.",
 };
 
-/** @hime5 vite-plus-adopt.leftover-configs.adopted-tools @internal */
+/**
+ * @hime5 vite-plus-adopt.leftover-configs.adopted-tools
+ * @internal
+ */
 export const ADOPTED_TOOLS = { commitlint: COMMITLINT, textlint: TEXTLINT, fallow: FALLOW };
 
 const moveHint = (tool: AdoptedTool): string =>

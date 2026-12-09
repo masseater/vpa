@@ -22,19 +22,28 @@ import { fetchBytes } from "#/http.ts";
 import { readTarGz } from "#/tar-gz.ts";
 import type { TarEntry } from "#/tar-gz.ts";
 
-/** @hime5 vite-plus-adopt.archive.declared @internal */
+/**
+ * @hime5 vite-plus-adopt.archive.declared
+ * @internal
+ */
 export interface Declared {
   readonly repository: string;
   readonly source: RemoteSkillSource;
 }
 
-/** @hime5 vite-plus-adopt.archive.found-skill @internal */
+/**
+ * @hime5 vite-plus-adopt.archive.found-skill
+ * @internal
+ */
 export interface FoundSkill {
   readonly name: string;
   readonly directory: string;
 }
 
-/** @hime5 vite-plus-adopt.archive.path-separator @internal */
+/**
+ * @hime5 vite-plus-adopt.archive.path-separator
+ * @internal
+ */
 export const SEPARATOR = "/";
 
 /** @hime5 vite-plus-adopt.archive.skill-file */
@@ -55,6 +64,7 @@ const SINGLE = 1;
 /** @hime5 vite-plus-adopt.archive.short-commit */
 const SHORT_COMMIT = 7;
 
+/** @hime5 vite-plus-adopt.archive.frontmatter */
 const Frontmatter = Schema.Struct({ name: Schema.String });
 
 const decodeFrontmatter = Schema.decodeUnknownOption(Frontmatter);

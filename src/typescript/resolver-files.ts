@@ -57,19 +57,19 @@ const family =
 const esmAttempts = family(
   [Extension.Mts, Extension.Dmts],
   [
-    ["TypeScript", Extension.Mts],
-    ["Declaration", Extension.Dmts],
+    [EXTENSION_KIND.TypeScript, Extension.Mts],
+    [EXTENSION_KIND.Declaration, Extension.Dmts],
   ],
-  [["JavaScript", Extension.Mjs]],
+  [[EXTENSION_KIND.JavaScript, Extension.Mjs]],
 );
 
 const cjsAttempts = family(
   [Extension.Cts, Extension.Dcts],
   [
-    ["TypeScript", Extension.Cts],
-    ["Declaration", Extension.Dcts],
+    [EXTENSION_KIND.TypeScript, Extension.Cts],
+    [EXTENSION_KIND.Declaration, Extension.Dcts],
   ],
-  [["JavaScript", Extension.Cjs]],
+  [[EXTENSION_KIND.JavaScript, Extension.Cjs]],
 );
 
 const jsonAttempts = (): readonly ExtensionAttempt[] => [
@@ -78,19 +78,19 @@ const jsonAttempts = (): readonly ExtensionAttempt[] => [
 ];
 
 /** @hime5 vite-plus-adopt.resolver-files.ts-file */
-const TS_FILE: Listed = ["TypeScript", Extension.Ts];
+const TS_FILE: Listed = [EXTENSION_KIND.TypeScript, Extension.Ts];
 
 /** @hime5 vite-plus-adopt.resolver-files.tsx-file */
-const TSX_FILE: Listed = ["TypeScript", Extension.Tsx];
+const TSX_FILE: Listed = [EXTENSION_KIND.TypeScript, Extension.Tsx];
 
 /** @hime5 vite-plus-adopt.resolver-files.dts-file */
-const DTS_FILE: Listed = ["Declaration", Extension.Dts];
+const DTS_FILE: Listed = [EXTENSION_KIND.Declaration, Extension.Dts];
 
 /** @hime5 vite-plus-adopt.resolver-files.js-file */
-const JS_FILE: Listed = ["JavaScript", Extension.Js];
+const JS_FILE: Listed = [EXTENSION_KIND.JavaScript, Extension.Js];
 
 /** @hime5 vite-plus-adopt.resolver-files.jsx-file */
-const JSX_FILE: Listed = ["JavaScript", Extension.Jsx];
+const JSX_FILE: Listed = [EXTENSION_KIND.JavaScript, Extension.Jsx];
 
 const jsxAttempts = family([Extension.Tsx], [TSX_FILE, TS_FILE, DTS_FILE], [JSX_FILE, JS_FILE]);
 

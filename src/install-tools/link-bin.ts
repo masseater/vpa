@@ -6,7 +6,10 @@ const BIN_DIRECTORY = ["node_modules", ".bin"];
 
 const launcher = (target: string): string => `@"${target}" %*\r\n`;
 
-/** @hime5 vite-plus-adopt.link-bin.executable @internal */
+/**
+ * @hime5 vite-plus-adopt.link-bin.executable
+ * @internal
+ */
 export interface Executable {
   readonly name: string;
   readonly target: string;

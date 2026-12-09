@@ -8,19 +8,28 @@ import type { VpToolsError } from "#/errors.ts";
 
 import { PNPM_IGNORE, pnpmLinkedNames } from "./pnpm-linked.ts";
 
-/** @hime5 vite-plus-adopt.link.link @internal */
+/**
+ * @hime5 vite-plus-adopt.link.link
+ * @internal
+ */
 export interface Link {
   readonly name: string;
   readonly target: string;
 }
 
-/** @hime5 vite-plus-adopt.link.link-services @internal */
+/**
+ * @hime5 vite-plus-adopt.link.link-services
+ * @internal
+ */
 export type LinkServices =
   | FileSystem.FileSystem
   | Path.Path
   | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @hime5 vite-plus-adopt.link.link-error @internal */
+/**
+ * @hime5 vite-plus-adopt.link.link-error
+ * @internal
+ */
 export type LinkError = VpToolsError | PlatformError.PlatformError;
 
 /** @hime5 vite-plus-adopt.link.keep-file */

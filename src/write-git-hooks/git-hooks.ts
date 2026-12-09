@@ -44,10 +44,16 @@ const NONE = 0;
 /** @hime5 vite-plus-adopt.git-hooks.end-line */
 const END_LINE = 1;
 
-/** @hime5 vite-plus-adopt.git-hooks.services @internal */
+/**
+ * @hime5 vite-plus-adopt.git-hooks.services
+ * @internal
+ */
 export type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path;
 
-/** @hime5 vite-plus-adopt.git-hooks.hook-error @internal */
+/**
+ * @hime5 vite-plus-adopt.git-hooks.hook-error
+ * @internal
+ */
 export type HookError = PlatformError.PlatformError | VpToolsError;
 
 /** @hime5 vite-plus-adopt.git-hooks.commands */

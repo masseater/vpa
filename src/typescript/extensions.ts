@@ -60,7 +60,10 @@ export const extensionsOf = (...kinds: readonly ExtensionKind[]): Extensions =>
   );
 
 /** @hime5 vite-plus-adopt.extensions.priority-kinds */
-export const PRIORITY_KINDS: Extensions = extensionsOf("TypeScript", "Declaration");
+export const PRIORITY_KINDS: Extensions = extensionsOf(
+  EXTENSION_KIND.TypeScript,
+  EXTENSION_KIND.Declaration,
+);
 
 export const intersectExtensions: Dual2<Extensions, Extensions, Extensions> = Arr.intersection;
 

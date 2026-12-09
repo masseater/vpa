@@ -12,7 +12,10 @@ import type { ToolsSection } from "#/config/index.ts";
 import { checksFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 
-/** @hime5 vite-plus-adopt.plan.planned @internal */
+/**
+ * @hime5 vite-plus-adopt.plan.planned
+ * @internal
+ */
 export interface Planned {
   readonly name: string;
   readonly version: string;

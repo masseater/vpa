@@ -13,10 +13,8 @@ import type { GitHooksSection } from "./git-hooks.ts";
 import type { SkillsSection } from "./skills.ts";
 import type { ToolsSection } from "./tools.ts";
 
-/** @hime5 vite-plus-adopt.types.commitlint-config */
 export interface CommitlintConfig extends Readonly<CommitlintUserConfig> {}
 
-/** @hime5 vite-plus-adopt.types.textlint-rule-options */
 export type TextlintRuleOptions = NonNullable<TextlintKernelRule["options"]>;
 
 /** @hime5 vite-plus-adopt.types.textlint-preset */
@@ -76,5 +74,4 @@ declare module "vite" {
   interface UserConfig extends ToolSections {}
 }
 
-/** @hime5 vite-plus-adopt.types.tool-section */
 export type ToolSection = keyof ToolSections;
