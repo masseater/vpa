@@ -132,11 +132,11 @@ export default defineConfig({
   resolve: {
     dedupe: ["vitest"],
     alias: [
-      { find: /^@arethetypeswrong\/core$/u, replacement: local("src/attw.ts") },
-      { find: /^@arethetypeswrong\/core\/utils$/u, replacement: `${ATTW_LIB}utils.js` },
+      { find: "@arethetypeswrong/core/utils", replacement: `${ATTW_LIB}utils.js` },
+      { find: "@arethetypeswrong/core", replacement: local("src/attw.ts") },
       { find: /^#internal\/(?<path>.*)$/u, replacement: `${ATTW_LIB}internal/$<path>` },
-      { find: /^node:test$/u, replacement: NODE_TEST_SHIM },
-      { find: /^vitest$/u, replacement: "vite-plus/test" },
+      { find: "node:test", replacement: NODE_TEST_SHIM },
+      { find: "vitest", replacement: "vite-plus/test" },
     ],
   },
   test: {

@@ -1,7 +1,7 @@
 import { Array as Arr, Option, String as Str, pipe, Function as Fn } from "effect";
 
 import { getRootLength } from "./path-roots.ts";
-import { RELATIVE_SEGMENT, getPathComponents, reducePathComponents } from "./paths.ts";
+import { hasRelativeSegment, getPathComponents, reducePathComponents } from "./paths.ts";
 
 /** @hime5 vite-plus-adopt.path-compare.data-first-arity */
 const DATA_FIRST_ARITY = 2;
@@ -30,7 +30,7 @@ const compareComponents = (left: readonly string[], right: readonly string[]): n
   );
 
 const compareRests = (left: string, right: string): number => {
-  if (!RELATIVE_SEGMENT.test(left) && !RELATIVE_SEGMENT.test(right)) {
+  if (!hasRelativeSegment(left) && !hasRelativeSegment(right)) {
     return compareCaseInsensitive(left, right);
   }
   return compareComponents(

@@ -39,8 +39,14 @@ const MAX_ALIAS_STEPS = 100;
 /** @hime5 vite-plus-adopt.binder-cjs.alias-step */
 const ALIAS_STEP = 1;
 
-/** @hime5 vite-plus-adopt.binder-cjs.extension-pattern */
-const EXTENSION = /\.[^./]*$/u;
+/** @hime5 vite-plus-adopt.binder-cjs.dot */
+const DOT = ".";
+
+/** @hime5 vite-plus-adopt.binder-cjs.slash */
+const SLASH = "/";
+
+/** @hime5 vite-plus-adopt.binder-cjs.start */
+const START = 0;
 
 /** @hime5 vite-plus-adopt.binder-cjs.module-assignment-flags */
 const MODULE_ASSIGNMENT = combineFlags(SymbolFlags.Module, SymbolFlags.Assignment);
@@ -54,8 +60,26 @@ const EXPORT_PROPERTY: SymbolFlagPair = {
 /** @hime5 vite-plus-adopt.binder-cjs.export-alias-flags */
 const EXPORT_ALIAS: SymbolFlagPair = { includes: SymbolFlags.Alias, excludes: EMPTY };
 
+const stripExtension = (fileName: string): string => {
+  const dot = Str.lastIndexOf(DOT)(fileName);
+  const slash = Str.lastIndexOf(SLASH)(fileName);
+  return Option.match(dot, {
+    onNone: () => fileName,
+    onSome: (dotIndex) =>
+      Option.match(slash, {
+        onNone: () => Str.slice(START, dotIndex)(fileName),
+        onSome: (slashIndex) => {
+          if (dotIndex > slashIndex) {
+            return Str.slice(START, dotIndex)(fileName);
+          }
+          return fileName;
+        },
+      }),
+  });
+};
+
 export const createFileSymbol = (binding: FileBinding): void => {
-  const symbol = new BoundSymbol(EMPTY, `"${Str.replace(EXTENSION, "")(binding.file.fileName)}"`);
+  const symbol = new BoundSymbol(EMPTY, `"${stripExtension(binding.file.fileName)}"`);
   symbol.addDeclaration(binding.file, SymbolFlags.ValueModule);
   binding.attach(symbol);
 };

@@ -3,6 +3,7 @@ import {
   Option,
   Predicate,
   Record as Rec,
+  Schema,
   String as Str,
   Array as Arr,
   pipe,
@@ -10,7 +11,6 @@ import {
 } from "effect";
 
 import { dual3 } from "#/dual.ts";
-import { parseJson } from "#/json.ts";
 
 import { Messages, traceMessage } from "./messages.ts";
 import { asRecord, resolvePackageJsonFieldWithTrace } from "./package-json-fields.ts";
@@ -49,7 +49,7 @@ const SEPARATOR_LENGTH = 1;
 const EMPTY = 0;
 
 /** @hime5 vite-plus-adopt.package-json.byte-order-mark */
-const BYTE_ORDER_MARK = /^\uFEFF/u;
+const BYTE_ORDER_MARK = "\uFEFF";
 
 const memo = <Value>(): ((compute: () => Option.Option<Value>) => Option.Option<Value>) => {
   const cell = MutableRef.make(Option.none<Option.Option<Value>>());
@@ -76,8 +76,20 @@ export const createPackageJsonCache = (): PackageJsonCache => {
   };
 };
 
+const stripByteOrderMark = (text: string): string => {
+  if (Str.startsWith(BYTE_ORDER_MARK)(text)) {
+    return Str.slice(BYTE_ORDER_MARK.length)(text);
+  }
+  return text;
+};
+
+/** @hime5 vite-plus-adopt.package-json.json-text */
+const JsonText = Schema.fromJsonString(Schema.Unknown);
+
+const decodeVirtualJson = Schema.decodeOption(JsonText);
+
 const parseText = (text: string): Option.Option<unknown> =>
-  parseJson(Str.replace(BYTE_ORDER_MARK, "")(text));
+  decodeVirtualJson(stripByteOrderMark(text));
 
 const readJson = (path: string, state: ResolutionState): PackageJsonContent =>
   state.host.readFile(path).pipe(

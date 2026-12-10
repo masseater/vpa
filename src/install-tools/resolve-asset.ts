@@ -3,6 +3,7 @@ import {
   Config,
   Effect,
   Option,
+  Predicate,
   Record as Rec,
   Schema,
   String as Str,
@@ -38,12 +39,23 @@ interface Listed {
 /** @hime5 vite-plus-adopt.resolve-asset.separator */
 const SEPARATOR = "/";
 
-/** @hime5 vite-plus-adopt.resolve-asset.sha256-digest */
-const SHA256_DIGEST = /^sha256:(?<hex>[0-9a-f]{64})$/u;
+/** @hime5 vite-plus-adopt.resolve-asset.sha256-prefix */
+const SHA256_PREFIX = "sha256:";
 
-/** @hime5 vite-plus-adopt.resolve-asset.release-url */
-const RELEASE_URL =
-  /^https:\/\/github\.com\/(?<repo>[^/]+\/[^/]+)\/releases\/download\/v(?<version>[^/]+)\/(?<file>[^/]+)$/u;
+/** @hime5 vite-plus-adopt.resolve-asset.sha256-hex */
+const SHA256_HEX = /^[0-9a-f]{64}$/u;
+
+/** @hime5 vite-plus-adopt.resolve-asset.github-host */
+const GITHUB_HOST = "github.com";
+
+/** @hime5 vite-plus-adopt.resolve-asset.https-protocol */
+const HTTPS_PROTOCOL = "https:";
+
+/** @hime5 vite-plus-adopt.resolve-asset.tag-prefix */
+const TAG_PREFIX = "v";
+
+/** @hime5 vite-plus-adopt.resolve-asset.release-segment-count */
+const RELEASE_SEGMENT_COUNT = 7;
 
 /** @hime5 vite-plus-adopt.resolve-asset.api */
 const API = "https://api.github.com/repos";
@@ -99,9 +111,9 @@ const lockedOfThisVersion = (planned: Planned, lock: Lock): Option.Option<string
 const sha256Of = (digest: string | null | undefined): Option.Option<string> =>
   pipe(
     Option.fromNullishOr(digest),
-    Option.flatMap((value) => Option.fromNullishOr(SHA256_DIGEST.exec(value))),
-    Option.flatMap(({ groups }) => Option.fromNullishOr(groups)),
-    Option.flatMap(({ hex }) => Option.fromNullishOr(hex)),
+    Option.filter(Str.startsWith(SHA256_PREFIX)),
+    Option.map(Str.slice(SHA256_PREFIX.length)),
+    Option.filter((hex) => SHA256_HEX.test(hex)),
   );
 
 const listedOf = (asset: typeof AssetSchema.Type): Listed => ({
@@ -178,17 +190,67 @@ interface ReleaseUrl {
   readonly file: string;
 }
 
+const parseUrl = Option.liftThrowable((raw: string): URL => new URL(raw));
+
+const isNonEmptyPart = (part: string | undefined): part is string =>
+  Predicate.isNotUndefined(part) && Str.isNonEmpty(part);
+
+const isReleaseRoute = (route: {
+  readonly length: number;
+  readonly leading: string | undefined;
+  readonly releases: string | undefined;
+  readonly download: string | undefined;
+}): boolean =>
+  route.length === RELEASE_SEGMENT_COUNT &&
+  route.leading === "" &&
+  route.releases === "releases" &&
+  route.download === "download";
+
+const decodeReleaseParts = (parts: {
+  readonly owner: string | undefined;
+  readonly name: string | undefined;
+  readonly tag: string | undefined;
+  readonly file: string | undefined;
+}): Option.Option<ReleaseUrl> => {
+  if (
+    !isNonEmptyPart(parts.owner) ||
+    !isNonEmptyPart(parts.name) ||
+    !isNonEmptyPart(parts.tag) ||
+    !Str.startsWith(TAG_PREFIX)(parts.tag) ||
+    !isNonEmptyPart(parts.file)
+  ) {
+    return Option.none();
+  }
+  const version = Str.slice(TAG_PREFIX.length)(parts.tag);
+  return Option.liftPredicate(
+    { repo: `${parts.owner}/${parts.name}`, version, file: parts.file },
+    ({ version: value }) => Str.isNonEmpty(value),
+  );
+};
+
+const parseReleasePath = (pathname: string): Option.Option<ReleaseUrl> => {
+  const parts = Str.split(SEPARATOR)(pathname);
+  const [leading, owner, name, releases, download, tag, file] = parts;
+  if (!isReleaseRoute({ length: parts.length, leading, releases, download })) {
+    return Option.none();
+  }
+  return decodeReleaseParts({ owner, name, tag, file });
+};
+
 const releaseUrlOf = (url: string): Option.Option<ReleaseUrl> =>
   pipe(
-    Option.fromNullishOr(RELEASE_URL.exec(url)),
-    Option.flatMap(({ groups }) => Option.fromNullishOr(groups)),
-    Option.flatMap(({ repo, version, file }) =>
-      Option.all({
-        repo: Option.fromNullishOr(repo),
-        version: Option.fromNullishOr(version),
-        file: Option.fromNullishOr(file),
-      }),
+    parseUrl(url),
+    Option.filter(
+      (parsed) =>
+        parsed.protocol === HTTPS_PROTOCOL &&
+        parsed.hostname === GITHUB_HOST &&
+        parsed.port === "" &&
+        parsed.username === "" &&
+        parsed.password === "" &&
+        parsed.search === "" &&
+        parsed.hash === "",
     ),
+    Option.flatMap((parsed) => parseReleasePath(parsed.pathname)),
   );
 
 const followed =

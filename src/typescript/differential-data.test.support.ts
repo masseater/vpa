@@ -1,7 +1,6 @@
 import { toJson } from "@r_masseater/node-repo/text";
 import { Array as Arr, Option, Schema } from "effect";
 
-import { parseJson } from "#/json.ts";
 import { Package } from "#attw-upstream/index.js";
 
 import expectedJson from "./differential.expected.json" with { type: "json" };
@@ -92,7 +91,10 @@ export const expected = Schema.decodeOption(Expected)(expectedJson).pipe(
 );
 
 export const asJson = (value: object): unknown =>
-  Option.getOrThrowWith(parseJson(toJson(value)), undecodable);
+  Option.getOrThrowWith(
+    Schema.decodeOption(Schema.fromJsonString(Schema.Unknown))(toJson(value)),
+    undecodable,
+  );
 
 export const packageOf = (fixture: FixtureData): Package =>
   new Package(

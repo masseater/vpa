@@ -26,14 +26,24 @@ const PARENT = "..";
 /** @hime5 vite-plus-adopt.paths.current */
 const CURRENT = ".";
 
-/** @hime5 vite-plus-adopt.paths.relative-segment */
-export const RELATIVE_SEGMENT = /\/\/|(?:^|\/)\.\.?(?:$|\/)/u;
+/** @hime5 vite-plus-adopt.paths.current-prefix */
+const CURRENT_PREFIX = "./";
+
+/** @hime5 vite-plus-adopt.paths.double-separator */
+const DOUBLE_SEPARATOR = "//";
 
 /** @hime5 vite-plus-adopt.paths.relative-names */
 const RELATIVE_NAMES: ReadonlySet<string> = new Set([".", ".."]);
 
 /** @hime5 vite-plus-adopt.paths.relative-prefixes */
 const RELATIVE_PREFIXES: readonly string[] = ["./", ".\\", "../", "..\\"];
+
+export const hasRelativeSegment = (path: string): boolean =>
+  Str.includes(DOUBLE_SEPARATOR)(path) ||
+  pipe(
+    Str.split(SEPARATOR)(path),
+    Arr.some((segment) => RELATIVE_NAMES.has(segment)),
+  );
 
 export const normalizeSlashes = (path: string): string => Str.replaceAll("\\", SEPARATOR)(path);
 
@@ -131,16 +141,21 @@ const normalizeComponents = (path: string): string => {
   ).pipe(Option.match({ onNone: () => normalized, onSome: ensureTrailingDirectorySeparator }));
 };
 
-const simplifyCurrentSegments = (path: string): string =>
-  Str.replace(/^\.\//u, "")(Str.replaceAll("/./", SEPARATOR)(path));
+const simplifyCurrentSegments = (path: string): string => {
+  const collapsed = Str.replaceAll("/./", SEPARATOR)(path);
+  if (Str.startsWith(CURRENT_PREFIX)(collapsed)) {
+    return Str.slice(CURRENT_PREFIX.length)(collapsed);
+  }
+  return collapsed;
+};
 
 export const normalizePath = (path: string): string => {
   const slashed = normalizeSlashes(path);
-  if (!RELATIVE_SEGMENT.test(slashed)) {
+  if (!hasRelativeSegment(slashed)) {
     return slashed;
   }
   const simplified = simplifyCurrentSegments(slashed);
-  if (!RELATIVE_SEGMENT.test(simplified)) {
+  if (!hasRelativeSegment(simplified)) {
     return simplified;
   }
   return normalizeComponents(simplified);

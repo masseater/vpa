@@ -1,20 +1,11 @@
-import {
-  Array as Arr,
-  Effect,
-  FileSystem,
-  Option,
-  Path,
-  Predicate,
-  Record as Rec,
-  pipe,
-} from "effect";
-import type { PlatformError } from "effect";
+import { readRawPackageJson } from "@r_masseater/node-repo/kestrion/npm";
+import { Array as Arr, Effect, Option, Path, Record as Rec, pipe } from "effect";
+import type { FileSystem, PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
 import type { Check, CheckContext } from "#/check/index.ts";
 import type { ToolSection } from "#/config/index.ts";
 import { listGitFiles } from "#/git.ts";
-import { parseJson } from "#/json.ts";
 import { mergeReports, reportOf } from "#/report.ts";
 import type { Finding } from "#/report.ts";
 
@@ -96,14 +87,6 @@ const globsOf = (patterns: readonly string[]): readonly string[] =>
     Arr.map((pattern) => `:(glob)${pattern}`),
   );
 
-const fieldsOf = (text: string): readonly string[] =>
-  pipe(
-    parseJson(text),
-    Option.filter(Predicate.isObject),
-    Option.map((manifest) => Rec.keys(manifest)),
-    Option.getOrElse((): readonly string[] => []),
-  );
-
 /** @hime5 vite-plus-adopt.leftover-configs.leftover-effect */
 type LeftoverEffect = Effect.Effect<
   readonly Finding[],
@@ -116,17 +99,17 @@ const manifestFindings = (tool: AdoptedTool, { root }: CheckContext): LeftoverEf
     if (Arr.isReadonlyArrayEmpty(tool.manifestKeys)) {
       return [];
     }
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const files = yield* listGitFiles(root, globsOf([`**/${MANIFEST}`]));
     const perFile = yield* Effect.forEach(
       files,
       (file) =>
-        fs.readFileString(path.join(root, file)).pipe(
-          Effect.orElseSucceed(() => ""),
-          Effect.map((text) =>
+        readRawPackageJson(path.dirname(path.join(root, file))).pipe(
+          Effect.map((manifest) => Rec.keys(manifest)),
+          Effect.orElseSucceed((): readonly string[] => []),
+          Effect.map((keys) =>
             pipe(
-              fieldsOf(text),
+              keys,
               Arr.filter((key) => Arr.contains(tool.manifestKeys, key)),
               Arr.map(keyFinding(tool, file)),
             ),

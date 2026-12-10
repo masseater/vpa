@@ -24,7 +24,7 @@ const HOOKS_DIRECTORY = ".vite-hooks";
 const ATTRIBUTES = ".gitattributes";
 
 /** @hime5 vite-plus-adopt.git-hooks.lfs-filter */
-const LFS_FILTER = /filter=lfs/u;
+const LFS_FILTER = "filter=lfs";
 
 /** @hime5 vite-plus-adopt.git-hooks.lfs-hooks */
 const LFS_HOOKS: readonly string[] = ["post-checkout", "post-commit", "post-merge", "pre-push"];
@@ -172,10 +172,7 @@ const sectionOf = (root: string): Effect.Effect<readonly Script[], HookError, Se
       decodeHooks,
     );
     const attributes = yield* readIfPresent(fs, path.join(root, ATTRIBUTES));
-    return scriptsOf(
-      commands,
-      Option.exists(attributes, (text) => LFS_FILTER.test(text)),
-    );
+    return scriptsOf(commands, Option.exists(attributes, Str.includes(LFS_FILTER)));
   });
 
 const removeStale = (

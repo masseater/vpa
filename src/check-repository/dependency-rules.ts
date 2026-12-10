@@ -52,10 +52,15 @@ const matchesAny =
     );
 
 /** @hime5 vite-plus-adopt.dependency-rules.current-directory */
-const CURRENT_DIRECTORY = /^\.\//u;
+const CURRENT_DIRECTORY = "./";
 
-const manifestPattern = (glob: string): string =>
-  Str.replace(CURRENT_DIRECTORY, "")(`${glob}/${MANIFEST}`);
+const manifestPattern = (glob: string): string => {
+  const pattern = `${glob}/${MANIFEST}`;
+  if (Str.startsWith(CURRENT_DIRECTORY)(pattern)) {
+    return Str.slice(CURRENT_DIRECTORY.length)(pattern);
+  }
+  return pattern;
+};
 
 const inWorkspace =
   (globs: readonly string[]) =>

@@ -35,17 +35,11 @@ const BACKSLASH = "\\";
 /** @hime5 vite-plus-adopt.path-roots.scheme-separator */
 const SCHEME_SEPARATOR = "://";
 
-/** @hime5 vite-plus-adopt.path-roots.dos-root */
-const DOS_ROOT = /^[A-Za-z]:[/\\]/u;
-
-/** @hime5 vite-plus-adopt.path-roots.dos-drive */
-const DOS_DRIVE = /^[A-Za-z]:$/u;
-
 /** @hime5 vite-plus-adopt.path-roots.volume-character */
 const VOLUME_CHARACTER = /^[A-Za-z]$/u;
 
 /** @hime5 vite-plus-adopt.path-roots.encoded-volume-separator */
-const ENCODED_VOLUME_SEPARATOR = /^%3[Aa]/u;
+const ENCODED_VOLUME_SEPARATOR = "%3a";
 
 /** @hime5 vite-plus-adopt.path-roots.file-scheme */
 const FILE_SCHEME = "file";
@@ -74,10 +68,14 @@ const posixOrUncRoot = (path: string, separator: string): PathRoot => {
 };
 
 const dosRoot = (path: string): Option.Option<PathRoot> => {
-  if (DOS_ROOT.test(path)) {
+  if (!isVolumeCharacter(path[FIRST]) || path[NEXT] !== ":") {
+    return Option.none();
+  }
+  const third = path[AFTER_NEXT];
+  if (third === SLASH || third === BACKSLASH) {
     return Option.some(diskRoot(DOS_ROOT_LENGTH));
   }
-  return Option.liftPredicate(diskRoot(DOS_DRIVE_LENGTH), () => DOS_DRIVE.test(path));
+  return Option.liftPredicate(diskRoot(DOS_DRIVE_LENGTH), () => path.length === DOS_DRIVE_LENGTH);
 };
 
 const fileUrlVolumeSeparatorEnd = (url: string, start: number): Option.Option<number> => {
@@ -85,7 +83,7 @@ const fileUrlVolumeSeparatorEnd = (url: string, start: number): Option.Option<nu
     return Option.some(start + NEXT);
   }
   return Option.liftPredicate(start + ENCODED_SEPARATOR_LENGTH, () =>
-    ENCODED_VOLUME_SEPARATOR.test(Str.slice(start)(url)),
+    Str.startsWith(ENCODED_VOLUME_SEPARATOR)(Str.toLowerCase(Str.slice(start)(url))),
   );
 };
 

@@ -17,8 +17,11 @@ const DETACHED = "HEAD";
 /** @hime5 vite-plus-adopt.merge-remote.fallback-base */
 const FALLBACK_BASE = "main";
 
-/** @hime5 vite-plus-adopt.merge-remote.default-branch */
-const DEFAULT_BRANCH = /^ref: refs\/heads\/(?<branch>\S+)\s+HEAD$/mu;
+/** @hime5 vite-plus-adopt.merge-remote.head-ref-prefix */
+const HEAD_REF_PREFIX = "ref: refs/heads/";
+
+/** @hime5 vite-plus-adopt.merge-remote.symref-fields */
+const SYMREF_FIELDS = 2;
 
 type Spawned<Success> = Effect.Effect<
   Success,
@@ -45,12 +48,27 @@ const gitText = (
     Effect.orElseSucceed(() => Option.none<string>()),
   );
 
+const headBranchOn = (line: string): Option.Option<string> => {
+  if (!Str.startsWith(HEAD_REF_PREFIX)(line)) {
+    return Option.none();
+  }
+  const fields = pipe(
+    Str.slice(HEAD_REF_PREFIX.length)(line),
+    Str.split(/\s+/u),
+    Arr.filter(Str.isNonEmpty),
+  );
+  const [branch, target] = fields;
+  return Option.liftPredicate(
+    branch ?? "",
+    (value) => fields.length === SYMREF_FIELDS && Str.isNonEmpty(value) && target === DETACHED,
+  );
+};
+
 /** @internal */
 export const defaultBranchOf = (listing: string): string =>
   pipe(
-    Option.fromNullishOr(DEFAULT_BRANCH.exec(listing)),
-    Option.flatMapNullishOr((match) => match.groups),
-    Option.flatMapNullishOr((groups) => groups["branch"]),
+    Str.split("\n")(listing),
+    Arr.findFirst(headBranchOn),
     Option.getOrElse(() => FALLBACK_BASE),
   );
 

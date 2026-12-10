@@ -7,13 +7,11 @@ import {
   Option,
   Record as Rec,
   Redacted,
-  Schema,
   String as Str,
   pipe,
 } from "effect";
 import { HttpClientRequest } from "effect/http";
 import type { HttpClient } from "effect/http";
-import { parse } from "yaml";
 
 import type { RemoteSkillSource } from "#/config/index.ts";
 import { checksFailed, toolFailed } from "#/errors.ts";
@@ -21,6 +19,8 @@ import type { VpToolsError } from "#/errors.ts";
 import { fetchBytes } from "#/http.ts";
 import { readTarGz } from "#/tar-gz.ts";
 import type { TarEntry } from "#/tar-gz.ts";
+
+import { skillNameOf } from "./skill-frontmatter.ts";
 
 /**
  * @hime5 vite-plus-adopt.archive.declared
@@ -49,9 +49,6 @@ export const SEPARATOR = "/";
 /** @hime5 vite-plus-adopt.archive.skill-file */
 const SKILL_FILE = "SKILL.md";
 
-/** @hime5 vite-plus-adopt.archive.frontmatter-pattern */
-const FRONTMATTER = /^---\r?\n(?<yaml>[\s\S]*?)\r?\n---/u;
-
 /** @hime5 vite-plus-adopt.archive.next-offset */
 const NEXT = 1;
 
@@ -63,23 +60,6 @@ const SINGLE = 1;
 
 /** @hime5 vite-plus-adopt.archive.short-commit */
 const SHORT_COMMIT = 7;
-
-/** @hime5 vite-plus-adopt.archive.frontmatter */
-const Frontmatter = Schema.Struct({ name: Schema.String });
-
-const decodeFrontmatter = Schema.decodeUnknownOption(Frontmatter);
-
-const parseYaml = Option.liftThrowable((yaml: string): unknown => parse(yaml));
-
-const nameOf = (markdown: string): Option.Option<string> =>
-  pipe(
-    Option.fromNullishOr(FRONTMATTER.exec(markdown)),
-    Option.flatMap((found) => Option.fromNullishOr(found.groups)),
-    Option.flatMap((groups) => Rec.get(groups, "yaml")),
-    Option.flatMap(parseYaml),
-    Option.flatMap(decodeFrontmatter),
-    Option.map(({ name }) => name),
-  );
 
 const afterFirstSegment = (path: string): string =>
   pipe(
@@ -160,7 +140,7 @@ export const skillsIn =
       Arr.filter(isSkillFile(roots)),
       Arr.map(({ header, bytes }): Candidate => ({
         directory: parentOf(header.path),
-        name: nameOf(decoder.decode(bytes)),
+        name: skillNameOf(decoder.decode(bytes)),
       })),
     );
     const found = pipe(candidates, Arr.filter(isOutermost(candidates)), Arr.flatMap(toFound));

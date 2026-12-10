@@ -116,18 +116,18 @@ const ZIP_SCORES: Readonly<Record<Os, Option.Option<number>>> = {
 };
 
 /** @hime5 vite-plus-adopt.pick-asset.archive-formats */
-const FORMATS: readonly (readonly [RegExp, (os: Os) => Option.Option<number>])[] = [
-  [/\.zip$/iu, (os): Option.Option<number> => ZIP_SCORES[os]],
-  [/\.(?:tar\.zst|tzst)$/iu, (): Option.Option<number> => Option.some(TAR_ZSTD)],
-  [/\.(?:tar\.xz|txz)$/iu, (): Option.Option<number> => Option.some(TAR_XZ)],
-  [/\.(?:tar\.gz|tgz|tar\.bz2|tbz2?)$/iu, (): Option.Option<number> => Option.some(TAR)],
+const FORMATS: readonly (readonly [readonly string[], (os: Os) => Option.Option<number>])[] = [
+  [[".zip"], (os): Option.Option<number> => ZIP_SCORES[os]],
+  [[".tar.zst", ".tzst"], (): Option.Option<number> => Option.some(TAR_ZSTD)],
+  [[".tar.xz", ".txz"], (): Option.Option<number> => Option.some(TAR_XZ)],
+  [[".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tbz"], (): Option.Option<number> => Option.some(TAR)],
 ];
 
 /** @hime5 vite-plus-adopt.pick-asset.name-separator */
-const SEPARATOR = /^[._-]/u;
+const SEPARATORS: readonly string[] = [".", "_", "-"];
 
 /** @hime5 vite-plus-adopt.pick-asset.debug-marker */
-const DEBUG = /debug|test/iu;
+const DEBUG_MARKERS: readonly string[] = ["debug", "test"];
 
 const isOs = (value: string): value is Os => Arr.contains(OSES, value);
 
@@ -142,13 +142,27 @@ const targetOf = (platform: string): Option.Option<Target> => {
   );
 };
 
+const startsWithSeparator = (value: string): boolean =>
+  pipe(
+    SEPARATORS,
+    Arr.some((prefix) => Str.startsWith(prefix)(value)),
+  );
+
+const isDebugBuild = (value: string): boolean => {
+  const lower = Str.toLowerCase(value);
+  return pipe(
+    DEBUG_MARKERS,
+    Arr.some((marker) => Str.includes(marker)(lower)),
+  );
+};
+
 const restAfter = (asset: string, name: string): Option.Option<string> =>
   pipe(
     Option.liftPredicate(asset, (file) =>
       Str.startsWith(Str.toLowerCase(name))(Str.toLowerCase(file)),
     ),
     Option.map(Str.slice(name.length)),
-    Option.filter((rest) => SEPARATOR.test(rest)),
+    Option.filter(startsWithSeparator),
   );
 
 const platformPart = (asset: string, names: readonly string[]): string =>
@@ -165,12 +179,19 @@ const kindOf = (patterns: Patterns, text: string): Option.Option<string> =>
     Option.map(([kind]) => kind),
   );
 
-const formatScore = (os: Os, asset: string): Option.Option<number> =>
-  pipe(
+const formatScore = (os: Os, asset: string): Option.Option<number> => {
+  const lower = Str.toLowerCase(asset);
+  return pipe(
     FORMATS,
-    Arr.findFirst(([pattern]) => pattern.test(asset)),
+    Arr.findFirst(([suffixes]) =>
+      pipe(
+        suffixes,
+        Arr.some((suffix) => Str.endsWith(suffix)(lower)),
+      ),
+    ),
     Option.flatMap(([, score]) => score(os)),
   );
+};
 
 const matched = (
   kind: Option.Option<string>,
@@ -227,7 +248,7 @@ const scoreOf = (
         score +
         libcScore(target.os, part) +
         bonus(named, NAME_MATCH) +
-        bonus(DEBUG.test(part), DEBUG_BUILD),
+        bonus(isDebugBuild(part), DEBUG_BUILD),
     ),
     Option.filter((score) => score > NOTHING),
   );

@@ -1,4 +1,5 @@
-import { Array as Arr, Effect, FileSystem, Option, Order, Path, String as Str, pipe } from "effect";
+import { segments, toPosix } from "@r_masseater/path-kit";
+import { Array as Arr, Effect, FileSystem, Option, Order, Path, pipe } from "effect";
 import type { PlatformError } from "effect";
 
 import { checksFailed } from "#/errors.ts";
@@ -7,9 +8,6 @@ import type { VpToolsError } from "#/errors.ts";
 /** @hime5 vite-plus-adopt.find-executable.windows-extension */
 const WINDOWS_EXTENSION = ".exe";
 
-/** @hime5 vite-plus-adopt.find-executable.separators */
-const SEPARATORS = /[\\/]/u;
-
 const fileNameOf = (name: string): string => {
   if (process.platform === "win32") {
     return `${name}${WINDOWS_EXTENSION}`;
@@ -17,7 +15,7 @@ const fileNameOf = (name: string): string => {
   return name;
 };
 
-const depthOf = (entry: string): number => Arr.length(Str.split(SEPARATORS)(entry));
+const depthOf = (entry: string): number => Arr.length(segments(toPosix(entry)));
 
 const byDepth = Order.mapInput(Order.Number, depthOf);
 
