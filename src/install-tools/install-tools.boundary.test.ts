@@ -10,19 +10,72 @@ import {
   FileSystem,
   Option,
   Path,
+  Record as Rec,
   Ref,
+  Stream,
   String as Str,
   pipe,
 } from "effect";
-import type { PlatformError } from "effect";
+import type { PlatformError, Scope } from "effect";
+import { Tar } from "effect/encoding";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { TestClock } from "effect/testing";
 
-import type { FixtureServices } from "#/fixture.test.support.ts";
-import { directoryWith, lines, tarGzArchive } from "#/fixture.test.support.ts";
-
 import { installTools } from "./install-tools.ts";
+
+/** @hime5 vite-plus-adopt.test.install-tools.fixture-services */
+type FixtureServices =
+  | ChildProcessSpawner.ChildProcessSpawner
+  | FileSystem.FileSystem
+  | Path.Path
+  | Scope.Scope;
+
+const lines = (...rows: readonly string[]): string => `${Arr.join(rows, "\n")}\n`;
+
+const directoryWith = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* directory() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const root = yield* fs
+      .makeTempDirectoryScoped({ prefix: "vite-plus-adopt-" })
+      .pipe(Effect.orDie);
+    yield* Effect.forEach(
+      Rec.toEntries(files),
+      ([file, source]) => {
+        const target = path.join(root, file);
+        return fs
+          .makeDirectory(path.dirname(target), { recursive: true })
+          .pipe(Effect.andThen(fs.writeFileString(target, source)));
+      },
+      { concurrency: 1 },
+    ).pipe(Effect.orDie);
+    yield* spawner
+      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
+      .pipe(Effect.orDie);
+    return root;
+  });
+
+const tarGzArchive = (files: Readonly<Record<string, string>>): Effect.Effect<Uint8Array> =>
+  Stream.fromIterable(
+    pipe(
+      Rec.toEntries(files),
+      Arr.map(([name, source]) => Tar.file(name, source, { mode: 0o755 })),
+    ),
+  ).pipe(
+    Stream.pipeThroughChannel(Tar.encode()),
+    Stream.mkUint8Array,
+    Effect.flatMap((tar) =>
+      Effect.promise(() =>
+        new Response(new Blob([tar]).stream().pipeThrough(new CompressionStream("gzip"))).bytes(),
+      ),
+    ),
+    Effect.orDie,
+  );
 
 type InstallExit = Effect.Success<ReturnType<typeof install>>;
 

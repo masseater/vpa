@@ -2,17 +2,51 @@ import { RuleConfigSeverity } from "@commitlint/types";
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertFalse, assertTrue } from "@effect/vitest/utils";
-import { Effect, Path, String as Str } from "effect";
-import type { PlatformError } from "effect";
+import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str } from "effect";
+import type { PlatformError, Scope } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import type { CommitlintConfig } from "#/config/index.ts";
 import type { VpToolsError } from "#/errors.ts";
-import { directoryWith, lines } from "#/fixture.test.support.ts";
-import type { FixtureServices } from "#/fixture.test.support.ts";
 import { formatFindings } from "#/report.ts";
 import type { Report } from "#/report.ts";
 
 import { lintCommitMessageFile } from "./commitlint.ts";
+
+/** @hime5 vite-plus-adopt.test.commitlint.fixture-services */
+type FixtureServices =
+  | ChildProcessSpawner.ChildProcessSpawner
+  | FileSystem.FileSystem
+  | Path.Path
+  | Scope.Scope;
+
+const lines = (...rows: readonly string[]): string => `${Arr.join(rows, "\n")}\n`;
+
+const directoryWith = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* directory() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const root = yield* fs
+      .makeTempDirectoryScoped({ prefix: "vite-plus-adopt-" })
+      .pipe(Effect.orDie);
+    yield* Effect.forEach(
+      Rec.toEntries(files),
+      ([file, source]) => {
+        const target = path.join(root, file);
+        return fs
+          .makeDirectory(path.dirname(target), { recursive: true })
+          .pipe(Effect.andThen(fs.writeFileString(target, source)));
+      },
+      { concurrency: 1 },
+    ).pipe(Effect.orDie);
+    yield* spawner
+      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
+      .pipe(Effect.orDie);
+    return root;
+  });
 
 /** @hime5 vite-plus-adopt.test.commitlint.type-enum-config */
 const TYPES = {

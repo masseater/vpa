@@ -2,14 +2,62 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertFalse, assertTrue } from "@effect/vitest/utils";
 import { toJson } from "@r_masseater/node-repo/text";
-import { Effect, String as Str } from "effect";
+import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str } from "effect";
+import type { Scope } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import type { TextlintPreset } from "#/config/index.test.support.ts";
 import type { TextlintConfig } from "#/config/index.ts";
-import { NO_FOO_RULE, directoryWith, lines } from "#/fixture.test.support.ts";
 import { formatFindings } from "#/report.ts";
 
 import { lintTexts } from "./textlint.ts";
+
+type TextlintPreset = NonNullable<TextlintConfig["presets"]>[string];
+
+/** @hime5 vite-plus-adopt.test.textlint.fixture-services */
+type FixtureServices =
+  | ChildProcessSpawner.ChildProcessSpawner
+  | FileSystem.FileSystem
+  | Path.Path
+  | Scope.Scope;
+
+const lines = (...rows: readonly string[]): string => `${Arr.join(rows, "\n")}\n`;
+
+/** @hime5 vite-plus-adopt.test.textlint.no-foo-rule */
+const NO_FOO_RULE = lines(
+  "module.exports = (context) => ({",
+  "  [context.Syntax.Str](node) {",
+  '    if (context.getSource(node).includes("foo")) {',
+  '      context.report(node, new context.RuleError("foo is not allowed"));',
+  "    }",
+  "  },",
+  "});",
+);
+
+const directoryWith = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* directory() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const root = yield* fs
+      .makeTempDirectoryScoped({ prefix: "vite-plus-adopt-" })
+      .pipe(Effect.orDie);
+    yield* Effect.forEach(
+      Rec.toEntries(files),
+      ([file, source]) => {
+        const target = path.join(root, file);
+        return fs
+          .makeDirectory(path.dirname(target), { recursive: true })
+          .pipe(Effect.andThen(fs.writeFileString(target, source)));
+      },
+      { concurrency: 1 },
+    ).pipe(Effect.orDie);
+    yield* spawner
+      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
+      .pipe(Effect.orDie);
+    return root;
+  });
 
 /** @hime5 vite-plus-adopt.test.textlint.no-bar-rule */
 const NO_BAR_RULE = lines(

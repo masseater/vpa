@@ -110,6 +110,7 @@ const builtAttw = {
 
 export default defineConfig({
   msch: {
+    oracles: true,
     fallow: {
       dynamicallyLoaded: ["src/typescript/compiler-hosts.ts", "src/typescript/index.ts"],
       ignoreDependencies: [

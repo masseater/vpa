@@ -1,13 +1,37 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertFalse, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Record as Rec } from "effect";
 import type { Scope } from "effect";
-import type { ChildProcessSpawner } from "effect/process";
-
-import { directoryWith } from "#/fixture.test.support.ts";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { generatedNames, scriptsOf, withoutBlock, writeGitHooks } from "./git-hooks.ts";
+
+const directoryWith = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, never, Services | Scope.Scope> =>
+  Effect.gen(function* directory() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const root = yield* fs
+      .makeTempDirectoryScoped({ prefix: "vite-plus-adopt-" })
+      .pipe(Effect.orDie);
+    yield* Effect.forEach(
+      Rec.toEntries(files),
+      ([file, source]) => {
+        const target = path.join(root, file);
+        return fs
+          .makeDirectory(path.dirname(target), { recursive: true })
+          .pipe(Effect.andThen(fs.writeFileString(target, source)));
+      },
+      { concurrency: 1 },
+    ).pipe(Effect.orDie);
+    yield* spawner
+      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
+      .pipe(Effect.orDie);
+    return root;
+  });
 
 /** @hime5 vite-plus-adopt.test.git-hooks.services */
 type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path;

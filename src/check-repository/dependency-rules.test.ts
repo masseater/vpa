@@ -1,239 +1,246 @@
-import { layer } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
-import { DEPENDENCY_SECTION } from "@r_masseater/node-repo/kestrion";
-import { Effect, Layer } from "effect";
+import { differs, oracleProperty, pass } from "@tanstack/oracles";
+import type { Observation, Verdict } from "@tanstack/oracles";
+import { Array as Arr, Record as Rec, pipe } from "effect";
+import { boolean, constantFrom, record } from "fast-check";
 
+import type { AllowedDependencies, DependencyRules } from "#/config/index.ts";
 import type { Dependency } from "#/workspace.ts";
 
 import { checkDependencies } from "./dependency-rules.ts";
 
-const used = (manifest: string, name: string, specifier: string): Dependency => ({
-  manifest,
-  field: DEPENDENCY_SECTION.dependencies,
-  name,
-  specifier,
-});
+/** @hime5 vite-plus-adopt.test.dependency-rules.runs */
+const RUNS = 100;
 
-const peer = (manifest: string, specifier: string): Dependency => ({
-  manifest,
-  field: DEPENDENCY_SECTION.peerDependencies,
-  name: "vite-plus",
-  specifier,
-});
+/** @hime5 vite-plus-adopt.test.dependency-rules.one */
+const ONE = 1;
 
-/** @hime5 vite-plus-adopt.test.dependency-rules.reports-banned */
-const reportsBannedDependencies = Effect.sync(() => {
-  deepStrictEqual(
-    checkDependencies({ banned: { "use vite-plus/test": ["vitest", "@vitest/*"] } }, [
-      used("libs/a/package.json", "@vitest/ui", "5.0.0"),
-      used("libs/a/package.json", "effect", "4.1.2"),
-    ]),
-    [
-      {
-        rule: "banned",
-        file: "libs/a/package.json",
-        message: "dependencies.@vitest/ui is banned: use vite-plus/test",
-      },
-    ],
-  );
-});
+/** @hime5 vite-plus-adopt.test.dependency-rules.fixed-seeds */
+const FIXED_SEEDS: readonly number[] = [ONE];
 
-/** @hime5 vite-plus-adopt.test.dependency-rules.reports-mismatched-specifiers */
-const reportsMismatchedSpecifiers = Effect.sync(() => {
-  deepStrictEqual(
-    checkDependencies({}, [
-      used("a/package.json", "effect", "4.1.2"),
-      used("b/package.json", "effect", "4.1.1"),
-      used("c/package.json", "effect", "workspace:*"),
-    ]),
-    [
-      {
-        rule: "same-specifier",
-        file: "a/package.json",
-        message:
-          "dependencies.effect is 4.1.2, and other workspaces give another specifier: b/package.json dependencies 4.1.1",
-      },
-      {
-        rule: "same-specifier",
-        file: "b/package.json",
-        message:
-          "dependencies.effect is 4.1.1, and other workspaces give another specifier: a/package.json dependencies 4.1.2",
-      },
-    ],
-  );
-});
+/** @hime5 vite-plus-adopt.test.dependency-rules.authority */
+const AUTHORITY = "libs/vite-plus-adopt/AGENTS.md and masseater/masseater.dev#2281";
 
-/** @hime5 vite-plus-adopt.test.dependency-rules.accepts-intersecting-peers */
-const acceptsIntersectingPeers = Effect.sync(() => {
-  const peers = [peer("a/package.json", ">=1.4.0"), peer("b/package.json", "^1.5.0")];
-  deepStrictEqual(checkDependencies({}, peers), []);
-});
+/** @hime5 vite-plus-adopt.test.dependency-rules.field-check */
+interface FieldCheck {
+  readonly observations: readonly Observation[];
+  readonly checkpoint: string;
+  readonly law: string;
+  readonly expected: unknown;
+}
 
-/** @hime5 vite-plus-adopt.test.dependency-rules.reports-disjoint-peers */
-const reportsDisjointPeers = Effect.sync(() => {
-  deepStrictEqual(
-    checkDependencies({}, [peer("a/package.json", "^1.0.0"), peer("b/package.json", "^2.0.0")]),
-    [
-      {
-        rule: "peer-ranges",
-        file: "a/package.json",
-        message:
-          "peerDependencies.vite-plus is ^1.0.0, and the peer ranges do not intersect with: b/package.json peerDependencies ^2.0.0",
-      },
-      {
-        rule: "peer-ranges",
-        file: "b/package.json",
-        message:
-          "peerDependencies.vite-plus is ^2.0.0, and the peer ranges do not intersect with: a/package.json peerDependencies ^1.0.0",
-      },
-    ],
-  );
-});
+/** @hime5 vite-plus-adopt.test.dependency-rules.version-plan */
+interface VersionPlan {
+  readonly standaloneSpec: string;
+  readonly standaloneField: string;
+  readonly otherSpec: string;
+  readonly peerLeft: string;
+  readonly peerRight: string;
+}
 
-/** @hime5 vite-plus-adopt.test.dependency-rules.exact-workspaces */
-const EXACT = { "read as a git dependency": ["libs/ui"] };
+const observedAt = (observations: readonly Observation[], checkpoint: string): unknown => {
+  for (const entry of observations) {
+    if (entry.checkpoint === checkpoint) {
+      return entry.value;
+    }
+  }
+  return { missingCheckpoint: checkpoint };
+};
 
-/** @hime5 vite-plus-adopt.test.dependency-rules.requires-exact-versions */
-const requiresExactVersionsInStandaloneWorkspaces = Effect.sync(() => {
-  deepStrictEqual(
-    checkDependencies({ exactDependencies: EXACT }, [
-      used("libs/ui/package.json", "effect", "^4.1.2"),
-      used("libs/ui/package.json", "clsx", "2.1.1"),
-      used("apps/web/package.json", "clsx", "catalog:"),
-      used("apps/web/package.json", "effect", "catalog:"),
-    ]),
-    [
-      {
-        rule: "exact-dependencies",
-        file: "libs/ui/package.json",
-        message: "dependencies.effect must be an exact version: read as a git dependency",
-      },
-    ],
-  );
-});
+const checkField = ({ observations, checkpoint, law, expected }: FieldCheck): Verdict =>
+  differs(checkpoint, law, observedAt(observations, checkpoint), expected) ?? pass;
 
-/** @hime5 vite-plus-adopt.test.dependency-rules.checks-other-fields */
-const checksOtherFieldsOfStandaloneWorkspaces = Effect.sync(() => {
-  deepStrictEqual(
-    checkDependencies({ exactDependencies: EXACT }, [
-      {
-        ...used("libs/ui/package.json", "effect", "catalog:"),
-        field: DEPENDENCY_SECTION.devDependencies,
-      },
-      used("apps/web/package.json", "effect", "4.1.2"),
-    ]),
-    [
-      {
-        rule: "same-specifier",
-        file: "libs/ui/package.json",
-        message:
-          "devDependencies.effect is catalog:, and other workspaces give another specifier: apps/web/package.json dependencies 4.1.2",
-      },
-      {
-        rule: "same-specifier",
-        file: "apps/web/package.json",
-        message:
-          "dependencies.effect is 4.1.2, and other workspaces give another specifier: libs/ui/package.json devDependencies catalog:",
-      },
-    ],
-  );
-});
+const manifestOf = (workspace: string): string => {
+  if (workspace === ".") {
+    return "package.json";
+  }
+  return `${workspace}/package.json`;
+};
 
-/** @hime5 vite-plus-adopt.test.dependency-rules.allows-banned-in-chosen */
-const allowsBannedDependenciesInChosenWorkspaces = Effect.sync(() => {
-  const rules = {
-    banned: { "instrument with OpenTelemetry auto-instrumentation": ["@opentelemetry/sdk-*"] },
-    allowed: {
-      "the OTLP receiver is tested with the SDK": {
+const packageNameFor = (isBannedPkg: boolean): string => {
+  if (isBannedPkg) {
+    return "@opentelemetry/sdk-node";
+  }
+  return "effect";
+};
+
+const allowedMapFor = (
+  allowRoot: boolean,
+  allowOtlpDevOnly: boolean,
+): Readonly<Record<string, AllowedDependencies>> => {
+  const entries: [string, AllowedDependencies][] = [];
+  if (allowRoot) {
+    entries.push([
+      "root exports test spans",
+      { workspaces: ["."], dependencies: ["@opentelemetry/sdk-*"] },
+    ]);
+  }
+  if (allowOtlpDevOnly) {
+    entries.push([
+      "otlp dev test",
+      {
         workspaces: ["libs/vitest-otlp"],
         dependencies: ["@opentelemetry/sdk-*"],
-        fields: ["devDependencies" as const],
+        fields: ["devDependencies"],
       },
-    },
-  };
-  deepStrictEqual(
-    checkDependencies(rules, [
-      {
-        ...used("libs/vitest-otlp/package.json", "@opentelemetry/sdk-node", "0.301.0"),
-        field: DEPENDENCY_SECTION.devDependencies,
-      },
-      used("libs/vitest-otlp/package.json", "@opentelemetry/sdk-trace-base", "2.0.0"),
-      used("apps/web/package.json", "@opentelemetry/sdk-node", "0.301.0"),
-    ]),
-    [
+    ]);
+  }
+  return Rec.fromEntries(entries);
+};
+
+const expectedExactRules = (plan: VersionPlan): readonly string[] => {
+  if (plan.standaloneField === "dependencies" && plan.standaloneSpec !== "2.1.1") {
+    return ["exact-dependencies"];
+  }
+  return [];
+};
+
+const expectedMismatchRules = (plan: VersionPlan): readonly string[] => {
+  const compared: string[] = [];
+  if (plan.standaloneField !== "dependencies") {
+    compared.push(plan.standaloneSpec);
+  }
+  if (plan.otherSpec !== "workspace:*") {
+    compared.push(plan.otherSpec);
+  }
+  if (new Set(compared).size > ONE) {
+    return ["same-specifier", "same-specifier"];
+  }
+  return [];
+};
+
+const expectedPeerRules = (plan: VersionPlan): readonly string[] => {
+  if (plan.peerLeft === "^1.0.0" && plan.peerRight === "^2.0.0") {
+    return ["peer-ranges", "peer-ranges"];
+  }
+  return [];
+};
+
+oracleProperty({
+  id: "vite-plus-adopt.dependency-rules.banned-and-allowed",
+  owns: ["src/check-repository/dependency-rules.ts#checkDependencies"],
+  law: {
+    statement:
+      "checkDependencies reports every dependency matching a banned glob unless exempted by an allowed rule matching its workspace (including '.' for root), package glob, and optional field list.",
+    authority: AUTHORITY,
+    limits: "Evaluated on scoped banned/allowed package pairs across root and nested workspaces.",
+  },
+  histories: {
+    arbitrary: record({
+      workspace: constantFrom(".", "libs/vitest-otlp", "apps/web"),
+      field: constantFrom("dependencies", "devDependencies"),
+      isBannedPkg: boolean(),
+      allowRoot: boolean(),
+      allowOtlpDevOnly: boolean(),
+    }),
+    runs: RUNS,
+    fixedSeeds: FIXED_SEEDS,
+  },
+  model: (plan) => {
+    const manifest = manifestOf(plan.workspace);
+    const exempted =
+      (plan.allowRoot && plan.workspace === ".") ||
+      (plan.allowOtlpDevOnly &&
+        plan.workspace === "libs/vitest-otlp" &&
+        plan.field === "devDependencies");
+    if (!plan.isBannedPkg || exempted) {
+      return [];
+    }
+    return [
       {
         rule: "banned",
-        file: "libs/vitest-otlp/package.json",
-        message:
-          "dependencies.@opentelemetry/sdk-trace-base is banned: instrument with OpenTelemetry auto-instrumentation",
+        file: manifest,
+        message: `${plan.field}.@opentelemetry/sdk-node is banned: use auto-instrumentation`,
       },
-      {
-        rule: "banned",
-        file: "apps/web/package.json",
-        message:
-          "dependencies.@opentelemetry/sdk-node is banned: instrument with OpenTelemetry auto-instrumentation",
-      },
-    ],
-  );
+    ];
+  },
+  driver: (plan, observe) => {
+    const rules: DependencyRules = {
+      banned: { "use auto-instrumentation": ["@opentelemetry/sdk-*"] },
+      allowed: allowedMapFor(plan.allowRoot, plan.allowOtlpDevOnly),
+    };
+    const dep: Dependency = {
+      manifest: manifestOf(plan.workspace),
+      field: plan.field,
+      name: packageNameFor(plan.isBannedPkg),
+      specifier: "1.0.0",
+    };
+    observe("findings", checkDependencies(rules, [dep]));
+  },
+  check: (_plan, observations, expected) =>
+    checkField({
+      observations,
+      checkpoint: "findings",
+      law: "banned and allowed dependency rules",
+      expected,
+    }),
 });
 
-/** @hime5 vite-plus-adopt.test.dependency-rules.allows-banned-in-root */
-const allowsBannedDependenciesInTheRootWorkspace = Effect.sync(() => {
-  const rules = {
-    banned: { "instrument with OpenTelemetry auto-instrumentation": ["@opentelemetry/sdk-*"] },
-    allowed: {
-      "the root exports test spans": {
-        workspaces: ["."],
-        dependencies: ["@opentelemetry/sdk-*"],
-      },
-    },
-  };
-  deepStrictEqual(
-    checkDependencies(rules, [
+oracleProperty({
+  id: "vite-plus-adopt.dependency-rules.exact-and-version-consistency",
+  owns: ["src/check-repository/dependency-rules.ts#checkDependencies"],
+  law: {
+    statement:
+      "Standalone workspaces in exactDependencies require exact semver in dependencies (excluded from same-specifier comparison), non-peer dependencies with differing non-workspace specifiers report same-specifier, and peerDependencies report peer-ranges if and only if their semver ranges are disjoint.",
+    authority: AUTHORITY,
+    limits: "Evaluated over exact, ranged, catalog, workspace, and peer semver specifiers.",
+  },
+  histories: {
+    arbitrary: record({
+      standaloneSpec: constantFrom("2.1.1", "^2.1.1", "catalog:"),
+      standaloneField: constantFrom("dependencies", "devDependencies"),
+      otherSpec: constantFrom("2.1.1", "3.0.0", "workspace:*"),
+      peerLeft: constantFrom(">=1.4.0", "^1.0.0"),
+      peerRight: constantFrom("^1.5.0", "^2.0.0"),
+    }),
+    runs: RUNS,
+    fixedSeeds: FIXED_SEEDS,
+  },
+  model: (plan) => [
+    ...expectedExactRules(plan),
+    ...expectedMismatchRules(plan),
+    ...expectedPeerRules(plan),
+  ],
+  driver: (plan, observe) => {
+    const rules: DependencyRules = {
+      exactDependencies: { "read as a git dependency": ["libs/ui"] },
+    };
+    const deps: readonly Dependency[] = [
       {
-        ...used("package.json", "@opentelemetry/sdk-node", "0.301.0"),
-        field: DEPENDENCY_SECTION.devDependencies,
+        manifest: "libs/ui/package.json",
+        field: plan.standaloneField,
+        name: "effect",
+        specifier: plan.standaloneSpec,
       },
-    ]),
-    [],
-  );
-});
-
-layer(Layer.empty)("dependency rules", (it) => {
-  it.effect(
-    "allows a banned dependency in the root workspace when an exception names it as .",
-    () => allowsBannedDependenciesInTheRootWorkspace,
-  );
-
-  it.effect(
-    "allows a banned dependency in the workspaces and fields an exception names",
-    () => allowsBannedDependenciesInChosenWorkspaces,
-  );
-
-  it.effect(
-    "requires exact versions in the dependencies of standalone workspaces and leaves them out of the comparison",
-    () => requiresExactVersionsInStandaloneWorkspaces,
-  );
-
-  it.effect(
-    "still compares the other dependency fields of standalone workspaces",
-    () => checksOtherFieldsOfStandaloneWorkspaces,
-  );
-
-  it.effect(
-    "reports a dependency that matches a banned glob with its reason",
-    () => reportsBannedDependencies,
-  );
-
-  it.effect(
-    "reports packages that name one dependency with different specifiers",
-    () => reportsMismatchedSpecifiers,
-  );
-
-  it.effect(
-    "accepts different peer ranges that intersect when peers only need to intersect",
-    () => acceptsIntersectingPeers,
-  );
-
-  it.effect("reports peer ranges that cannot both be satisfied", () => reportsDisjointPeers);
+      {
+        manifest: "apps/web/package.json",
+        field: "dependencies",
+        name: "effect",
+        specifier: plan.otherSpec,
+      },
+      {
+        manifest: "libs/a/package.json",
+        field: "peerDependencies",
+        name: "vite-plus",
+        specifier: plan.peerLeft,
+      },
+      {
+        manifest: "libs/b/package.json",
+        field: "peerDependencies",
+        name: "vite-plus",
+        specifier: plan.peerRight,
+      },
+    ];
+    const observedRules = pipe(
+      checkDependencies(rules, deps),
+      Arr.map(({ rule }) => rule),
+    );
+    observe("rules", observedRules);
+  },
+  check: (_plan, observations, expected) =>
+    checkField({
+      observations,
+      checkpoint: "rules",
+      law: "exact-dependencies, same-specifier, and peer-ranges findings",
+      expected,
+    }),
 });

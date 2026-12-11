@@ -9,17 +9,18 @@ import {
   FileSystem,
   Option,
   Path,
+  Record as Rec,
   Ref,
+  Stream,
   String as Str,
   pipe,
 } from "effect";
 import type { PlatformError, Scope } from "effect";
+import { Tar } from "effect/encoding";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
-import type { ChildProcessSpawner } from "effect/process";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { TestClock } from "effect/testing";
-
-import { directoryWith, lines, tarGzArchive } from "#/fixture.test.support.ts";
 
 import { SkillCacheDirectory } from "./cache.ts";
 import { installSkills } from "./install-skills.ts";
@@ -30,6 +31,46 @@ type FixtureServices =
   | FileSystem.FileSystem
   | Path.Path
   | Scope.Scope;
+
+const lines = (...rows: readonly string[]): string => `${Arr.join(rows, "\n")}\n`;
+
+const directoryWith = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* directory() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-" }).pipe(Effect.orDie);
+    yield* Effect.forEach(
+      Rec.toEntries(files),
+      ([file, source]) => {
+        const target = path.join(root, file);
+        return fs
+          .makeDirectory(path.dirname(target), { recursive: true })
+          .pipe(Effect.andThen(fs.writeFileString(target, source)));
+      },
+      { concurrency: 1 },
+    ).pipe(Effect.orDie);
+    yield* spawner
+      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
+      .pipe(Effect.orDie);
+    return root;
+  });
+
+const tarGzArchive = (files: Readonly<Record<string, string>>): Effect.Effect<Uint8Array> =>
+  Stream.fromIterable(
+    Arr.map(Rec.toEntries(files), ([name, source]) => Tar.file(name, source, { mode: 0o755 })),
+  ).pipe(
+    Stream.pipeThroughChannel(Tar.encode()),
+    Stream.mkUint8Array,
+    Effect.flatMap((tar) =>
+      Effect.promise(() =>
+        new Response(new Blob([tar]).stream().pipeThrough(new CompressionStream("gzip"))).bytes(),
+      ),
+    ),
+    Effect.orDie,
+  );
 
 type InstallFailure = Effect.Error<ReturnType<typeof installSkills>>;
 

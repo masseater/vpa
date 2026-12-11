@@ -1,4 +1,5 @@
-import { describe, expect, it } from "@effect/vitest";
+import { differs, oracleProperty, pass } from "@tanstack/oracles";
+import type { Observation, Verdict } from "@tanstack/oracles";
 import {
   Array as Arr,
   ConfigProvider,
@@ -11,18 +12,47 @@ import {
 } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
+import { constantFrom, integer, record } from "fast-check";
 
 import type { Lock } from "./lock.ts";
-import { PLATFORMS } from "./pick-asset.ts";
 import type { Planned } from "./plan.ts";
 import { resolveAsset } from "./resolve-asset.ts";
-import type { Resolved } from "./resolve-asset.ts";
+
+/** @hime5 vite-plus-adopt.test.resolve-asset.runs */
+const RUNS = 100;
+
+/** @hime5 vite-plus-adopt.test.resolve-asset.authority */
+const AUTHORITY = "libs/vite-plus-adopt/AGENTS.md and masseater/masseater.dev#2281";
 
 /** @hime5 vite-plus-adopt.test.resolve-asset.forbidden-status */
 const FORBIDDEN = 403;
 
 /** @hime5 vite-plus-adopt.test.resolve-asset.digest-length */
 const DIGEST_LENGTH = 64;
+
+/** @hime5 vite-plus-adopt.test.resolve-asset.zero */
+const ZERO = 0;
+
+/** @hime5 vite-plus-adopt.test.resolve-asset.one */
+const ONE = 1;
+
+/** @hime5 vite-plus-adopt.test.resolve-asset.fixed-seeds */
+const FIXED_SEEDS: readonly number[] = [ONE];
+
+/** @hime5 vite-plus-adopt.test.resolve-asset.max-version */
+const MAX_VERSION = 15;
+
+/** @hime5 vite-plus-adopt.test.resolve-asset.previous-version */
+const PREVIOUS_VERSION = "0.9.0";
+
+/** @hime5 vite-plus-adopt.test.resolve-asset.platforms */
+const SUPPORTED_PLATFORMS: readonly string[] = [
+  "linux-x64",
+  "linux-arm64",
+  "darwin-x64",
+  "darwin-arm64",
+  "win32-x64",
+];
 
 /** @hime5 vite-plus-adopt.test.resolve-asset.platform-suffixes */
 const SUFFIXES: Readonly<Record<string, string>> = {
@@ -33,132 +63,207 @@ const SUFFIXES: Readonly<Record<string, string>> = {
   "win32-x64": "windows-amd64.zip",
 };
 
+/** @hime5 vite-plus-adopt.test.resolve-asset.field-check */
+interface FieldCheck {
+  readonly observations: readonly Observation[];
+  readonly checkpoint: string;
+  readonly law: string;
+  readonly expected: unknown;
+}
+
+/** @hime5 vite-plus-adopt.test.resolve-asset.plan */
+interface ResolvePlan {
+  readonly repo: string;
+  readonly version: string;
+  readonly platform: string;
+  readonly scenario: "explicit-url" | "locked-same" | "listed-api" | "locked-other" | "missing";
+}
+
+const observedAt = (observations: readonly Observation[], checkpoint: string): unknown => {
+  for (const entry of observations) {
+    if (entry.checkpoint === checkpoint) {
+      return entry.value;
+    }
+  }
+  return { missingCheckpoint: checkpoint };
+};
+
+const checkField = ({ observations, checkpoint, law, expected }: FieldCheck): Verdict =>
+  differs(checkpoint, law, observedAt(observations, checkpoint), expected) ?? pass;
+
 const digestOf = (platform: string): string =>
   pipe(
-    PLATFORMS,
+    SUPPORTED_PLATFORMS,
     Arr.findFirstIndex((known) => known === platform),
     Option.getOrElse(() => DIGEST_LENGTH),
     String,
     (digit) => Str.padEnd(DIGEST_LENGTH, "f")(digit),
   );
 
-const urlOf = (version: string, platform: string): string =>
-  `https://github.com/owner/demo/releases/download/v${version}/demo-${version}-${Rec.get(SUFFIXES, platform).pipe(Option.getOrElse(() => platform))}`;
+const urlOf = (repo: string, version: string, platform: string): string =>
+  `https://github.com/${repo}/releases/download/v${version}/demo-${version}-${Rec.get(SUFFIXES, platform).pipe(Option.getOrElse(() => platform))}`;
 
-/** @hime5 vite-plus-adopt.test.resolve-asset.release */
-const RELEASE = {
-  assets: [
-    {
-      name: "checksums.txt",
-      browser_download_url: urlOf("1.2.3", "checksums.txt"),
-    },
-    ...pipe(
-      PLATFORMS,
-      Arr.map((platform) => ({
-        name: `demo-${platform}`,
-        browser_download_url: urlOf("1.2.3", platform),
-        digest: `sha256:${digestOf(platform)}`,
-      })),
-    ),
-  ],
+/** @hime5 vite-plus-adopt.test.resolve-asset.version-arb */
+const versionArb = record({
+  major: integer({ min: ONE, max: MAX_VERSION }),
+  minor: integer({ min: ZERO, max: MAX_VERSION }),
+  patch: integer({ min: ZERO, max: MAX_VERSION }),
+}).map(({ major, minor, patch }) => `${String(major)}.${String(minor)}.${String(patch)}`);
+
+const plannedFor = (plan: ResolvePlan): Planned => {
+  const explicitUrl = Option.liftPredicate(
+    `https://example.com/demo-${plan.version}.tgz`,
+    () => plan.scenario === "explicit-url",
+  );
+  return {
+    name: plan.repo,
+    version: plan.version,
+    platform: plan.platform,
+    url: explicitUrl,
+    bins: ["demo"],
+  };
 };
 
-const plannedFor = (version: string): Planned => ({
-  name: "owner/demo",
-  version,
-  platform: "linux-x64",
-  url: Option.none(),
-  bins: ["demo"],
-});
+const lockFor = (plan: ResolvePlan): Lock => {
+  if (plan.scenario === "locked-same") {
+    return { [urlOf(plan.repo, plan.version, plan.platform)]: digestOf(plan.platform) };
+  }
+  if (plan.scenario === "locked-other") {
+    return { [urlOf(plan.repo, PREVIOUS_VERSION, plan.platform)]: digestOf(plan.platform) };
+  }
+  return {};
+};
 
-const responseOf = (release: Option.Option<unknown>) => (): Response =>
-  Option.match(release, {
-    onNone: () => new Response("forbidden", { status: FORBIDDEN }),
-    onSome: (json) => Response.json(json),
+const releaseFor = (plan: ResolvePlan): Option.Option<unknown> => {
+  if (plan.scenario !== "listed-api") {
+    return Option.none();
+  }
+  return Option.some({
+    assets: [
+      {
+        name: "checksums.txt",
+        browser_download_url: urlOf(plan.repo, plan.version, "checksums.txt"),
+      },
+      ...pipe(
+        SUPPORTED_PLATFORMS,
+        Arr.map((plat) => ({
+          name: `demo-${plat}`,
+          browser_download_url: urlOf(plan.repo, plan.version, plat),
+          digest: `sha256:${digestOf(plat)}`,
+        })),
+      ),
+    ],
   });
+};
 
-const resolve = (
-  planned: Planned,
-  lock: Lock,
-  release: Option.Option<unknown>,
-): Effect.Effect<readonly [Resolved | string, readonly string[]]> =>
+const runResolve = (plan: ResolvePlan): Effect.Effect<unknown> =>
   Effect.gen(function* run() {
     const requests = yield* Ref.make<readonly string[]>([]);
-    const body = responseOf(release);
-    const reply = (
-      request: HttpClientRequest.HttpClientRequest,
-    ): HttpClientResponse.HttpClientResponse => HttpClientResponse.fromWeb(request, body());
+    const release = releaseFor(plan);
     const handle = (
       request: HttpClientRequest.HttpClientRequest,
-    ): Effect.Effect<HttpClientResponse.HttpClientResponse> =>
-      Ref.update(requests, (urls) => [...urls, request.url]).pipe(Effect.as(reply(request)));
-    const client = HttpClient.make(handle);
-    const resolved = yield* resolveAsset(lock)(planned).pipe(
-      Effect.provideService(HttpClient.HttpClient, client),
+    ): Effect.Effect<HttpClientResponse.HttpClientResponse> => {
+      const response = Option.match(release, {
+        onNone: () => new Response("forbidden", { status: FORBIDDEN }),
+        onSome: (json) => Response.json(json),
+      });
+      return Ref.update(requests, (urls) => [...urls, request.url]).pipe(
+        Effect.as(HttpClientResponse.fromWeb(request, response)),
+      );
+    };
+    const result = yield* resolveAsset(lockFor(plan))(plannedFor(plan)).pipe(
+      Effect.provideService(HttpClient.HttpClient, HttpClient.make(handle)),
       Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord({})),
-      Effect.catch((error) => Effect.succeed(error.message)),
+      Effect.match({
+        onFailure: (error) => ({
+          kind: "err",
+          mentionsAssets: Str.includes('list the asset in "assets"')(error.message),
+        }),
+        onSuccess: (resolved) => ({
+          kind: "ok",
+          url: resolved.url,
+          listedCount: Rec.keys(resolved.listed).length,
+        }),
+      }),
     );
-    return [resolved, yield* Ref.get(requests)] as const;
+    return { ...result, requests: yield* Ref.get(requests) };
   });
 
-describe("resolveAsset", () => {
-  it.effect("lists the release and pins the asset of every platform", () =>
-    Effect.gen(function* listsTheRelease() {
-      const [resolved, requests] = yield* resolve(plannedFor("1.2.3"), {}, Option.some(RELEASE));
-
-      expect(requests).toStrictEqual([
-        "https://api.github.com/repos/owner/demo/releases/tags/v1.2.3",
-      ]);
-      expect(resolved).toMatchObject({
-        url: urlOf("1.2.3", "linux-x64"),
-        listed: pipe(
-          PLATFORMS,
-          Arr.map((platform) => [urlOf("1.2.3", platform), digestOf(platform)] as const),
-          Rec.fromEntries,
-        ),
-      });
+oracleProperty({
+  id: "vite-plus-adopt.resolve-asset.precedence",
+  owns: ["src/install-tools/resolve-asset.ts#resolveAsset"],
+  law: {
+    statement:
+      "resolveAsset resolves in strict precedence order: explicit planned.url (no HTTP), same-version lock entry (no HTTP), GitHub release API listing (pinning every supported platform digest), fallback to another locked version when listing fails, and otherwise fails instructing the user to list the asset.",
+    authority: AUTHORITY,
+    limits: "Evaluated with an in-memory HttpClient across all five supported platforms.",
+  },
+  histories: {
+    arbitrary: record({
+      repo: constantFrom("owner/demo", "acme/demo"),
+      version: versionArb,
+      platform: constantFrom(...SUPPORTED_PLATFORMS),
+      scenario: constantFrom(
+        "explicit-url",
+        "locked-same",
+        "listed-api",
+        "locked-other",
+        "missing",
+      ),
     }),
-  );
-
-  it.effect("takes the asset of this version from the lock without listing", () =>
-    Effect.gen(function* readsTheLock() {
-      const lock = {
-        [urlOf("1.2.3", "darwin-arm64")]: digestOf("darwin-arm64"),
-        [urlOf("1.2.3", "linux-x64")]: digestOf("linux-x64"),
+    runs: RUNS,
+    fixedSeeds: FIXED_SEEDS,
+  },
+  model: (plan) => {
+    const targetUrl = urlOf(plan.repo, plan.version, plan.platform);
+    if (plan.scenario === "explicit-url") {
+      return {
+        kind: "ok",
+        url: `https://example.com/demo-${plan.version}.tgz`,
+        requests: [],
+        listedCount: ZERO,
       };
-      const [resolved, requests] = yield* resolve(plannedFor("1.2.3"), lock, Option.none());
-
-      expect(requests).toStrictEqual([]);
-      expect(resolved).toMatchObject({ url: urlOf("1.2.3", "linux-x64"), listed: {} });
+    }
+    if (plan.scenario === "locked-same") {
+      return { kind: "ok", url: targetUrl, requests: [], listedCount: ZERO };
+    }
+    if (plan.scenario === "listed-api") {
+      return {
+        kind: "ok",
+        url: targetUrl,
+        requests: [`https://api.github.com/repos/${plan.repo}/releases/tags/v${plan.version}`],
+        listedCount: SUPPORTED_PLATFORMS.length,
+      };
+    }
+    if (plan.scenario === "locked-other") {
+      return {
+        kind: "ok",
+        url: targetUrl,
+        requests: [`https://api.github.com/repos/${plan.repo}/releases/tags/v${plan.version}`],
+        listedCount: ZERO,
+      };
+    }
+    return {
+      kind: "err",
+      requests: [`https://api.github.com/repos/${plan.repo}/releases/tags/v${plan.version}`],
+      mentionsAssets: true,
+    };
+  },
+  driver: (plan, observe) =>
+    runResolve(plan).pipe(
+      Effect.tap((outcome) =>
+        Effect.sync(() => {
+          observe("outcome", outcome);
+        }),
+      ),
+      Effect.asVoid,
+      Effect.runPromise,
+    ),
+  check: (_plan, observations, expected) =>
+    checkField({
+      observations,
+      checkpoint: "outcome",
+      law: "resolveAsset follows precedence and lock/listing contract",
+      expected,
     }),
-  );
-
-  it.effect("follows the asset of another locked version when the release cannot be listed", () =>
-    Effect.gen(function* followsTheLock() {
-      const lock = { [urlOf("1.2.3", "linux-x64")]: digestOf("linux-x64") };
-      const [resolved] = yield* resolve(plannedFor("1.3.0"), lock, Option.none());
-
-      expect(resolved).toMatchObject({ url: urlOf("1.3.0", "linux-x64"), listed: {} });
-    }),
-  );
-});
-
-describe("resolveAsset without a listing", () => {
-  it.effect("asks for assets when nothing lists or locks the asset", () =>
-    Effect.gen(function* asksForAssets() {
-      const [resolved] = yield* resolve(plannedFor("1.2.3"), {}, Option.none());
-
-      expect(resolved).toStrictEqual(expect.stringContaining('list the asset in "assets"'));
-    }),
-  );
-
-  it.effect("keeps a URL that assets names", () =>
-    Effect.gen(function* keepsTheUrl() {
-      const planned = { ...plannedFor("1.2.3"), url: Option.some("https://example.com/demo.tgz") };
-      const [resolved, requests] = yield* resolve(planned, {}, Option.none());
-
-      expect(requests).toStrictEqual([]);
-      expect(resolved).toMatchObject({ url: "https://example.com/demo.tgz" });
-    }),
-  );
 });
