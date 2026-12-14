@@ -1,11 +1,8 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["src", "*.ts"],
+  "include": ["bin", "src", "*.ts"],
   "compilerOptions": {
     "types": ["node", "@r_masseater/msch/vite"],
-    "resolveJsonModule": true,
-    "paths": {
-      "@r_masseater/vite-plus-adopt": ["./src/index.ts"]
-    }
+    "resolveJsonModule": true
   }
 }

@@ -1,9 +1,9 @@
-#!/usr/bin/env node
 import { hookFlags } from "@r_masseater/node-repo/hook-flags";
 import { runMain } from "@r_masseater/node-repo/node-main";
-import manifest from "@r_masseater/vite-plus-adopt/package.json" with { type: "json" };
 import { Effect, Option, Path } from "effect";
 import { Command } from "effect/cli";
+
+import manifest from "#package.json" with { type: "json" };
 
 import { lintMessageFile, lintMessageText, stagedSecrets } from "./hooks.ts";
 import { prePush } from "./pre-push.ts";
@@ -43,4 +43,7 @@ const vpa = Command.make("vpa", hookFlags, (input) => inRepository(hookOf(input)
   Command.withDescription("Runs every check configured in vite.config.ts"),
 );
 
-vpa.pipe(Command.run({ version: manifest.version }), runMain("vpa"));
+/** @internal */
+export const runCli = (): void => {
+  vpa.pipe(Command.run({ version: manifest.version }), runMain("vpa"));
+};

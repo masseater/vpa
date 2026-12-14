@@ -22,7 +22,7 @@
     "directory": "libs/vite-plus-adopt"
   },
   "bin": {
-    "vpa": "./src/cli.ts"
+    "vpa": "./bin/vpa.ts"
   },
   "files": [
     "THIRD-PARTY-NOTICES",
@@ -33,7 +33,8 @@
   "sideEffects": false,
   "imports": {
     "#attw-upstream/*": "./upstream/attw-core/lib/*",
-    "#/*": "./src/*"
+    "#/*": "./src/*",
+    "#package.json": "./package.json"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -132,13 +133,17 @@
       "name": "tools",
       "path": [
         "dist/*.mjs",
-        "!dist/attw.mjs"
+        "!dist/attw.mjs",
+        "!dist/lib-*.mjs"
       ],
       "limit": "22400 B"
     },
     {
       "name": "attw",
-      "path": "dist/attw.mjs",
+      "path": [
+        "dist/attw.mjs",
+        "dist/lib-*.mjs"
+      ],
       "limit": "52320 B"
     }
   ],
