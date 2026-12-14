@@ -27,7 +27,7 @@
   "files": [
     "THIRD-PARTY-NOTICES",
     "dist",
-    "skills/configure-checks"
+    "skills"
   ],
   "type": "module",
   "sideEffects": false,
