@@ -1,17 +1,21 @@
+import { captured } from "@r_masseater/node-repo/process";
 import { isInside } from "@r_masseater/path-kit";
 import {
   Array as Arr,
   Config,
   Effect,
-  Exit,
+  FileSystem,
   Option,
+  Path,
   Record as Rec,
   Redacted,
   String as Str,
   pipe,
 } from "effect";
+import type { Cause, PlatformError } from "effect";
 import { HttpClientRequest } from "effect/http";
-import type { HttpClient } from "effect/http";
+import type { HttpClient, HttpClientError } from "effect/http";
+import type { ChildProcessSpawner } from "effect/process";
 
 import type { RemoteSkillSource } from "#/config/index.ts";
 import { checksFailed, toolFailed } from "#/errors.ts";
@@ -21,6 +25,24 @@ import { readTarGz } from "#/tar-gz.ts";
 import type { TarEntry } from "#/tar-gz.ts";
 
 import { skillNameOf } from "./skill-frontmatter.ts";
+
+/**
+ * @hime5 vite-plus-adopt.archive.git-services
+ * @internal
+ */
+export type GitServices =
+  | FileSystem.FileSystem
+  | Path.Path
+  | ChildProcessSpawner.ChildProcessSpawner;
+
+/** @hime5 vite-plus-adopt.archive.git-error */
+type GitError = VpToolsError | PlatformError.PlatformError;
+
+/**
+ * @hime5 vite-plus-adopt.archive.download-services
+ * @internal
+ */
+export type DownloadServices = GitServices | HttpClient.HttpClient;
 
 /**
  * @hime5 vite-plus-adopt.archive.declared
@@ -174,20 +196,72 @@ const githubToken: Effect.Effect<Option.Option<Redacted.Redacted>> = Config.opti
   Config.Redacted("GITHUB_TOKEN"),
 ).pipe(Effect.orElseSucceed(Option.none));
 
-const download = (
+/** @hime5 vite-plus-adopt.archive.git-archive */
+const GIT_ARCHIVE = "skills.tar.gz";
+
+/** @hime5 vite-plus-adopt.archive.git-prefix */
+const GIT_PREFIX = "archive/";
+
+const git =
+  (cwd: string) =>
+  (args: readonly string[]): Effect.Effect<void, GitError, GitServices> =>
+    captured({ cwd, command: "git", args }).pipe(
+      Effect.filterOrFail(
+        ({ valid }) => valid,
+        ({ output }) => toolFailed(`git ${Arr.join(args, " ")}`)(output),
+      ),
+      Effect.asVoid,
+    );
+
+const fromGit = ({
+  repository,
+  source,
+}: Declared): Effect.Effect<Uint8Array, GitError, GitServices> =>
+  Effect.gen(function* cloneArchive() {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fileSystem.makeTempDirectoryScoped();
+    const archive = path.join(directory, GIT_ARCHIVE);
+    const inRepository = git(directory);
+    yield* inRepository(["init", "--quiet"]);
+    yield* inRepository([
+      "fetch",
+      "--quiet",
+      "--depth=1",
+      `https://github.com/${repository}.git`,
+      source.commit,
+    ]);
+    yield* inRepository([
+      "archive",
+      "--format=tar.gz",
+      `--prefix=${GIT_PREFIX}`,
+      `--output=${archive}`,
+      "FETCH_HEAD",
+    ]);
+    return yield* fileSystem.readFile(archive);
+  }).pipe(Effect.scoped);
+
+const fromApi = (
   declared: Declared,
-): Effect.Effect<Uint8Array, VpToolsError, HttpClient.HttpClient> =>
-  Effect.gen(function* downloadArchive() {
-    const fromCodeload = yield* codeload(declared).pipe(fetchBytes, Effect.exit);
-    const token = yield* githubToken;
-    if (Exit.isSuccess(fromCodeload) || Option.isNone(token)) {
-      return yield* fromCodeload;
-    }
-    return yield* token.value.pipe(api(declared), fetchBytes);
-  }).pipe(Effect.mapError(toolFailed(`downloading ${declared.repository}`)));
+): Effect.Effect<
+  Uint8Array,
+  Cause.NoSuchElementError | HttpClientError.HttpClientError,
+  HttpClient.HttpClient
+> =>
+  githubToken.pipe(
+    Effect.flatMap(Effect.fromOption),
+    Effect.flatMap((token) => token.pipe(api(declared), fetchBytes)),
+  );
+
+const download = (declared: Declared): Effect.Effect<Uint8Array, VpToolsError, DownloadServices> =>
+  Effect.firstSuccessOf([
+    codeload(declared).pipe(fetchBytes),
+    fromApi(declared),
+    fromGit(declared),
+  ]).pipe(Effect.mapError(toolFailed(`downloading ${declared.repository}`)));
 
 /** @internal */
 export const downloadEntries = (
   declared: Declared,
-): Effect.Effect<readonly TarEntry[], VpToolsError, HttpClient.HttpClient> =>
+): Effect.Effect<readonly TarEntry[], VpToolsError, DownloadServices> =>
   download(declared).pipe(Effect.flatMap(readTarGz), Effect.map(Arr.map(withoutTopDirectory)));

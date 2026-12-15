@@ -46,7 +46,7 @@ description: Use when a Vite+ repository must give coding agents skills from Git
 - The key is `owner/repo`. `commit` is required and must be the full 40-character SHA; a branch, tag or short SHA fails the schema. Pin the commit you read, so every clone gets the same skill text.
 - `root` limits the search to one folder or a list of folders. Without it vpa looks through the whole repository.
 - `skills` is `"all"` or a list of names. A GitHub skill is named by `name` in the frontmatter of its `SKILL.md`, not by its folder. A `SKILL.md` inside the folder of another skill belongs to that skill and is not offered separately.
-- A private repository needs `GITHUB_TOKEN` in the environment.
+- A private repository needs `GITHUB_TOKEN` in the environment. Where GitHub archives cannot be downloaded, such as behind a proxy that blocks codeload.github.com, vpa fetches the commit with `git` instead.
 
 ### A folder of this repository
 

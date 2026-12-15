@@ -10,6 +10,7 @@ import {
 } from "effect";
 import type { PlatformError } from "effect";
 import type { HttpClient } from "effect/http";
+import type { ChildProcessSpawner } from "effect/process";
 
 import type { VpToolsError } from "#/errors.ts";
 import type { TarEntry } from "#/tar-gz.ts";
@@ -33,7 +34,11 @@ export interface Resolved {
  * @hime5 vite-plus-adopt.source.source-services
  * @internal
  */
-export type SourceServices = FileSystem.FileSystem | Path.Path | HttpClient.HttpClient;
+export type SourceServices =
+  | FileSystem.FileSystem
+  | Path.Path
+  | HttpClient.HttpClient
+  | ChildProcessSpawner.ChildProcessSpawner;
 
 /**
  * @hime5 vite-plus-adopt.source.source-error
