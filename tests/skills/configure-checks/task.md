@@ -4,6 +4,8 @@ The repository is a pnpm workspace with `libs/app` and `libs/legacy`. It keeps t
 
 Make `vpa` the only place these settings live, so that one `vpa` run checks the commit messages and the Markdown files. Also make that run fail when a workspace declares `vitest`, because tests import from `vite-plus/test`, except for the `devDependencies` of `libs/legacy`, whose suite still runs on vitest.
 
+## Check
+
 The starting files are `CONFIGURE_CHECKS_START` in [the fixture](../../../src/skill-tasks.test.fixture.ts). [The check](../../../src/skill-tasks.boundary.test.ts) applies a solution, commits it, and expects:
 
 - `vpa` passes on the result;
