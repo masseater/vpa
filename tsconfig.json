@@ -2,7 +2,6 @@
   "extends": "../../tsconfig.json",
   "include": ["bin", "src", "*.ts"],
   "compilerOptions": {
-    "types": ["node", "@r_masseater/msch/vite"],
     "resolveJsonModule": true
   }
 }
