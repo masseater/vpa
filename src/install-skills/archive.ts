@@ -1,5 +1,5 @@
 import { captured } from "@r_masseater/node-repo/process";
-import { isInside } from "@r_masseater/path-kit";
+import { isInside } from "@r_masseater/quinvaro/path";
 import {
   Array as Arr,
   Config,

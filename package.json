@@ -79,7 +79,7 @@
     "@loaderkit/resolve": "catalog:",
     "@r_masseater/h56m": "workspace:*",
     "@r_masseater/node-repo": "workspace:>=0.6.0",
-    "@r_masseater/path-kit": "workspace:*",
+    "@r_masseater/quinvaro": "workspace:*",
     "@size-limit/file": "catalog:",
     "@tanstack/oracles": "catalog:",
     "@types/node": "catalog:",

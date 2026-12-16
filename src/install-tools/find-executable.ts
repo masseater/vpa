@@ -1,4 +1,4 @@
-import { segments, toPosix } from "@r_masseater/path-kit";
+import { segments, toPosix } from "@r_masseater/quinvaro/path";
 import { Array as Arr, Effect, FileSystem, Option, Order, Path, pipe } from "effect";
 import type { PlatformError } from "effect";
 

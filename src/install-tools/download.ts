@@ -1,31 +1,13 @@
-import { Array as Arr, Effect, Option, String as Str, pipe } from "effect";
+import { sha256Of } from "@r_masseater/quinvaro/encoding";
+import { Effect, Option } from "effect";
 import { HttpClientRequest } from "effect/http";
 import type { HttpClient } from "effect/http";
 
-import { attempt } from "#/attempt.ts";
 import { checksFailed, toolFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 import { fetchBytes } from "#/http.ts";
 
 import type { Planned } from "./plan.ts";
-
-/** @hime5 vite-plus-adopt.download.hex */
-const HEX = 16;
-
-/** @hime5 vite-plus-adopt.download.byte-digits */
-const BYTE_DIGITS = 2;
-
-const hexOf = (digest: ArrayBuffer): string =>
-  pipe(
-    [...new Uint8Array(digest)],
-    Arr.map((byte) => Str.padStart(BYTE_DIGITS, "0")(byte.toString(HEX))),
-    Arr.join(""),
-  );
-
-const sha256Of = (bytes: Uint8Array): Effect.Effect<string, VpToolsError> =>
-  attempt("sha256")(() => crypto.subtle.digest("SHA-256", new Uint8Array(bytes))).pipe(
-    Effect.map(hexOf),
-  );
 
 /**
  * @hime5 vite-plus-adopt.download.downloaded
