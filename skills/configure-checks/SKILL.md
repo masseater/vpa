@@ -51,22 +51,6 @@ Both check the commits after the default branch: `VPA_BASE` when set and a commi
 VPA_BASE=origin/release vp run vpa
 ```
 
-### Require the script of the commit subject
-
-vpa adds the commitlint rule `subject-script` without a plugin install. `always` requires at least one character of the listed Unicode scripts, `never` forbids them.
-
-```ts
-import type {} from "@r_masseater/vite-plus-adopt";
-import { defineConfig } from "vite-plus";
-
-export default defineConfig({
-  commitlint: {
-    extends: ["@commitlint/config-conventional"],
-    rules: { "subject-script": [2, "always", ["Han", "Hiragana", "Katakana"]] },
-  },
-});
-```
-
 ### Lint prose other than Markdown, or pass rules as modules
 
 textlint checks only `*.md` files that Git lists, tracked or untracked and not ignored, minus `ignores`. Before adding `sources`, `presets`, `filterModules`, `pluginModules` or `reportUnusedDirectives`, read [textlint settings](references/textlint.md): a module given there runs only when it is also turned on by name, and `sources` entries do not inherit `rules`.
@@ -101,5 +85,4 @@ When a workspace builds with `vp pack` and its types must be checked by arethety
 - [leftover-configs.ts](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/src/find-leftover-configs/leftover-configs.ts)
 - [fallow-check.ts](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/src/run-fallow/fallow-check.ts)
 - [secret-checks.ts](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/src/scan-secrets/secret-checks.ts)
-- [subject-script.ts](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/src/check-text/subject-script.ts)
 - [run-checks.boundary.test.ts](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/src/run-checks.boundary.test.ts)

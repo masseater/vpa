@@ -84,48 +84,10 @@ const ignoresComments = Effect.gen(function* ignoresComments() {
   assertTrue(report.valid);
 });
 
-/** @hime5 vite-plus-adopt.test.commitlint.japanese-script-config */
-const JAPANESE = {
-  rules: {
-    "subject-script": [RuleConfigSeverity.Error, "always", ["Hiragana", "Katakana", "Han"]],
-  },
-} as const;
-
-/** @hime5 vite-plus-adopt.test.commitlint.accepts-a-script */
-const acceptsAScript = Effect.gen(function* acceptsAScript() {
-  assertTrue((yield* lintMessage(JAPANESE, "fix: 検査を足す\n")).valid);
-});
-
-/** @hime5 vite-plus-adopt.test.commitlint.rejects-another-script */
-const rejectsAnotherScript = Effect.gen(function* rejectsAnotherScript() {
-  const report = yield* lintMessage(JAPANESE, "fix: add a check\n");
-  assertFalse(report.valid);
-  assertTrue(
-    Str.includes("subject must contain a character of Hiragana, Katakana, Han")(
-      formatFindings(report.findings),
-    ),
-  );
-});
-
-/** @hime5 vite-plus-adopt.test.commitlint.rejects-a-named-script */
-const rejectsANamedScript = Effect.gen(function* rejectsANamedScript() {
-  const report = yield* lintMessage(
-    { rules: { "subject-script": [RuleConfigSeverity.Error, "never", ["Cyrillic"]] } },
-    "fix: привет\n",
-  );
-  assertFalse(report.valid);
-});
-
 layer(fixtureLayer)("linting commit messages", (it) => {
   it.effect("accepts a message that follows the rules", () => acceptsAMessage);
 
   it.effect("rejects a message that breaks a rule and names the rule", () => rejectsAMessage);
-
-  it.effect("accepts a subject written in a configured script", () => acceptsAScript);
-
-  it.effect("rejects a subject without a configured script", () => rejectsAnotherScript);
-
-  it.effect("rejects a subject that uses a script it must not use", () => rejectsANamedScript);
 
   it.effect("ignores the comment lines git adds to the message file", () => ignoresComments);
 });

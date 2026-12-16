@@ -20,8 +20,6 @@ import type { VpToolsError } from "#/errors.ts";
 import type { CommitText } from "#/git.ts";
 import type { Finding, Report } from "#/report.ts";
 
-import { SUBJECT_SCRIPT_PLUGIN } from "./subject-script.ts";
-
 /** @hime5 vite-plus-adopt.commitlint.data-first-arity */
 const DATA_FIRST_ARITY_3 = 3;
 
@@ -40,7 +38,7 @@ const parserOptionsOf = (loaded: QualifiedConfig): NonNullable<LintOptions["pars
 
 const lintOptionsOf = (loaded: QualifiedConfig): LintOptions => ({
   parserOpts: parserOptionsOf(loaded),
-  plugins: { ...loaded.plugins, "vite-plus-adopt": SUBJECT_SCRIPT_PLUGIN },
+  plugins: loaded.plugins,
   ignores: loaded.ignores ?? [],
   defaultIgnores: loaded.defaultIgnores ?? true,
 });
