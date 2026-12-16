@@ -1,7 +1,7 @@
+import { gunzip } from "@r_masseater/quinvaro/encoding";
 import { Effect, Stream } from "effect";
 import { Tar } from "effect/encoding";
 
-import { attempt } from "./attempt.ts";
 import { toolFailed } from "./errors.ts";
 import type { VpToolsError } from "./errors.ts";
 
@@ -14,15 +14,11 @@ export interface TarEntry {
   readonly bytes: Uint8Array;
 }
 
-const gunzipped = (data: Uint8Array): Effect.Effect<ArrayBuffer, VpToolsError> => {
-  const compressed = new Blob([new Uint8Array(data)]).stream();
-  return attempt("gunzip")(() =>
-    new Response(compressed.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),
-  );
-};
+const gunzipped = (data: Uint8Array): Effect.Effect<Uint8Array, VpToolsError> =>
+  gunzip(data).pipe(Effect.mapError(toolFailed("gunzip")));
 
-const untarred = (archive: ArrayBuffer): Effect.Effect<readonly TarEntry[], VpToolsError> =>
-  Stream.make(new Uint8Array(archive)).pipe(
+const untarred = (archive: Uint8Array): Effect.Effect<readonly TarEntry[], VpToolsError> =>
+  Stream.make(archive).pipe(
     Stream.pipeThroughChannel(Tar.decode()),
     Stream.mapEffect(({ header, body }) =>
       body.pipe(

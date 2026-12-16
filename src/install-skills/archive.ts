@@ -1,5 +1,5 @@
 import { captured } from "@r_masseater/node-repo/process";
-import { isInside } from "@r_masseater/quinvaro/path";
+import { afterFirstSegment, isInside, parent } from "@r_masseater/quinvaro/path";
 import {
   Array as Arr,
   Config,
@@ -71,9 +71,6 @@ export const SEPARATOR = "/";
 /** @hime5 vite-plus-adopt.archive.skill-file */
 const SKILL_FILE = "SKILL.md";
 
-/** @hime5 vite-plus-adopt.archive.next-offset */
-const NEXT = 1;
-
 /** @hime5 vite-plus-adopt.archive.start */
 const START = 0;
 
@@ -83,24 +80,10 @@ const SINGLE = 1;
 /** @hime5 vite-plus-adopt.archive.short-commit */
 const SHORT_COMMIT = 7;
 
-const afterFirstSegment = (path: string): string =>
-  pipe(
-    path,
-    Str.indexOf(SEPARATOR),
-    Option.match({ onNone: () => path, onSome: (at) => Str.slice(at + NEXT)(path) }),
-  );
-
 const withoutTopDirectory = ({ header, bytes }: TarEntry): TarEntry => ({
   header: { ...header, path: afterFirstSegment(header.path) },
   bytes,
 });
-
-const parentOf = (path: string): string =>
-  pipe(
-    path,
-    Str.lastIndexOf(SEPARATOR),
-    Option.match({ onNone: () => "", onSome: (at) => Str.slice(START, at)(path) }),
-  );
 
 const isSkillFile =
   (roots: readonly string[]) =>
@@ -161,7 +144,7 @@ export const skillsIn =
       entries,
       Arr.filter(isSkillFile(roots)),
       Arr.map(({ header, bytes }): Candidate => ({
-        directory: parentOf(header.path),
+        directory: parent(header.path),
         name: skillNameOf(decoder.decode(bytes)),
       })),
     );

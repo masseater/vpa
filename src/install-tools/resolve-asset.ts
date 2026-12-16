@@ -1,3 +1,4 @@
+import { baseName } from "@r_masseater/quinvaro/path";
 import {
   Array as Arr,
   Config,
@@ -70,13 +71,6 @@ const AssetSchema = Schema.Struct({
 /** @hime5 vite-plus-adopt.resolve-asset.release-schema */
 const ReleaseSchema = Schema.Struct({ assets: Schema.Array(AssetSchema) });
 
-const fileOf = (url: string): string =>
-  pipe(
-    Str.split(SEPARATOR)(url),
-    Arr.last,
-    Option.getOrElse(() => url),
-  );
-
 const namesOf = ({ name, bins }: Planned): readonly string[] => [
   ...bins,
   pipe(
@@ -93,7 +87,7 @@ const pickFrom = (
 ): Option.Option<string> => {
   const byFile = pipe(
     urls,
-    Arr.map((url) => [fileOf(url), url] as const),
+    Arr.map((url) => [baseName(url), url] as const),
     Rec.fromEntries,
   );
   return pipe(

@@ -1,3 +1,4 @@
+import { startsWithAny } from "@r_masseater/quinvaro/path";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -142,11 +143,7 @@ const targetOf = (platform: string): Option.Option<Target> => {
   );
 };
 
-const startsWithSeparator = (value: string): boolean =>
-  pipe(
-    SEPARATORS,
-    Arr.some((prefix) => Str.startsWith(prefix)(value)),
-  );
+const startsWithSeparator = startsWithAny(SEPARATORS);
 
 const isDebugBuild = (value: string): boolean => {
   const lower = Str.toLowerCase(value);
