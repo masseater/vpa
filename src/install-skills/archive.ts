@@ -1,5 +1,5 @@
 import { captured } from "@r_masseater/node-repo/process";
-import { afterFirstSegment, isInside, parent } from "@r_masseater/quinvaro/path";
+import { afterFirstSegment, isInside, parent } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
   Config,

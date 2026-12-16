@@ -1,5 +1,5 @@
 import { toJson } from "@r_masseater/node-repo/text";
-import { isInside, below } from "@r_masseater/quinvaro/path";
+import { below, isInside } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, FileSystem, Option, Path, String as Str, pipe } from "effect";
 import type { PlatformError } from "effect";
 

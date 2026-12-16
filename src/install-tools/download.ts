@@ -1,4 +1,4 @@
-import { sha256Of } from "@r_masseater/quinvaro/encoding";
+import { sha256Of } from "@r_masseater/quinvaro";
 import { Effect, Option } from "effect";
 import { HttpClientRequest } from "effect/http";
 import type { HttpClient } from "effect/http";

@@ -1,4 +1,4 @@
-import { withoutExtension } from "@r_masseater/quinvaro/path";
+import { withoutExtension } from "@r_masseater/quinvaro";
 import { Option, Predicate, Function as Fn } from "effect";
 import type { BinaryExpression, CallExpression, Node } from "tsrs/ast";
 import { isIdentifier, isPropertyAccessExpression, isVariableDeclaration } from "tsrs/ast/is";

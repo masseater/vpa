@@ -1,4 +1,4 @@
-import { gunzip } from "@r_masseater/quinvaro/encoding";
+import { gunzip } from "@r_masseater/quinvaro";
 import { Effect, Stream } from "effect";
 import { Tar } from "effect/encoding";
 
