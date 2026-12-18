@@ -115,6 +115,12 @@ const passesCleanFiles = Effect.gen(function* passesCleanFiles() {
   assertTrue((yield* lintTexts(NO_FOO, root, ["clean.md"])).valid);
 });
 
+/** @hime5 vite-plus-adopt.test.textlint.passes-no-files */
+const passesNoFiles = Effect.gen(function* passesNoFiles() {
+  const root = yield* directoryWith(FILES);
+  assertTrue((yield* lintTexts(NO_FOO, root, [])).valid);
+});
+
 /** @hime5 vite-plus-adopt.test.textlint.loads-typescript-rules */
 const loadsTypeScriptRules = Effect.gen(function* loadsTypeScriptRules() {
   const root = yield* directoryWith(TYPESCRIPT_FILES);
@@ -298,6 +304,8 @@ layer(fixtureLayer)("linting text", (it) => {
   it.effect("runs the rules named in the config over Markdown files", () => reportsBrokenRules);
 
   it.effect("passes when no file breaks a rule", () => passesCleanFiles);
+
+  it.effect("passes when there is no file to check", () => passesNoFiles);
 
   it.effect("loads rules written in TypeScript from node_modules", () => loadsTypeScriptRules);
 });

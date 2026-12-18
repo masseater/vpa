@@ -79,6 +79,32 @@ const reportOf = (
   return { valid: Arr.isReadonlyArrayEmpty(findings), findings };
 };
 
+const lintListed = (
+  config: TextlintConfig,
+  root: string,
+  files: Arr.NonEmptyReadonlyArray<string>,
+): Effect.Effect<Report, VpToolsError, Path.Path> =>
+  Effect.gen(function* lint() {
+    const path = yield* Path.Path;
+    yield* attempt("textlint")(() => import("vite-plus/register"));
+    const recorder = recording();
+    const descriptor = yield* descriptorOf({
+      root,
+      config,
+      wrap: wrapperOf(config, recorder),
+    });
+    const absolute = pipe(
+      files,
+      Arr.map((file) => path.join(root, file)),
+    );
+    const results = yield* attempt("textlint")(() =>
+      createLinter({ descriptor }).lintFiles([...absolute]),
+    );
+    const unused = yield* unusedOf(config, descriptor, recorder);
+    const relative = (file: string): string => path.relative(root, file);
+    return reportOf({ relative }, results, unused);
+  });
+
 /** @internal */
 export const lintTexts: {
   (
@@ -97,24 +123,8 @@ export const lintTexts: {
     root: string,
     files: readonly string[],
   ): Effect.Effect<Report, VpToolsError, Path.Path> =>
-    Effect.gen(function* lint() {
-      const path = yield* Path.Path;
-      yield* attempt("textlint")(() => import("vite-plus/register"));
-      const recorder = recording();
-      const descriptor = yield* descriptorOf({
-        root,
-        config,
-        wrap: wrapperOf(config, recorder),
-      });
-      const absolute = pipe(
-        files,
-        Arr.map((file) => path.join(root, file)),
-      );
-      const results = yield* attempt("textlint")(() =>
-        createLinter({ descriptor }).lintFiles([...absolute]),
-      );
-      const unused = yield* unusedOf(config, descriptor, recorder);
-      const relative = (file: string): string => path.relative(root, file);
-      return reportOf({ relative }, results, unused);
+    Arr.match(files, {
+      onEmpty: () => Effect.succeed(reportOf({ relative: Fn.identity }, [], [])),
+      onNonEmpty: (listed) => lintListed(config, root, listed),
     }),
 );
