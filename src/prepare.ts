@@ -3,6 +3,7 @@ import type { Stdio } from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import type { CommandEffect } from "#/command.ts";
+import { installLinuxPackages } from "#/install-linux-packages/index.ts";
 import { installSkills } from "#/install-skills/index.ts";
 import { installTools } from "#/install-tools/index.ts";
 import { writeTo } from "#/output.ts";
@@ -25,6 +26,11 @@ export const prepare = (root: string): CommandEffect =>
     Effect.flatMap((context) =>
       Effect.provideContext(
         Effect.gen(function* prepareAll() {
+          const packages = yield* installLinuxPackages(root);
+          yield* Option.match(packages, {
+            onNone: () => Effect.void,
+            onSome: (count) => writeTo("stdout", `Installed ${count} apt packages\n`),
+          });
           const skills = yield* installSkills(root);
           yield* reportLinked("skills", ".agents/skills")(skills);
           const tools = yield* installTools(root);

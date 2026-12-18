@@ -47,6 +47,8 @@ textlint checks the Markdown files Git tracks. To check other files too, list th
 
 List the commands of each Git hook in `gitHooks`, such as `{ "pre-push": ["vpa --pre-push", "vp run verify"] }`, and `vpa --prepare` writes them to `.vite-hooks/` and keeps them out of Git. `vpa --pre-push` merges new commits of the default branch and the pushed branch from `origin` and stops the push, so the next push sends the merged tree.
 
+On Linux outside CI, `vpa --prepare` also installs with `apt-get` the packages listed one a line in `.github/linux-packages.txt` that are not installed yet, through `sudo -n` when it does not run as root, and fails when `apt-get` fails. CI leaves them to its own setup.
+
 ## Agent skills
 
 List GitHub repositories and commits in `skills`, and `vpa --prepare` puts their skills in `.agents/skills/`. Skills are picked by the `name` in `SKILL.md`, and `"all"` picks every skill under `root`. `root` takes one folder or a list of folders, for a repository that keeps skills in several places.
