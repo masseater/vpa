@@ -1,9 +1,9 @@
-import { resolvedViteConfig } from "@r_masseater/node-repo/vite-config";
-import { Effect, FileSystem, Function as Fn, Option, Path, Array as Arr, pipe } from "effect";
+import { resolvedViteConfigIn } from "@r_masseater/node-repo/vite-config";
+import { Effect, Function as Fn, Option } from "effect";
+import type { FileSystem, Path } from "effect";
 
-import { attempt } from "#/attempt.ts";
 import type { ToolSection, ToolSections } from "#/config/index.ts";
-import { configMissing } from "#/errors.ts";
+import { configMissing, toolFailed } from "#/errors.ts";
 import type { VpToolsError } from "#/errors.ts";
 
 /**
@@ -12,29 +12,18 @@ import type { VpToolsError } from "#/errors.ts";
  */
 export type FileServices = FileSystem.FileSystem | Path.Path;
 
-/** @hime5 vite-plus-adopt.vite-config.config-files */
-const CONFIG_FILES = ["vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"];
-
-const findConfigFile = (root: string): Effect.Effect<string, VpToolsError, FileServices> =>
-  Effect.gen(function* find() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const existing = yield* pipe(
-      CONFIG_FILES,
-      Arr.map((name) => path.join(root, name)),
-      Effect.filter((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false))),
-    );
-    return yield* Effect.fromOption(Arr.head(existing)).pipe(
-      Effect.mapError(() => configMissing(`No vite.config file in ${root}`)),
-    );
-  });
-
 /** @internal */
 export const loadViteConfig = (
   root: string,
 ): Effect.Effect<ToolSections, VpToolsError, FileServices> =>
-  findConfigFile(root).pipe(
-    Effect.flatMap((file) => attempt("vite.config")(() => resolvedViteConfig(file))),
+  resolvedViteConfigIn(root).pipe(
+    Effect.mapError(toolFailed("vite.config")),
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.fail(configMissing(`No vite.config file in ${root}`)),
+        onSome: (config) => Effect.succeed(config),
+      }),
+    ),
   );
 
 const requireSection =
