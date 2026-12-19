@@ -54,9 +54,7 @@ const config = lines(
   "};",
 );
 
-const reportFor = Effect.fn("reportFor")(function* reportFor(
-  files: Readonly<Record<string, string>>,
-) {
+const reportFor = Effect.fn(function* reportFor(files: Readonly<Record<string, string>>) {
   const root = yield* directoryWith(files);
   return yield* toolsLinkedCheck({ root, config: {}, range: "HEAD" });
 });

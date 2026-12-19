@@ -33,7 +33,7 @@ const hookOf = (input: HookInput): Hook =>
     input.message.pipe(Option.map(lintMessageText)),
   ]).pipe(Option.getOrElse((): Hook => runAllChecks));
 
-const inRepository = Effect.fn("inRepository")(function* inRepository(hook: Hook) {
+const inRepository = Effect.fn(function* inRepository(hook: Hook) {
   const path = yield* Path.Path;
   return yield* hook(path.resolve("."));
 });
