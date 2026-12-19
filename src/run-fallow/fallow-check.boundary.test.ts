@@ -1,8 +1,20 @@
+import { layer as fileSystemLayer } from "@effect/platform-node/NodeFileSystem";
+import { layer as pathLayer } from "@effect/platform-node/NodePath";
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
 import { toJson } from "@r_masseater/node-repo/text";
-import { Array as Arr, Effect, FileSystem, Option, Path, Record as Rec, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  PlatformError,
+  Record as Rec,
+  pipe,
+} from "effect";
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -15,13 +27,12 @@ type FixtureServices =
   | Path.Path
   | Scope.Scope;
 
-const directoryWith = (
+const filesIn = (
   files: Readonly<Record<string, string>>,
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
+): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
+  Effect.gen(function* writtenFiles() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const root = yield* fs
       .makeTempDirectoryScoped({ prefix: "vite-plus-adopt-" })
       .pipe(Effect.orDie);
@@ -35,6 +46,15 @@ const directoryWith = (
       },
       { concurrency: 1 },
     ).pipe(Effect.orDie);
+    return root;
+  });
+
+const directoryWith = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* directory() {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const root = yield* filesIn(files);
     yield* spawner
       .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
       .pipe(Effect.orDie);
@@ -75,6 +95,33 @@ const passesWhenFallowExitsCleanly = Effect.gen(function* passesWhenFallowExitsC
   deepStrictEqual(Option.getOrThrow(report), { valid: true, findings: [] });
 });
 
+/** @hime5 vite-plus-adopt.test.fallow-check.missing-fallow-layer */
+const missingFallowLayer = Layer.mergeAll(
+  fileSystemLayer,
+  pathLayer,
+  Layer.succeed(
+    ChildProcessSpawner.ChildProcessSpawner,
+    ChildProcessSpawner.make(() =>
+      Effect.fail(
+        PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" }),
+      ),
+    ),
+  ),
+);
+
+/** @hime5 vite-plus-adopt.test.fallow-check.reports-missing-fallow */
+const reportsMissingFallow = Effect.gen(function* reportsMissingFallow() {
+  const root = yield* filesIn(PROJECT);
+  const report = yield* fallowCheck({ root, config: { fallow: {} }, range: "HEAD" });
+  deepStrictEqual(
+    pipe(
+      Option.getOrThrow(report).findings,
+      Arr.map(({ rule, file }) => ({ rule, file })),
+    ),
+    [{ rule: "not-installed", file: "package.json" }],
+  );
+});
+
 layer(fixtureLayer)("fallowCheck", (it) => {
   it.effect(
     "reports each fallow finding with its rule and file",
@@ -82,4 +129,8 @@ layer(fixtureLayer)("fallowCheck", (it) => {
   );
 
   it.effect("passes when fallow exits cleanly", () => passesWhenFallowExitsCleanly);
+});
+
+layer(missingFallowLayer)("fallowCheck without fallow", (it) => {
+  it.effect("reports a missing fallow as a finding", () => reportsMissingFallow);
 });

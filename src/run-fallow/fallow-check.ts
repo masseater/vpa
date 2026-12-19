@@ -97,6 +97,19 @@ const silentFailure = (args: readonly string[]): Finding => ({
   message: `${commandOf(args)} failed without reporting a finding. Run it by hand to see why.`,
 });
 
+/** @hime5 vite-plus-adopt.fallow-check.not-installed */
+const NOT_INSTALLED: Report = {
+  valid: false,
+  findings: [
+    {
+      rule: "not-installed",
+      file: "package.json",
+      message:
+        "fallow is not installed. Add fallow to the root devDependencies and run vp install.",
+    },
+  ],
+};
+
 const reportOfResults =
   (args: readonly string[], run: Captured) =>
   (results: readonly SarifResult[]): Report => {
@@ -153,7 +166,10 @@ const runFallow = (
       { concurrency: 1 },
     );
     return mergeReports(reports);
-  }).pipe(Effect.scoped);
+  }).pipe(
+    Effect.scoped,
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(NOT_INSTALLED)),
+  );
 
 /** @internal */
 export const fallowCheck = withSection("fallow", (config, { root }) => runFallow(config, root));
