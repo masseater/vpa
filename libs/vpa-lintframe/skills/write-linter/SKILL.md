@@ -68,7 +68,7 @@ The files are those `git ls-files -co --exclude-standard` lists that match `file
 
 ### Cache
 
-A file-scope linter keeps each file's findings in `node_modules/.cache/<key>/`. An entry is used only while the file, the rules and options that apply to it, the linter's settings, the repository's config files, `pnpm-lock.yaml`, the addons and the frame's version are unchanged. A rule that reads files other than the one it reports on sets `meta.readsOtherFiles: true` and runs on every check.
+A file-scope linter keeps each file's findings in `node_modules/.cache/<key>/`. An entry is used only while the file, the rules and options that apply to it, the linter's settings, the repository's config files, `pnpm-lock.yaml`, the addons and the frame's version are unchanged. A rule that reads files other than the one it reports on sets `meta.readsOtherFiles: true`, or `const READS_OTHER_FILES: bool = true;` in Rust, and runs on every check.
 
 ### Rules written in Rust
 
@@ -112,7 +112,7 @@ impl Rule for NoTodo {
 plugin!(NoTodo);
 ```
 
-Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.meta.url)` from it. In a repository, the frame builds the crate with Cargo before the check. A published package carries the addon that `build-addon --profile release` builds, and the frame loads it from the package's `native` directory.
+Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.meta.url)` from it. In a repository, the frame builds the crate with Cargo before the check. A published package carries the addon that `build-addon --profile release` builds, and the frame loads it from the package's `native` directory, or else from the platform package `<package>-<platform>` (such as `@scope/words-linux-x64-gnu`) whose `main` is the addon.
 
 `Read` is what the linter passes as `read` with `encodeInput` and `checkNative` from `@r_masseater/vpa-lintframe/addon`, so a linter that reads files in TypeScript also has a crate that declares that type.
 

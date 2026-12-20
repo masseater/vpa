@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "telemetry")]
 pub mod telemetry;
 
-pub const VERSION: &str = env!("VPA_LINTFRAME_VERSION");
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[doc(hidden)]
 pub mod __private {
@@ -73,14 +73,17 @@ pub trait Rule {
     type Read: DeserializeOwned;
     const NAME: &'static str;
     const DESCRIPTION: &'static str;
+    const READS_OTHER_FILES: bool = false;
 
     fn check(&self, context: &mut Context<'_, Self::Read>);
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Meta {
     name: &'static str,
     description: &'static str,
+    reads_other_files: bool,
 }
 
 impl Meta {
@@ -89,6 +92,7 @@ impl Meta {
         Self {
             name: R::NAME,
             description: R::DESCRIPTION,
+            reads_other_files: R::READS_OTHER_FILES,
         }
     }
 }

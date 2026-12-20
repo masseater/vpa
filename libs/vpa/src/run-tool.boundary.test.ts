@@ -7,17 +7,19 @@ import {
   FileSystem,
   Path,
   Record as Rec,
+  Ref,
   Schema,
   String as Str,
   pipe,
 } from "effect";
 import type { Scope } from "effect";
+import { Argument, Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import type { Outcome } from "./diagnostic.ts";
 import { loadConfig } from "./load-settings.ts";
-import { checkTool } from "./run-tool.ts";
-import { defineTool } from "./tool.ts";
+import { checkTool, commandLineOf } from "./run-tool.ts";
+import { defineTool, registeredTool } from "./tool.ts";
 import type { ToolContext, ToolError, ToolServices } from "./tool.ts";
 
 /** @hime5 vpa.test.run-tool.fixture-services */
@@ -57,6 +59,27 @@ const words = defineTool({
   settings: SettingsSchema,
   ownConfigFiles: [".wordsrc"],
   check: checkWords,
+});
+
+/** @hime5 vpa.test.run-tool.greeted */
+const greeted = Ref.makeUnsafe<readonly string[]>([]);
+
+/** @hime5 vpa.test.run-tool.name */
+const name = Argument.String("name");
+
+/** @hime5 vpa.test.run-tool.greet */
+const greet = Command.make("greet", { name }, (input) =>
+  Ref.update(greeted, Arr.append(input.name)),
+);
+
+/** @hime5 vpa.test.run-tool.greeter */
+const greeter = defineTool({
+  key: "greeter",
+  manifest: { name: "@vpa-test/greeter", version: "0.0.0" },
+  module: import.meta.url,
+  settings: SettingsSchema,
+  check: checkWords,
+  cli: (command, commands) => command.pipe(Command.withSubcommands([...commands, greet])),
 });
 
 const configOf = (settings: string): string => `export default { words: ${settings} };\n`;
@@ -134,7 +157,19 @@ const rejectsMissingConfig = Effect.gen(function* rejectsMissingConfig() {
   deepStrictEqual(error.kind, "config-missing");
 });
 
+/** @hime5 vpa.test.run-tool.runs-subcommands */
+const runsSubcommands = Effect.gen(function* runsSubcommands() {
+  const tool = yield* Effect.fromOption(registeredTool(greeter.key));
+  yield* Command.runWith(commandLineOf(tool), { version: "0.0.0" })(["greet", "world"]);
+  const names = yield* Ref.get(greeted);
+  deepStrictEqual(names, ["world"]);
+});
+
 layer(fixtureLayer)("running a tool", (it) => {
+  it.effect("runs a subcommand that the tool brings with its own arguments", () =>
+    Effect.orDie(runsSubcommands),
+  );
+
   it.effect("reports what the check of the tool finds", () => Effect.scoped(reportsFindings));
 
   it.effect("fails when the settings do not match the schema of the tool", () =>

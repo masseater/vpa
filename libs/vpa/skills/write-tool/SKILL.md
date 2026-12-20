@@ -1,6 +1,6 @@
 ---
 name: write-tool
-description: Use when writing a tool that sits in the vite.config.ts of a Vite+ repository through @r_masseater/vpa, such as a linter, a check that wraps an existing CLI or library, or an install step, so that it takes its settings from one top-level key, reports findings in the shared Oxlint-like output and fails on the same rules as every vpa tool. Covers defineTool, the settings schema and the key's type, check, commands, install, the binary with runTool, and testing with checkTool and installIn.
+description: Use when writing a tool that sits in the vite.config.ts of a Vite+ repository through @r_masseater/vpa, such as a linter, a check that wraps an existing CLI or library, or an install step, so that it takes its settings from one top-level key, reports findings in the shared Oxlint-like output and fails on the same rules as every vpa tool. Covers defineTool, the settings schema and the key's type, check, commands, cli, install, the binary with runTool, and testing with checkTool and installIn.
 ---
 
 # write-tool
@@ -67,7 +67,7 @@ A tool package declares its key's type and calls `defineTool` once. vpa then dec
 
 ### Commands and installs
 
-`commands` maps a subcommand to a description and a run with the same context as `check`; its findings print the same way. A tool that only installs has `install` and no `check` and no binary; `vpa install` runs it with the settings of its key and fails when the key is absent.
+`commands` maps a subcommand to a description and a run with the same context as `check`; its findings print the same way. A subcommand that is not a check, such as a converter or a language server, goes in `cli`: it receives the root command and the subcommands built from `commands`, and returns the command line, usually `command.pipe(Command.withSubcommands([...commands, convert]))` with `Command` from `effect/cli`. Its errors must be a `ToolError` (map others with `toolFailed`), so the binary fails like every other tool. A tool that only installs has `install` and no `check` and no binary; `vpa install` runs it with the settings of its key and fails when the key is absent.
 
 ### Tests
 
