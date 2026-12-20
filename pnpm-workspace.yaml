@@ -18,7 +18,7 @@ catalog:
   "@textlint/kernel": 16.1.4
   "@textlint/utils": 16.1.4
   "@types/semver": 7.8.0
-  fast-check: 4.11.0
+  fast-check: 5.0.1
   publint: 0.3.25
   mdast-util-from-markdown: 2.1.0
   mdast-util-frontmatter: 2.0.1
