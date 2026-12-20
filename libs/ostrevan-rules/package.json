@@ -1,0 +1,67 @@
+{
+  "name": "@r_masseater/ostrevan-rules",
+  "version": "0.1.0",
+  "description": "The official rules of ostrevan: allowed, banned and exact dependencies, one specifier per dependency and peer ranges that meet.",
+  "keywords": [
+    "dependencies",
+    "lint",
+    "ostrevan",
+    "tanstack-intent"
+  ],
+  "homepage": "https://github.com/masseater/vpa/tree/main/libs/ostrevan-rules#readme",
+  "bugs": {
+    "url": "https://github.com/masseater/vpa/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/masseater/vpa.git",
+    "directory": "libs/ostrevan-rules"
+  },
+  "files": [
+    "LICENSE",
+    "dist",
+    "skills"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": "./dist/index.mjs",
+      "./package.json": "./package.json"
+    },
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@r_masseater/quinvaro": "catalog:",
+    "semver": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@r_masseater/ostrevan": "workspace:*",
+    "@r_masseater/vpa": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/semver": "catalog:",
+    "effect": "catalog:stack",
+    "publint": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:stack"
+  },
+  "peerDependencies": {
+    "@r_masseater/ostrevan": "workspace:*",
+    "@r_masseater/vpa": "workspace:*",
+    "effect": "^4.1.0"
+  },
+  "engines": {
+    "node": ">=26.13.1"
+  }
+}
