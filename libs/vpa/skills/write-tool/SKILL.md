@@ -49,11 +49,11 @@ A tool package declares its key's type and calls `defineTool` once. vpa then dec
    });
    ```
 
-3. Give the package a binary that only hands the definition to vpa, and list it under `bin` of `package.json`.
+3. Give the package a binary that only hands the definition to vpa, and list it under `bin` of `package.json`. `runTool` comes from `@r_masseater/vpa/run`, whose output needs `string-width`, so add `string-width` to the tool's `peerDependencies` and `devDependencies`.
 
    ```ts
    #!/usr/bin/env node
-   const { runTool } = await import("@r_masseater/vpa");
+   const { runTool } = await import("@r_masseater/vpa/run");
    const { words } = await import("#/index.ts");
 
    runTool(words);
@@ -71,11 +71,11 @@ A tool package declares its key's type and calls `defineTool` once. vpa then dec
 
 ### Tests
 
-Import the tool in the test to register it, write a `vite.config.ts` with plain settings into a temporary Git repository, and run `checkTool(tool, root)` or `installIn(root)` from `@r_masseater/vpa`. Both go through the same decoding and refusals as the binaries.
+Import the tool in the test to register it, write a `vite.config.ts` with plain settings into a temporary Git repository, and run `checkTool(tool, root)` from `@r_masseater/vpa/run` or `installIn(root)` from `@r_masseater/vpa`. Both go through the same decoding and refusals as the binaries.
 
 ## Common Mistakes
 
-- **Importing another tool.** A tool may import only `@r_masseater/vpa`. Shared code goes into vpa when every tool needs it, and into the tool otherwise.
+- **Importing another tool.** A tool may import only `@r_masseater/vpa` and its subpaths. Shared code goes into vpa when every tool needs it, and into the tool otherwise.
 - **Printing findings yourself.** Return them in the `Outcome`; vpa prints them and sets the exit code.
 - **Reading a config file of the upstream tool.** List such files in `ownConfigFiles` (and `package.json` fields in `ownManifestKeys`) so vpa refuses them, and pass the settings to the upstream tool directly.
 

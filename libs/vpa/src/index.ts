@@ -13,8 +13,7 @@ export type {
   InstallServices,
   ToolServices,
 } from "./tool.ts";
-export { checkTool, runTool } from "./run-tool.ts";
-export { mergeOutcomes, renderFindings, summaryOf } from "./diagnostic.ts";
+export { mergeOutcomes, summaryOf } from "./diagnostic.ts";
 export type { Finding, Outcome } from "./diagnostic.ts";
 export { VpaError, checksFailed, configMissing, toolFailed } from "./errors.ts";
 export { listGitFiles } from "./git.ts";

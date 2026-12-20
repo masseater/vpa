@@ -11,11 +11,12 @@ import {
 } from "effect";
 import { Argument, Command } from "effect/cli";
 
-import { renderFindings, summaryOf } from "./diagnostic.ts";
+import { summaryOf } from "./diagnostic.ts";
 import type { Outcome } from "./diagnostic.ts";
 import { checksFailed } from "./errors.ts";
 import { leftoverFindings } from "./leftover.ts";
 import { loadConfig } from "./load-settings.ts";
+import { renderFindings } from "./render.ts";
 import { registeredTool } from "./tool.ts";
 import type { RegisteredTool, Runner, Tool, ToolError, ToolServices } from "./tool.ts";
 
