@@ -28,6 +28,7 @@
     "skills"
   ],
   "type": "module",
+  "sideEffects": false,
   "imports": {
     "#attw-upstream/*": "./upstream/attw-core/lib/*",
     "#/*": "./src/*",
