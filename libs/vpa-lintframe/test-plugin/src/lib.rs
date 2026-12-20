@@ -24,4 +24,15 @@ impl Rule for NoTodo {
     }
 }
 
-plugin!(NoTodo);
+pub struct SeesSiblings;
+
+impl Rule for SeesSiblings {
+    type Read = serde_json::Value;
+    const NAME: &'static str = "sees-siblings";
+    const DESCRIPTION: &'static str = "Reads the files next to each file";
+    const READS_OTHER_FILES: bool = true;
+
+    fn check(&self, _context: &mut Context<'_, Self::Read>) {}
+}
+
+plugin!(NoTodo, SeesSiblings);

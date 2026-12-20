@@ -1,3 +1,5 @@
+import { pathToFileURL } from "node:url";
+
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
@@ -7,6 +9,7 @@ import {
   Effect,
   Exit,
   FileSystem,
+  Option,
   Order,
   Path,
   Predicate,
@@ -18,7 +21,8 @@ import {
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { checkNative, encodeInput, isNativeRule } from "./addon/index.ts";
+import { checkNative, encodeInput, isNativeRule, loadNativePlugin } from "./addon/index.ts";
+import { addonFileOf, platformTarget } from "./addon/target.ts";
 import { defineLinter } from "./index.ts";
 import type {
   ActiveRule,
@@ -371,6 +375,72 @@ const native = Effect.gen(function* native() {
   );
 });
 
+/** @hime5 vpa-lintframe.test.define-linter.published-name */
+const PUBLISHED = "@scope/words";
+
+/** @hime5 vpa-lintframe.test.define-linter.manifest */
+const ManifestSchema = Schema.fromJsonString(
+  Schema.Struct({ name: Schema.String, main: Schema.optionalKey(Schema.String) }),
+);
+
+/** @hime5 vpa-lintframe.test.define-linter.published */
+interface Published {
+  readonly entry: string;
+  readonly addon: string;
+}
+
+const writeManifest = (
+  file: string,
+  manifest: typeof ManifestSchema.Type,
+): Effect.Effect<void, never, FileSystem.FileSystem> =>
+  Schema.encodeEffect(ManifestSchema)(manifest).pipe(
+    Effect.flatMap((text) => FileSystem.FileSystem.use((fs) => fs.writeFileString(file, text))),
+    Effect.orDie,
+  );
+
+const published = (built: string): Effect.Effect<Published, never, FixtureServices> =>
+  Effect.gen(function* layout() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const modules = yield* fs
+      .makeTempDirectoryScoped({ prefix: "vpa-lintframe-" })
+      .pipe(Effect.orDie);
+    const main = path.join(modules, "node_modules", PUBLISHED);
+    const platformName = `${PUBLISHED}-${platformTarget}`;
+    const platform = path.join(modules, "node_modules", platformName);
+    const file = addonFileOf("words");
+    yield* Effect.all(
+      [
+        fs.makeDirectory(path.join(main, "dist"), { recursive: true }),
+        fs.makeDirectory(platform, { recursive: true }),
+        writeManifest(path.join(main, "package.json"), { name: PUBLISHED }),
+        writeManifest(path.join(platform, "package.json"), { name: platformName, main: file }),
+        fs.copyFile(built, path.join(platform, file)),
+      ],
+      { concurrency: 1 },
+    ).pipe(Effect.orDie);
+    return { entry: path.join(main, "dist", "index.js"), addon: path.join(platform, file) };
+  });
+
+/** @hime5 vpa-lintframe.test.define-linter.platform-package */
+const platformPackage = Effect.gen(function* platformPackage() {
+  const built = yield* loadNativePlugin(NATIVE);
+  const { entry, addon } = yield* published(
+    Option.getOrThrow(Rec.get(built.rules, "no-todo")).native.file,
+  );
+  const loaded = yield* loadNativePlugin(pathToFileURL(entry).href);
+  deepStrictEqual(
+    pipe(
+      Rec.toEntries(loaded.rules),
+      Arr.map(([name, rule]) => [name, rule.meta.readsOtherFiles, rule.native.file] as const),
+    ),
+    [
+      ["no-todo", false, addon],
+      ["sees-siblings", true, addon],
+    ],
+  );
+});
+
 layer(fixtureLayer)("defineLinter", (it) => {
   it.effect(
     "folds extends below the settings and keeps options the upper layer leaves out",
@@ -400,4 +470,10 @@ layer(fixtureLayer)("defineLinter", (it) => {
   it.effect("runs a rule written in Rust from the same plugins and rules", () => native, {
     timeout: NATIVE_TIMEOUT,
   });
+
+  it.effect(
+    "loads a published Rust plugin from its platform package with each rule's metadata",
+    () => platformPackage,
+    { timeout: NATIVE_TIMEOUT },
+  );
 });

@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { packageJsonAbove } from "@r_masseater/node-repo/kestrion/node";
@@ -19,7 +20,7 @@ import manifest from "#package.json" with { type: "json" };
 
 import { buildCrate } from "./cargo.ts";
 import { exposes } from "./guard.ts";
-import { addonFileOf } from "./target.ts";
+import { addonFileOf, platformTarget } from "./target.ts";
 
 /**
  * @hime5 vpa-lintframe.addon.native.native-addon
@@ -36,12 +37,19 @@ export interface NativeAddon {
  * @stability experimental
  */
 export interface NativeRule {
-  readonly meta: { readonly description: string };
+  readonly meta: { readonly description: string; readonly readsOtherFiles: boolean };
   readonly native: { readonly addon: NativeAddon; readonly name: string; readonly file: string };
 }
 
 /** @hime5 vpa-lintframe.addon.native.described-rule */
-const DescribedRuleSchema = Schema.Struct({ name: Schema.String, description: Schema.String });
+const DescribedRuleSchema = Schema.Struct({
+  name: Schema.String,
+  description: Schema.String,
+  readsOtherFiles: Schema.Boolean,
+});
+
+/** @hime5 vpa-lintframe.addon.native.package-name */
+const PackageNameSchema = Schema.fromJsonString(Schema.Struct({ name: Schema.String }));
 
 /** @hime5 vpa-lintframe.addon.native.described */
 const DescribedSchema = DescribedRuleSchema.pipe(Schema.Array, Schema.fromJsonString);
@@ -88,15 +96,41 @@ const refuseOtherVersion =
       ),
     );
 
-const prebuiltOf = (module: string): Effect.Effect<string, ToolError, Path.Path> =>
+const platformPackageOf = (
+  module: string,
+  manifestFile: string,
+): Effect.Effect<string, ToolError, FileSystem.FileSystem> =>
+  Effect.gen(function* platformPackage() {
+    const fs = yield* FileSystem.FileSystem;
+    const { name } = yield* fs
+      .readFileString(manifestFile)
+      .pipe(
+        Effect.flatMap(Schema.decodeEffect(PackageNameSchema)),
+        Effect.mapError(toolFailed(manifestFile)),
+      );
+    const specifier = `${name}-${platformTarget}`;
+    return yield* Effect.try({
+      try: () => createRequire(module).resolve(specifier),
+      catch: toolFailed(specifier),
+    });
+  });
+
+const prebuiltOf = (
+  module: string,
+): Effect.Effect<string, ToolError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* prebuilt() {
+    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const found = yield* Effect.fromOption(packageJsonAbove(path.dirname(module))).pipe(
       Effect.mapError(() => checksFailed(`${module} の上に package.json が無い`)),
     );
     const packageDir = path.dirname(found);
-    const addon = addonFileOf(path.basename(packageDir));
-    return path.join(packageDir, "native", addon);
+    const inPackage = path.join(packageDir, "native", addonFileOf(path.basename(packageDir)));
+    const bundled = yield* fs.exists(inPackage).pipe(Effect.mapError(toolFailed(inPackage)));
+    if (bundled) {
+      return inPackage;
+    }
+    return yield* platformPackageOf(module, found);
   });
 
 const builtFrom = (crate: string): Effect.Effect<string, ToolError, ToolServices> =>
@@ -121,9 +155,13 @@ const addonFileFor = (url: string): Effect.Effect<string, ToolError, ToolService
 
 const ruleOf =
   (addon: NativeAddon, file: string) =>
-  ({ name, description }: typeof DescribedRuleSchema.Type): readonly [string, NativeRule] => [
+  ({
     name,
-    { meta: { description }, native: { addon, name, file } },
+    description,
+    readsOtherFiles,
+  }: typeof DescribedRuleSchema.Type): readonly [string, NativeRule] => [
+    name,
+    { meta: { description, readsOtherFiles }, native: { addon, name, file } },
   ];
 
 /** @internal */
