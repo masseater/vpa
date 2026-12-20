@@ -969,21 +969,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ostrevan"
-version = "0.0.0"
-dependencies = [
- "serde",
- "vpa-lintframe",
-]
-
-[[package]]
-name = "ostrevan-test-plugin"
-version = "0.0.0"
-dependencies = [
- "ostrevan",
-]
-
-[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,7 +1,7 @@
 {
-  "name": "@r_masseater/ostrevan",
+  "name": "@r_masseater/vpa-dependency-rules",
   "version": "0.1.0",
-  "description": "A vpa linter of the dependencies that the workspaces of a pnpm repository declare, with rules written in TypeScript or Rust.",
+  "description": "Checks the dependencies that the workspaces of a pnpm repository declare against the banned, allowed and exactDependencies rules of the dependencyRules key of vite.config.ts, and that each dependency has one specifier and peer ranges that meet, as a vpa tool.",
   "keywords": [
     "dependencies",
     "lint",
@@ -9,7 +9,7 @@
     "tanstack-intent",
     "vite-plus"
   ],
-  "homepage": "https://github.com/masseater/vpa/tree/main/libs/ostrevan#readme",
+  "homepage": "https://github.com/masseater/vpa/tree/main/libs/vpa-dependency-rules#readme",
   "bugs": {
     "url": "https://github.com/masseater/vpa/issues"
   },
@@ -17,10 +17,10 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/masseater/vpa.git",
-    "directory": "libs/ostrevan"
+    "directory": "libs/vpa-dependency-rules"
   },
   "bin": {
-    "ostrevan": "./bin/ostrevan.ts"
+    "vpa-dependency-rules": "./bin/vpa-dependency-rules.ts"
   },
   "files": [
     "LICENSE",
@@ -39,7 +39,7 @@
   },
   "publishConfig": {
     "bin": {
-      "ostrevan": "./dist/ostrevan.mjs"
+      "vpa-dependency-rules": "./dist/vpa-dependency-rules.mjs"
     },
     "exports": {
       ".": "./dist/index.mjs",
@@ -49,15 +49,19 @@
     "provenance": true
   },
   "dependencies": {
-    "@r_masseater/vpa-lintframe": "workspace:*"
+    "semver": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@r_masseater/node-repo": "catalog:",
+    "@r_masseater/quinvaro": "catalog:",
     "@r_masseater/vpa": "workspace:*",
+    "@tanstack/oracles": "catalog:",
     "@types/node": "catalog:",
+    "@types/semver": "catalog:",
     "effect": "catalog:stack",
+    "fast-check": "catalog:",
     "publint": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:stack"

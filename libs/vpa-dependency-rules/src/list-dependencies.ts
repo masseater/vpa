@@ -13,15 +13,21 @@ import {
   pipe,
 } from "effect";
 
-import type { Dependencies, Dependency } from "./read.ts";
+/** @hime5 vpa-dependency-rules.list-dependencies.dependency */
+export interface Dependency {
+  readonly manifest: string;
+  readonly field: (typeof DEPENDENCY_SECTIONS)[number];
+  readonly name: string;
+  readonly specifier: string;
+}
 
-/** @hime5 ostrevan.list-dependencies.project */
+/** @hime5 vpa-dependency-rules.list-dependencies.project */
 interface Project {
   readonly rootDir: string;
   readonly manifest: Declared;
 }
 
-/** @hime5 ostrevan.list-dependencies.declared */
+/** @hime5 vpa-dependency-rules.list-dependencies.declared */
 type Declared = Readonly<Partial<Record<Dependency["field"], Readonly<Record<string, string>>>>>;
 
 const manifestIn = (directory: string): string => {
@@ -51,7 +57,9 @@ const declaredBy =
 const byManifest = Order.mapInput(Str.Order, ({ manifest }: Dependency) => manifest);
 
 /** @internal */
-export const listDependencies = (root: string): Effect.Effect<Dependencies, ToolError, Path.Path> =>
+export const listDependencies = (
+  root: string,
+): Effect.Effect<readonly Dependency[], ToolError, Path.Path> =>
   Effect.gen(function* list() {
     const path = yield* Path.Path;
     const workspace = yield* readWorkspaceManifest(root);
@@ -61,10 +69,5 @@ export const listDependencies = (root: string): Effect.Effect<Dependencies, Tool
       Option.getOrElse((): readonly string[] => []),
     );
     const projects = yield* findWorkspaceProjects(root, patterns);
-    const dependencies = pipe(
-      projects,
-      Arr.flatMap(declaredBy(root, path)),
-      Arr.sortBy(byManifest),
-    );
-    return { dependencies };
-  }).pipe(Effect.mapError(toolFailed("ostrevan")));
+    return pipe(projects, Arr.flatMap(declaredBy(root, path)), Arr.sortBy(byManifest));
+  }).pipe(Effect.mapError(toolFailed("dependencyRules")));

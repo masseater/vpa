@@ -5,6 +5,6 @@ enableCompileCache();
 setSourceMapsSupport(true, { nodeModules: true });
 
 const { runTool } = await import("@r_masseater/vpa");
-const { ostrevan } = await import("#/index.ts");
+const { dependencyRules } = await import("#/index.ts");
 
-runTool(ostrevan);
+runTool(dependencyRules);

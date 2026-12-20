@@ -65,10 +65,6 @@ permissions:
     skills: true
   fallow:
     skills: true
-  "@r_masseater/ostrevan":
-    skills: true
-  "@r_masseater/ostrevan-rules":
-    skills: true
   "@r_masseater/vpa":
     skills: true
   "@r_masseater/vpa-attw":
@@ -76,6 +72,8 @@ permissions:
   "@r_masseater/vpa-commitlint":
     skills: true
   "@r_masseater/vpa-dependencies":
+    skills: true
+  "@r_masseater/vpa-dependency-rules":
     skills: true
   "@r_masseater/vpa-fallow":
     skills: true

@@ -4,7 +4,7 @@ Follow `mstyle`, a skill in the `mstyle` plugin of [masseater/skills](github:mas
 
 Each workspace has its own AGENTS.md describing it and the rules that apply only there. Read it before changing that workspace.
 
-This repository holds the base package that puts tools in the `vite.config.ts` of a Vite+ repository, the packages of the tools it carries (commitlint, textlint, fallow, attw, git hooks, CLI and apt dependencies, agent skills), the frame that linters built as such tools share, and a dependency linter on that frame. [masseater/ecosystems](github:masseater/ecosystems) and the linter repositories use it only through npm.
+This repository holds the base package that puts tools in the `vite.config.ts` of a Vite+ repository, the packages of the tools it carries (commitlint, textlint, fallow, attw, git hooks, CLI and apt dependencies, agent skills, dependency rules), and the frame that linters built as such tools share. [masseater/ecosystems](github:masseater/ecosystems) and the linter repositories use it only through npm.
 
 ## Tech stack
 
