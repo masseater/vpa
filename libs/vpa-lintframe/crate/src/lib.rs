@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "telemetry")]
 pub mod telemetry;
 
-pub const VERSION: &str = env!("VPA_LINTFRAME_VERSION");
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[doc(hidden)]
 pub mod __private {
