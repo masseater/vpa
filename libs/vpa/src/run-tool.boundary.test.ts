@@ -1,0 +1,153 @@
+import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
+import { layer } from "@effect/vitest";
+import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
+import {
+  Array as Arr,
+  Effect,
+  FileSystem,
+  Path,
+  Record as Rec,
+  Schema,
+  String as Str,
+  pipe,
+} from "effect";
+import type { Scope } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+
+import type { Outcome } from "./diagnostic.ts";
+import { loadConfig } from "./load-settings.ts";
+import { checkTool } from "./run-tool.ts";
+import { defineTool } from "./tool.ts";
+import type { ToolContext, ToolError, ToolServices } from "./tool.ts";
+
+/** @hime5 vpa.test.run-tool.fixture-services */
+type FixtureServices =
+  | ChildProcessSpawner.ChildProcessSpawner
+  | FileSystem.FileSystem
+  | Path.Path
+  | Scope.Scope;
+
+/** @hime5 vpa.test.run-tool.one-rule */
+const ONE_RULE = 1;
+
+/** @hime5 vpa.test.run-tool.settings */
+const SettingsSchema = Schema.Struct({ words: Schema.Array(Schema.String) });
+
+/** @hime5 vpa.test.run-tool.banned */
+const BANNED = "bad";
+
+const checkWords = ({
+  settings,
+}: ToolContext<typeof SettingsSchema.Type>): Effect.Effect<Outcome> =>
+  Effect.succeed({
+    files: settings.words.length,
+    rules: ONE_RULE,
+    findings: pipe(
+      settings.words,
+      Arr.filter((word) => word === BANNED),
+      Arr.map((word) => ({ rule: "no-bad", file: "vite.config.ts", message: word })),
+    ),
+  });
+
+/** @hime5 vpa.test.run-tool.words */
+const words = defineTool({
+  key: "words",
+  manifest: { name: "@vpa-test/words", version: "0.0.0" },
+  module: import.meta.url,
+  settings: SettingsSchema,
+  ownConfigFiles: [".wordsrc"],
+  check: checkWords,
+});
+
+const configOf = (settings: string): string => `export default { words: ${settings} };\n`;
+
+const directoryWith = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* directory() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-" }).pipe(Effect.orDie);
+    yield* Effect.forEach(
+      Rec.toEntries(files),
+      ([file, source]) => fs.writeFileString(path.join(root, file), source),
+      { concurrency: 1 },
+    ).pipe(Effect.orDie);
+    yield* spawner
+      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
+      .pipe(Effect.orDie);
+    return root;
+  });
+
+const checkWith = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<Outcome, ToolError, FixtureServices | ToolServices> =>
+  directoryWith(files).pipe(Effect.flatMap((root) => checkTool(words, root)));
+
+const failureOf = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, never, FixtureServices | ToolServices> =>
+  checkWith(files).pipe(
+    Effect.flip,
+    Effect.map(({ message }) => message),
+    Effect.orDie,
+  );
+
+/** @hime5 vpa.test.run-tool.reports-findings */
+const reportsFindings = Effect.gen(function* reportsFindings() {
+  const outcome = yield* checkWith({ "vite.config.ts": configOf('{ words: ["good", "bad"] }') });
+  deepStrictEqual(
+    pipe(
+      outcome.findings,
+      Arr.map(({ message }) => message),
+    ),
+    [BANNED],
+  );
+});
+
+/** @hime5 vpa.test.run-tool.rejects-mismatched-settings */
+const rejectsMismatchedSettings = Effect.gen(function* rejectsMismatchedSettings() {
+  const message = yield* failureOf({ "vite.config.ts": configOf("{ words: 1 }") });
+  assertTrue(Str.includes("words の形が合わない")(message));
+});
+
+/** @hime5 vpa.test.run-tool.rejects-config-files */
+const rejectsConfigFiles = Effect.gen(function* rejectsConfigFiles() {
+  const message = yield* failureOf({
+    "vite.config.ts": configOf('{ words: ["good"] }'),
+    ".wordsrc": "{}\n",
+  });
+  assertTrue(Str.includes(".wordsrc")(message));
+});
+
+/** @hime5 vpa.test.run-tool.rejects-no-files */
+const rejectsNoFiles = Effect.gen(function* rejectsNoFiles() {
+  const message = yield* failureOf({ "vite.config.ts": configOf("{ words: [] }") });
+  assertTrue(Str.includes("0 件")(message));
+});
+
+/** @hime5 vpa.test.run-tool.rejects-missing-config */
+const rejectsMissingConfig = Effect.gen(function* rejectsMissingConfig() {
+  const root = yield* directoryWith({});
+  const error = yield* loadConfig(root).pipe(Effect.flip);
+  deepStrictEqual(error.kind, "config-missing");
+});
+
+layer(fixtureLayer)("running a tool", (it) => {
+  it.effect("reports what the check of the tool finds", () => Effect.scoped(reportsFindings));
+
+  it.effect("fails when the settings do not match the schema of the tool", () =>
+    Effect.scoped(rejectsMismatchedSettings),
+  );
+
+  it.effect("fails when a config file of the tool sits outside vite.config.ts", () =>
+    Effect.scoped(rejectsConfigFiles),
+  );
+
+  it.effect("fails when the check inspects no file", () => Effect.scoped(rejectsNoFiles));
+
+  it.effect("fails when the directory has no vite.config", () =>
+    Effect.scoped(rejectsMissingConfig),
+  );
+});

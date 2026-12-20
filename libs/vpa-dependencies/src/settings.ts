@@ -1,0 +1,38 @@
+import { Schema } from "effect";
+
+/** @hime5 vpa-dependencies.settings.tool-name */
+const ToolName = Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*(?:\/[\w.-]+)?$/u));
+
+/** @hime5 vpa-dependencies.settings.platform */
+const Platform = Schema.String.check(Schema.isPattern(/^(?:linux|darwin|win32)-(?:x64|arm64)$/u));
+
+/** @hime5 vpa-dependencies.settings.version */
+const Version = Schema.String.check(Schema.isPattern(/^\d[\w.+-]*$/u));
+
+/** @hime5 vpa-dependencies.settings.binary-name */
+const BinaryName = Schema.String.check(Schema.isPattern(/^[\w][\w.-]*$/u));
+
+/** @hime5 vpa-dependencies.settings.asset-file */
+const AssetFile = Schema.String.check(Schema.isPattern(/^[\w{}][\w.{}+-]*$/u));
+
+/** @hime5 vpa-dependencies.settings.binary-names */
+const BinaryNames = Schema.NonEmptyArray(BinaryName);
+
+/** @hime5 vpa-dependencies.settings.tool-source */
+const ToolSource = Schema.Struct({
+  version: Version,
+  base: Schema.optional(Schema.String),
+  bin: Schema.optional(BinaryNames),
+  assets: Schema.optional(Schema.Record(Platform, AssetFile)),
+});
+
+/** @hime5 vpa-dependencies.settings.settings */
+export const SettingsSchema = Schema.Record(ToolName, ToolSource);
+
+export type Settings = typeof SettingsSchema.Type;
+
+declare module "vite" {
+  interface UserConfig {
+    readonly dependencies?: typeof SettingsSchema.Encoded;
+  }
+}

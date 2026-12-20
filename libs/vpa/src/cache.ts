@@ -1,0 +1,11 @@
+import { cacheRootEffect } from "@r_masseater/node-repo/cache";
+import { Effect } from "effect";
+
+import { configMissing } from "./errors.ts";
+import type { VpaError } from "./errors.ts";
+
+/** @internal */
+export const vpaCacheDirectory = (subdirectory: string): Effect.Effect<string, VpaError> =>
+  cacheRootEffect(["vpa", subdirectory]).pipe(
+    Effect.mapError(() => configMissing("No cache directory: set XDG_CACHE_HOME or HOME")),
+  );

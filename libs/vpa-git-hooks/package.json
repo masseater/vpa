@@ -1,0 +1,63 @@
+{
+  "name": "@r_masseater/vpa-git-hooks",
+  "version": "0.1.0",
+  "description": "Writes the Git hooks listed under the gitHooks key of vite.config.ts into .vite-hooks, as a vpa tool installed by vpa install.",
+  "keywords": [
+    "git-hooks",
+    "hooks",
+    "tanstack-intent",
+    "vite-plus"
+  ],
+  "homepage": "https://github.com/masseater/vpa/tree/main/libs/vpa-git-hooks#readme",
+  "bugs": {
+    "url": "https://github.com/masseater/vpa/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/masseater/vpa.git",
+    "directory": "libs/vpa-git-hooks"
+  },
+  "files": [
+    "LICENSE",
+    "dist",
+    "skills"
+  ],
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*",
+    "#package.json": "./package.json"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": "./dist/index.mjs",
+      "./package.json": "./package.json"
+    },
+    "access": "public",
+    "provenance": true
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@r_masseater/vpa": "workspace:*",
+    "@types/node": "catalog:",
+    "effect": "catalog:stack",
+    "publint": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:stack"
+  },
+  "peerDependencies": {
+    "@effect/platform-node-shared": "^4.1.0",
+    "@r_masseater/vpa": "workspace:*",
+    "effect": "^4.1.0",
+    "vite": "*",
+    "vite-plus": ">=1.10.0"
+  },
+  "engines": {
+    "node": ">=26.13.1"
+  }
+}
