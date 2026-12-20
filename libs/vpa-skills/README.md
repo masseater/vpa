@@ -1,9 +1,44 @@
 # @r_masseater/vpa-skills
 
+<img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
+
 Links agent skills from GitHub repositories at pinned commits, or from folders of the repository, into `.agents/skills` on `vpa install`.
+
+## Usage
+
+Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
 
 ```sh
 vp add -D @r_masseater/vpa @r_masseater/vpa-skills
+```
+
+```json
+{
+  "scripts": {
+    "prepare": "vpa install"
+  }
+}
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from "@r_masseater/vpa";
+import "@r_masseater/vpa-skills";
+
+export default defineConfig({
+  skills: {
+    "cloudflare/skills": {
+      commit: "0123456789abcdef0123456789abcdef01234567",
+      root: "skills",
+      skills: ["cloudflare"],
+    },
+    "./docs/skills": { skills: "all" },
+  },
+});
+```
+
+```sh
+vp install
 ```
 
 ## Skills

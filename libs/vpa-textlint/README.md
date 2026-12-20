@@ -1,9 +1,39 @@
 # @r_masseater/vpa-textlint
 
+<img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
+
 Lints Markdown and other prose with textlint configured in the `textlint` key of `vite.config.ts`, as a vpa tool.
 
+## Usage
+
+Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
+
 ```sh
-vp add -D @r_masseater/vpa @r_masseater/vpa-textlint
+vp add -D @r_masseater/vpa @r_masseater/vpa-textlint textlint-rule-preset-ja-technical-writing
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from "@r_masseater/vpa";
+import { textlint } from "@r_masseater/vpa-textlint";
+
+export default defineConfig({
+  textlint: {
+    ignores: ["CHANGELOG.md"],
+    rules: { "preset-ja-technical-writing": true },
+  },
+  run: {
+    tasks: {
+      textlint: textlint.task,
+      verify: { command: [], dependsOn: ["textlint"] },
+    },
+  },
+});
+```
+
+```sh
+vp install
+vp run verify
 ```
 
 ## Skills

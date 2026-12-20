@@ -1,12 +1,51 @@
 # @r_masseater/vpa
 
-Puts tools in the `vite.config.ts` of a Vite+ repository, each configured by one top-level key and run as its own binary from a Vite+ task. `vpa install` runs the installs of the tools that `vite.config.ts` imports.
+<img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="vpa logo" width="256">
+
+Puts tools in the `vite.config.ts` of a [Vite+](https://viteplus.dev) repository, each configured by one top-level key that `vite.config.ts` type-checks and run as its own binary from a Vite+ task. `vpa install` runs the installs of the tools that `vite.config.ts` imports, such as Git hooks or pinned command-line binaries.
+
+Every tool prints its findings in the same format, with the rule, file, line, column and the line itself, and fails the task when there is any.
+
+## Usage
+
+Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
 
 ```sh
-vp add -D @r_masseater/vpa
+vp add -D @r_masseater/vpa @r_masseater/vpa-fallow @r_masseater/vpa-git-hooks
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from "@r_masseater/vpa";
+import { fallow } from "@r_masseater/vpa-fallow";
+import "@r_masseater/vpa-git-hooks";
+
+export default defineConfig({
+  fallow: { production: true },
+  gitHooks: { "pre-push": ["vp run verify"] },
+  run: {
+    tasks: {
+      fallow: fallow.task,
+      verify: { command: [], dependsOn: ["fallow"] },
+    },
+  },
+});
+```
+
+```json
+{
+  "scripts": {
+    "prepare": "vp config && vpa install"
+  }
+}
+```
+
+```sh
+vp install
+vp run verify
 ```
 
 ## Skills
 
-- [add-tools](skills/add-tools/SKILL.md)
-- [write-tool](skills/write-tool/SKILL.md)
+- [add-tools](skills/add-tools/SKILL.md): put existing tools into `vite.config.ts` and fix their findings
+- [write-tool](skills/write-tool/SKILL.md): write a new tool on `defineTool` and `runTool`

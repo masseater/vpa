@@ -1,6 +1,12 @@
 # @r_masseater/vpa-lintframe
 
+<img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
+
 The frame of a linter that is a vpa tool. It reads the `extends`, `plugins`, `rules`, `overrides` and `ignores` of the linter's key, picks the files to check, remembers findings per file, and loads rules written in Rust, so that a linter writes only how it reads a file and the shape of its rules.
+
+## Usage
+
+Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
 
 ```sh
 vp add @r_masseater/vpa-lintframe

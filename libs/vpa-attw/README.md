@@ -1,9 +1,36 @@
 # @r_masseater/vpa-attw
 
+<img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
+
 Checks the published types of the packages of a repository with arethetypeswrong on tsrs, as a vpa tool and as the `attw` module of `vp pack`.
+
+## Usage
+
+Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
 
 ```sh
 vp add -D @r_masseater/vpa @r_masseater/vpa-attw
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from "@r_masseater/vpa";
+import { attw } from "@r_masseater/vpa-attw";
+
+export default defineConfig({
+  attw: { ignoreResolutions: ["node10", "node16-cjs"] },
+  run: {
+    tasks: {
+      attw: { ...attw.task, dependsOn: [{ task: "build", from: "dependencies" }] },
+      verify: { command: [], dependsOn: ["attw"] },
+    },
+  },
+});
+```
+
+```sh
+vp install
+vp run verify
 ```
 
 ## Skills
