@@ -78,3 +78,19 @@ minimumReleaseAgeExclude:
   - "@r_masseater/*"
   - effect
   - "@effect/*"
+  - vite-plus
+  - oxlint
+  - oxlint-tsgolint
+  - oxlint-plugin-eslint
+  - oxfmt
+  - tsrs
+  - vitest
+  - "@alchemy.run/*"
+  - "@distilled.cloud/*"
+  - "@voidzero-dev/*"
+  - "@oxlint/*"
+  - "@oxlint-tsgolint/*"
+  - "@oxfmt/*"
+  - "@oxc-project/*"
+  - "@tsrs/*"
+  - "@vitest/*"
