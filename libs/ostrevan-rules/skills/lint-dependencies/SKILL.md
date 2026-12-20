@@ -1,6 +1,6 @@
 ---
 name: lint-dependencies
-description: Use when a pnpm repository must check the dependencies its workspaces declare with @r_masseater/ostrevan, such as banning packages outside the workspaces allowed to use them, requiring exact versions in some workspaces, one specifier per dependency or peer ranges that meet, or when moving the dependencyRules key of vite-plus-adopt to ostrevan, or when writing a dependency rule of the repository's own in TypeScript or Rust.
+description: Use when a pnpm repository must check the dependencies its workspaces declare with ostrevan and its official rules in @r_masseater/ostrevan-rules, such as banning packages outside the workspaces allowed to use them, requiring exact versions in some workspaces, one specifier per dependency or peer ranges that meet, or when moving the dependencyRules key of vite-plus-adopt to ostrevan.
 ---
 
 # lint-dependencies
@@ -10,7 +10,6 @@ ostrevan reads every workspace that `pnpm-workspace.yaml` lists and runs its rul
 ## 前提
 
 - <skill:@r_masseater/vpa#add-tools>
-- <skill:@r_masseater/vpa-lintframe#write-linter>
 
 ## Setup
 
@@ -66,64 +65,7 @@ ostrevan reads every workspace that `pnpm-workspace.yaml` lists and runs its rul
 
 `recommended()` turns on `same-specifier` and `peer-ranges`. The keys `allowed`, `banned` and `exactDependencies` of the old `dependencyRules` key become the options of these rules as they are.
 
-### A rule in TypeScript
-
-```ts
-import { defineRule, definePlugin } from "@r_masseater/ostrevan";
-import { Effect } from "effect";
-
-export const local = definePlugin({
-  rules: {
-    "no-git": defineRule({
-      meta: { description: "Takes no dependency from GitHub" },
-      check: ({ dependencies }) =>
-        Effect.succeed(
-          dependencies
-            .filter(({ specifier }) => specifier.startsWith("github:"))
-            .map(({ manifest, name }) => ({ file: manifest, message: `${name} comes from Git` })),
-        ),
-    }),
-  },
-});
-```
-
-`check` receives `dependencies`, its own `options` and `optionsOf(name)`, which returns the options of another active rule of the same plugin. It returns findings without a rule id, and fails with a `SchemaError` when it decodes its options.
-
-### A rule in Rust
-
-The `ostrevan` crate re-exports `Rule`, `Context`, `Finding` and `plugin!` of vpa-lintframe and adds `Dependencies`, the type of `context.read()`. Take it as a Git dependency at the tag of the installed version, and export `nativePlugin(import.meta.url)` from a module next to the crate's `Cargo.toml`.
-
-```toml
-[dependencies]
-ostrevan = { git = "https://github.com/masseater/vpa", tag = "ostrevan-v0.1.0" }
-```
-
-```rust
-use ostrevan::{Context, Dependencies, Finding, Rule, plugin};
-
-pub struct NoGit;
-
-impl Rule for NoGit {
-    type Read = Dependencies;
-    const NAME: &'static str = "no-git";
-    const DESCRIPTION: &'static str = "Takes no dependency from GitHub";
-
-    fn check(&self, context: &mut Context<'_, Self::Read>) {
-        let found: Vec<Finding> = context
-            .read()
-            .dependencies
-            .iter()
-            .filter(|dependency| dependency.specifier.starts_with("github:"))
-            .map(|dependency| Finding { file: dependency.manifest.clone(), message: format!("{} comes from Git", dependency.name), ..Finding::default() })
-            .collect();
-        for finding in found {
-            context.report(finding);
-        }
-    }
-}
-
-plugin!(NoGit);
-```
+A rule of the repository's own goes in another plugin next to `dependencies`; <skill:@r_masseater/ostrevan#write-dependency-rules> shows how.
 
 ## Common Mistakes
 
@@ -138,7 +80,5 @@ plugin!(NoGit);
 
 ## 出典
 
-- [linter.ts](https://github.com/masseater/vpa/blob/0338a67b449b537d1180f2031a5c5028dea38d2b/libs/ostrevan/src/linter.ts)
-- [read.ts](https://github.com/masseater/vpa/blob/0338a67b449b537d1180f2031a5c5028dea38d2b/libs/ostrevan/src/read.ts)
-- [ostrevan-rules index.ts](https://github.com/masseater/vpa/blob/0338a67b449b537d1180f2031a5c5028dea38d2b/libs/ostrevan-rules/src/index.ts)
+- [index.ts](https://github.com/masseater/vpa/blob/0338a67b449b537d1180f2031a5c5028dea38d2b/libs/ostrevan-rules/src/index.ts)
 - [banned.ts](https://github.com/masseater/vpa/blob/0338a67b449b537d1180f2031a5c5028dea38d2b/libs/ostrevan-rules/src/banned.ts)

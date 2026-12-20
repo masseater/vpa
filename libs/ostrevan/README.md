@@ -8,4 +8,4 @@ vp add -D @r_masseater/vpa @r_masseater/ostrevan @r_masseater/ostrevan-rules
 
 ## Skills
 
-- [lint-dependencies](skills/lint-dependencies/SKILL.md)
+- [write-dependency-rules](skills/write-dependency-rules/SKILL.md)
