@@ -5,6 +5,7 @@ import manifest from "#package.json" with { type: "json" };
 import { install } from "./install.ts";
 import { SettingsSchema } from "./settings.ts";
 
+/** @hime5 vpa-dependencies.index.dependencies */
 export const dependencies = defineTool({
   key: "dependencies",
   manifest,

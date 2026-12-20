@@ -12,7 +12,10 @@ export type Settings = LintSettings<DependencyRule, unknown>;
 /** @hime5 ostrevan.index.dependency-plugin */
 export type DependencyPlugin = Plugin<DependencyRule>;
 
-/** @stability experimental */
+/**
+ * @hime5 ostrevan.index.ostrevan
+ * @stability experimental
+ */
 export const ostrevan = defineTool({
   key: "ostrevan",
   manifest,

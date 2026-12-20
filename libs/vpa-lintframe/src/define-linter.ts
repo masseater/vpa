@@ -9,22 +9,16 @@ import { checkFiles } from "./check-files.ts";
 import type { LintGroup } from "./group.ts";
 import { preparedOf } from "./prepare.ts";
 import { IgnoresSchema, OverridesSchema, RulesSchema, pluginsSchemaOf } from "./settings.ts";
-import type { LintSettings, NativePlugin, Plugin, RuleMeta } from "./settings.ts";
+import type { LintSettings, NativePlugin, Plugin, RuleMeta, Scope } from "./settings.ts";
 
-/**
- * @hime5 vpa-lintframe.define-linter.lint-call
- * @stability experimental
- */
+/** @stability experimental */
 export interface LintCall<Rule, Own> {
   readonly root: string;
   readonly groups: readonly LintGroup<Rule>[];
   readonly settings: Own;
 }
 
-/**
- * @hime5 vpa-lintframe.define-linter.lint
- * @stability experimental
- */
+/** @stability experimental */
 export type Lint<Rule, Own> = (
   call: LintCall<Rule | NativeRule, Own>,
 ) => Effect.Effect<readonly Finding[], ToolError, ToolServices>;
@@ -35,16 +29,7 @@ export type Lint<Rule, Own> = (
  */
 export type OwnFields = Readonly<Record<string, Schema.Codec<unknown, unknown>>>;
 
-/**
- * @hime5 vpa-lintframe.define-linter.scope
- * @stability experimental
- */
-export type Scope = "file" | "repository";
-
-/**
- * @hime5 vpa-lintframe.define-linter.linter-definition
- * @stability experimental
- */
+/** @stability experimental */
 export interface LinterDefinition<Rule extends RuleMeta, Fields extends OwnFields> {
   readonly files: readonly string[];
   readonly scope: Scope;
@@ -52,20 +37,14 @@ export interface LinterDefinition<Rule extends RuleMeta, Fields extends OwnField
   readonly lint: Lint<Rule, Schema.Struct.Type<Fields>>;
 }
 
-/**
- * @hime5 vpa-lintframe.define-linter.resolve-request
- * @stability experimental
- */
+/** @stability experimental */
 export interface ResolveRequest<Settings> {
   readonly root: string;
   readonly settings: Settings;
   readonly file: string;
 }
 
-/**
- * @hime5 vpa-lintframe.define-linter.linter
- * @stability experimental
- */
+/** @stability experimental */
 export interface Linter<Rule extends RuleMeta, Own> {
   readonly settings: Schema.Codec<LintSettings<Rule, Own>, unknown>;
   readonly check: ToolRun<LintSettings<Rule, Own>>;

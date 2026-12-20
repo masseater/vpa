@@ -24,7 +24,6 @@ import {
 import { listDependencies } from "./list-dependencies.ts";
 import type { Dependency } from "./read.ts";
 
-/** @hime5 ostrevan.linter.rule-finding */
 export type RuleFinding = Omit<Finding, "rule">;
 
 /** @hime5 ostrevan.linter.rule-input */
@@ -42,7 +41,6 @@ export interface DependencyRule extends RuleMeta {
 /** @hime5 ostrevan.linter.own */
 const OwnSchema = Schema.Struct({});
 
-/** @hime5 ostrevan.linter.own-settings */
 type Own = typeof OwnSchema.Type;
 
 /** @hime5 ostrevan.linter.any-rule */

@@ -38,8 +38,11 @@ const keyFinding =
     message: `${tool.name}: package.json の ${key} に設定がある。必要な設定を vite.config.ts の ${tool.key} に移して消す`,
   });
 
-/** @hime5 vpa.leftover.leftover-effect */
-type LeftoverEffect = Effect.Effect<
+/**
+ * @hime5 vpa.leftover.leftover-effect
+ * @stability experimental
+ */
+export type LeftoverEffect = Effect.Effect<
   readonly Finding[],
   PlatformError.PlatformError,
   ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path

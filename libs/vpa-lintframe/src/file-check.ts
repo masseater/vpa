@@ -4,24 +4,19 @@ import type { Effect } from "effect";
 import type { NativeRule } from "./addon/index.ts";
 import type { LintGroup } from "./group.ts";
 import type { Prepared } from "./prepare.ts";
+import type { Scope } from "./settings.ts";
 
-/**
- * @hime5 vpa-lintframe.file-check.lint-of
- * @internal
- */
+/** @internal */
 export type LintOf<Rule, Own> = (call: {
   readonly root: string;
   readonly groups: readonly LintGroup<Rule>[];
   readonly settings: Own;
 }) => Effect.Effect<readonly Finding[], ToolError, ToolServices>;
 
-/**
- * @hime5 vpa-lintframe.file-check.file-check
- * @internal
- */
+/** @internal */
 export interface FileCheck<Rule, Own> {
   readonly files: readonly string[];
-  readonly scope: "file" | "repository";
+  readonly scope: Scope;
   readonly lint: LintOf<Rule | NativeRule, Own>;
   readonly context: Omit<ToolContext<unknown>, "settings">;
   readonly prepared: Prepared<Rule, Own>;

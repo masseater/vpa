@@ -5,20 +5,14 @@ import { foldedRules } from "./fold.ts";
 import type { Folded } from "./fold.ts";
 import type { Plugin, RuleEntry, RuleOptions } from "./settings.ts";
 
-/**
- * @hime5 vpa-lintframe.active.active-rule
- * @stability experimental
- */
+/** @stability experimental */
 export interface ActiveRule<Rule> {
   readonly id: string;
   readonly rule: Rule;
   readonly options: RuleOptions;
 }
 
-/**
- * @hime5 vpa-lintframe.active.plugins
- * @internal
- */
+/** @internal */
 export type Plugins<Rule> = Readonly<Record<string, Plugin<Rule>>>;
 
 /** @hime5 vpa-lintframe.active.separator */

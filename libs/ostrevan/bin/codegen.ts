@@ -3,6 +3,7 @@ import { runMain } from "@r_masseater/node-repo/node-main";
 
 import * as read from "#/read.ts";
 
+/** @hime5 ostrevan.codegen.targets */
 const targets = [
   {
     output: "crate/src/read.rs",

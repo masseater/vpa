@@ -31,10 +31,8 @@ export type InstallServices =
  */
 export type InstallError = VpaError | PlatformError.PlatformError;
 
-type Section = Settings;
-
 /** @hime5 vpa-skills.install-skills.entry */
-type Entry = readonly [string, Section[string]];
+type Entry = readonly [string, Settings[string]];
 
 const isRemote = Schema.is(RemoteSkillSourceSchema);
 
@@ -111,7 +109,7 @@ const resolveEntry =
 /** @internal */
 export const installSkills = (
   root: string,
-  section: Section,
+  section: Settings,
 ): Effect.Effect<number, InstallError, InstallServices> =>
   Effect.gen(function* install() {
     const cache = yield* skillCacheDirectory;

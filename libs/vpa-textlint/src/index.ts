@@ -5,6 +5,7 @@ import manifest from "#package.json" with { type: "json" };
 import { SettingsSchema } from "./settings.ts";
 import { textlintCheck } from "./text-checks.ts";
 
+/** @hime5 vpa-textlint.index.textlint */
 export const textlint = defineTool({
   key: "textlint",
   manifest,

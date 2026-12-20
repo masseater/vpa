@@ -7,7 +7,9 @@ import { sha256 } from "#/digest.ts";
 import { isNativeRule } from "./native.ts";
 
 /** @hime5 vpa-lintframe.addon.identity.plugin-rules */
-type PluginRules = Readonly<Record<string, { readonly rules: Readonly<Record<string, unknown>> }>>;
+export type PluginRules = Readonly<
+  Record<string, { readonly rules: Readonly<Record<string, unknown>> }>
+>;
 
 const addonFiles = (plugins: PluginRules): readonly string[] =>
   pipe(

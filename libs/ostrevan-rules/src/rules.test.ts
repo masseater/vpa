@@ -62,7 +62,7 @@ const SDK = "@opentelemetry/sdk-node";
 /** @hime5 ostrevan-rules.test.rules.bans */
 const BANS = { "use auto-instrumentation": ["@opentelemetry/sdk-*"] };
 
-/** @hime5 ostrevan-rules.test.rules.bans */
+/** @hime5 ostrevan-rules.test.rules.banned */
 const bans = Effect.gen(function* bans() {
   const found = yield* manifestsOf({
     rule: banned,

@@ -48,7 +48,7 @@ export interface Cache {
 }
 
 /** @hime5 vpa-lintframe.cache.cache-request */
-interface CacheRequest {
+export interface CacheRequest {
   readonly root: string;
   readonly key: string;
   readonly parts: readonly string[];

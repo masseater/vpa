@@ -5,6 +5,7 @@ import manifest from "#package.json" with { type: "json" };
 import { attwCheck } from "./attw-check.ts";
 import { SettingsSchema } from "./settings.ts";
 
+/** @hime5 vpa-attw.index.attw */
 export const attw = defineTool({
   key: "attw",
   manifest,

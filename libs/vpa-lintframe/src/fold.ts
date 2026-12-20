@@ -9,10 +9,7 @@ import type {
   RuleOptions,
 } from "./settings.ts";
 
-/**
- * @hime5 vpa-lintframe.fold.folded
- * @internal
- */
+/** @internal */
 export interface Folded<Rule, Own> {
   readonly own: Own;
   readonly plugins: Readonly<Record<string, Plugin<Rule> | NativePlugin>>;

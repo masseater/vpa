@@ -5,6 +5,7 @@ import manifest from "#package.json" with { type: "json" };
 import { install } from "./install.ts";
 import { SettingsSchema } from "./settings.ts";
 
+/** @hime5 vpa-git-hooks.index.git-hooks */
 export const gitHooks = defineTool({
   key: "gitHooks",
   manifest,

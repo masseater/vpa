@@ -8,21 +8,17 @@ import { loadNativePlugin } from "./addon/index.ts";
 import type { NativeRule } from "./addon/index.ts";
 import { fold } from "./fold.ts";
 import type { Folded } from "./fold.ts";
-import type { LintSettings, NativePlugin, Plugin } from "./settings.ts";
+import type { LintSettings, NativePlugin, Plugin, Scope } from "./settings.ts";
 
-/**
- * @hime5 vpa-lintframe.prepare.prepared
- * @internal
- */
+/** @internal */
 export interface Prepared<Rule, Own> {
   readonly folded: Folded<Rule, Own>;
   readonly plugins: Plugins<Rule | NativeRule>;
 }
 
-/** @hime5 vpa-lintframe.prepare.prepare-request */
-interface PrepareRequest<Rule, Own> {
+export interface PrepareRequest<Rule, Own> {
   readonly key: string;
-  readonly scope: "file" | "repository";
+  readonly scope: Scope;
   readonly settings: LintSettings<Rule, Own>;
 }
 

@@ -33,7 +33,7 @@ const FILES = {
 };
 
 /** @hime5 ostrevan.test.linter.native */
-const NATIVE = new URL("../test-plugin/index.ts", import.meta.url).href;
+const NATIVE = new URL("../test-plugin/Cargo.toml", import.meta.url).href;
 
 /** @hime5 ostrevan.test.linter.native-timeout */
 const NATIVE_TIMEOUT = 600_000;

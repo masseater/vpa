@@ -72,11 +72,9 @@ const tarGzArchive = (files: Readonly<Record<string, string>>): Effect.Effect<Ui
     Effect.orDie,
   );
 
-/** @hime5 vpa-skills.test.install-skills.settings */
 type Settings =
   Parameters<typeof installSkills> extends readonly [string, infer Given] ? Given : never;
 
-/** @hime5 vpa-skills.test.install-skills.install-failure */
 type InstallFailure = Effect.Error<ReturnType<typeof installSkills>>;
 
 /** @hime5 vpa-skills.test.install-skills.install-exit */

@@ -16,7 +16,6 @@ import type { Planned } from "./group.ts";
 /** @hime5 vpa-lintframe.each-file.json */
 const JsonSchema = Schema.fromJsonString(Schema.Unknown);
 
-/** @hime5 vpa-lintframe.each-file.recall */
 interface Recall<Rule> {
   readonly planned: Planned<Rule>;
   readonly key: FileKey;

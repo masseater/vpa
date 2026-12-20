@@ -1,5 +1,8 @@
 import { Predicate, Schema } from "effect";
 
+/** @hime5 vpa-lintframe.settings.scope */
+export type Scope = "file" | "repository";
+
 /** @hime5 vpa-lintframe.settings.rule-options */
 export type RuleOptions = Readonly<Record<string, unknown>>;
 
@@ -14,7 +17,6 @@ export interface RuleMeta {
   };
 }
 
-/** @hime5 vpa-lintframe.settings.plugin */
 export interface Plugin<Rule> {
   readonly rules: Readonly<Record<string, Rule>>;
 }
@@ -30,7 +32,6 @@ export interface Override {
   readonly rules: Readonly<Record<string, RuleEntry>>;
 }
 
-/** @hime5 vpa-lintframe.settings.vocabulary */
 export interface Vocabulary<Rule> {
   readonly plugins?: Readonly<Record<string, Plugin<Rule> | NativePlugin>>;
   readonly rules?: Readonly<Record<string, RuleEntry>>;
@@ -38,7 +39,6 @@ export interface Vocabulary<Rule> {
   readonly ignores?: readonly string[];
 }
 
-/** @hime5 vpa-lintframe.settings.lint-settings */
 export type LintSettings<Rule, Own> = Own &
   Vocabulary<Rule> & {
     readonly extends?: readonly LintSettings<Rule, Own>[];

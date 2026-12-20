@@ -1,5 +1,6 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import type { VersionedPackageJson } from "@r_masseater/node-repo/kestrion";
 import { packageJsonAbove } from "@r_masseater/node-repo/kestrion/node";
 import {
   Array as Arr,
@@ -42,10 +43,7 @@ export type ToolServices =
  */
 export type InstallServices = ToolServices | HttpClient.HttpClient;
 
-/**
- * @hime5 vpa.tool.tool-context
- * @stability experimental
- */
+/** @stability experimental */
 export interface ToolContext<Settings> {
   readonly key: string;
   readonly root: string;
@@ -54,51 +52,34 @@ export interface ToolContext<Settings> {
   readonly arguments: readonly string[];
 }
 
-/**
- * @hime5 vpa.tool.tool-run
- * @stability experimental
- */
+/** @stability experimental */
 export type ToolRun<Settings> = (
   context: ToolContext<Settings>,
 ) => Effect.Effect<Outcome, ToolError, ToolServices>;
 
-/**
- * @hime5 vpa.tool.tool-command
- * @stability experimental
- */
+/** @stability experimental */
 export interface ToolCommand<Settings> {
   readonly description: string;
   readonly run: ToolRun<Settings>;
 }
 
-/**
- * @hime5 vpa.tool.install-run
- * @stability experimental
- */
+/** @stability experimental */
 export type InstallRun<Settings> = (
   context: Omit<ToolContext<Settings>, "arguments">,
 ) => Effect.Effect<void, ToolError, InstallServices>;
 
-/**
- * @hime5 vpa.tool.package-manifest
- * @stability experimental
- */
-export interface PackageManifest {
-  readonly name: string;
-  readonly version: string;
-  readonly description?: string | undefined;
-  readonly bin?: Readonly<Record<string, string>> | string | undefined;
-}
+/** @stability experimental */
+export type PackageManifest = Pick<
+  VersionedPackageJson,
+  "name" | "version" | "description" | "bin"
+>;
 
 /** @hime5 vpa.tool.task */
 export interface Task {
   readonly command: string;
 }
 
-/**
- * @hime5 vpa.tool.tool-definition
- * @stability experimental
- */
+/** @stability experimental */
 export interface ToolDefinition<Key extends string, Settings, Encoded> {
   readonly key: Key;
   readonly manifest: PackageManifest;
@@ -111,7 +92,6 @@ export interface ToolDefinition<Key extends string, Settings, Encoded> {
   readonly install?: InstallRun<Settings>;
 }
 
-/** @hime5 vpa.tool.tool */
 export interface Tool<Key extends string = string, Settings = unknown, Encoded = unknown> {
   readonly key: Key;
   readonly name: string;

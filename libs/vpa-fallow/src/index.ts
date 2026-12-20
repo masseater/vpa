@@ -5,6 +5,7 @@ import manifest from "#package.json" with { type: "json" };
 import { fallowCheck } from "./fallow-check.ts";
 import { SettingsSchema } from "./settings.ts";
 
+/** @hime5 vpa-fallow.index.fallow */
 export const fallow = defineTool({
   key: "fallow",
   manifest,

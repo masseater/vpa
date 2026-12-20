@@ -7,10 +7,7 @@ import { getBaseFileName } from "./paths.ts";
 /** @hime5 vpa-attw.extensions.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * @hime5 vpa-attw.extensions.extension
- * @hime5-distinct TypeScript module resolution extension vocabulary evolves with TypeScript independently of hime5 concept-report filters
- */
+/** @hime5 vpa-attw.extensions.extension */
 export const Extension = {
   Ts: ".ts",
   Tsx: ".tsx",

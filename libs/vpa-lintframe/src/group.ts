@@ -2,19 +2,13 @@ import { Array as Arr, Record as Rec, pipe } from "effect";
 
 import type { ActiveRule } from "./active.ts";
 
-/**
- * @hime5 vpa-lintframe.group.planned
- * @internal
- */
+/** @internal */
 export interface Planned<Rule> {
   readonly path: string;
   readonly rules: readonly ActiveRule<Rule>[];
 }
 
-/**
- * @hime5 vpa-lintframe.group.lint-group
- * @stability experimental
- */
+/** @stability experimental */
 export interface LintGroup<Rule> {
   readonly files: readonly string[];
   readonly rules: readonly ActiveRule<Rule>[];

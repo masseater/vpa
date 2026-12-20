@@ -5,7 +5,7 @@ import { Array as Arr, Effect, Predicate, pipe } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
 /** @hime5 vpa-lintframe.targets.target-request */
-interface TargetRequest {
+export interface TargetRequest {
   readonly root: string;
   readonly files: readonly string[];
   readonly ignores: readonly string[];

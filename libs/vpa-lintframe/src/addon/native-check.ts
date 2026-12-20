@@ -23,15 +23,12 @@ const ReportedSchema = ReportedFindingSchema.pipe(Schema.Array, Schema.fromJsonS
 const JsonSchema = Schema.fromJsonString(Schema.Unknown);
 
 /** @hime5 vpa-lintframe.addon.native-check.native-file */
-interface NativeFile {
+export interface NativeFile {
   readonly path: string;
   readonly text: string;
 }
 
-/**
- * @hime5 vpa-lintframe.addon.native-check.native-input
- * @stability experimental
- */
+/** @stability experimental */
 export interface NativeInput<Read> {
   readonly root: string;
   readonly files: readonly NativeFile[];
