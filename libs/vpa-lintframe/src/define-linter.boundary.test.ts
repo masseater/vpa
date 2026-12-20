@@ -21,8 +21,14 @@ import {
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { checkNative, encodeInput, isNativeRule, loadNativePlugin } from "./addon/index.ts";
-import { addonFileOf, platformTarget } from "./addon/target.ts";
+import {
+  addonFileOf,
+  checkNative,
+  encodeInput,
+  isNativeRule,
+  loadNativePlugin,
+  platformTarget,
+} from "./addon/index.ts";
 import { defineLinter } from "./index.ts";
 import type {
   ActiveRule,
