@@ -1,7 +1,6 @@
 import { DEPENDENCY_SECTIONS } from "@r_masseater/node-repo/kestrion";
 import { Schema } from "effect";
 
-/** @hime5 vpa-dependency-rules.settings.field */
 const FieldSchema = Schema.Literals(DEPENDENCY_SECTIONS);
 
 /** @hime5 vpa-dependency-rules.settings.globs */
