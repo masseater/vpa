@@ -41,12 +41,10 @@
     "access": "public",
     "provenance": true
   },
-  "dependencies": {
-    "@r_masseater/node-repo": "catalog:"
-  },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@r_masseater/node-repo": "catalog:",
     "@r_masseater/quinvaro": "catalog:",
     "@r_masseater/vpa": "workspace:*",
     "@tanstack/oracles": "catalog:",
@@ -59,6 +57,7 @@
   },
   "peerDependencies": {
     "@effect/platform-node-shared": "^4.1.0",
+    "@r_masseater/node-repo": "catalog:",
     "@r_masseater/vpa": "workspace:*",
     "effect": "^4.1.0",
     "vite": "*",

@@ -53,16 +53,15 @@
   "dependencies": {
     "@andrewbranch/untar.js": "catalog:",
     "@loaderkit/resolve": "catalog:",
-    "@r_masseater/node-repo": "catalog:",
     "cjs-module-lexer": "catalog:",
     "fflate": "catalog:",
     "semver": "catalog:",
-    "tsrs": "catalog:stack",
     "validate-npm-package-name": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@r_masseater/node-repo": "catalog:",
     "@r_masseater/quinvaro": "catalog:",
     "@r_masseater/vpa": "workspace:*",
     "@tanstack/oracles": "catalog:",
@@ -71,13 +70,16 @@
     "effect": "catalog:stack",
     "fast-check": "catalog:",
     "publint": "catalog:",
+    "tsrs": "catalog:stack",
     "vite": "catalog:",
     "vite-plus": "catalog:stack"
   },
   "peerDependencies": {
     "@effect/platform-node-shared": "^4.1.0",
+    "@r_masseater/node-repo": "catalog:",
     "@r_masseater/vpa": "workspace:*",
     "effect": "^4.1.0",
+    "tsrs": "catalog:stack",
     "vite": "*",
     "vite-plus": ">=1.10.0"
   },

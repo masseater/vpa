@@ -32,7 +32,7 @@ catalog:
   cjs-module-lexer: 2.3.0
   fflate: 0.8.4
   validate-npm-package-name: 8.0.0
-  "@r_masseater/msch": 0.191.1
+  "@r_masseater/msch": 0.191.3
   "@r_masseater/node-repo": 0.17.0
   "@r_masseater/quinvaro": 0.2.0
   "@effect/platform-node": 4.2.1
@@ -52,9 +52,6 @@ catalogs:
 overrides:
   vite@*: "catalog:" # exit: unused
   glob@>=13.0.5 <=14.0.5: ^14.0.6 # exit: unused
-peerDependencyRules:
-  allowAny:
-    - vite
 allowBuilds:
   "@r_masseater/vite-plus-adopt": true
 permissions:
@@ -68,11 +65,32 @@ permissions:
     skills: true
   fallow:
     skills: true
+  "@r_masseater/ostrevan":
+    skills: true
+  "@r_masseater/ostrevan-rules":
+    skills: true
+  "@r_masseater/vpa":
+    skills: true
+  "@r_masseater/vpa-attw":
+    skills: true
+  "@r_masseater/vpa-commitlint":
+    skills: true
+  "@r_masseater/vpa-dependencies":
+    skills: true
+  "@r_masseater/vpa-fallow":
+    skills: true
+  "@r_masseater/vpa-git-hooks":
+    skills: true
+  "@r_masseater/vpa-lintframe":
+    skills: true
+  "@r_masseater/vpa-skills":
+    skills: true
+  "@r_masseater/vpa-textlint":
+    skills: true
 audit:
   ignorePrune: true
 patchedDependencies:
   oxlint@1.97.0: patches/oxlint@1.97.0.patch # exit: npm:oxlint@>1.97.0
-catalogPrune: true
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - "@r_masseater/*"
