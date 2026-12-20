@@ -25,6 +25,7 @@
     "skills"
   ],
   "type": "module",
+  "sideEffects": false,
   "imports": {
     "#/*": "./src/*",
     "#package.json": "./package.json"
