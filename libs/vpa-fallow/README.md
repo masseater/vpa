@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
 
-Finds unused code, duplication and security candidates with fallow configured in the `fallow` key of `vite.config.ts`, as a vpa tool.
+Finds unused files, exports and dependencies, duplicated code and security candidates with [fallow](https://docs.fallow.tools), configured in the `fallow` key of `vite.config.ts` instead of `.fallowrc.json`, as a vpa tool.
 
 ## Usage
 

@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
 
-Lints commit messages with commitlint configured in the `commitlint` key of `vite.config.ts`, as a vpa tool.
+Lints commit messages with [commitlint](https://commitlint.js.org), configured in the `commitlint` key of `vite.config.ts` instead of `commitlint.config.js`, as a vpa tool. It checks the messages of the current branch in a task and the message being written in a `commit-msg` hook.
 
 ## Usage
 
