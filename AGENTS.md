@@ -1,10 +1,10 @@
-# vpa
+# Tools for vite.config.ts
 
 Follow `mstyle`, a skill in the `mstyle` plugin of [masseater/skills](github:masseater/skills) that says which skills to load in each situation. The project settings of Claude Code enable that plugin and `mstyle-principles`, and `vp install` puts the other skills in `.agents/skills/`.
 
 Each workspace has its own AGENTS.md describing it and the rules that apply only there. Read it before changing that workspace.
 
-This repository holds `@r_masseater/vpa`, which puts tools in the `vite.config.ts` of a Vite+ repository, and the packages of the tools it carries: commitlint, textlint, fallow, attw, git hooks, CLI and apt dependencies, and agent skills. [masseater/ecosystems](github:masseater/ecosystems) and the linter repositories use it only through npm.
+This repository holds the base package that puts tools in the `vite.config.ts` of a Vite+ repository, the packages of the tools it carries (commitlint, textlint, fallow, attw, git hooks, CLI and apt dependencies, agent skills), the frame that linters built as such tools share, and a dependency linter on that frame. [masseater/ecosystems](github:masseater/ecosystems) and the linter repositories use it only through npm.
 
 ## Tech stack
 
@@ -23,5 +23,5 @@ The base stack is TypeScript 7, Effect and Vite+.
 - Build every check of the repository into msch. Do not create checks anywhere else.
 - Do not write the owner's email address in this repository.
 - Every deviation from an upstream package is temporary. Put it only in the root `pnpm-workspace.yaml` (`overrides`, `patchedDependencies`, `packageExtensions`) and end its line with `# exit: <condition>` that msch-exits can check.
-- A directory under `libs/` is named after its npm package, so `libs/vpa-textlint` is `@r_masseater/vpa-textlint`.
-- `@r_masseater/vpa` imports no tool. A tool package imports `@r_masseater/vpa` and nothing from another tool.
+- A directory under `libs/` is named after its npm package, so `libs/<name>` is `@r_masseater/<name>`.
+- The base package imports no tool. A tool package imports the base package and nothing from another tool.
