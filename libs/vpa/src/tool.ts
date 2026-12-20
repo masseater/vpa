@@ -64,10 +64,16 @@ export interface ToolCommand<Settings> {
   readonly run: ToolRun<Settings>;
 }
 
-/** @stability experimental */
+/**
+ * @hime5 vpa.tool.command-line
+ * @stability experimental
+ */
 export type ToolCommandLine = Command.Command<string, never, unknown, ToolError, ToolServices>;
 
-/** @stability experimental */
+/**
+ * @hime5 vpa.tool.cli
+ * @stability experimental
+ */
 export type ToolCli = (
   command: ToolCommandLine,
   commands: readonly ToolCommandLine[],
