@@ -4,8 +4,8 @@ import { Array as Arr, Effect, Option, Predicate, Record as Rec, pipe } from "ef
 
 import { ruleOf, writtenIds } from "./active.ts";
 import type { Plugins } from "./active.ts";
-import { loadNativePlugin } from "./addon/native.ts";
-import type { NativeRule } from "./addon/native.ts";
+import { loadNativePlugin } from "./addon/index.ts";
+import type { NativeRule } from "./addon/index.ts";
 import { fold } from "./fold.ts";
 import type { Folded } from "./fold.ts";
 import type { LintSettings, NativePlugin, Plugin } from "./settings.ts";

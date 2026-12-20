@@ -5,11 +5,11 @@ import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, Schema, pipe
 import manifest from "#package.json" with { type: "json" };
 
 import type { ActiveRule } from "./active.ts";
-import { addonIdentities } from "./addon/identity.ts";
-import type { NativeRule } from "./addon/native.ts";
+import { addonIdentities } from "./addon/index.ts";
+import type { NativeRule } from "./addon/index.ts";
 import { openCache, recalled, remember } from "./cache.ts";
 import type { Cache, FileKey } from "./cache.ts";
-import type { FileCheck } from "./check-files.ts";
+import type { FileCheck } from "./file-check.ts";
 import { grouped } from "./group.ts";
 import type { Planned } from "./group.ts";
 

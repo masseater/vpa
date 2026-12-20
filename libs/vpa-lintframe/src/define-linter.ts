@@ -4,7 +4,7 @@ import type { SchemaAST } from "effect";
 
 import { activeRules } from "./active.ts";
 import type { ActiveRule } from "./active.ts";
-import type { NativeRule } from "./addon/native.ts";
+import type { NativeRule } from "./addon/index.ts";
 import { checkFiles } from "./check-files.ts";
 import type { LintGroup } from "./group.ts";
 import { preparedOf } from "./prepare.ts";

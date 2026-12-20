@@ -1,35 +1,13 @@
-import type { Finding, Outcome, ToolContext, ToolError, ToolServices } from "@r_masseater/vpa";
+import type { Finding, Outcome, ToolError, ToolServices } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
 import { activeRules } from "./active.ts";
-import type { NativeRule } from "./addon/native.ts";
+import type { NativeRule } from "./addon/index.ts";
 import { checkEachFile } from "./each-file.ts";
+import type { FileCheck } from "./file-check.ts";
 import { grouped } from "./group.ts";
-import type { LintGroup, Planned } from "./group.ts";
-import type { Prepared } from "./prepare.ts";
+import type { Planned } from "./group.ts";
 import { targetFiles } from "./targets.ts";
-
-/**
- * @hime5 vpa-lintframe.check-files.lint-of
- * @internal
- */
-export type LintOf<Rule, Own> = (call: {
-  readonly root: string;
-  readonly groups: readonly LintGroup<Rule>[];
-  readonly settings: Own;
-}) => Effect.Effect<readonly Finding[], ToolError, ToolServices>;
-
-/**
- * @hime5 vpa-lintframe.check-files.file-check
- * @internal
- */
-export interface FileCheck<Rule, Own> {
-  readonly files: readonly string[];
-  readonly scope: "file" | "repository";
-  readonly lint: LintOf<Rule | NativeRule, Own>;
-  readonly context: Omit<ToolContext<unknown>, "settings">;
-  readonly prepared: Prepared<Rule, Own>;
-}
 
 const distinctRules = (planned: readonly Planned<unknown>[]): number =>
   pipe(

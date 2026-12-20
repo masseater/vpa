@@ -19,5 +19,5 @@ export type {
   RuleMeta,
   RuleOptions,
 } from "./settings.ts";
-export { isNativeRule } from "./addon/native.ts";
-export type { NativeRule } from "./addon/native.ts";
+export { isNativeRule } from "./addon/index.ts";
+export type { NativeRule } from "./addon/index.ts";
