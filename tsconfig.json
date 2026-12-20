@@ -32,6 +32,8 @@
         "allowedExperimentalApis": [
           "@r_masseater/eslint-port",
           "@r_masseater/node-repo",
+          "@r_masseater/ostrevan",
+          "@r_masseater/ostrevan-rules",
           "@r_masseater/vpa",
           "@r_masseater/vpa-attw",
           "@r_masseater/vpa-commitlint",

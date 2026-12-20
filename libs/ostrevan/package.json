@@ -1,0 +1,75 @@
+{
+  "name": "@r_masseater/ostrevan",
+  "version": "0.1.0",
+  "description": "A vpa linter of the dependencies that the workspaces of a pnpm repository declare, with rules written in TypeScript or Rust.",
+  "keywords": [
+    "dependencies",
+    "lint",
+    "pnpm",
+    "tanstack-intent",
+    "vite-plus"
+  ],
+  "homepage": "https://github.com/masseater/vpa/tree/main/libs/ostrevan#readme",
+  "bugs": {
+    "url": "https://github.com/masseater/vpa/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/masseater/vpa.git",
+    "directory": "libs/ostrevan"
+  },
+  "bin": {
+    "ostrevan": "./bin/ostrevan.ts"
+  },
+  "files": [
+    "LICENSE",
+    "dist",
+    "skills"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#/*": "./src/*",
+    "#package.json": "./package.json"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "bin": {
+      "ostrevan": "./dist/ostrevan.mjs"
+    },
+    "exports": {
+      ".": "./dist/index.mjs",
+      "./package.json": "./package.json"
+    },
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@r_masseater/node-repo": "catalog:",
+    "@r_masseater/vpa-lintframe": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@r_masseater/vpa": "workspace:*",
+    "@types/node": "catalog:",
+    "effect": "catalog:stack",
+    "publint": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:stack"
+  },
+  "peerDependencies": {
+    "@effect/platform-node-shared": "^4.1.0",
+    "@r_masseater/vpa": "workspace:*",
+    "effect": "^4.1.0",
+    "vite": "*",
+    "vite-plus": ">=1.10.0"
+  },
+  "engines": {
+    "node": ">=26.13.1"
+  }
+}
