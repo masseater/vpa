@@ -1,47 +1,44 @@
 ---
 name: wire-git-hooks
-description: Use when a Vite+ repository that uses @r_masseater/vite-plus-adopt needs Git hooks declared in vite.config.ts, such as scanning staged changes for secrets before a commit, linting the commit message, or checking and merging before a push, and when a hook listed there never runs, runs stale commands, or a push stops after vpa merged the default branch. The checks the hooks call are configured with the configure-checks skill.
+description: Use when a Vite+ repository needs Git hooks declared in the gitHooks key of vite.config.ts with @r_masseater/vpa-git-hooks, such as linting the commit message or running the checks before a push, and when a hook listed there never runs, runs stale commands, or a push stops after the pre-push merge of the default branch. The tools the hooks call are set up with add-tools.
 ---
 
 # wire-git-hooks
 
-`gitHooks` in `vite.config.ts` lists shell commands per Git hook. `vpa --prepare` writes each list to `.vite-hooks/<hook>`, removes the hooks it wrote earlier that the section no longer lists, and keeps them out of Git through a block in `.git/info/exclude`. Vite+ runs the files: `vp config` points Git at its dispatcher in `.vite-hooks/_`, which runs `sh -e .vite-hooks/<hook> "$@"` with `node_modules/.bin` on `PATH`.
+`gitHooks` in `vite.config.ts` lists shell commands per Git hook. `vpa install` writes each list to `.vite-hooks/<hook>`, removes the hooks it wrote earlier that the key no longer lists, and keeps them out of Git through a block in `.git/info/exclude`. Vite+ runs the files: `vp config` points Git at its dispatcher in `.vite-hooks/_`, which runs `sh -e .vite-hooks/<hook> "$@"` with `node_modules/.bin` on `PATH`.
 
 ## 前提
 
-- <skill:@r_masseater/vite-plus-adopt#configure-checks>
+- <skill:@r_masseater/vpa#add-tools>
 
 ## Setup
 
-1. Run `vp config` before `vpa --prepare`, in the `prepare` script. `vpa --prepare` writes hooks only when `.vite-hooks/` exists, and `vp config` is what creates it. In the other order, the first install writes no hook and prints nothing about it.
+1. Run `vp config` before `vpa install`, in the `prepare` script. `vpa install` writes hooks only when `.vite-hooks/` exists, and `vp config` is what creates it. In the other order, the first install writes no hook and prints nothing about it.
 
    ```json
    {
      "scripts": {
-       "prepare": "vp config && vpa --prepare"
+       "prepare": "vp config && vpa install"
      }
    }
    ```
 
-2. Declare the hooks. The vpa flags read the same sections of `vite.config.ts` as a plain `vpa` run: `--staged` the `h56m` section, `--commit-msg` the `commitlint` section.
+2. Import the tool and declare the hooks.
 
    ```ts
-   import { betterleaks } from "@r_masseater/h56m/presets";
-   import type {} from "@r_masseater/vite-plus-adopt";
-   import { defineConfig } from "vite-plus";
+   import { defineConfig } from "@r_masseater/vpa";
+   import "@r_masseater/vpa-git-hooks";
 
    export default defineConfig({
-     commitlint: { extends: ["@commitlint/config-conventional"] },
-     h56m: { extend: { path: betterleaks } },
      gitHooks: {
-       "pre-commit": ["vp staged", "vpa --staged"],
-       "commit-msg": ['vpa --commit-msg "\$1"'],
-       "pre-push": ["vpa --pre-push", "vp run verify"],
+       "pre-commit": ["vp staged"],
+       "commit-msg": ['vpa-commitlint file "\$1"'],
+       "pre-push": ["vp run verify"],
      },
    });
    ```
 
-3. Run `vp install` (or `vpa --prepare` alone after `vp config` has run once). It prints `Linked <n> git hooks into .vite-hooks` when it wrote or changed a hook, and nothing when every hook was current.
+3. Run `vp install`. It prints `Linked <n> git hooks into .vite-hooks` when it wrote or changed a hook, and nothing when every hook was current.
 
 ## Core Patterns
 
@@ -49,26 +46,20 @@ description: Use when a Vite+ repository that uses @r_masseater/vite-plus-adopt 
 
 Commands run in order under `sh -e`, so the first failing command stops the hook and Git aborts. `"$1"` is the first argument Git passes, such as the message file of `commit-msg`. Write each command as you would in a shell script; there is no extra quoting.
 
-### What `vpa --pre-push` does
+### Merging the default branch before a push
 
-Keep it first in `pre-push`, because it reads the refs that Git passes on standard input.
-
-1. It refuses the push when a pushed branch points at a commit other than the checked-out `HEAD`, because the following commands check only the checked-out tree. Push each branch from its own checkout.
-2. It fetches the default branch of `origin` and the pushed branch, and when either has commits that `HEAD` lacks, it merges them and stops the push with `Merged ... Push again so the merged tree is checked and pushed.` Run `git push` again; the second run finds nothing to merge and the later commands check the merged tree.
-3. On a conflict it aborts the merge and stops with `... has commits that conflict with this branch`. Merge by hand, resolve, and push again.
-
-Deleting a branch or pushing only tags skips the merge.
+`prePush` of this package refuses a push whose branch points at a commit other than the checked-out `HEAD`, then fetches the default branch of `origin` and the pushed branch and merges what `HEAD` lacks. After a merge it stops the push with `Merged ... Push again so the merged tree is checked and pushed.`; on a conflict it aborts the merge and asks you to merge by hand. A command that runs it must come first in `pre-push`, because it reads the refs Git passes on standard input.
 
 ### Git LFS
 
-When `.gitattributes` uses `filter=lfs`, vpa adds `git lfs <hook> "$@"` at the top of `post-checkout`, `post-commit`, `post-merge` and `pre-push`, so taking over `core.hooksPath` from Git LFS does not lose its hooks. Do not add these lines yourself.
+When `.gitattributes` uses `filter=lfs`, the tool adds `git lfs <hook> "$@"` at the top of `post-checkout`, `post-commit`, `post-merge` and `pre-push`, so taking over `core.hooksPath` from Git LFS does not lose its hooks. Do not add these lines yourself.
 
 ## Common Mistakes
 
-- **Running `vpa --prepare` before `vp config`.** Without `.vite-hooks/` vpa skips the hooks silently, so the repository looks configured and no hook runs.
-- **Editing `.vite-hooks/<hook>` by hand.** The next `vpa --prepare` rewrites every file listed in `gitHooks` and deletes the ones it wrote earlier that the section dropped. Change `gitHooks` instead.
-- **Committing the hook files.** vpa lists them in `.git/info/exclude`; they are generated per clone. Commit only `vite.config.ts`.
-- **A hook name Git does not know.** The section accepts only the Git hook names (`pre-commit`, `commit-msg`, `pre-push`, `prepare-commit-msg`, `post-checkout`, `post-merge`, `post-commit`, `post-rewrite`, `pre-rebase`, `pre-merge-commit`, `pre-auto-gc`, `applypatch-msg`, `pre-applypatch`, `post-applypatch`); any other key fails `vpa --prepare` with `vite.config "gitHooks": ...`.
+- **Running `vpa install` before `vp config`.** Without `.vite-hooks/` the tool skips the hooks silently, so the repository looks configured and no hook runs.
+- **Editing `.vite-hooks/<hook>` by hand.** The next `vpa install` rewrites every file listed in `gitHooks` and deletes the ones it wrote earlier that the section dropped. Change `gitHooks` instead.
+- **Committing the hook files.** The tool lists them in `.git/info/exclude`; they are generated per clone. Commit only `vite.config.ts`.
+- **A hook name Git does not know.** The section accepts only the Git hook names (`pre-commit`, `commit-msg`, `pre-push`, `prepare-commit-msg`, `post-checkout`, `post-merge`, `post-commit`, `post-rewrite`, `pre-rebase`, `pre-merge-commit`, `pre-auto-gc`, `applypatch-msg`, `pre-applypatch`, `post-applypatch`); any other key fails `vpa install` with `vite.config.ts の gitHooks の形が合わない`.
 
 ## Completion
 
@@ -78,9 +69,8 @@ When `.gitattributes` uses `filter=lfs`, vpa adds `git lfs <hook> "$@"` at the t
 
 ## 出典
 
-- [README](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/README.md)
-- [git-hooks.ts](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/src/write-git-hooks/git-hooks.ts)
-- [hooks.ts](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/src/hooks.ts)
-- [pushed-refs.ts](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/src/check-pushed-refs/pushed-refs.ts)
-- [merge-remote.ts](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/src/merge-remote/merge-remote.ts)
-- [git-hooks.boundary.test.ts](https://github.com/masseater/ecosystems/blob/1d3bb83167ae97c8823d06ca779ba56b0f84759d/libs/vite-plus-adopt/src/write-git-hooks/git-hooks.boundary.test.ts)
+- [git-hooks.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-git-hooks/src/write-git-hooks/git-hooks.ts)
+- [install.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-git-hooks/src/install.ts)
+- [pre-push.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-git-hooks/src/pre-push.ts)
+- [merge-remote.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-git-hooks/src/merge-remote/merge-remote.ts)
+- [git-hooks.boundary.test.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-git-hooks/src/write-git-hooks/git-hooks.boundary.test.ts)

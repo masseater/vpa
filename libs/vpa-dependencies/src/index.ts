@@ -13,5 +13,5 @@ export const dependencies = defineTool({
   install,
 });
 
-export { unlinkedTools } from "./install-tools/linked-check.ts";
+export { unlinkedTools } from "./install-tools/index.ts";
 export type { Settings } from "./settings.ts";

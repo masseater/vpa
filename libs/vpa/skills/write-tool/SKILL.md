@@ -1,0 +1,92 @@
+---
+name: write-tool
+description: Use when writing a tool that sits in the vite.config.ts of a Vite+ repository through @r_masseater/vpa, such as a linter, a check that wraps an existing CLI or library, or an install step, so that it takes its settings from one top-level key, reports findings in the shared Oxlint-like output and fails on the same rules as every vpa tool. Covers defineTool, the settings schema and the key's type, check, commands, install, the binary with runTool, and testing with checkTool and installIn.
+---
+
+# write-tool
+
+A tool package declares its key's type and calls `defineTool` once. vpa then decodes the settings, refuses config files outside `vite.config.ts`, runs the check, refuses an empty run and prints the findings. The tool imports `@r_masseater/vpa` and no other tool.
+
+## 前提
+
+- <skill:@r_masseater/vpa#add-tools>
+
+## Setup
+
+1. Declare the settings and the key. The key must not be one of Vite+'s.
+
+   ```ts
+   import { Schema } from "effect";
+
+   export const SettingsSchema = Schema.Struct({
+     words: Schema.optional(Schema.Array(Schema.String)),
+   });
+
+   declare module "vite" {
+     interface UserConfig {
+       readonly words?: typeof SettingsSchema.Encoded;
+     }
+   }
+   ```
+
+2. Define the tool in the package's entry. `manifest` and `module` let vpa find the package's binary for `task`.
+
+   ```ts
+   import { defineTool } from "@r_masseater/vpa";
+
+   import manifest from "#package.json" with { type: "json" };
+
+   import { check } from "./check.ts";
+   import { SettingsSchema } from "./settings.ts";
+
+   export const words = defineTool({
+     key: "words",
+     manifest,
+     module: import.meta.url,
+     settings: SettingsSchema,
+     ownConfigFiles: ["**/.wordsrc*"],
+     check,
+   });
+   ```
+
+3. Give the package a binary that only hands the definition to vpa, and list it under `bin` of `package.json`.
+
+   ```ts
+   #!/usr/bin/env node
+   const { runTool } = await import("@r_masseater/vpa");
+   const { words } = await import("#/index.ts");
+
+   runTool(words);
+   ```
+
+## Core Patterns
+
+### The check
+
+`check` receives the root, the decoded settings and the pathspecs given on the command line, and returns an `Outcome`: the `findings`, plus `files` and `rules` when the tool knows them. vpa fails the run when `files` or `rules` is 0, so report them for a linter; a tool that checks commits reports `commits` instead of `files`. Each finding carries `rule`, `file`, and `line` and `column` when it has a place.
+
+### Commands and installs
+
+`commands` maps a subcommand to a description and a run with the same context as `check`; its findings print the same way. A tool that only installs has `install` and no `check` and no binary; `vpa install` runs it with the settings of its key and fails when the key is absent.
+
+### Tests
+
+Import the tool in the test to register it, write a `vite.config.ts` with plain settings into a temporary Git repository, and run `checkTool(tool, root)` or `installIn(root)` from `@r_masseater/vpa`. Both go through the same decoding and refusals as the binaries.
+
+## Common Mistakes
+
+- **Importing another tool.** A tool may import only `@r_masseater/vpa`. Shared code goes into vpa when every tool needs it, and into the tool otherwise.
+- **Printing findings yourself.** Return them in the `Outcome`; vpa prints them and sets the exit code.
+- **Reading a config file of the upstream tool.** List such files in `ownConfigFiles` (and `package.json` fields in `ownManifestKeys`) so vpa refuses them, and pass the settings to the upstream tool directly.
+
+## Completion
+
+- `checkTool` returns the expected findings for a broken fixture and none for a clean one.
+- Running the binary in a repository that lists the tool's task prints the summary line.
+
+## 出典
+
+- [tool.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/tool.ts)
+- [run-tool.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/run-tool.ts)
+- [install.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/install.ts)
+- [vpa-fallow index.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-fallow/src/index.ts)
