@@ -62,6 +62,7 @@
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@npmcli/package-json": "catalog:",
     "@r_masseater/node-repo": "catalog:",
     "@r_masseater/quinvaro": "catalog:",
     "@r_masseater/vpa": "workspace:*",
@@ -77,6 +78,7 @@
   },
   "peerDependencies": {
     "@effect/platform-node-shared": "^4.1.0",
+    "@npmcli/package-json": "catalog:",
     "@r_masseater/node-repo": "catalog:",
     "@r_masseater/vpa": "workspace:*",
     "effect": "^4.1.0",
