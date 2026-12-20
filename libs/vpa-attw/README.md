@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
 
-Checks the published types of the packages of a repository with arethetypeswrong on tsrs, as a vpa tool and as the `attw` module of `vp pack`.
+Checks the published types of the packages of a repository with [Are the Types Wrong?](https://arethetypeswrong.github.io) (`@arethetypeswrong/core`) on tsrs, the TypeScript 7 compiler, as a vpa tool and as the `attw` module of `vp pack`. Each problem that it finds for a resolution mode such as `node16` or `bundler` is a finding with the rule `attw/<problem kind>`.
 
 ## Usage
 
