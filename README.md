@@ -2,11 +2,7 @@
 
 ![Logo](logo.svg)
 
-Puts the checks and installs of a [Vite+](https://viteplus.dev) repository into its `vite.config.ts`. Each tool reads its settings from one top-level key that `vite.config.ts` type-checks, runs as a Vite+ task, and reports findings in one shared format, so `vp run verify` runs every check and `vpa install` sets up every hook, binary and skill.
-
-## Why
-
-A repository that lints commits, prose and dead code usually keeps a config file per tool (`commitlint.config.js`, `.textlintrc`, `.fallowrc.json`), a hook manager, and scripts that each print and fail in their own way. Here all of it is one typed object in `vite.config.ts`, a tool refuses to run while its own config file still exists, and every tool fails for the same reasons: a finding, settings of the wrong shape, no files to check, or no enabled rules.
+Puts the checks and installs of a [Vite+](https://viteplus.dev) repository into its `vite.config.ts`, where each tool reads one top-level key that the config type-checks, runs as a Vite+ task and reports findings in one shared format. `vp run verify` then runs every check and `vpa install` sets up every hook, binary and skill, while a tool refuses to run as long as its own config file (`commitlint.config.js`, `.textlintrc`, `.fallowrc.json`) still exists.
 
 ## Packages
 
