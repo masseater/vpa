@@ -1,12 +1,27 @@
-# @r_masseater/vite-plus-adopt
+# vpa
 
-This workspace is `vpa`. It brings outside tools that cannot read `vite.config.ts` themselves, such as fallow, textlint, commitlint and attw, into Vite+: vpa types their sections of `vite.config.ts`, runs them, and reports each of their config files left outside `vite.config.ts`. It also owns its own features: `dependencyRules`, `gitHooks`, `tools`, `skills`, the generated `.git/info/exclude` and the apt packages of `.github/linux-packages.txt`, which `vpa --prepare` installs so that `vp install` alone sets up a cloud session.
+Follow `mstyle`, a skill in the `mstyle` plugin of [masseater/skills](github:masseater/skills) that says which skills to load in each situation. The project settings of Claude Code enable that plugin and `mstyle-principles`, and `vp install` puts the other skills in `.agents/skills/`.
 
-A tool the owner writes, such as h56m, y8, wism, fu4 or fumx, is not brought in by vpa. It types its own key of `vite.config.ts` with `declare module "vite"`, its CLI reads that key itself, and it holds the checks on its own settings, such as a config file of its own left outside `vite.config.ts`. vpa does not import or run it.
+Each workspace has its own AGENTS.md describing it and the rules that apply only there. Read it before changing that workspace.
 
-vpa has no subcommands. One run with no arguments does every configured check.
+This repository holds `@r_masseater/vpa`, which puts tools in the `vite.config.ts` of a Vite+ repository, and the packages of the tools it carries: commitlint, textlint, fallow, attw, git hooks, CLI and apt dependencies, and agent skills. [masseater/ecosystems](github:masseater/ecosystems) and the linter repositories use it only through npm.
 
-`fallow` loads `fallow-type-aware` only at the same version, and the companion is published about 46 minutes before `fallow`, so the shared Renovate preset `renovate.json` groups both as `fallow` with `minimumGroupSize: 2`. Give any other pair of packages that must move together the same rule in this preset, never in a repository's own Renovate config.
+## Tech stack
 
-- Fold every root config file that a tool can read from `vite.config.ts` into it. Delete the config files of markdownlint and fallow. `renovate.json` stays, because the Mend app reads it. Install binaries in `postinstall` and allow them with pnpm `allowBuilds`, and never download them at run time. Put `attw` in the same package.
-- Group in the shared Renovate preset the versions that must move together: each `@effect/tsgo` with the `oxlint-tsgolint` it pins (oxlint stays at the exact version vite-plus pins), vitest packages with vite-plus, and the better-auth family (`better-auth`, `@better-auth/**`, `auth`). `upstream.effect` of tsrs-effect must equal the catalog `@effect/tsgo`.
+The base stack is TypeScript 7, Effect and Vite+.
+
+## Commands
+
+- `vp run verify` runs every check in this repository except the tests. The pre-push hook and the stop hook run it.
+- `vp run ci` runs verify and every test. The `verify` workflow runs it on each push to main; tests do not run before a push.
+- To run one test, run `vp test run <file>` in that package's directory.
+- After a change, run `vp test run --since-last-run` at the repository root to run only the tests the change affects.
+- Leave versions alone in a pull request. On each push to main, the `release` workflow runs `msch publish dispatch`, which starts the `publish` workflow for every workspace whose version is not out yet and whose dependencies are out with no change since their release, and `msch publish propose`, which opens or updates the release pull request that raises the versions of the workspaces changed since their last release, by Conventional Commits. To publish one workspace by hand, dispatch `publish` on main with its directory under `libs/`.
+
+## Rules
+
+- Build every check of the repository into msch. Do not create checks anywhere else.
+- Do not write the owner's email address in this repository.
+- Every deviation from an upstream package is temporary. Put it only in the root `pnpm-workspace.yaml` (`overrides`, `patchedDependencies`, `packageExtensions`) and end its line with `# exit: <condition>` that msch-exits can check.
+- A directory under `libs/` is named after its npm package, so `libs/vpa-textlint` is `@r_masseater/vpa-textlint`.
+- `@r_masseater/vpa` imports no tool. A tool package imports `@r_masseater/vpa` and nothing from another tool.

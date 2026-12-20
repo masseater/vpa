@@ -1,0 +1,27 @@
+# vpa
+
+Follow `mstyle`, a skill in the `mstyle` plugin of [masseater/skills](github:masseater/skills) that says which skills to load in each situation. The project settings of Claude Code enable that plugin and `mstyle-principles`, and `vp install` puts the other skills in `.agents/skills/`.
+
+Each workspace has its own AGENTS.md describing it and the rules that apply only there. Read it before changing that workspace.
+
+This repository holds `@r_masseater/vpa`, which puts tools in the `vite.config.ts` of a Vite+ repository, and the packages of the tools it carries: commitlint, textlint, fallow, attw, git hooks, CLI and apt dependencies, and agent skills. [masseater/ecosystems](github:masseater/ecosystems) and the linter repositories use it only through npm.
+
+## Tech stack
+
+The base stack is TypeScript 7, Effect and Vite+.
+
+## Commands
+
+- `vp run verify` runs every check in this repository except the tests. The pre-push hook and the stop hook run it.
+- `vp run ci` runs verify and every test. The `verify` workflow runs it on each push to main; tests do not run before a push.
+- To run one test, run `vp test run <file>` in that package's directory.
+- After a change, run `vp test run --since-last-run` at the repository root to run only the tests the change affects.
+- Leave versions alone in a pull request. On each push to main, the `release` workflow runs `msch publish dispatch`, which starts the `publish` workflow for every workspace whose version is not out yet and whose dependencies are out with no change since their release, and `msch publish propose`, which opens or updates the release pull request that raises the versions of the workspaces changed since their last release, by Conventional Commits. To publish one workspace by hand, dispatch `publish` on main with its directory under `libs/`.
+
+## Rules
+
+- Build every check of the repository into msch. Do not create checks anywhere else.
+- Do not write the owner's email address in this repository.
+- Every deviation from an upstream package is temporary. Put it only in the root `pnpm-workspace.yaml` (`overrides`, `patchedDependencies`, `packageExtensions`) and end its line with `# exit: <condition>` that msch-exits can check.
+- A directory under `libs/` is named after its npm package, so `libs/vpa-textlint` is `@r_masseater/vpa-textlint`.
+- `@r_masseater/vpa` imports no tool. A tool package imports `@r_masseater/vpa` and nothing from another tool.
