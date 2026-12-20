@@ -61,6 +61,7 @@
     "@types/node": "catalog:",
     "effect": "catalog:stack",
     "publint": "catalog:",
+    "string-width": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:stack"
   },
@@ -68,6 +69,7 @@
     "@effect/platform-node-shared": "^4.1.0",
     "@r_masseater/vpa": "workspace:*",
     "effect": "^4.1.0",
+    "string-width": "catalog:",
     "vite": "*",
     "vite-plus": ">=1.10.0"
   },
