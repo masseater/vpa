@@ -80,8 +80,8 @@ The binary exits with code 1 when there is any finding.
 
 ## 出典
 
-- [define-config.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/define-config.ts)
-- [tool.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/tool.ts)
-- [run-tool.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/run-tool.ts)
-- [install.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/install.ts)
-- [diagnostic.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/diagnostic.ts)
+- [define-config.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/define-config.ts)
+- [tool.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/tool.ts)
+- [run-tool.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/run-tool.ts)
+- [install.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/install.ts)
+- [diagnostic.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/diagnostic.ts)

@@ -103,9 +103,9 @@ Set `VPA_TOOLS=false` (or `0`, `off`) for a job that needs none of the binaries:
 
 ## 出典
 
-- [settings.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-dependencies/src/settings.ts)
-- [plan.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-dependencies/src/install-tools/plan.ts)
-- [resolve-asset.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-dependencies/src/install-tools/resolve-asset.ts)
-- [install-tools.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-dependencies/src/install-tools/install-tools.ts)
-- [linux-packages.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-dependencies/src/install-linux-packages/linux-packages.ts)
-- [plan.test.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-dependencies/src/install-tools/plan.test.ts)
+- [settings.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-dependencies/src/settings.ts)
+- [plan.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-dependencies/src/install-tools/plan.ts)
+- [resolve-asset.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-dependencies/src/install-tools/resolve-asset.ts)
+- [install-tools.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-dependencies/src/install-tools/install-tools.ts)
+- [linux-packages.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-dependencies/src/install-linux-packages/linux-packages.ts)
+- [plan.test.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-dependencies/src/install-tools/plan.test.ts)

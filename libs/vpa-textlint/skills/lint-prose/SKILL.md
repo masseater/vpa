@@ -59,7 +59,7 @@ Before adding `presets`, `filterModules`, `pluginModules`, `sources` or `reportU
 
 ## 出典
 
-- [textlint.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-textlint/src/textlint.ts)
-- [text-checks.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-textlint/src/text-checks.ts)
-- [settings.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-textlint/src/settings.ts)
-- [unused-directives.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-textlint/src/unused-directives.ts)
+- [textlint.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-textlint/src/textlint.ts)
+- [text-checks.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-textlint/src/text-checks.ts)
+- [settings.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-textlint/src/settings.ts)
+- [unused-directives.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-textlint/src/unused-directives.ts)

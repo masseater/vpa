@@ -68,7 +68,7 @@ gitHooks: { "commit-msg": ['vpa-commitlint file "\$1"'] }
 
 ## 出典
 
-- [index.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-commitlint/src/index.ts)
-- [commands.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-commitlint/src/commands.ts)
-- [range.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-commitlint/src/range.ts)
-- [commitlint.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-commitlint/src/commitlint.ts)
+- [index.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-commitlint/src/index.ts)
+- [commands.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-commitlint/src/commands.ts)
+- [range.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-commitlint/src/range.ts)
+- [commitlint.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-commitlint/src/commitlint.ts)

@@ -62,6 +62,6 @@ Set `level: "error"`; with the default `warn` a broken `exports` map is only pri
 
 ## 出典
 
-- [attw-check.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-attw/src/attw-check.ts)
-- [settings.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-attw/src/settings.ts)
-- [attw.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-attw/src/attw.ts)
+- [attw-check.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-attw/src/attw-check.ts)
+- [settings.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-attw/src/settings.ts)
+- [attw.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-attw/src/attw.ts)

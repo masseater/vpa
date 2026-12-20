@@ -86,7 +86,7 @@ Import the tool in the test to register it, write a `vite.config.ts` with plain 
 
 ## 出典
 
-- [tool.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/tool.ts)
-- [run-tool.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/run-tool.ts)
-- [install.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa/src/install.ts)
-- [vpa-fallow index.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-fallow/src/index.ts)
+- [tool.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/tool.ts)
+- [run-tool.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/run-tool.ts)
+- [install.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/install.ts)
+- [vpa-fallow index.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-fallow/src/index.ts)

@@ -82,9 +82,9 @@ Extend the Renovate preset of this package so Renovate proposes new commits:
 
 ## 出典
 
-- [settings.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-skills/src/settings.ts)
-- [install-skills.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-skills/src/install-skills/install-skills.ts)
-- [archive.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-skills/src/install-skills/archive.ts)
-- [local.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-skills/src/install-skills/local.ts)
-- [link.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-skills/src/install-skills/link.ts)
-- [install-skills.boundary.test.ts](https://github.com/masseater/vpa/blob/fcc91d038b394d1d536a64afde2298e5f2ed4014/libs/vpa-skills/src/install-skills/install-skills.boundary.test.ts)
+- [settings.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-skills/src/settings.ts)
+- [install-skills.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-skills/src/install-skills/install-skills.ts)
+- [archive.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-skills/src/install-skills/archive.ts)
+- [local.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-skills/src/install-skills/local.ts)
+- [link.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-skills/src/install-skills/link.ts)
+- [install-skills.boundary.test.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-skills/src/install-skills/install-skills.boundary.test.ts)

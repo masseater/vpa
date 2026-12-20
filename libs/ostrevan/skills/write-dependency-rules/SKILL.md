@@ -103,6 +103,6 @@ plugin!(NoGit);
 
 ## 出典
 
-- [index.ts](https://github.com/masseater/vpa/blob/0338a67b449b537d1180f2031a5c5028dea38d2b/libs/ostrevan/src/index.ts)
-- [linter.ts](https://github.com/masseater/vpa/blob/0338a67b449b537d1180f2031a5c5028dea38d2b/libs/ostrevan/src/linter.ts)
-- [read.ts](https://github.com/masseater/vpa/blob/0338a67b449b537d1180f2031a5c5028dea38d2b/libs/ostrevan/src/read.ts)
+- [index.ts](https://github.com/masseater/vpa/blob/5beadc40365b68dee0a93491b732d6db070896e2/libs/ostrevan/src/index.ts)
+- [linter.ts](https://github.com/masseater/vpa/blob/5beadc40365b68dee0a93491b732d6db070896e2/libs/ostrevan/src/linter.ts)
+- [read.ts](https://github.com/masseater/vpa/blob/5beadc40365b68dee0a93491b732d6db070896e2/libs/ostrevan/src/read.ts)
