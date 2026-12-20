@@ -18,7 +18,15 @@ import { leftoverFindings } from "./leftover.ts";
 import { loadConfig } from "./load-settings.ts";
 import { renderFindings } from "./render.ts";
 import { registeredTool } from "./tool.ts";
-import type { RegisteredTool, Runner, Tool, ToolError, ToolServices } from "./tool.ts";
+import type {
+  RegisteredTool,
+  Runner,
+  Tool,
+  ToolError,
+  ToolServices,
+  ToolCli,
+  ToolCommandLine,
+} from "./tool.ts";
 
 /** @hime5 vpa.run-tool.failed */
 const FAILED = 1;
@@ -180,21 +188,29 @@ const rootCommandOf = (tool: RegisteredTool, runner: Runner): CommandLine =>
     Command.withDescription(tool.description),
   );
 
+const builtInCli: ToolCli = (command, commands) =>
+  Arr.match(commands, {
+    onEmpty: () => command,
+    onNonEmpty: (all) => command.pipe(Command.withSubcommands(all)),
+  });
+
+/** @internal */
+export const commandLineOf = (tool: RegisteredTool): ToolCommandLine => {
+  const command = rootCommandOf(
+    tool,
+    Option.getOrElse(tool.check, () => NO_CHECK),
+  );
+  const commands = pipe(
+    Rec.toEntries(tool.commands),
+    Arr.map(([name, runner]): ToolCommandLine => subcommandOf(tool, name, runner)),
+  );
+  return Option.getOrElse(tool.cli, () => builtInCli)(command, commands);
+};
+
 /** @stability experimental */
 export const runTool = <Key extends string, Settings, Encoded>(
   given: Tool<Key, Settings, Encoded>,
 ): void => {
   const tool = Option.getOrThrow(registeredTool(given.key));
-  const command = rootCommandOf(
-    tool,
-    Option.getOrElse(tool.check, () => NO_CHECK),
-  );
-  const subcommands = pipe(
-    Rec.toEntries(tool.commands),
-    Arr.map(([name, runner]) => subcommandOf(tool, name, runner)),
-  );
-  Arr.match(subcommands, {
-    onEmpty: () => command,
-    onNonEmpty: (all) => command.pipe(Command.withSubcommands(all)),
-  }).pipe(Command.run({ version: tool.version }), runMain(tool.name));
+  commandLineOf(tool).pipe(Command.run({ version: tool.version }), runMain(tool.name));
 };

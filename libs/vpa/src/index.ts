@@ -12,6 +12,8 @@ export type {
   ToolRun,
   InstallServices,
   ToolServices,
+  ToolCli,
+  ToolCommandLine,
 } from "./tool.ts";
 export { mergeOutcomes, summaryOf } from "./diagnostic.ts";
 export type { Finding, Outcome } from "./diagnostic.ts";

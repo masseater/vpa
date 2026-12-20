@@ -15,6 +15,7 @@ import {
   pipe,
 } from "effect";
 import type { FileSystem, Path, PlatformError } from "effect";
+import type { Command } from "effect/cli";
 import type { HttpClient } from "effect/http";
 import type { ChildProcessSpawner } from "effect/process";
 
@@ -64,6 +65,15 @@ export interface ToolCommand<Settings> {
 }
 
 /** @stability experimental */
+export type ToolCommandLine = Command.Command<string, never, unknown, ToolError, ToolServices>;
+
+/** @stability experimental */
+export type ToolCli = (
+  command: ToolCommandLine,
+  commands: readonly ToolCommandLine[],
+) => ToolCommandLine;
+
+/** @stability experimental */
 export type InstallRun<Settings> = (
   context: Omit<ToolContext<Settings>, "arguments">,
 ) => Effect.Effect<void, ToolError, InstallServices>;
@@ -89,6 +99,7 @@ export interface ToolDefinition<Key extends string, Settings, Encoded> {
   readonly ownManifestKeys?: readonly string[];
   readonly check?: ToolRun<Settings>;
   readonly commands?: Readonly<Record<string, ToolCommand<Settings>>>;
+  readonly cli?: ToolCli;
   readonly install?: InstallRun<Settings>;
 }
 
@@ -134,6 +145,7 @@ export interface RegisteredTool {
   readonly ownManifestKeys: readonly string[];
   readonly check: Option.Option<Runner>;
   readonly commands: Readonly<Record<string, Runner>>;
+  readonly cli: Option.Option<ToolCli>;
   readonly install: Option.Option<
     (root: string, config: LoadedConfig) => Effect.Effect<void, ToolError, InstallServices>
   >;
@@ -253,6 +265,7 @@ const registeredOf = <Key extends string, Settings, Encoded>(
     Option.map((run) => runnerOf(definition)({ description: definition.key, run })),
   ),
   commands: pipe(definition.commands ?? {}, Rec.map(runnerOf(definition))),
+  cli: Option.fromUndefinedOr(definition.cli),
   install: pipe(Option.fromUndefinedOr(definition.install), Option.map(installerOf(definition))),
 });
 
