@@ -1,21 +1,12 @@
 import { Predicate, Schema } from "effect";
 
-/**
- * @hime5 vpa-lintframe.settings.rule-options
- * @stability experimental
- */
+/** @hime5 vpa-lintframe.settings.rule-options */
 export type RuleOptions = Readonly<Record<string, unknown>>;
 
-/**
- * @hime5 vpa-lintframe.settings.rule-entry
- * @stability experimental
- */
+/** @hime5 vpa-lintframe.settings.rule-entry */
 export type RuleEntry = "off" | "error" | readonly ["error", RuleOptions];
 
-/**
- * @hime5 vpa-lintframe.settings.rule-meta
- * @stability experimental
- */
+/** @hime5 vpa-lintframe.settings.rule-meta */
 export interface RuleMeta {
   readonly meta: {
     readonly description: string;
@@ -23,35 +14,23 @@ export interface RuleMeta {
   };
 }
 
-/**
- * @hime5 vpa-lintframe.settings.plugin
- * @stability experimental
- */
+/** @hime5 vpa-lintframe.settings.plugin */
 export interface Plugin<Rule> {
   readonly rules: Readonly<Record<string, Rule>>;
 }
 
-/**
- * @hime5 vpa-lintframe.settings.native-plugin
- * @stability experimental
- */
+/** @hime5 vpa-lintframe.settings.native-plugin */
 export interface NativePlugin {
   readonly native: string;
 }
 
-/**
- * @hime5 vpa-lintframe.settings.override
- * @stability experimental
- */
+/** @hime5 vpa-lintframe.settings.override */
 export interface Override {
   readonly files: readonly string[];
   readonly rules: Readonly<Record<string, RuleEntry>>;
 }
 
-/**
- * @hime5 vpa-lintframe.settings.vocabulary
- * @stability experimental
- */
+/** @hime5 vpa-lintframe.settings.vocabulary */
 export interface Vocabulary<Rule> {
   readonly plugins?: Readonly<Record<string, Plugin<Rule> | NativePlugin>>;
   readonly rules?: Readonly<Record<string, RuleEntry>>;
@@ -59,10 +38,7 @@ export interface Vocabulary<Rule> {
   readonly ignores?: readonly string[];
 }
 
-/**
- * @hime5 vpa-lintframe.settings.lint-settings
- * @stability experimental
- */
+/** @hime5 vpa-lintframe.settings.lint-settings */
 export type LintSettings<Rule, Own> = Own &
   Vocabulary<Rule> & {
     readonly extends?: readonly LintSettings<Rule, Own>[];
