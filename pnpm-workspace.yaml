@@ -73,8 +73,6 @@ permissions:
     skills: true
   "@r_masseater/vpa-dependencies":
     skills: true
-  "@r_masseater/vpa-dependency-rules":
-    skills: true
   "@r_masseater/vpa-fallow":
     skills: true
   "@r_masseater/vpa-git-hooks":
