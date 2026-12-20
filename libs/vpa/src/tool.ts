@@ -47,7 +47,9 @@ export type InstallServices = ToolServices | HttpClient.HttpClient;
  * @stability experimental
  */
 export interface ToolContext<Settings> {
+  readonly key: string;
   readonly root: string;
+  readonly configFiles: readonly string[];
   readonly settings: Settings;
   readonly arguments: readonly string[];
 }
@@ -121,7 +123,10 @@ export interface Tool<Key extends string = string, Settings = unknown, Encoded =
  * @hime5 vpa.tool.loaded-config
  * @stability experimental
  */
-export type LoadedConfig = Readonly<Record<string, unknown>>;
+export interface LoadedConfig {
+  readonly values: Readonly<Record<string, unknown>>;
+  readonly files: readonly string[];
+}
 
 /**
  * @hime5 vpa.tool.runner
@@ -208,7 +213,7 @@ const decodeIn =
   <Key extends string, Settings, Encoded>(definition: ToolDefinition<Key, Settings, Encoded>) =>
   (config: LoadedConfig): Effect.Effect<Settings, VpaError> =>
     pipe(
-      Rec.get(config, definition.key),
+      Rec.get(config.values, definition.key),
       Option.getOrElse((): unknown => ({})),
       (raw) => Schema.decodeUnknownEffect(definition.settings)(raw, { onExcessProperty: "error" }),
       Effect.mapError((issue) =>
@@ -224,7 +229,15 @@ const runnerOf =
     description: command.description,
     run: (root, config, pathspecs) =>
       decodeIn(definition)(config).pipe(
-        Effect.flatMap((settings) => command.run({ root, settings, arguments: pathspecs })),
+        Effect.flatMap((settings) =>
+          command.run({
+            key: definition.key,
+            root,
+            configFiles: config.files,
+            settings,
+            arguments: pathspecs,
+          }),
+        ),
       ),
   });
 
@@ -233,13 +246,15 @@ const installerOf =
   (install: InstallRun<Settings>) =>
   (root: string, config: LoadedConfig): Effect.Effect<void, ToolError, InstallServices> =>
     pipe(
-      Rec.get(config, definition.key),
+      Rec.get(config.values, definition.key),
       Option.match({
         onNone: () =>
           Effect.fail(checksFailed(`vpa: vite.config.ts に ${definition.key} の設定が無い`)),
         onSome: () =>
           decodeIn(definition)(config).pipe(
-            Effect.flatMap((settings) => install({ root, settings })),
+            Effect.flatMap((settings) =>
+              install({ key: definition.key, root, configFiles: config.files, settings }),
+            ),
           ),
       }),
     );

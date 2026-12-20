@@ -121,8 +121,8 @@ const grade = (
       .pipe(Effect.orDie);
     yield* fs.writeFileString(path.join(root, "vite.config.ts"), viteConfig).pipe(Effect.orDie);
     const config = yield* loadConfig(root).pipe(Effect.orDie);
-    const linux = yield* planOn(config["dependencies"], "linux-x64");
-    const windows = yield* planOn(config["dependencies"], "win32-x64");
+    const linux = yield* planOn(config.values["dependencies"], "linux-x64");
+    const windows = yield* planOn(config.values["dependencies"], "win32-x64");
     return {
       linux: plannedOf(linux),
       windows: plannedOf(windows),

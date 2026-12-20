@@ -13,7 +13,8 @@ export const loadConfig = (root: string): Effect.Effect<LoadedConfig, VpaError> 
     Effect.flatMap(
       Option.match({
         onNone: () => Effect.fail(configMissing(`${root} に vite.config が無い`)),
-        onSome: ({ config }): Effect.Effect<LoadedConfig> => Effect.succeed({ ...config }),
+        onSome: ({ config, dependencies }): Effect.Effect<LoadedConfig> =>
+          Effect.succeed({ values: { ...config }, files: dependencies }),
       }),
     ),
   );

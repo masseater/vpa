@@ -68,7 +68,13 @@ const PROJECT = {
 /** @hime5 vpa-fallow.test.fallow-check.reports-each-finding */
 const reportsEachFindingByRuleAndFile = Effect.gen(function* reportsEachFindingByRuleAndFile() {
   const root = yield* directoryWith(PROJECT);
-  const report = yield* fallowCheck({ root, settings: {}, arguments: [] });
+  const report = yield* fallowCheck({
+    key: "fallow",
+    root,
+    configFiles: [],
+    settings: {},
+    arguments: [],
+  });
   assertTrue(Arr.isReadonlyArrayNonEmpty(report.findings));
   deepStrictEqual(
     pipe(
@@ -87,7 +93,13 @@ const passesWhenFallowExitsCleanly = Effect.gen(function* passesWhenFallowExitsC
     "package.json": PROJECT["package.json"],
     "src/index.ts": PROJECT["src/index.ts"],
   });
-  const report = yield* fallowCheck({ root, settings: {}, arguments: [] });
+  const report = yield* fallowCheck({
+    key: "fallow",
+    root,
+    configFiles: [],
+    settings: {},
+    arguments: [],
+  });
   deepStrictEqual(report.findings, []);
 });
 
@@ -108,7 +120,13 @@ const missingFallowLayer = Layer.mergeAll(
 /** @hime5 vpa-fallow.test.fallow-check.reports-missing-fallow */
 const reportsMissingFallow = Effect.gen(function* reportsMissingFallow() {
   const root = yield* filesIn(PROJECT);
-  const report = yield* fallowCheck({ root, settings: {}, arguments: [] });
+  const report = yield* fallowCheck({
+    key: "fallow",
+    root,
+    configFiles: [],
+    settings: {},
+    arguments: [],
+  });
   deepStrictEqual(
     pipe(
       report.findings,
