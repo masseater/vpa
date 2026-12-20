@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["libs/vpa-lintframe/crate", "libs/vpa-lintframe/test-plugin"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/masseater/vpa"
+rust-version = "1.100"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

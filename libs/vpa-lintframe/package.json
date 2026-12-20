@@ -1,0 +1,76 @@
+{
+  "name": "@r_masseater/vpa-lintframe",
+  "version": "0.1.0",
+  "description": "The frame of a linter that is a vpa tool: the extends, plugins, rules, overrides and ignores of its key, the files it checks, a cache of findings per file, and rules written in Rust.",
+  "keywords": [
+    "lint",
+    "napi",
+    "tanstack-intent",
+    "vite-plus"
+  ],
+  "homepage": "https://github.com/masseater/vpa/tree/main/libs/vpa-lintframe#readme",
+  "bugs": {
+    "url": "https://github.com/masseater/vpa/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/masseater/vpa.git",
+    "directory": "libs/vpa-lintframe"
+  },
+  "bin": {
+    "build-addon": "./bin/build-addon.ts"
+  },
+  "files": [
+    "LICENSE",
+    "dist",
+    "skills"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#/*": "./src/*",
+    "#package.json": "./package.json"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./addon": "./src/addon/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "bin": {
+      "build-addon": "./dist/build-addon.mjs"
+    },
+    "exports": {
+      ".": "./dist/index.mjs",
+      "./addon": "./dist/addon.mjs",
+      "./package.json": "./package.json"
+    },
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@r_masseater/node-repo": "catalog:",
+    "@r_masseater/quinvaro": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@r_masseater/vpa": "workspace:*",
+    "@types/node": "catalog:",
+    "effect": "catalog:stack",
+    "publint": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:stack"
+  },
+  "peerDependencies": {
+    "@effect/platform-node-shared": "^4.1.0",
+    "@r_masseater/vpa": "workspace:*",
+    "effect": "^4.1.0",
+    "vite": "*",
+    "vite-plus": ">=1.10.0"
+  },
+  "engines": {
+    "node": ">=26.13.1"
+  }
+}

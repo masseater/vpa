@@ -1,0 +1,11 @@
+export { callAddon, loadAddon } from "./load.ts";
+export type { AddonCall, AddonSource, Telemetered } from "./load.ts";
+export { exposes } from "./guard.ts";
+export type { FailWith } from "./fail.ts";
+export { addonFileOf, platformTarget } from "./target.ts";
+export { STRING_WORDS, WORD, aligned, fieldsOf, spanText, wordAt, wordsOf } from "./words.ts";
+export { traceparent } from "./trace.ts";
+export { isNativeRule } from "./native.ts";
+export type { NativeAddon, NativeRule } from "./native.ts";
+export { checkNative, encodeInput } from "./native-check.ts";
+export type { NativeCheck, NativeInput } from "./native-check.ts";

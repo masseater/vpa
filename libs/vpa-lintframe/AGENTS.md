@@ -1,0 +1,7 @@
+# @r_masseater/vpa-lintframe
+
+This workspace is the frame that every linter built on vpa shares: the settings vocabulary and how its layers fold, the files a linter checks, the cache of findings under `node_modules/.cache/<key>/`, and the Rust addons that hold rules. A linter decides only how it reads a file and what its rules receive.
+
+The Rust crate in `crate/` is the other half of `src/addon/`. Change the input a rule receives, the findings it returns or the functions `plugin!` exports on both sides together, and keep the version check in `vpaLintframeVersion` reading this workspace's `package.json`. Linter crates take the crate as a Git dependency at the tag that `msch publish` writes for each release, so the crate is not in the npm package.
+
+Keep the cache without a switch to turn it off. A rule that reads files other than the one it reports on sets `meta.readsOtherFiles` and runs on every check.

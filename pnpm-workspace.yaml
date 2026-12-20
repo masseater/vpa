@@ -94,3 +94,6 @@ minimumReleaseAgeExclude:
   - "@oxc-project/*"
   - "@tsrs/*"
   - "@vitest/*"
+
+cargo:
+  enabled: true
