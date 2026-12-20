@@ -1,9 +1,36 @@
 # @r_masseater/vpa-fallow
 
+<img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
+
 Finds unused code, duplication and security candidates with fallow configured in the `fallow` key of `vite.config.ts`, as a vpa tool.
 
+## Usage
+
+Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
+
 ```sh
-vp add -D @r_masseater/vpa @r_masseater/vpa-fallow
+vp add -D @r_masseater/vpa @r_masseater/vpa-fallow fallow
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from "@r_masseater/vpa";
+import { fallow } from "@r_masseater/vpa-fallow";
+
+export default defineConfig({
+  fallow: { production: true, rules: { "unused-files": "error" } },
+  run: {
+    tasks: {
+      fallow: fallow.task,
+      verify: { command: [], dependsOn: ["fallow"] },
+    },
+  },
+});
+```
+
+```sh
+vp install
+vp run verify
 ```
 
 ## Skills

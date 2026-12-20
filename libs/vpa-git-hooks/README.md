@@ -1,9 +1,37 @@
 # @r_masseater/vpa-git-hooks
 
+<img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
+
 Writes the Git hooks listed in the `gitHooks` key of `vite.config.ts` on `vpa install`.
 
+## Usage
+
+Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
+
+```json
+{
+  "scripts": {
+    "prepare": "vp config && vpa install"
+  }
+}
+```
+
+```ts
+// vite.config.ts
+import { defineConfig } from "@r_masseater/vpa";
+import "@r_masseater/vpa-git-hooks";
+
+export default defineConfig({
+  gitHooks: {
+    "pre-commit": ["vp staged"],
+    "commit-msg": ['vpa-commitlint file "\$1"'],
+    "pre-push": ["vp run verify"],
+  },
+});
+```
+
 ```sh
-vp add -D @r_masseater/vpa @r_masseater/vpa-git-hooks
+vp install
 ```
 
 ## Skills
