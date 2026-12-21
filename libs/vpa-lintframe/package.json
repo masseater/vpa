@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vpa-lintframe",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "The frame of a linter that is a vpa tool: the extends, plugins, rules, overrides and ignores of its key, the files it checks, a cache of findings per file, and rules written in Rust.",
   "keywords": [
     "lint",
