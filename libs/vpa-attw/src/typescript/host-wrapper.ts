@@ -29,13 +29,6 @@ const MODULE_KINDS: Readonly<Record<ResolutionKind, number>> = {
   Bundler: ModuleKind.ESNext,
 };
 
-/** @hime5 vpa-attw.host-wrapper.resolution-kinds */
-const RESOLUTION_KINDS: Readonly<Record<ResolutionKind, number>> = {
-  Node10: ModuleResolutionKind.Node10,
-  Node16: ModuleResolutionKind.Node16,
-  Bundler: ModuleResolutionKind.Bundler,
-};
-
 const MODE_MODULES: Readonly<Record<ResolutionKind, ModeOptions["module"]>> = {
   Node10: EMIT_MODULE_KIND.CommonJS,
   Node16: EMIT_MODULE_KIND.Node16,
@@ -58,7 +51,7 @@ const fileReader =
   };
 
 const compilerOptionsFor = (kind: ResolutionKind): HostWrapperCore["compilerOptions"] => ({
-  moduleResolution: RESOLUTION_KINDS[kind],
+  moduleResolution: ModuleResolutionKind[kind],
   module: MODULE_KINDS[kind],
   target: TARGET_LATEST,
   resolveJsonModule: true,

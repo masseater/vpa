@@ -126,11 +126,11 @@ const rejectsClassicResolutionAndCoversLookups = Effect.sync(() => {
     () => {
       createCompilerHostWrapperWith(
         packageOf(fixtureNamed("exports-patterns")),
-        ModuleResolutionKind.Classic,
+        ModuleResolutionKind.Unknown,
         "",
       );
     },
-    new TypeError(`Unsupported module resolution kind: ${String(ModuleResolutionKind.Classic)}`),
+    new TypeError(`Unsupported module resolution kind: ${String(ModuleResolutionKind.Unknown)}`),
   );
 });
 

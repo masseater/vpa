@@ -1,9 +1,8 @@
 import type { Option } from "effect";
 import type { SourceFile } from "tsrs/ast";
-import type { RawCompilerOptions } from "tsrs/sync";
 
 import type { ModeOptions } from "./module-mode.ts";
-import type { ModuleNameRequest, TypeReferenceLookup } from "./program-build.ts";
+import type { ModuleNameRequest, ProgramOptions, TypeReferenceLookup } from "./program-build.ts";
 import type {
   PackageJsonInfo,
   ResolutionKind,
@@ -12,9 +11,7 @@ import type {
 } from "./resolution-types.ts";
 import type { ResolvedTypeReference } from "./type-reference.ts";
 
-export type ExtraOptions = Readonly<
-  Pick<RawCompilerOptions, "allowJs" | "checkJs" | "noDtsResolution">
->;
+export type ExtraOptions = Readonly<Partial<ProgramOptions>>;
 
 /** @hime5 vpa-attw.host-types.package-file-system */
 export interface PackageFileSystem {
