@@ -18,7 +18,7 @@ catalog:
   "@textlint/kernel": 16.1.4
   "@textlint/utils": 16.1.4
   "@types/semver": 7.8.0
-  fast-check: 4.11.0
+  fast-check: 4.11.1
   publint: 0.3.25
   mdast-util-from-markdown: 2.1.0
   mdast-util-frontmatter: 2.0.1
@@ -48,7 +48,7 @@ catalogs:
     fallow: 3.58.0
     fallow-type-aware: 3.58.0
     tsrs: 7.1.0-rc.3
-    typescript: 7.1.0-dev.20261129.1
+    typescript: 7.1.2
     vite-plus: 1.10.0
 overrides:
   vite@*: "catalog:" # exit: unused
