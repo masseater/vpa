@@ -24,11 +24,11 @@ const ROOT = "/";
 const SCRIPT_KIND_AFTER_TEXT = 2;
 
 /** @hime5 vpa-attw.typescript-files.resolution-names */
-const RESOLUTION_NAMES: ReadonlyMap<number, ModeOptions["moduleResolution"]> = new Map([
-  [ModuleResolutionKind.Node10, "Node10"],
-  [ModuleResolutionKind.Node16, "Node16"],
-  [ModuleResolutionKind.NodeNext, "Node16"],
-  [ModuleResolutionKind.Bundler, "Bundler"],
+const RESOLUTION_NAMES: ReadonlyMap<string, ModeOptions["moduleResolution"]> = new Map([
+  ["Node10", "Node10"],
+  ["Node16", "Node16"],
+  ["NodeNext", "Node16"],
+  ["Bundler", "Bundler"],
 ]);
 
 /** @hime5 vpa-attw.typescript-files.module-names */
@@ -44,7 +44,8 @@ const SCRIPT_KINDS: ReadonlySet<unknown> = new Set(Rec.values(ScriptKind));
 
 const resolutionNameOf = (kind: number | undefined): ModeOptions["moduleResolution"] =>
   Option.fromNullishOr(kind).pipe(
-    Option.flatMapNullishOr((value) => RESOLUTION_NAMES.get(value)),
+    Option.flatMapNullishOr((value) => ModuleResolutionKind[value]),
+    Option.flatMapNullishOr((name) => RESOLUTION_NAMES.get(name)),
     Option.getOrElse((): ModeOptions["moduleResolution"] => "Node10"),
   );
 

@@ -24,11 +24,11 @@ export interface CompilerHosts {
 }
 
 /** @hime5 vpa-attw.compiler-hosts.resolution-kinds-by-option */
-const RESOLUTION_KINDS_BY_OPTION: ReadonlyMap<number, ResolutionKind> = new Map([
-  [ModuleResolutionKind.Node10, "Node10"],
-  [ModuleResolutionKind.Node16, "Node16"],
-  [ModuleResolutionKind.NodeNext, "Node16"],
-  [ModuleResolutionKind.Bundler, "Bundler"],
+const RESOLUTION_KINDS_BY_OPTION: ReadonlyMap<string, ResolutionKind> = new Map([
+  ["Node10", "Node10"],
+  ["Node16", "Node16"],
+  ["NodeNext", "Node16"],
+  ["Bundler", "Bundler"],
 ]);
 
 const mountFileSystem = (fs: PackageFileSystem, minimalLib: string): MountedFileSystem =>
@@ -46,7 +46,10 @@ const mountFileSystem = (fs: PackageFileSystem, minimalLib: string): MountedFile
 
 export const createCompilerHostWrapperWith = dual3(
   (fs: PackageFileSystem, moduleResolution: number, minimalLib: string): CompilerHostWrapper => {
-    const kind = RESOLUTION_KINDS_BY_OPTION.get(moduleResolution);
+    const kind = Option.fromNullishOr(ModuleResolutionKind[moduleResolution]).pipe(
+      Option.flatMapNullishOr((name) => RESOLUTION_KINDS_BY_OPTION.get(name)),
+      Option.getOrUndefined,
+    );
     if (Predicate.isUndefined(kind)) {
       throw new TypeError(`Unsupported module resolution kind: ${String(moduleResolution)}`);
     }

@@ -135,10 +135,7 @@ const isMountAncestor = (path: string): boolean =>
 /** @hime5 vpa-attw.ts-api.routed-file-system */
 const routedFileSystem: FileSystemCallbacks = {
   fileExists: (path) =>
-    Option.match(mountOf(path), {
-      onNone: () => false,
-      onSome: (mount) => mount.fileSystem.fileExists(mount.path),
-    }),
+    Option.exists(mountOf(path), (mount) => mount.fileSystem.fileExists(mount.path)),
   directoryExists: (path) =>
     Option.match(mountOf(path), {
       onNone: () => isMountAncestor(path),
