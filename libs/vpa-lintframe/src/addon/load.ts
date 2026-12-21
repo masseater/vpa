@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 
-import { Effect } from "effect";
+import { Array as Arr, Effect, Option, Predicate, Record as Rec, pipe } from "effect";
 
 import type { FailWith } from "./fail.ts";
 import { addonFileOf, platformTarget } from "./target.ts";
@@ -12,6 +12,15 @@ export interface AddonSource<Addon, Failure> {
   readonly isAddon: (value: unknown) => value is Addon;
   readonly failWith: FailWith<Failure>;
 }
+
+const exportsOf = (value: unknown): string =>
+  pipe(
+    Option.liftPredicate(value, Predicate.isObject),
+    Option.match({
+      onNone: () => `it is ${typeof value}`,
+      onSome: (found) => `it exports ${Arr.join(Rec.keys(found), ", ")}`,
+    }),
+  );
 
 export const loadAddon = <Addon, Failure>({
   packageName,
@@ -29,7 +38,7 @@ export const loadAddon = <Addon, Failure>({
   return loadFrom(`${packageName}/native/${addonFileOf(binary)}`).pipe(
     Effect.catchCause(() => loadFrom(`${packageName}-${platformTarget}`)),
     Effect.filterOrFail(isAddon, (found) =>
-      failWith(`no ${binary} addon for ${platformTarget}`)(found),
+      failWith(`no ${binary} addon for ${platformTarget}`)(exportsOf(found)),
     ),
   );
 };
