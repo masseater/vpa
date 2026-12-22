@@ -6,7 +6,7 @@ import { COMMANDS, commitlintCheck } from "./commands.ts";
 import { SettingsSchema } from "./settings.ts";
 
 /** @hime5 vpa-commitlint.index.commitlint */
-export const commitlint = defineTool({
+const COMMITLINT = defineTool({
   key: "commitlint",
   manifest,
   module: import.meta.url,
@@ -17,4 +17,5 @@ export const commitlint = defineTool({
   commands: COMMANDS,
 });
 
-export type { Settings } from "./settings.ts";
+/** @stability experimental */
+export const commitlint = (): typeof COMMITLINT => COMMITLINT;

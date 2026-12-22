@@ -1,8 +1,10 @@
 import { selects } from "@r_masseater/quinvaro/glob";
 import { listGitFiles, toolFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
+import type { checksFailed } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Predicate, pipe } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-lintframe.targets.target-request */
 export interface TargetRequest {

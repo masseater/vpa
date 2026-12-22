@@ -1,9 +1,7 @@
 import { captured } from "@r_masseater/node-repo/process";
 import { afterFirstSegment, isInside, parent } from "@r_masseater/quinvaro";
 import { checksFailed, toolFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import { fetchBytes, readTarGz } from "@r_masseater/vpa/download";
-import type { TarEntry } from "@r_masseater/vpa/download";
 import {
   Array as Arr,
   Config,
@@ -24,6 +22,10 @@ import type { ChildProcessSpawner } from "effect/process";
 import type { RemoteSkillSource } from "#/settings.ts";
 
 import { skillNameOf } from "./skill-frontmatter.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
+
+type TarEntry = Effect.Success<ReturnType<typeof readTarGz>>[number];
 
 /**
  * @hime5 vpa-skills.archive.git-services

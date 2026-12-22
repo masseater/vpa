@@ -2,13 +2,17 @@ import { RuleConfigSeverity } from "@commitlint/types";
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertFalse, assertTrue } from "@effect/vitest/utils";
-import type { Outcome, VpaError } from "@r_masseater/vpa";
+import type { mergeOutcomes, checksFailed } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Path, Record as Rec, pipe } from "effect";
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { lintCommitMessages } from "./commitlint.ts";
 import type { Settings } from "./settings.ts";
+
+type Outcome = ReturnType<typeof mergeOutcomes>;
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-commitlint.test.commitlint.fixture-services */
 type FixtureServices =

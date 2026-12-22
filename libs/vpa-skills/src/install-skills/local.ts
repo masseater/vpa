@@ -1,5 +1,4 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Path, String as Str, pipe } from "effect";
 
 import type { SkillSelection } from "#/settings.ts";
@@ -7,6 +6,8 @@ import type { SkillSelection } from "#/settings.ts";
 import { SEPARATOR } from "./archive.ts";
 import { selectSkills } from "./select.ts";
 import type { Resolved } from "./source.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-skills.local.skill-file */
 const SKILL_FILE = "SKILL.md";

@@ -1,16 +1,22 @@
 import { Option, Record as Rec, pipe } from "effect";
 
 /** @hime5 vpa-lintframe.addon.words.word */
-export const WORD = 4;
+const WORD = 4;
 
 /** @hime5 vpa-lintframe.addon.words.string-words */
-export const STRING_WORDS = 2;
+const STRING_WORDS = 2;
 
 /** @hime5 vpa-lintframe.addon.words.empty */
 const EMPTY = 0;
 
 /** @hime5 vpa-lintframe.addon.words.length */
 const LENGTH = 1;
+
+/** @stability experimental */
+export const wordBytes = (): number => WORD;
+
+/** @stability experimental */
+export const stringWords = (): number => STRING_WORDS;
 
 export const aligned = (buffer: Uint8Array): Uint8Array =>
   Option.match(

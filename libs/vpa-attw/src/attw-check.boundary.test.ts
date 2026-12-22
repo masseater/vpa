@@ -1,13 +1,21 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
-import type { Outcome, ToolError, ToolServices } from "@r_masseater/vpa";
+import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Path, Record as Rec, pipe } from "effect";
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { attwCheck } from "./attw-check.ts";
 import type { Settings } from "./settings.ts";
+
+type Outcome = ReturnType<typeof mergeOutcomes>;
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
 
 /** @hime5 vpa-attw.test.attw-check.fixture-services */
 type FixtureServices = ToolServices | Scope.Scope;

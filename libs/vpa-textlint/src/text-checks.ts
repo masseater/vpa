@@ -1,9 +1,21 @@
 import { listGitFiles, mergeOutcomes } from "@r_masseater/vpa";
-import type { ToolContext, ToolError, ToolServices, Outcome } from "@r_masseater/vpa";
+import type { defineTool, installAll } from "@r_masseater/vpa";
 import { Effect, Array as Arr, pipe } from "effect";
 
 import type { Settings } from "./settings.ts";
 import { lintTexts } from "./textlint.ts";
+
+type ToolContext = Parameters<
+  NonNullable<Parameters<typeof defineTool<string, Settings, unknown>>[0]["check"]>
+>[0];
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
+
+type Outcome = ReturnType<typeof mergeOutcomes>;
 
 /** @hime5 vpa-textlint.text-checks.markdown */
 const MARKDOWN = "*.md";
@@ -36,7 +48,7 @@ const sourceFiles = (root: string, files: readonly string[]): ReturnType<typeof 
 export const textlintCheck = ({
   root,
   settings,
-}: ToolContext<Settings>): Effect.Effect<Outcome, ToolError, ToolServices> => {
+}: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> => {
   const markdown = markdownFiles(root, settings.ignores).pipe(
     Effect.flatMap((files) => lintTexts(settings, root, files)),
   );

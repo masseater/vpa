@@ -31,7 +31,7 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      textlint: textlint.task,
+      textlint: textlint().task,
       verify: { command: [], dependsOn: ["textlint"] },
     },
   },

@@ -2,7 +2,6 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertFalse, assertTrue, deepStrictEqual } from "@effect/vitest/utils";
 import { checksFailed, loadConfig } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -19,6 +18,8 @@ import type { Scope } from "effect";
 import { SettingsSchema } from "#/settings.ts";
 
 import { planTools } from "./plan.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-dependencies.test.install-tools-skill-tasks.planned-url */
 interface PlannedUrl {

@@ -1,5 +1,4 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Path, Record as Rec, Schema, String as Str, pipe } from "effect";
 import type { FileSystem, PlatformError } from "effect";
 import type { HttpClient } from "effect/http";
@@ -14,6 +13,8 @@ import type { Link } from "./link.ts";
 import { resolveLocal } from "./local.ts";
 import { resolveSource } from "./source.ts";
 import type { Resolved } from "./source.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /**
  * @hime5 vpa-skills.install-skills.install-services

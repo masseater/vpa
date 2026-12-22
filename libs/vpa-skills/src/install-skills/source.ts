@@ -1,5 +1,5 @@
-import type { VpaError } from "@r_masseater/vpa";
-import type { TarEntry } from "@r_masseater/vpa/download";
+import type { checksFailed } from "@r_masseater/vpa";
+import type { readTarGz } from "@r_masseater/vpa/download";
 import {
   Array as Arr,
   Effect,
@@ -18,6 +18,10 @@ import { SEPARATOR, downloadEntries, labelOf, skillsIn } from "./archive.ts";
 import type { Declared, FoundSkill } from "./archive.ts";
 import { INDEX, extractSkill, writeIndex } from "./extract.ts";
 import { selectSkills } from "./select.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
+
+type TarEntry = Effect.Success<ReturnType<typeof readTarGz>>[number];
 
 /**
  * @hime5 vpa-skills.source.resolved

@@ -1,5 +1,11 @@
-import type { ToolError, ToolServices } from "@r_masseater/vpa";
+import type { installAll, defineTool } from "@r_masseater/vpa";
 import type { Effect, Stdio } from "effect";
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
 
 /**
  * @hime5 vpa-git-hooks.command.command-error

@@ -1,13 +1,17 @@
 import { toJson } from "@r_masseater/node-repo/text";
 import { below, isInside } from "@r_masseater/quinvaro";
-import type { VpaError } from "@r_masseater/vpa";
+import type { checksFailed } from "@r_masseater/vpa";
 import { placeAtomically } from "@r_masseater/vpa/download";
-import type { TarEntry } from "@r_masseater/vpa/download";
+import type { readTarGz } from "@r_masseater/vpa/download";
 import { Array as Arr, Effect, FileSystem, Option, Path, String as Str, pipe } from "effect";
 import type { PlatformError } from "effect";
 
 import { SEPARATOR } from "./archive.ts";
 import type { FoundSkill } from "./archive.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
+
+type TarEntry = Effect.Success<ReturnType<typeof readTarGz>>[number];
 
 /**
  * @hime5 vpa-skills.extract.file-services

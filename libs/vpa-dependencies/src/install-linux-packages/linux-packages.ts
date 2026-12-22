@@ -1,7 +1,6 @@
 import { userInfo } from "node:os";
 
 import { checksFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Config,
@@ -14,6 +13,8 @@ import {
 } from "effect";
 import type { PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-dependencies.linux-packages.file */
 const PACKAGES_FILE = ".github/linux-packages.txt";

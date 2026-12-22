@@ -2,7 +2,7 @@ import lint from "@commitlint/lint";
 import load from "@commitlint/load";
 import { RuleConfigSeverity } from "@commitlint/types";
 import type { LintOptions, LintOutcome, LintRuleOutcome, QualifiedConfig } from "@commitlint/types";
-import type { Finding, Outcome, VpaError } from "@r_masseater/vpa";
+import type { mergeOutcomes, checksFailed } from "@r_masseater/vpa";
 import { attempt } from "@r_masseater/vpa/download";
 import {
   Array as Arr,
@@ -17,6 +17,12 @@ import {
 
 import type { CommitText } from "./git-commits.ts";
 import type { Settings } from "./settings.ts";
+
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+
+type Outcome = ReturnType<typeof mergeOutcomes>;
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-commitlint.commitlint.data-first-arity */
 const DATA_FIRST_ARITY_3 = 3;

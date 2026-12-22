@@ -1,5 +1,5 @@
 import { toolFailed } from "@r_masseater/vpa";
-import type { Finding, ToolError } from "@r_masseater/vpa";
+import type { mergeOutcomes, installAll } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -12,6 +12,10 @@ import {
 } from "effect";
 
 import { digestOf } from "./digest.ts";
+
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+
+type ToolError = Effect.Error<typeof installAll>;
 
 /** @hime5 vpa-lintframe.cache.position */
 const PositionSchema = Schema.optional(Schema.Finite);

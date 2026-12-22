@@ -6,7 +6,7 @@ import { fallowCheck } from "./fallow-check.ts";
 import { SettingsSchema } from "./settings.ts";
 
 /** @hime5 vpa-fallow.index.fallow */
-export const fallow = defineTool({
+const FALLOW = defineTool({
   key: "fallow",
   manifest,
   module: import.meta.url,
@@ -15,4 +15,5 @@ export const fallow = defineTool({
   check: fallowCheck,
 });
 
-export type { Settings } from "./settings.ts";
+/** @stability experimental */
+export const fallow = (): typeof FALLOW => FALLOW;

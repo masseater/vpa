@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
-import type { Finding, Outcome, ToolError, ToolServices } from "@r_masseater/vpa";
+import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -30,14 +30,20 @@ import {
   platformTarget,
 } from "./addon/index.ts";
 import { defineLinter } from "./index.ts";
-import type {
-  ActiveRule,
-  LintCall,
-  LintGroup,
-  LintSettings,
-  NativeRule,
-  RuleMeta,
-} from "./index.ts";
+
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+
+type Outcome = ReturnType<typeof mergeOutcomes>;
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
+
+type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
+
+type NativeRule = Parameters<ReturnType<typeof checkNative>>[0]["rule"];
 
 /**
  * @hime5 vpa-lintframe.test.words.word-rule
@@ -49,7 +55,17 @@ interface WordRule extends RuleMeta {
 /** @hime5 vpa-lintframe.test.words.own */
 const OwnSchema = Schema.Struct({ marker: Schema.optionalKey(Schema.String) });
 
-type Own = typeof OwnSchema.Type;
+type Linter = ReturnType<typeof defineLinter<WordRule, typeof OwnSchema.fields>>;
+
+type LintCall = Parameters<
+  Parameters<typeof defineLinter<WordRule, typeof OwnSchema.fields>>[0]["lint"]
+>[0];
+
+type LintGroup = LintCall["groups"][number];
+
+type Active = LintGroup["rules"][number];
+
+type ActiveRule<Rule> = Omit<Active, "rule"> & Readonly<{ rule: Rule }>;
 
 /**
  * @hime5 vpa-lintframe.test.words.linted
@@ -84,23 +100,19 @@ const wordFindings =
     );
 
 const nativeFindings =
-  (call: LintCall<WordRule | NativeRule, Own>, files: readonly TextFile[]) =>
+  (call: LintCall, files: readonly TextFile[]) =>
   (active: ActiveRule<NativeRule>): Effect.Effect<readonly Finding[], ToolError> =>
     encodeInput({ root: call.root, files, read: call.settings }).pipe(
       Effect.flatMap((input) => checkNative(input)(active)),
     );
 
-const isNative = (active: ActiveRule<WordRule | NativeRule>): active is ActiveRule<NativeRule> =>
-  isNativeRule(active.rule);
+const isNative = (active: Active): active is ActiveRule<NativeRule> => isNativeRule(active.rule);
 
-const isWord = (active: ActiveRule<WordRule | NativeRule>): active is ActiveRule<WordRule> =>
-  !isNativeRule(active.rule);
+const isWord = (active: Active): active is ActiveRule<WordRule> => !isNativeRule(active.rule);
 
 const lintGroup =
-  (call: LintCall<WordRule | NativeRule, Own>) =>
-  (
-    group: LintGroup<WordRule | NativeRule>,
-  ): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
+  (call: LintCall) =>
+  (group: LintGroup): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
     Effect.gen(function* lintFiles() {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -122,9 +134,7 @@ const lintGroup =
       return [...Arr.flatten(native), ...words];
     });
 
-const lint = (
-  call: LintCall<WordRule | NativeRule, Own>,
-): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
+const lint = (call: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
   Effect.forEach(call.groups, lintGroup(call), { concurrency: 1 }).pipe(Effect.map(Arr.flatten));
 
 /**
@@ -160,8 +170,7 @@ const plugin = words.definePlugin({
   },
 });
 
-/** @hime5 vpa-lintframe.test.define-linter.settings */
-type Settings = LintSettings<WordRule, { readonly marker?: string }>;
+type Settings = Linter["settings"]["Type"];
 
 /** @hime5 vpa-lintframe.test.define-linter.fixture-services */
 type FixtureServices = ToolServices | Scope.Scope;
@@ -412,7 +421,7 @@ const published = (built: string): Effect.Effect<Published, never, FixtureServic
       .makeTempDirectoryScoped({ prefix: "vpa-lintframe-" })
       .pipe(Effect.orDie);
     const main = path.join(modules, "node_modules", PUBLISHED);
-    const platformName = `${PUBLISHED}-${platformTarget}`;
+    const platformName = `${PUBLISHED}-${platformTarget()}`;
     const platform = path.join(modules, "node_modules", platformName);
     const file = addonFileOf("words");
     yield* Effect.all(

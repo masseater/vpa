@@ -29,7 +29,7 @@ description: Use when a Vite+ repository must find unused files, exports and dep
      fallow: { production: true, rules: { "unused-files": "error" } },
      run: {
        tasks: {
-         fallow: fallow.task,
+         fallow: fallow().task,
          verify: { command: [], dependsOn: ["fallow"] },
        },
      },

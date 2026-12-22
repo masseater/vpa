@@ -96,7 +96,7 @@ const grade = (viteConfig: string): Effect.Effect<Grade, never, Services> =>
 
 /** @hime5 vpa-skills.test.skill-tasks.links-folder */
 const linksFolder = Effect.gen(function* linksFolder() {
-  deepStrictEqual(skills.key, "skills");
+  deepStrictEqual(skills().key, "skills");
   const graded = yield* grade(CORRECT);
   assertTrue(graded.passed, graded.output);
   deepStrictEqual(graded.linked, ["release-notes"]);

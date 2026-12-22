@@ -278,7 +278,12 @@ const registeredOf = <Key extends string, Settings, Encoded>(
 /** @stability experimental */
 export const defineTool = <const Key extends string, Settings, Encoded>(
   definition: ToolDefinition<Key, Settings, Encoded>,
-): Tool<Key, Settings, Encoded> => {
+): Readonly<{
+  key: Key;
+  name: string;
+  settings: Schema.Codec<Settings, Encoded>;
+  task: Readonly<{ command: string }>;
+}> => {
   registry().set(definition.key, registeredOf(definition));
   return {
     key: definition.key,

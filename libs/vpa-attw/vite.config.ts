@@ -4,7 +4,8 @@ import { toJson } from "@r_masseater/node-repo/text";
 import { Array as Arr, Effect, Function, Option, String as Str, pipe } from "effect";
 import { defineConfig } from "vite-plus";
 
-import type { CheckPackageOptions, CheckResult, attwModule } from "#/attw.ts";
+import type * as AttwModule from "#/attw.ts";
+import type { CheckPackageOptions, CheckResult } from "#attw-upstream/index.js";
 
 const local = (path: string): string => new URL(path, import.meta.url).pathname;
 
@@ -93,7 +94,7 @@ const attwUpstream = {
   load: (id: string): string | undefined => VIRTUAL_MODULES[id],
 } as const;
 
-const loadBuiltAttw = (): Promise<{ readonly attwModule: typeof attwModule }> =>
+const loadBuiltAttw = (): Promise<typeof AttwModule> =>
   import(new URL("./dist/module.mjs", import.meta.url).href);
 
 /** @hime5 vpa-attw.vite-config.built-attw */
@@ -102,7 +103,9 @@ const builtAttw = {
   checkPackage: (tarball: Uint8Array, options: CheckPackageOptions): Promise<CheckResult> =>
     Effect.promise(loadBuiltAttw).pipe(
       Effect.flatMap((built) =>
-        Effect.promise(() => built.attwModule.checkPackage(tarball, options)),
+        Effect.promise(() =>
+          built.checkPackage(built.createPackageFromTarballData(tarball), options),
+        ),
       ),
       Effect.runPromise,
     ),
@@ -134,7 +137,7 @@ export default defineConfig({
     dedupe: ["vitest"],
     alias: [
       { find: "@arethetypeswrong/core/utils", replacement: `${ATTW_LIB}utils.js` },
-      { find: "@arethetypeswrong/core", replacement: local("src/attw.ts") },
+      { find: "@arethetypeswrong/core", replacement: `${ATTW_LIB}index.js` },
       { find: /^#internal\/(?<path>.*)$/u, replacement: `${ATTW_LIB}internal/$<path>` },
       { find: "node:test", replacement: NODE_TEST_SHIM },
       { find: "vitest", replacement: "vite-plus/test" },

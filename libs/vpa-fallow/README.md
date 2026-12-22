@@ -28,7 +28,7 @@ export default defineConfig({
   fallow: { production: true, rules: { "unused-files": "error" } },
   run: {
     tasks: {
-      fallow: fallow.task,
+      fallow: fallow().task,
       verify: { command: [], dependsOn: ["fallow"] },
     },
   },

@@ -17,8 +17,9 @@ description: Use when writing a linter that is a vpa tool with @r_masseater/vpa-
 
    ```ts
    import { defineLinter } from "@r_masseater/vpa-lintframe";
-   import type { RuleMeta } from "@r_masseater/vpa-lintframe";
    import { Schema } from "effect";
+
+   type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
 
    export interface WordRule extends RuleMeta {
      readonly word: string;
@@ -37,13 +38,15 @@ description: Use when writing a linter that is a vpa tool with @r_masseater/vpa-
 2. Hand the linter to `defineTool`.
 
    ```ts
-   export const words = defineTool({
+   const WORDS = defineTool({
      key: "words",
      manifest,
      module: import.meta.url,
      settings: linter.settings,
      check: linter.check,
    });
+
+   export const words = (): typeof WORDS => WORDS;
    ```
 
 3. Write the official rules in a `<linter>-rules` package with `defineRule` and `definePlugin`, and give it a `recommended()` that returns settings for `extends`.

@@ -2,7 +2,7 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertFalse, assertTrue } from "@effect/vitest/utils";
 import { toJson } from "@r_masseater/node-repo/text";
-import type { Outcome } from "@r_masseater/vpa";
+import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str, pipe } from "effect";
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -10,6 +10,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import type { Settings, TextlintPreset } from "#/settings.ts";
 
 import { lintTexts } from "./textlint.ts";
+
+type Outcome = ReturnType<typeof mergeOutcomes>;
 
 /** @hime5 vpa-textlint.test.textlint.fixture-services */
 type FixtureServices =

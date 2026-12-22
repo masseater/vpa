@@ -6,7 +6,7 @@ import { install } from "./install.ts";
 import { SettingsSchema } from "./settings.ts";
 
 /** @hime5 vpa-skills.index.skills */
-export const skills = defineTool({
+const SKILLS = defineTool({
   key: "skills",
   manifest,
   module: import.meta.url,
@@ -14,4 +14,5 @@ export const skills = defineTool({
   install,
 });
 
-export type { Settings } from "./settings.ts";
+/** @stability experimental */
+export const skills = (): typeof SKILLS => SKILLS;

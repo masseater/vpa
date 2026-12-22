@@ -36,9 +36,9 @@ export const loadAddon = <Addon, Failure>({
       catch: failWith(`could not load ${specifier}`),
     });
   return loadFrom(`${packageName}/native/${addonFileOf(binary)}`).pipe(
-    Effect.catchCause(() => loadFrom(`${packageName}-${platformTarget}`)),
+    Effect.catchCause(() => loadFrom(`${packageName}-${platformTarget()}`)),
     Effect.filterOrFail(isAddon, (found) =>
-      failWith(`no ${binary} addon for ${platformTarget}`)(exportsOf(found)),
+      failWith(`no ${binary} addon for ${platformTarget()}`)(exportsOf(found)),
     ),
   );
 };

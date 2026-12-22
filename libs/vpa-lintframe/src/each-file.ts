@@ -1,17 +1,25 @@
 import { toolFailed } from "@r_masseater/vpa";
-import type { Finding, ToolError, ToolServices } from "@r_masseater/vpa";
+import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, Schema, pipe } from "effect";
 
 import manifest from "#package.json" with { type: "json" };
 
 import type { ActiveRule } from "./active.ts";
 import { addonIdentities } from "./addon/index.ts";
-import type { NativeRule } from "./addon/index.ts";
 import { openCache, recalled, remember } from "./cache.ts";
 import type { Cache, FileKey } from "./cache.ts";
 import type { FileCheck } from "./file-check.ts";
 import { grouped } from "./group.ts";
 import type { Planned } from "./group.ts";
+import type { NativeRule } from "./native-rule.ts";
+
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
 
 /** @hime5 vpa-lintframe.each-file.json */
 const JsonSchema = Schema.fromJsonString(Schema.Unknown);

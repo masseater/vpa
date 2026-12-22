@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { packageJsonAbove } from "@r_masseater/node-repo/kestrion/node";
 import { checksFailed, toolFailed } from "@r_masseater/vpa";
-import type { ToolError, ToolServices } from "@r_masseater/vpa";
+import type { installAll, defineTool } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -21,6 +21,12 @@ import manifest from "#package.json" with { type: "json" };
 import { buildCrate } from "./cargo.ts";
 import { exposes } from "./guard.ts";
 import { addonFileOf, platformTarget } from "./target.ts";
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
 
 /**
  * @hime5 vpa-lintframe.addon.native.native-addon
@@ -108,7 +114,7 @@ const platformPackageOf = (
         Effect.flatMap(Schema.decodeEffect(PackageNameSchema)),
         Effect.mapError(toolFailed(manifestFile)),
       );
-    const specifier = `${name}-${platformTarget}`;
+    const specifier = `${name}-${platformTarget()}`;
     return yield* Effect.try({
       try: () => createRequire(module).resolve(specifier),
       catch: toolFailed(specifier),

@@ -1,15 +1,31 @@
-import type { Finding, ToolContext, ToolError, ToolRun, ToolServices } from "@r_masseater/vpa";
+import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Predicate, Schema, SchemaIssue, SchemaParser } from "effect";
 import type { SchemaAST } from "effect";
 
 import { activeRules } from "./active.ts";
 import type { ActiveRule } from "./active.ts";
-import type { NativeRule } from "./addon/index.ts";
 import { checkFiles } from "./check-files.ts";
 import type { LintGroup } from "./group.ts";
+import type { NativeRule } from "./native-rule.ts";
 import { preparedOf } from "./prepare.ts";
 import { IgnoresSchema, OverridesSchema, RulesSchema, pluginsSchemaOf } from "./settings.ts";
 import type { LintSettings, NativePlugin, Plugin, RuleMeta, Scope } from "./settings.ts";
+
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+
+type ToolContext<Given> = Parameters<
+  NonNullable<Parameters<typeof defineTool<string, Given, unknown>>[0]["check"]>
+>[0];
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolRun<Given> = NonNullable<
+  Parameters<typeof defineTool<string, Given, unknown>>[0]["check"]
+>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
 
 /** @stability experimental */
 export interface LintCall<Rule, Own> {

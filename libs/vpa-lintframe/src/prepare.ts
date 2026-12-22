@@ -1,14 +1,20 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { ToolError, ToolServices } from "@r_masseater/vpa";
+import type { installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Predicate, Record as Rec, pipe } from "effect";
 
 import { ruleOf, writtenIds } from "./active.ts";
 import type { Plugins } from "./active.ts";
 import { loadNativePlugin } from "./addon/index.ts";
-import type { NativeRule } from "./addon/index.ts";
 import { fold } from "./fold.ts";
 import type { Folded } from "./fold.ts";
+import type { NativeRule } from "./native-rule.ts";
 import type { LintSettings, NativePlugin, Plugin, Scope } from "./settings.ts";
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
 
 /** @internal */
 export interface Prepared<Rule, Own> {

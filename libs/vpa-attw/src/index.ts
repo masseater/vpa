@@ -6,7 +6,7 @@ import { attwCheck } from "./attw-check.ts";
 import { SettingsSchema } from "./settings.ts";
 
 /** @hime5 vpa-attw.index.attw */
-export const attw = defineTool({
+const ATTW = defineTool({
   key: "attw",
   manifest,
   module: import.meta.url,
@@ -14,4 +14,5 @@ export const attw = defineTool({
   check: attwCheck,
 });
 
-export type { Settings } from "./settings.ts";
+/** @stability experimental */
+export const attw = (): typeof ATTW => ATTW;

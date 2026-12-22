@@ -29,7 +29,7 @@ description: Use when a Vite+ repository must lint its commit messages with comm
      commitlint: { extends: ["@commitlint/config-conventional"] },
      run: {
        tasks: {
-         commitlint: { ...commitlint.task, cache: false },
+         commitlint: { ...commitlint().task, cache: false },
          verify: { command: [], dependsOn: ["commitlint"] },
        },
      },

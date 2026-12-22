@@ -1,8 +1,9 @@
 import { segments, toPosix } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Option, Order, Path, pipe } from "effect";
 import type { PlatformError } from "effect";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-dependencies.find-executable.windows-extension */
 const WINDOWS_EXTENSION = ".exe";

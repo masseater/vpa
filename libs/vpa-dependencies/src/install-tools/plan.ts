@@ -1,5 +1,4 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -11,6 +10,8 @@ import {
 } from "effect";
 
 import type { Settings } from "#/settings.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /**
  * @hime5 vpa-dependencies.plan.planned

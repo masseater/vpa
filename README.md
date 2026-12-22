@@ -43,8 +43,8 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      commitlint: { ...commitlint.task, cache: false },
-      fallow: fallow.task,
+      commitlint: { ...commitlint().task, cache: false },
+      fallow: fallow().task,
       verify: { command: [], dependsOn: ["commitlint", "fallow"] },
     },
   },

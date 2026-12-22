@@ -1,10 +1,12 @@
 import { captured } from "@r_masseater/node-repo/process";
 import { toolFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
+import type { checksFailed } from "@r_masseater/vpa";
 import { placeAtomically } from "@r_masseater/vpa/download";
 import { Config, Effect, FileSystem, Path } from "effect";
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /**
  * @hime5 vpa-dependencies.extract.extract-services
