@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vpa-dependencies",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Installs the command-line tools and apt packages a repository needs, from the dependencies key of vite.config.ts, as a vpa tool installed by vpa install.",
   "keywords": [
     "apt",
