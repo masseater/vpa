@@ -67,11 +67,26 @@ const publicPackagesOf = (
     return Arr.getSomes(read);
   });
 
+/** @hime5 vpa-attw.attw-check.packed-file */
+const PackedFile = Schema.Struct({ filename: Schema.String });
+
 /** @hime5 vpa-attw.attw-check.pack-output */
-const PackOutput = Schema.Struct({ filename: Schema.String }).pipe(
-  Schema.NonEmptyArray,
+const PackOutput = Schema.Union([PackedFile, Schema.Tuple([PackedFile])]).pipe(
   Schema.fromJsonString,
 );
+
+/** @hime5 vpa-attw.attw-check.without-scripts */
+const WITHOUT_SCRIPTS = {
+  npm_config_ignore_scripts: "true",
+  pnpm_config_ignore_scripts: "true",
+};
+
+const packedFileIn = (output: typeof PackOutput.Type): typeof PackedFile.Type => {
+  if ("filename" in output) {
+    return output;
+  }
+  return Arr.headNonEmpty(output);
+};
 
 const packed = (
   directory: string,
@@ -82,18 +97,16 @@ const packed = (
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const output = yield* spawner.string(
-      ChildProcess.make(
-        "npm",
-        ["pack", "--json", "--ignore-scripts", "--pack-destination", staging],
-        {
-          cwd: directory,
-        },
-      ),
+      ChildProcess.make("vp", ["pm", "pack", "--json", "--pack-destination", staging], {
+        cwd: directory,
+        env: WITHOUT_SCRIPTS,
+        extendEnv: true,
+      }),
     );
-    const [{ filename }] = yield* Schema.decodeEffect(PackOutput)(output).pipe(
-      Effect.mapError(toolFailed("npm pack")),
+    const written = yield* Schema.decodeEffect(PackOutput)(output).pipe(
+      Effect.mapError(toolFailed("vp pm pack")),
     );
-    return yield* fs.readFile(path.join(staging, filename));
+    return yield* fs.readFile(path.resolve(staging, packedFileIn(written).filename));
   });
 
 const problemsOf = (result: CheckResult): readonly Problem[] => {
