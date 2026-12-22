@@ -73,6 +73,9 @@ const untypedEntriesOf = (
     Arr.map(({ subpath }) => subpath),
   );
 
+const isPublishable = (raw: Readonly<Record<string, unknown>>): boolean =>
+  raw["private"] !== true && Predicate.isString(raw["version"]);
+
 const publicPackagesOf = (
   root: string,
 ): Effect.Effect<readonly PublicPackage[], ToolError, ToolServices> =>
@@ -85,7 +88,7 @@ const publicPackagesOf = (
         readRawPackageJson(path.dirname(path.join(root, manifest))).pipe(
           Effect.map((raw) =>
             pipe(
-              Option.liftPredicate(raw, (value) => value["private"] !== true),
+              Option.liftPredicate(raw, isPublishable),
               Option.flatMap((value) => Option.liftPredicate(value["name"], Predicate.isString)),
               Option.map((name): PublicPackage => ({
                 directory: path.dirname(path.join(root, manifest)),
