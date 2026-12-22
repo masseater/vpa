@@ -1,7 +1,7 @@
 import { layer as platformLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { toJson } from "@r_masseater/node-repo/text";
+import { toJson } from "@r_masseater/quinvaro";
 import { Effect, FileSystem, Path, Schema } from "effect";
 
 import { defineTool } from "./tool.ts";

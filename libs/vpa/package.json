@@ -1,7 +1,7 @@
 {
   "name": "@r_masseater/vpa",
   "version": "0.3.1",
-  "description": "The base that puts tools into vite.config.ts as top-level keys and Vite+ tasks: defineConfig, defineTool, runTool, the shape and output of findings, and vpa install.",
+  "description": "The base that puts tools into vite.config.ts as top-level keys and Vite+ tasks: defineConfig, defineTool, commandOf, the shape of findings, and vpa install.",
   "keywords": [
     "findings",
     "lint",
@@ -53,9 +53,12 @@
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
+    "@effect/platform-node-shared": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@npmcli/package-json": "catalog:",
     "@r_masseater/glossary": "catalog:",
+    "@r_masseater/kestrion": "catalog:",
     "@r_masseater/node-repo": "catalog:",
     "@r_masseater/quinvaro": "catalog:",
     "@types/node": "catalog:",
@@ -67,22 +70,16 @@
   },
   "peerDependencies": {
     "@effect/platform-node-shared": "^4.1.0",
+    "@effect/sql-sqlite-node": ">=4.1.5",
     "@npmcli/package-json": "catalog:",
     "@r_masseater/glossary": "catalog:",
+    "@r_masseater/kestrion": "catalog:",
     "@r_masseater/node-repo": "catalog:",
     "@r_masseater/quinvaro": "catalog:",
     "effect": "^4.1.0",
     "string-width": "catalog:",
     "vite": "*",
     "vite-plus": ">=1.10.0"
-  },
-  "peerDependenciesMeta": {
-    "@r_masseater/quinvaro": {
-      "optional": true
-    },
-    "string-width": {
-      "optional": true
-    }
   },
   "engines": {
     "node": ">=26.13.1"

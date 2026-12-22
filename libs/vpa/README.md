@@ -56,4 +56,4 @@ vp run verify
 ## Skills
 
 - [add-tools](skills/add-tools/SKILL.md): put existing tools into `vite.config.ts` and fix their findings
-- [write-tool](skills/write-tool/SKILL.md): write a new tool on `defineTool` and `runTool`
+- [write-tool](skills/write-tool/SKILL.md): write a new tool on `defineTool` and `commandOf`

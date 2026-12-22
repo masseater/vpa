@@ -1,6 +1,6 @@
 ---
 name: write-tool
-description: Use when writing a tool that sits in the vite.config.ts of a Vite+ repository through @r_masseater/vpa, such as a linter, a check that wraps an existing CLI or library, or an install step, so that it takes its settings from one top-level key, reports findings in the shared Oxlint-like output and fails on the same rules as every vpa tool. Covers defineTool, the settings schema and the key's type, check, commands, cli, install, the binary with runTool, and testing with checkTool and installIn.
+description: Use when writing a tool that sits in the vite.config.ts of a Vite+ repository through @r_masseater/vpa, such as a linter, a check that wraps an existing CLI or library, or an install step, so that it takes its settings from one top-level key, reports findings in the shared Oxlint-like output and fails on the same rules as every vpa tool. Covers defineTool, the settings schema and the key's type, check, commands, cli, install, the binary with commandOf, and testing with checkTool and installIn.
 ---
 
 # write-tool
@@ -51,14 +51,23 @@ A tool package declares its key's type and calls `defineTool` once. vpa then dec
    export const words = (): typeof WORDS => WORDS;
    ```
 
-3. Give the package a binary that only hands the definition to vpa, and list it under `bin` of `package.json`. `runTool` comes from `@r_masseater/vpa/run`, whose output needs `string-width`, so add `string-width` to the tool's `peerDependencies` and `devDependencies`.
+3. Turn the definition into a command, and start it from a binary listed under `bin` of `package.json`. `start` gives the binary its options, traces and exit codes, and needs the peers of `@r_masseater/node-repo`, so add those to the tool's `peerDependencies` and `devDependencies`.
+
+   ```ts
+   import { commandOf } from "@r_masseater/vpa/run";
+
+   import { words } from "./index.ts";
+
+   export const command: ReturnType<typeof commandOf> = commandOf(words());
+   ```
 
    ```ts
    #!/usr/bin/env node
-   const { runTool } = await import("@r_masseater/vpa/run");
-   const { words } = await import("#/index.ts");
+   import { start } from "@r_masseater/node-repo/command";
 
-   runTool(words());
+   import manifest from "#package.json" with { type: "json" };
+
+   start(manifest, import("#/command.ts"));
    ```
 
 ## Core Patterns

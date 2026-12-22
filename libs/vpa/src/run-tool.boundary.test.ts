@@ -20,7 +20,7 @@ import type { Outcome } from "./diagnostic.ts";
 import { loadConfig } from "./load-settings.ts";
 import { checkTool, commandLineOf } from "./run-tool.ts";
 import { defineTool, registeredTool } from "./tool.ts";
-import type { ToolContext, ToolError, ToolServices } from "./tool.ts";
+import type { ToolContext, ToolServices } from "./tool.ts";
 
 /** @hime5 vpa.test.run-tool.fixture-services */
 type FixtureServices =
@@ -105,8 +105,11 @@ const directoryWith = (
 
 const checkWith = (
   files: Readonly<Record<string, string>>,
-): Effect.Effect<Outcome, ToolError, FixtureServices | ToolServices> =>
-  directoryWith(files).pipe(Effect.flatMap((root) => checkTool(words, root)));
+): Effect.Effect<
+  Outcome,
+  Effect.Error<ReturnType<typeof checkTool>>,
+  FixtureServices | ToolServices
+> => directoryWith(files).pipe(Effect.flatMap((root) => checkTool(words, root)));
 
 const failureOf = (
   files: Readonly<Record<string, string>>,

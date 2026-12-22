@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-import { packageJsonAbove } from "@r_masseater/node-repo/kestrion/node";
+import { packageJsonAbove } from "@r_masseater/kestrion/node";
 import { checksFailed, toolFailed } from "@r_masseater/vpa";
 import type { installAll, defineTool } from "@r_masseater/vpa";
 import {
@@ -16,9 +16,9 @@ import {
   pipe,
 } from "effect";
 
+import { buildCrate } from "#/cargo.ts";
 import manifest from "#package.json" with { type: "json" };
 
-import { buildCrate } from "./cargo.ts";
 import { exposes } from "./guard.ts";
 import { addonFileOf, platformTarget } from "./target.ts";
 

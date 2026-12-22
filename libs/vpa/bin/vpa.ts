@@ -1,10 +1,6 @@
 #!/usr/bin/env node
-import { enableCompileCache, setSourceMapsSupport } from "node:module";
+import { start } from "@r_masseater/node-repo/command";
 
-enableCompileCache();
-setSourceMapsSupport(true, { nodeModules: true });
+import manifest from "#package.json" with { type: "json" };
 
-const { runVpa } = await import("#/install.ts");
-const { default: manifest } = await import("#package.json", { with: { type: "json" } });
-
-runVpa(manifest.version);
+start(manifest, import("#/install.ts"));

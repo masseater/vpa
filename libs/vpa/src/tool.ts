@@ -1,8 +1,8 @@
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { packageJsonAbove } from "@r_masseater/node-repo/kestrion/node";
-import type { decodeVersionedPackageJson } from "@r_masseater/node-repo/kestrion/npm";
+import { packageJsonAbove } from "@r_masseater/kestrion/node";
+import type { decodeVersionedPackageJson } from "@r_masseater/kestrion/npm";
 import {
   Array as Arr,
   Effect,
@@ -15,20 +15,14 @@ import {
   String as Str,
   pipe,
 } from "effect";
-import type { FileSystem, Path, PlatformError } from "effect";
+import type { FileSystem, Path } from "effect";
 import type { Command } from "effect/cli";
 import type { HttpClient } from "effect/http";
 import type { ChildProcessSpawner } from "effect/process";
 
 import type { Outcome } from "./diagnostic.ts";
 import { checksFailed } from "./errors.ts";
-import type { VpaError } from "./errors.ts";
-
-/**
- * @hime5 vpa.tool.tool-error
- * @stability experimental
- */
-export type ToolError = VpaError | PlatformError.PlatformError | Schema.SchemaError;
+import type { CommandError, ToolError, VpaError } from "./errors.ts";
 
 /**
  * @hime5 vpa.tool.tool-services
@@ -69,7 +63,7 @@ export interface ToolCommand<Settings> {
  * @hime5 vpa.tool.command-line
  * @stability experimental
  */
-export type ToolCommandLine = Command.Command<string, never, unknown, ToolError, ToolServices>;
+export type ToolCommandLine = Command.Command<string, never, unknown, CommandError, ToolServices>;
 
 /**
  * @hime5 vpa.tool.cli

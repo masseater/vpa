@@ -1,5 +1,5 @@
-import { captured } from "@r_masseater/node-repo/process";
-import { checksFailed, toolFailed } from "@r_masseater/vpa";
+import { run } from "@r_masseater/node-repo/process";
+import { checksFailed } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Path, pipe } from "effect";
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
@@ -30,7 +30,10 @@ export type LinkServices =
  * @hime5 vpa-skills.link.link-error
  * @internal
  */
-export type LinkError = VpaError | PlatformError.PlatformError;
+export type LinkError =
+  | Effect.Error<ReturnType<typeof run>>
+  | PlatformError.PlatformError
+  | VpaError;
 
 /** @hime5 vpa-skills.link.keep-file */
 const KEEP = ".gitkeep";
@@ -39,17 +42,7 @@ const junction = (
   target: string,
   link: string,
 ): Effect.Effect<void, LinkError, ChildProcessSpawner.ChildProcessSpawner> =>
-  captured({
-    cwd: ".",
-    command: "cmd.exe",
-    args: ["/d", "/c", "mklink", "/J", link, target],
-  }).pipe(
-    Effect.filterOrFail(
-      ({ valid }) => valid,
-      ({ output }) => toolFailed("mklink")(output),
-    ),
-    Effect.asVoid,
-  );
+  run("cmd.exe", ["/d", "/c", "mklink", "/J", link, target]).pipe(Effect.asVoid);
 
 const linkTo =
   (directory: string) =>

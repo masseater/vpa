@@ -1,6 +1,6 @@
 import { layer } from "@effect/vitest";
 import { deepStrictEqual, throws } from "@effect/vitest/utils";
-import { toJson } from "@r_masseater/node-repo/text";
+import { toJson } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, Layer, Option, Record as Rec, Schema, pipe } from "effect";
 import { ModuleResolutionKind } from "tsrs/sync";
 

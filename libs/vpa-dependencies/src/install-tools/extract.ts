@@ -1,5 +1,4 @@
-import { captured } from "@r_masseater/node-repo/process";
-import { toolFailed } from "@r_masseater/vpa";
+import { run } from "@r_masseater/node-repo/process";
 import type { checksFailed } from "@r_masseater/vpa";
 import { placeAtomically } from "@r_masseater/vpa/download";
 import { Config, Effect, FileSystem, Path } from "effect";
@@ -21,7 +20,10 @@ export type ExtractServices =
  * @hime5 vpa-dependencies.extract.extract-error-type
  * @internal
  */
-export type ExtractError = VpaError | PlatformError.PlatformError;
+export type ExtractError =
+  | Effect.Error<ReturnType<typeof run>>
+  | PlatformError.PlatformError
+  | VpaError;
 
 /** @hime5 vpa-dependencies.extract.archive-suffix */
 const ARCHIVE_SUFFIX = ".archive";
@@ -45,19 +47,10 @@ const untar = (
   archive: string,
   directory: string,
 ): Effect.Effect<void, ExtractError, ExtractServices> =>
-  Effect.gen(function* run() {
-    const file = yield* tarFile;
-    const report = yield* captured({
-      cwd: directory,
-      command: file,
-      args: ["-xf", archive, "-C", directory],
-    });
-    yield* Effect.filterOrFail(
-      Effect.succeed(report),
-      ({ valid }) => valid,
-      ({ output }) => toolFailed("tar")(output),
-    );
-  });
+  tarFile.pipe(
+    Effect.flatMap((tar) => run(tar, ["-xf", archive, "-C", directory])),
+    Effect.asVoid,
+  );
 
 /** @internal */
 export const unpackArchive =

@@ -1,38 +1,21 @@
-import { runMain, setExitCode } from "@r_masseater/node-repo/node-main";
-import {
-  Array as Arr,
-  Console,
-  Effect,
-  Option,
-  Path,
-  Record as Rec,
-  String as Str,
-  pipe,
-} from "effect";
+import { reportFindings } from "@r_masseater/node-repo/findings";
+import { Array as Arr, Effect, Option, Path, Record as Rec, pipe } from "effect";
 import { Argument, Command } from "effect/cli";
 
-import { summaryOf } from "./diagnostic.ts";
 import type { Outcome } from "./diagnostic.ts";
 import { checksFailed } from "./errors.ts";
+import type { CommandError, ToolError } from "./errors.ts";
 import { leftoverFindings } from "./leftover.ts";
 import { loadConfig } from "./load-settings.ts";
-import { renderFindings } from "./render.ts";
 import { registeredTool } from "./tool.ts";
 import type {
   RegisteredTool,
   Runner,
   Tool,
-  ToolError,
   ToolServices,
   ToolCli,
   ToolCommandLine,
 } from "./tool.ts";
-
-/** @hime5 vpa.run-tool.failed */
-const FAILED = 1;
-
-/** @hime5 vpa.run-tool.passed */
-const PASSED = 0;
 
 /** @hime5 vpa.run-tool.empty */
 const EMPTY = 0;
@@ -74,22 +57,6 @@ const emptyReason = (outcome: Outcome): Option.Option<string> =>
       Option.map(() => "有効なルールが 0 個"),
     ),
   ]);
-
-const exitCodeOf = ({ exitCode, findings }: Outcome): number =>
-  exitCode ?? Arr.match(findings, { onEmpty: () => PASSED, onNonEmpty: () => FAILED });
-
-const report = (
-  tool: RegisteredTool,
-  root: string,
-  outcome: Outcome,
-): Effect.Effect<void, never, ToolServices> =>
-  Effect.gen(function* output() {
-    const text = yield* renderFindings(root, outcome.findings);
-    yield* Console.log(
-      pipe([text, summaryOf(tool.name, outcome)], Arr.filter(Str.isNonEmpty), Arr.join("\n\n")),
-    );
-    yield* setExitCode(exitCodeOf(outcome) !== PASSED);
-  });
 
 const refuseLeftovers = (
   tool: RegisteredTool,
@@ -161,12 +128,11 @@ export const checkTool = <Key extends string, Settings, Encoded>(
 
 const execute =
   (tool: RegisteredTool, runner: Runner) =>
-  (given: readonly string[]): Effect.Effect<void, ToolError, ToolServices> =>
+  (given: readonly string[]): Effect.Effect<void, CommandError, ToolServices> =>
     Effect.gen(function* main() {
       const path = yield* Path.Path;
-      const root = path.resolve(".");
-      const outcome = yield* checkIn({ tool, runner, root, given });
-      yield* report(tool, root, outcome);
+      const outcome = yield* checkIn({ tool, runner, root: path.resolve("."), given });
+      yield* reportFindings(outcome);
     });
 
 /** @hime5 vpa.run-tool.command-line */
@@ -174,7 +140,7 @@ type CommandLine = Command.Command<
   string,
   { readonly given: readonly string[] },
   Readonly<Record<string, never>>,
-  ToolError,
+  CommandError,
   ToolServices
 >;
 
@@ -208,9 +174,6 @@ export const commandLineOf = (tool: RegisteredTool): ToolCommandLine => {
 };
 
 /** @stability experimental */
-export const runTool = <Key extends string, Settings, Encoded>(
+export const commandOf = <Key extends string, Settings, Encoded>(
   given: Tool<Key, Settings, Encoded>,
-): void => {
-  const tool = Option.getOrThrow(registeredTool(given.key));
-  commandLineOf(tool).pipe(Command.run({ version: tool.version }), runMain(tool.name));
-};
+): ToolCommandLine => pipe(registeredTool(given.key), Option.getOrThrow, commandLineOf);

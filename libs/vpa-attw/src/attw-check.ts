@@ -1,4 +1,4 @@
-import { readRawPackageJson } from "@r_masseater/node-repo/kestrion/npm";
+import { readRawPackageJson } from "@r_masseater/kestrion/npm";
 import { listGitFiles, toolFailed } from "@r_masseater/vpa";
 import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, Schema, pipe } from "effect";

@@ -1,2 +1,1 @@
-export { checkTool, runTool } from "./run-tool.ts";
-export { renderFindings } from "./render.ts";
+export { checkTool, commandOf } from "./run-tool.ts";
