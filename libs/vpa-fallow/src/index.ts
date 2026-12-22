@@ -5,6 +5,12 @@ import manifest from "#package.json" with { type: "json" };
 import { fallowCheck } from "./fallow-check.ts";
 import { SettingsSchema } from "./settings.ts";
 
+declare module "vite" {
+  interface UserConfig {
+    readonly fallow?: typeof SettingsSchema.Encoded;
+  }
+}
+
 /** @hime5 vpa-fallow.index.fallow */
 const FALLOW = defineTool({
   key: "fallow",

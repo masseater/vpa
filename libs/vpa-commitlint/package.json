@@ -48,6 +48,7 @@
     "provenance": true
   },
   "dependencies": {
+    "@commitlint/config-validator": "catalog:",
     "@commitlint/lint": "catalog:",
     "@commitlint/load": "catalog:",
     "@commitlint/types": "catalog:"

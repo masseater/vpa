@@ -1,3 +1,4 @@
+import { validateConfig } from "@commitlint/config-validator";
 import lint from "@commitlint/lint";
 import load from "@commitlint/load";
 import { RuleConfigSeverity } from "@commitlint/types";
@@ -29,6 +30,9 @@ const DATA_FIRST_ARITY_3 = 3;
 
 /** @hime5 vpa-commitlint.commitlint.comment-char */
 const COMMENT_CHAR = "#";
+
+/** @hime5 vpa-commitlint.commitlint.config-source */
+const CONFIG_SOURCE = "the commitlint key of vite.config.ts";
 
 const parserOptionsOf = (loaded: QualifiedConfig): NonNullable<LintOptions["parserOpts"]> => {
   const preset = pipe(
@@ -93,7 +97,10 @@ export const lintCommitMessages: {
     messages: readonly CommitText[],
   ): Effect.Effect<Outcome, VpaError> =>
     Effect.gen(function* lintMessages() {
-      const loaded = yield* attempt("commitlint")(() => load(config, { cwd: root }));
+      const loaded = yield* attempt("commitlint")(() => {
+        validateConfig(CONFIG_SOURCE, config);
+        return load(config, { cwd: root });
+      });
       const results = yield* Effect.forEach(
         messages,
         ({ source, message }) =>

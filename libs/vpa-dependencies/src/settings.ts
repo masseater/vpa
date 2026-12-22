@@ -30,9 +30,3 @@ const ToolSource = Schema.Struct({
 export const SettingsSchema = Schema.Record(ToolName, ToolSource);
 
 export type Settings = typeof SettingsSchema.Type;
-
-declare module "vite" {
-  interface UserConfig {
-    readonly dependencies?: typeof SettingsSchema.Encoded;
-  }
-}

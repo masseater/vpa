@@ -42,9 +42,3 @@ export const SettingsSchema = Schema.Record(
 );
 
 export type Settings = typeof SettingsSchema.Type;
-
-declare module "vite" {
-  interface UserConfig {
-    readonly skills?: typeof SettingsSchema.Encoded;
-  }
-}

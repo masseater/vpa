@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { packageJsonAbove } from "@r_masseater/node-repo/kestrion/node";
@@ -184,25 +185,33 @@ const namedBin =
       Match.orElse((paths) => Rec.get(paths, name)),
     );
 
-const binEntry = ({ bin, name }: PackageManifest): Option.Option<string> =>
-  Option.flatMap(Option.fromUndefinedOr(bin), namedBin(unscoped(name)));
+/** @hime5 vpa.tool.installed-manifest */
+const InstalledManifest = Schema.Struct({
+  name: Schema.String,
+  bin: Schema.Union([Schema.String, Schema.Record(Schema.String, Schema.String)]),
+});
+
+const binEntry = (file: string): Option.Option<string> =>
+  pipe(
+    file,
+    Option.liftThrowable((path): unknown => createRequire(path)(path)),
+    Option.flatMap(Schema.decodeUnknownOption(InstalledManifest)),
+    Option.flatMap(({ bin, name }) => namedBin(unscoped(name))(bin)),
+  );
 
 const directoryOf = (module: string): string => fileURLToPath(new URL(".", module));
 
-const binUrl = ([file, entry]: readonly [string, string]): URL =>
-  new URL(entry, pathToFileURL(file));
-
-const binPathOf = (manifest: PackageManifest, module: string): Option.Option<string> =>
+const binPathOf = (module: string): Option.Option<string> =>
   pipe(
-    [packageJsonAbove(directoryOf(module)), binEntry(manifest)] as const,
-    Option.all,
-    Option.map(binUrl),
-    Option.map((url) => fileURLToPath(url)),
+    packageJsonAbove(directoryOf(module)),
+    Option.flatMap((file) =>
+      Option.map(binEntry(file), (entry) => fileURLToPath(new URL(entry, pathToFileURL(file)))),
+    ),
   );
 
-const taskOf = (manifest: PackageManifest, module: string): Task =>
+const taskOf = (module: string): Task =>
   pipe(
-    binPathOf(manifest, module),
+    binPathOf(module),
     Option.map((bin): Task => ({ command: `node ${bin}` })),
     Option.getOrElse((): Task => ({ command: "" })),
   );
@@ -289,7 +298,7 @@ export const defineTool = <const Key extends string, Settings, Encoded>(
     key: definition.key,
     name: unscoped(definition.manifest.name),
     settings: definition.settings,
-    task: taskOf(definition.manifest, definition.module),
+    task: taskOf(definition.module),
   };
 };
 
