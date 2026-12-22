@@ -1,16 +1,13 @@
-import type { checksFailed } from "@r_masseater/vpa";
 import { Effect, FileSystem, Option, Path, Record as Rec, String as Str } from "effect";
-import type { PlatformError } from "effect";
 import type { HttpClient } from "effect/http";
 import type { ChildProcessSpawner } from "effect/process";
 
 import { downloadAsset } from "./download.ts";
 import { unpackArchive } from "./extract.ts";
+import type { ExtractError } from "./extract.ts";
 import type { Lock } from "./lock.ts";
 import type { Planned } from "./plan.ts";
 import type { Resolved } from "./resolve-asset.ts";
-
-type VpaError = ReturnType<typeof checksFailed>;
 
 /**
  * @hime5 vpa-dependencies.install-one.install-services
@@ -26,7 +23,7 @@ export type InstallServices =
  * @hime5 vpa-dependencies.install-one.install-error
  * @internal
  */
-export type InstallError = VpaError | PlatformError.PlatformError;
+export type InstallError = ExtractError;
 
 /**
  * @hime5 vpa-dependencies.install-one.installed

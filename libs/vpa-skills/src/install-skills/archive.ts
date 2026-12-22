@@ -1,4 +1,4 @@
-import { captured } from "@r_masseater/node-repo/process";
+import { run } from "@r_masseater/node-repo/process";
 import { afterFirstSegment, isInside, parent } from "@r_masseater/quinvaro";
 import { checksFailed, toolFailed } from "@r_masseater/vpa";
 import { fetchBytes, readTarGz } from "@r_masseater/vpa/download";
@@ -37,7 +37,7 @@ export type GitServices =
   | ChildProcessSpawner.ChildProcessSpawner;
 
 /** @hime5 vpa-skills.archive.git-error */
-type GitError = VpaError | PlatformError.PlatformError;
+type GitError = Effect.Error<ReturnType<typeof run>> | PlatformError.PlatformError | VpaError;
 
 /**
  * @hime5 vpa-skills.archive.download-services
@@ -189,13 +189,7 @@ const GIT_PREFIX = "archive/";
 const git =
   (cwd: string) =>
   (args: readonly string[]): Effect.Effect<void, GitError, GitServices> =>
-    captured({ cwd, command: "git", args }).pipe(
-      Effect.filterOrFail(
-        ({ valid }) => valid,
-        ({ output }) => toolFailed(`git ${Arr.join(args, " ")}`)(output),
-      ),
-      Effect.asVoid,
-    );
+    run("git", args, { cwd }).pipe(Effect.asVoid);
 
 const fromGit = ({
   repository,

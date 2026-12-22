@@ -1,9 +1,6 @@
 #!/usr/bin/env node
-import { enableCompileCache, setSourceMapsSupport } from "node:module";
+import { start } from "@r_masseater/node-repo/command";
 
-enableCompileCache();
-setSourceMapsSupport(true, { nodeModules: true });
+import manifest from "#package.json" with { type: "json" };
 
-const { buildAddon } = await import("#/addon/index.ts");
-
-buildAddon();
+start(manifest, import("#/build-addon.ts"));

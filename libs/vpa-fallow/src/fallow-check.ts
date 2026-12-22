@@ -1,4 +1,4 @@
-import { captured } from "@r_masseater/node-repo/process";
+import { run } from "@r_masseater/node-repo/process";
 import { mergeOutcomes, toolFailed } from "@r_masseater/vpa";
 import type { defineTool, installAll } from "@r_masseater/vpa";
 import { Effect, FileSystem, Option, Path, Schema, Array as Arr, pipe } from "effect";
@@ -19,7 +19,11 @@ type ToolServices = Effect.Services<
   ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
 >;
 
-type Captured = Effect.Success<ReturnType<typeof captured>>;
+/** @hime5 vpa-fallow.fallow-check.ran */
+type Ran = Readonly<{ passed: boolean; sarif: string }>;
+
+/** @hime5 vpa-fallow.fallow-check.not-found */
+const NOT_FOUND = 127;
 
 /** @hime5 vpa-fallow.fallow-check.sarif-flags */
 const SARIF = ["--quiet", "--format", "sarif"];
@@ -122,9 +126,9 @@ const NOT_INSTALLED: Outcome = {
 };
 
 const reportOfResults =
-  (args: readonly string[], run: Captured) =>
+  (args: readonly string[], passed: boolean) =>
   (results: readonly SarifResult[]): Outcome => {
-    if (run.valid) {
+    if (passed) {
       return { findings: [] };
     }
     const findings = pipe(
@@ -139,15 +143,15 @@ const reportOfResults =
 
 const reportOfRun =
   (args: readonly string[]) =>
-  (ran: Captured): Effect.Effect<Outcome, ToolError> =>
-    decodeSarif(ran.output).pipe(
+  ({ passed, sarif }: Ran): Effect.Effect<Outcome, ToolError> =>
+    decodeSarif(sarif).pipe(
       Effect.mapBoth({
         onFailure: () => toolFailed("fallow")(`${commandOf(args)} printed no SARIF.`),
-        onSuccess: (sarif) =>
+        onSuccess: ({ runs }) =>
           pipe(
-            sarif.runs,
-            Arr.flatMap((run) => run.results),
-            reportOfResults(args, ran),
+            runs,
+            Arr.flatMap(({ results }) => results),
+            reportOfResults(args, passed),
           ),
       }),
     );
@@ -168,18 +172,20 @@ const runFallow = (
     const reports = yield* Effect.forEach(
       RUNS,
       (args) =>
-        captured({
-          cwd: root,
-          command: "fallow",
-          args: [...args, "-c", configFile],
-          output: "stdout",
-        }).pipe(Effect.flatMap(reportOfRun(args))),
+        run("fallow", [...args, "-c", configFile], { cwd: root }).pipe(
+          Effect.map((sarif): Ran => ({ passed: true, sarif })),
+          Effect.catchIf(
+            ({ code }) => code !== NOT_FOUND,
+            ({ output }) => Effect.succeed({ passed: false, sarif: output }),
+          ),
+          Effect.flatMap(reportOfRun(args)),
+        ),
       { concurrency: 1 },
     );
     return mergeOutcomes(reports);
   }).pipe(
     Effect.scoped,
-    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(NOT_INSTALLED)),
+    Effect.catchTag("CommandFailed", () => Effect.succeed(NOT_INSTALLED)),
   );
 
 /** @internal */

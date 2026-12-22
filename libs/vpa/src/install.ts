@@ -1,11 +1,11 @@
-import { runMain } from "@r_masseater/node-repo/node-main";
 import { Array as Arr, Effect, Option, Path, pipe } from "effect";
 import { Command } from "effect/cli";
 
 import { checksFailed } from "./errors.ts";
+import type { ToolError } from "./errors.ts";
 import { loadConfig } from "./load-settings.ts";
 import { registeredTools } from "./tool.ts";
-import type { InstallServices, LoadedConfig, RegisteredTool, ToolError } from "./tool.ts";
+import type { InstallServices, LoadedConfig, RegisteredTool } from "./tool.ts";
 
 /** @hime5 vpa.install.installer */
 interface Installer {
@@ -54,11 +54,11 @@ const install = Command.make("install", {}, () => installAll).pipe(
   Command.withDescription("Runs the install of every tool that vite.config.ts imports"),
 );
 
-/** @stability experimental */
-export const runVpa = (version: string): void => {
-  const vpa = Command.make("vpa").pipe(
-    Command.withDescription("Installs what the tools in vite.config.ts need"),
-    Command.withSubcommands([install]),
-  );
-  vpa.pipe(Command.run({ version }), runMain("vpa"));
-};
+/**
+ * @hime5 vpa.install.command
+ * @internal
+ */
+export const command = Command.make("vpa").pipe(
+  Command.withDescription("Installs what the tools in vite.config.ts need"),
+  Command.withSubcommands([install]),
+);

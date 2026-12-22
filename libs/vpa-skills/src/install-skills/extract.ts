@@ -1,5 +1,4 @@
-import { toJson } from "@r_masseater/node-repo/text";
-import { below, isInside } from "@r_masseater/quinvaro";
+import { below, isInside, toJson } from "@r_masseater/quinvaro";
 import type { checksFailed } from "@r_masseater/vpa";
 import { placeAtomically } from "@r_masseater/vpa/download";
 import type { readTarGz } from "@r_masseater/vpa/download";

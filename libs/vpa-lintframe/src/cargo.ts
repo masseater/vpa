@@ -1,4 +1,4 @@
-import { outputOf } from "@r_masseater/node-repo/process";
+import { run } from "@r_masseater/node-repo/process";
 import { toolFailed } from "@r_masseater/vpa";
 import type { installAll } from "@r_masseater/vpa";
 import {
@@ -15,7 +15,7 @@ import type { ChildProcessSpawner } from "effect/process";
 
 type ToolError = Effect.Error<typeof installAll>;
 
-/** @hime5 vpa-lintframe.addon.cargo.artifact */
+/** @hime5 vpa-lintframe.cargo.artifact */
 const ArtifactSchema = Schema.Struct({
   reason: Schema.Literal("compiler-artifact"),
   manifest_path: Schema.String,
@@ -23,13 +23,13 @@ const ArtifactSchema = Schema.Struct({
   filenames: Schema.Array(Schema.String),
 });
 
-/** @hime5 vpa-lintframe.addon.cargo.message */
+/** @hime5 vpa-lintframe.cargo.message */
 const MessageSchema = Schema.fromJsonString(Schema.Unknown);
 
-/** @hime5 vpa-lintframe.addon.cargo.dynamic-lookup */
+/** @hime5 vpa-lintframe.cargo.dynamic-lookup */
 const DYNAMIC_LOOKUP = ["--", "-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"];
 
-/** @hime5 vpa-lintframe.addon.cargo.crate-build */
+/** @hime5 vpa-lintframe.cargo.crate-build */
 export interface CrateBuild {
   readonly manifest: string;
   readonly release: boolean;
@@ -67,8 +67,7 @@ const artifactOf =
 export const buildCrate = (
   build: CrateBuild,
 ): Effect.Effect<string, ToolError, ChildProcessSpawner.ChildProcessSpawner> =>
-  outputOf({ command: "cargo", args: argumentsOf(build) }).pipe(
-    Effect.mapError(toolFailed("cargo")),
+  run("cargo", argumentsOf(build)).pipe(
     Effect.flatMap((output) =>
       pipe(
         Str.split(output, "\n"),

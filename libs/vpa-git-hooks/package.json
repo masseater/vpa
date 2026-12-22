@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@r_masseater/vpa": "workspace:*",
     "@types/node": "catalog:",
@@ -53,6 +54,7 @@
   },
   "peerDependencies": {
     "@effect/platform-node-shared": "^4.1.0",
+    "@effect/sql-sqlite-node": ">=4.1.5",
     "@r_masseater/vpa": "workspace:*",
     "effect": "^4.1.0",
     "vite": "*",

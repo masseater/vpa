@@ -72,7 +72,7 @@ Every tool prints each finding the same way, as its rule, its file, line and col
 
 ## Writing a tool
 
-A tool is a package that calls `defineTool` with its key, the schema of its settings and a check, and ships a binary that hands the definition to `runTool`. A linter builds its check with `defineLinter` from `@r_masseater/vpa-lintframe`, which reads `extends`, `plugins`, `rules`, `overrides` and `ignores` for it. The `write-tool` and `write-linter` skills in those packages walk through both.
+A tool is a package that calls `defineTool` with its key, the schema of its settings and a check, and ships a binary that starts the command `commandOf` makes of the definition. A linter builds its check with `defineLinter` from `@r_masseater/vpa-lintframe`, which reads `extends`, `plugins`, `rules`, `overrides` and `ignores` for it. The `write-tool` and `write-linter` skills in those packages walk through both.
 
 ## Agent skills
 

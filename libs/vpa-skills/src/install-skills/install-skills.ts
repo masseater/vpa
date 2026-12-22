@@ -1,6 +1,6 @@
 import { checksFailed } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Path, Record as Rec, Schema, String as Str, pipe } from "effect";
-import type { FileSystem, PlatformError } from "effect";
+import type { FileSystem } from "effect";
 import type { HttpClient } from "effect/http";
 import type { ChildProcessSpawner } from "effect/process";
 
@@ -9,7 +9,7 @@ import type { Settings } from "#/settings.ts";
 
 import { skillCacheDirectory } from "./cache.ts";
 import { linkSkills } from "./link.ts";
-import type { Link } from "./link.ts";
+import type { Link, LinkError } from "./link.ts";
 import { resolveLocal } from "./local.ts";
 import { resolveSource } from "./source.ts";
 import type { Resolved } from "./source.ts";
@@ -30,7 +30,7 @@ export type InstallServices =
  * @hime5 vpa-skills.install-skills.install-error
  * @internal
  */
-export type InstallError = VpaError | PlatformError.PlatformError;
+export type InstallError = LinkError;
 
 /** @hime5 vpa-skills.install-skills.entry */
 type Entry = readonly [string, Settings[string]];
