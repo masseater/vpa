@@ -1,3 +1,4 @@
+import { JSON_EXTENSION, SCRIPT_EXTENSIONS } from "@r_masseater/glossary";
 import { Array as Arr, Option, pipe, String as Str, Function as Fn } from "effect";
 
 import type { Dual2 } from "#/dual.ts";
@@ -7,21 +8,28 @@ import { getBaseFileName } from "./paths.ts";
 /** @hime5 vpa-attw.extensions.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+const [TS, TSX, MTS, CTS, JS, JSX, MJS, CJS] = SCRIPT_EXTENSIONS;
+
+/** @hime5 vpa-attw.extensions.script */
+const SCRIPT = {
+  Ts: TS,
+  Tsx: TSX,
+  Mts: MTS,
+  Cts: CTS,
+  Js: JS,
+  Jsx: JSX,
+  Mjs: MJS,
+  Cjs: CJS,
+} as const;
+
 /** @hime5 vpa-attw.extensions.extension */
 export const Extension = {
-  Ts: ".ts",
-  Tsx: ".tsx",
-  Dts: ".d.ts",
-  Js: ".js",
-  Jsx: ".jsx",
-  Json: ".json",
+  ...SCRIPT,
+  Dts: `.d${TS}`,
+  Dmts: `.d${MTS}`,
+  Dcts: `.d${CTS}`,
+  Json: JSON_EXTENSION,
   TsBuildInfo: ".tsbuildinfo",
-  Mjs: ".mjs",
-  Mts: ".mts",
-  Dmts: ".d.mts",
-  Cjs: ".cjs",
-  Cts: ".cts",
-  Dcts: ".d.cts",
 } as const;
 
 /** @hime5 vpa-attw.extensions.extension-kind-by-name */
