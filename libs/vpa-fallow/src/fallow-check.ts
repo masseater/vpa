@@ -1,10 +1,11 @@
 import { captured } from "@r_masseater/node-repo/process";
-import type { Captured } from "@r_masseater/node-repo/process";
 import { mergeOutcomes, toolFailed } from "@r_masseater/vpa";
 import type { Finding, Outcome, ToolContext, ToolError, ToolServices } from "@r_masseater/vpa";
 import { Effect, FileSystem, Option, Path, Schema, Array as Arr, pipe } from "effect";
 
 import type { Settings } from "./settings.ts";
+
+type Captured = Effect.Success<ReturnType<typeof captured>>;
 
 /** @hime5 vpa-fallow.fallow-check.sarif-flags */
 const SARIF = ["--quiet", "--format", "sarif"];
