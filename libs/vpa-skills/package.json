@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vpa-skills",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Installs agent skills from pinned GitHub commits or local folders, from the skills key of vite.config.ts, as a vpa tool installed by vpa install.",
   "keywords": [
     "agent-skills",
