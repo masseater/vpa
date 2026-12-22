@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vpa-commitlint",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Lints commit messages with commitlint from the commitlint key of vite.config.ts, as a vpa tool.",
   "keywords": [
     "commit-message",
