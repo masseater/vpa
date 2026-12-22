@@ -1,13 +1,14 @@
 import { RuleConfigSeverity } from "@commitlint/types";
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertFalse, assertTrue } from "@effect/vitest/utils";
+import { assertFalse, assertInclude, assertTrue } from "@effect/vitest/utils";
 import type { mergeOutcomes, checksFailed } from "@r_masseater/vpa";
-import { Array as Arr, Effect, FileSystem, Path, Record as Rec, pipe } from "effect";
+import { Array as Arr, Effect, FileSystem, Path, Record as Rec, Schema, pipe } from "effect";
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { lintCommitMessages } from "./commitlint.ts";
+import { SettingsSchema } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 
 type Outcome = ReturnType<typeof mergeOutcomes>;
@@ -90,10 +91,19 @@ const ignoresComments = Effect.gen(function* ignoresComments() {
   assertTrue(Arr.isReadonlyArrayEmpty(outcome.findings));
 });
 
+/** @hime5 vpa-commitlint.test.commitlint.names-the-key */
+const namesTheKey = Effect.gen(function* namesTheKey() {
+  const config = yield* Schema.decodeUnknownEffect(SettingsSchema)({ rules: "none" });
+  const error = yield* Effect.flip(lintMessage(config, "feat: add a check\n"));
+  assertInclude(error.message, "rules");
+});
+
 layer(fixtureLayer)("linting commit messages", (it) => {
   it.effect("accepts a message that follows the rules", () => acceptsAMessage);
 
   it.effect("rejects a message that breaks a rule and names the rule", () => rejectsAMessage);
 
   it.effect("ignores the comment lines git adds to the message file", () => ignoresComments);
+
+  it.effect("names the key whose value has the wrong shape", () => namesTheKey);
 });

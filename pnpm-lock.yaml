@@ -186,6 +186,9 @@ catalogs:
     '@andrewbranch/untar.js':
       specifier: 1.0.4
       version: 1.0.4
+    '@commitlint/config-validator':
+      specifier: 21.3.0
+      version: 21.3.0
     '@commitlint/lint':
       specifier: 21.3.0
       version: 21.3.0
@@ -462,6 +465,9 @@ importers:
 
   libs/vpa-commitlint:
     dependencies:
+      '@commitlint/config-validator':
+        specifier: 'catalog:'
+        version: 21.3.0
       '@commitlint/lint':
         specifier: 'catalog:'
         version: 21.3.0

@@ -10,6 +10,7 @@ fetchRetryMaxtimeout: 120000
 catalogMode: prefer
 
 catalog:
+  "@commitlint/config-validator": 21.3.0
   "@commitlint/lint": 21.3.0
   "@commitlint/load": 21.3.0
   "@commitlint/types": 21.3.0
