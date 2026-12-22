@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vpa",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "The base that puts tools into vite.config.ts as top-level keys and Vite+ tasks: defineConfig, defineTool, commandOf, the shape of findings, and vpa install.",
   "keywords": [
     "findings",
