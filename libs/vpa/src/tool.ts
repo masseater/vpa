@@ -1,7 +1,7 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import type { VersionedPackageJson } from "@r_masseater/node-repo/kestrion";
 import { packageJsonAbove } from "@r_masseater/node-repo/kestrion/node";
+import type { decodeVersionedPackageJson } from "@r_masseater/node-repo/kestrion/npm";
 import {
   Array as Arr,
   Effect,
@@ -86,7 +86,7 @@ export type InstallRun<Settings> = (
 
 /** @stability experimental */
 export type PackageManifest = Pick<
-  VersionedPackageJson,
+  Option.Option.Value<ReturnType<typeof decodeVersionedPackageJson>>,
   "name" | "version" | "description" | "bin"
 >;
 

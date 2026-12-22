@@ -4,6 +4,13 @@
 
 Links agent skills from GitHub repositories at pinned commits, or from folders of the repository, into `.agents/skills` on `vpa install`.
 
+This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
+
+## Core Concepts
+
+- **Source**: a GitHub repository pinned to a commit, or a folder of your own repository.
+- **Link**: `vpa install` links the chosen skills of each source into `.agents/skills`.
+
 ## Usage
 
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.

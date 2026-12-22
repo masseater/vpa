@@ -4,6 +4,13 @@
 
 Installs command-line binaries pinned in the `dependencies` key of `vite.config.ts`, and the apt packages of `.github/linux-packages.txt`, on `vpa install`.
 
+This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
+
+## Core Concepts
+
+- **Pin**: a tool named by its repository with an exact version, under the `dependencies` key.
+- **Install**: `vpa install` downloads the pinned binaries and installs the apt packages of `.github/linux-packages.txt`.
+
 ## Usage
 
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.

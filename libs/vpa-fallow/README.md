@@ -4,6 +4,13 @@
 
 Finds unused files, exports and dependencies, duplicated code and security candidates with [fallow](https://docs.fallow.tools), configured in the `fallow` key of `vite.config.ts` instead of `.fallowrc.json`, as a vpa tool.
 
+This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
+
+## Core Concepts
+
+- **`fallow` key**: the fallow config, written in `vite.config.ts`.
+- **Finding**: an unused file, export or dependency, a duplicate or a security candidate.
+
 ## Usage
 
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
