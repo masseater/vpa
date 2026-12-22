@@ -60,9 +60,16 @@ const Locations = Location.pipe(Schema.Array, Schema.optionalKey);
 /** @hime5 vpa-fallow.fallow-check.message */
 const Message = Schema.Struct({ text: Schema.String });
 
+/** @hime5 vpa-fallow.fallow-check.level */
+const Level = Schema.optionalKey(Schema.String);
+
+/** @hime5 vpa-fallow.fallow-check.advisory-levels */
+const ADVISORY_LEVELS: readonly string[] = ["warning", "note"];
+
 /** @hime5 vpa-fallow.fallow-check.result */
 const Result = Schema.Struct({
   ruleId: Schema.String,
+  level: Level,
   message: Message,
   locations: Locations,
 });
@@ -75,7 +82,7 @@ type Physical = typeof PhysicalLocation.Type;
 const Notification = Schema.Struct({
   message: Message,
   properties: Schema.Struct({
-    reasonCode: Schema.String,
+    reasonCode: Schema.NullOr(Schema.String),
     actions: Schema.Array(Schema.String),
   }),
 });
@@ -127,6 +134,9 @@ const findingOf = (result: SarifResult): Finding => {
   };
 };
 
+const failsTheRun = ({ level = "error" }: SarifResult): boolean =>
+  !Arr.contains(ADVISORY_LEVELS, level);
+
 const commandOf = (args: readonly string[]): string => `fallow ${Arr.join(args, " ")}`;
 
 const silentFailure = (args: readonly string[]): Finding => ({
@@ -147,8 +157,14 @@ const NOT_INSTALLED: Outcome = {
   ],
 };
 
+/** @hime5 vpa-fallow.fallow-check.partial-analysis */
+const PARTIAL_ANALYSIS = "partial-analysis";
+
 const findingOfNotification = ({ message, properties }: SarifNotification): Finding => ({
-  rule: properties.reasonCode,
+  rule: pipe(
+    Option.fromNullOr(properties.reasonCode),
+    Option.getOrElse(() => PARTIAL_ANALYSIS),
+  ),
   file: ROOT,
   message: Arr.join([message.text, ...properties.actions], " "),
 });
@@ -165,6 +181,7 @@ const failureFindings =
     const findings = pipe(
       runs,
       Arr.flatMap(({ results }) => results),
+      Arr.filter(failsTheRun),
       Arr.map((result) => findingOf(result)),
     );
     if (Arr.isReadonlyArrayNonEmpty(findings)) {
