@@ -9,6 +9,7 @@ import {
   Effect,
   FileSystem,
   Layer,
+  Option,
   Path,
   PlatformError,
   Record as Rec,
@@ -157,6 +158,29 @@ const PARTIAL_SARIF = toJson({
   ],
 });
 
+/** @hime5 vpa-fallow.test.fallow-check.mixed-sarif */
+const MIXED_SARIF = toJson({
+  runs: [
+    {
+      results: [
+        { ruleId: "fallow/unused-file", level: "error", message: { text: "unused" } },
+        { ruleId: "fallow/refactoring-target", level: "warning", message: { text: "split it" } },
+        { ruleId: "fallow/hotspot", level: "note", message: { text: "changes often" } },
+      ],
+      invocations: [
+        {
+          toolExecutionNotifications: [
+            {
+              message: { text: "Type-aware symbol-use was partial" },
+              properties: { reasonCode: Option.getOrNull(Option.none()), actions: [] },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
 /** @hime5 vpa-fallow.test.fallow-check.failed-code */
 const FAILED_CODE = 1;
 
@@ -184,15 +208,37 @@ const failedProcess = (output: string): ChildProcessSpawner.ChildProcessHandle =
   });
 };
 
-/** @hime5 vpa-fallow.test.fallow-check.partial-fallow-layer */
-const partialFallowLayer = Layer.mergeAll(
-  fileSystemLayer,
-  pathLayer,
-  Layer.succeed(
-    ChildProcessSpawner.ChildProcessSpawner,
-    ChildProcessSpawner.make(() => Effect.succeed(failedProcess(PARTIAL_SARIF))),
-  ),
-);
+const fallowPrinting = (
+  sarif: string,
+): Layer.Layer<ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path> =>
+  Layer.mergeAll(
+    fileSystemLayer,
+    pathLayer,
+    Layer.succeed(
+      ChildProcessSpawner.ChildProcessSpawner,
+      ChildProcessSpawner.make(() => Effect.succeed(failedProcess(sarif))),
+    ),
+  );
+
+/** @hime5 vpa-fallow.test.fallow-check.leaves-out-advice */
+const leavesOutAdvice = Effect.gen(function* leavesOutAdvice() {
+  const root = yield* filesIn(PROJECT);
+  const report = yield* fallowCheck({
+    key: "fallow",
+    root,
+    configFiles: [],
+    settings: {},
+    arguments: [],
+  });
+  deepStrictEqual(
+    pipe(
+      report.findings,
+      Arr.map(({ rule }) => rule),
+      Arr.dedupe,
+    ),
+    ["fallow/unused-file"],
+  );
+});
 
 /** @hime5 vpa-fallow.test.fallow-check.reports-partial-analysis */
 const reportsPartialAnalysis = Effect.gen(function* reportsPartialAnalysis() {
@@ -229,6 +275,10 @@ layer(missingFallowLayer)("fallowCheck without fallow", (it) => {
   it.effect("reports a missing fallow as a finding", () => reportsMissingFallow);
 });
 
-layer(partialFallowLayer)("fallowCheck with a partial analysis", (it) => {
+layer(fallowPrinting(PARTIAL_SARIF))("fallowCheck with a partial analysis", (it) => {
   it.effect("reports why fallow could not analyze the types", () => reportsPartialAnalysis);
+});
+
+layer(fallowPrinting(MIXED_SARIF))("fallowCheck with advice next to a failure", (it) => {
+  it.effect("reports only what failed the run", () => leavesOutAdvice);
 });

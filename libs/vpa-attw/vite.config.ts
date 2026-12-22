@@ -1,5 +1,5 @@
 import { library } from "@r_masseater/msch/library";
-import { LOCKED } from "@r_masseater/msch/locked-inputs";
+import { lockedCache } from "@r_masseater/msch/locked-inputs";
 import { toJson } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, Function, Option, String as Str, pipe } from "effect";
 import { defineConfig } from "vite-plus";
@@ -158,12 +158,12 @@ export default defineConfig({
       build: {
         command: "vp pack",
         dependsOn: [{ task: "build", from: "dependencies" }],
-        cache: LOCKED,
+        cache: lockedCache(),
       },
       test: {
         command: "vp test run",
         dependsOn: ["build"],
-        cache: LOCKED,
+        cache: lockedCache(),
       },
     },
   },

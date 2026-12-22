@@ -33,7 +33,7 @@ catalog:
   cjs-module-lexer: 2.3.0
   fflate: 0.8.4
   validate-npm-package-name: 8.0.0
-  "@r_masseater/msch": 0.198.3
+  "@r_masseater/msch": 0.199.1
   "@r_masseater/glossary": 0.2.1
   "@r_masseater/kestrion": 0.2.0
   "@r_masseater/node-repo": 0.20.0
@@ -58,8 +58,6 @@ catalogs:
 overrides:
   vite@*: "catalog:" # exit: unused
   glob@>=13.0.5 <=14.0.5: ^14.0.6 # exit: unused
-allowBuilds:
-  "@r_masseater/vite-plus-adopt": true
 permissions:
   "@r_masseater/glossary":
     skills: true
@@ -70,8 +68,6 @@ permissions:
   "@r_masseater/node-repo":
     skills: true
   "@r_masseater/quinvaro":
-    skills: true
-  "@r_masseater/vite-plus-adopt":
     skills: true
   "@tanstack/oracles":
     skills: true
