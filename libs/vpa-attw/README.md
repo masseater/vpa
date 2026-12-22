@@ -4,6 +4,11 @@
 
 Checks the published types of the packages of a repository with [arethetypeswrong](https://arethetypeswrong.github.io) (`@arethetypeswrong/core`) on tsrs, the TypeScript 7 compiler, as a vpa tool and as the `attw` module of `vp pack`. Each problem that it finds for a resolution mode such as `node16` or `bundler` is a finding with the rule `attw/<problem kind>`.
 
+## Core Concepts
+
+- **Resolution mode**: how a consumer resolves the package, such as `node16` or `bundler`. Types are checked for each mode.
+- **Finding**: a problem of one mode, named `attw/<problem kind>`.
+
 ## Usage
 
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.

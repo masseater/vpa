@@ -6,6 +6,12 @@ Puts tools in the `vite.config.ts` of a [Vite+](https://viteplus.dev) repository
 
 Every tool prints its findings in the same format, with the rule, file, line, column and the line itself, and fails the task when there is any.
 
+## Core Concepts
+
+- **Tool**: one checker or installer, configured by its own top-level key of `vite.config.ts` and run from a Vite+ task.
+- **Finding**: one reported problem, with its rule, file, line, column and the line itself. A tool with any finding fails its task.
+- **Install**: the part of a tool that `vpa install` runs, for the tools that `vite.config.ts` imports.
+
 ## Usage
 
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.

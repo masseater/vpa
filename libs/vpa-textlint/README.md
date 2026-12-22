@@ -4,6 +4,11 @@
 
 Lints Markdown and other prose with [textlint](https://textlint.org), configured in the `textlint` key of `vite.config.ts` instead of `.textlintrc`, as a vpa tool.
 
+## Core Concepts
+
+- **`textlint` key**: the textlint config, written in `vite.config.ts`.
+- **Rule and preset**: the textlint packages you install and turn on by name.
+
 ## Usage
 
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.

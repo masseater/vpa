@@ -4,6 +4,11 @@
 
 Writes the Git hooks listed in the `gitHooks` key of `vite.config.ts` on `vpa install`.
 
+## Core Concepts
+
+- **`gitHooks` key**: for each Git hook, the commands it runs.
+- **Install**: `vpa install` writes those hooks into the repository.
+
 ## Usage
 
 Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
