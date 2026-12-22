@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vpa-git-hooks",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Writes the Git hooks listed under the gitHooks key of vite.config.ts into .vite-hooks, as a vpa tool installed by vpa install.",
   "keywords": [
     "git-hooks",
