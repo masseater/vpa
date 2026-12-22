@@ -6,7 +6,7 @@ import { SettingsSchema } from "./settings.ts";
 import { textlintCheck } from "./text-checks.ts";
 
 /** @hime5 vpa-textlint.index.textlint */
-export const textlint = defineTool({
+const TEXTLINT = defineTool({
   key: "textlint",
   manifest,
   module: import.meta.url,
@@ -16,4 +16,5 @@ export const textlint = defineTool({
   check: textlintCheck,
 });
 
-export type { Settings } from "./settings.ts";
+/** @stability experimental */
+export const textlint = (): typeof TEXTLINT => TEXTLINT;

@@ -1,4 +1,4 @@
-import type { Finding, Outcome, VpaError } from "@r_masseater/vpa";
+import type { mergeOutcomes, checksFailed } from "@r_masseater/vpa";
 import { attempt } from "@r_masseater/vpa/download";
 import type { TextlintKernelDescriptor, TextlintResult } from "@textlint/kernel";
 import { Effect, Path, Array as Arr, Option, pipe, Function as Fn } from "effect";
@@ -8,6 +8,12 @@ import type { Settings } from "./settings.ts";
 import { descriptorOf } from "./textlint-descriptor.ts";
 import { filesWithDirectives, recording, unusedIn } from "./unused-directives.ts";
 import type { Recording, Unused } from "./unused-directives.ts";
+
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+
+type Outcome = ReturnType<typeof mergeOutcomes>;
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-textlint.textlint.data-first-arity */
 const DATA_FIRST_ARITY_3 = 3;

@@ -39,7 +39,7 @@ A tool package declares its key's type and calls `defineTool` once. vpa then dec
    import { check } from "./check.ts";
    import { SettingsSchema } from "./settings.ts";
 
-   export const words = defineTool({
+   const WORDS = defineTool({
      key: "words",
      manifest,
      module: import.meta.url,
@@ -47,6 +47,8 @@ A tool package declares its key's type and calls `defineTool` once. vpa then dec
      ownConfigFiles: ["**/.wordsrc*"],
      check,
    });
+
+   export const words = (): typeof WORDS => WORDS;
    ```
 
 3. Give the package a binary that only hands the definition to vpa, and list it under `bin` of `package.json`. `runTool` comes from `@r_masseater/vpa/run`, whose output needs `string-width`, so add `string-width` to the tool's `peerDependencies` and `devDependencies`.
@@ -56,7 +58,7 @@ A tool package declares its key's type and calls `defineTool` once. vpa then dec
    const { runTool } = await import("@r_masseater/vpa/run");
    const { words } = await import("#/index.ts");
 
-   runTool(words);
+   runTool(words());
    ```
 
 ## Core Patterns

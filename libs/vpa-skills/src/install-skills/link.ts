@@ -1,11 +1,12 @@
 import { captured } from "@r_masseater/node-repo/process";
 import { checksFailed, toolFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Path, pipe } from "effect";
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
 import { PNPM_IGNORE, pnpmLinkedNames } from "./pnpm-linked.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /**
  * @hime5 vpa-skills.link.link

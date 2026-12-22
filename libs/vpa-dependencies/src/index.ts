@@ -6,7 +6,7 @@ import { install } from "./install.ts";
 import { SettingsSchema } from "./settings.ts";
 
 /** @hime5 vpa-dependencies.index.dependencies */
-export const dependencies = defineTool({
+const DEPENDENCIES = defineTool({
   key: "dependencies",
   manifest,
   module: import.meta.url,
@@ -14,5 +14,7 @@ export const dependencies = defineTool({
   install,
 });
 
+/** @stability experimental */
+export const dependencies = (): typeof DEPENDENCIES => DEPENDENCIES;
+
 export { unlinkedTools } from "./install-tools/index.ts";
-export type { Settings } from "./settings.ts";

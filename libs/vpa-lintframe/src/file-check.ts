@@ -1,10 +1,22 @@
-import type { Finding, ToolContext, ToolError, ToolServices } from "@r_masseater/vpa";
+import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
 import type { Effect } from "effect";
 
-import type { NativeRule } from "./addon/index.ts";
 import type { LintGroup } from "./group.ts";
+import type { NativeRule } from "./native-rule.ts";
 import type { Prepared } from "./prepare.ts";
 import type { Scope } from "./settings.ts";
+
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+
+type ToolContext<Given> = Parameters<
+  NonNullable<Parameters<typeof defineTool<string, Given, unknown>>[0]["check"]>
+>[0];
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
 
 /** @internal */
 export type LintOf<Rule, Own> = (call: {

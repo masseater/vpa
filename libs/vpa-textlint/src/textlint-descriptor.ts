@@ -1,5 +1,5 @@
 import { toolFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
+import type { checksFailed } from "@r_masseater/vpa";
 import { attempt } from "@r_masseater/vpa/download";
 import { loadPackagesFromRawConfig } from "@textlint/config-loader";
 import { TextlintKernelDescriptor } from "@textlint/kernel";
@@ -9,6 +9,8 @@ import { loadBuiltinPlugins } from "textlint/lib/src/loader/TextlintrcLoader.js"
 
 import type { Settings } from "./settings.ts";
 import { filterRulesOf, pluginsOf, presetRulesOf, rawConfigOf } from "./textlint-presets.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-textlint.textlint-descriptor.descriptor-input */
 export interface DescriptorInput {

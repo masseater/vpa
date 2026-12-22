@@ -28,7 +28,7 @@ export default defineConfig({
   attw: { ignoreResolutions: ["node10", "node16-cjs"] },
   run: {
     tasks: {
-      attw: { ...attw.task, dependsOn: [{ task: "build", from: "dependencies" }] },
+      attw: { ...attw().task, dependsOn: [{ task: "build", from: "dependencies" }] },
       verify: { command: [], dependsOn: ["attw"] },
     },
   },

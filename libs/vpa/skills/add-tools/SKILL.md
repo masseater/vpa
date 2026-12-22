@@ -27,7 +27,7 @@ A vpa tool is an npm package that types one top-level key of `vite.config.ts` an
      gitHooks: { "pre-push": ["vp run verify"] },
      run: {
        tasks: {
-         fallow: fallow.task,
+         fallow: fallow().task,
          verify: { command: [], dependsOn: ["fallow"] },
        },
      },

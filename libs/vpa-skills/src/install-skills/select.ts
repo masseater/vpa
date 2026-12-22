@@ -1,8 +1,9 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
 import type { SkillSelection } from "#/settings.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /**
  * @hime5 vpa-skills.select.selecting

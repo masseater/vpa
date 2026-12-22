@@ -1,9 +1,23 @@
 import { captured } from "@r_masseater/node-repo/process";
 import { mergeOutcomes, toolFailed } from "@r_masseater/vpa";
-import type { Finding, Outcome, ToolContext, ToolError, ToolServices } from "@r_masseater/vpa";
+import type { defineTool, installAll } from "@r_masseater/vpa";
 import { Effect, FileSystem, Option, Path, Schema, Array as Arr, pipe } from "effect";
 
 import type { Settings } from "./settings.ts";
+
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+
+type Outcome = ReturnType<typeof mergeOutcomes>;
+
+type ToolContext = Parameters<
+  NonNullable<Parameters<typeof defineTool<string, Settings, unknown>>[0]["check"]>
+>[0];
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
 
 type Captured = Effect.Success<ReturnType<typeof captured>>;
 
@@ -172,5 +186,4 @@ const runFallow = (
 export const fallowCheck = ({
   root,
   settings,
-}: ToolContext<Settings>): Effect.Effect<Outcome, ToolError, ToolServices> =>
-  runFallow(settings, root);
+}: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> => runFallow(settings, root);

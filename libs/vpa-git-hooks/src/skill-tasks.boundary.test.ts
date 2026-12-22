@@ -139,7 +139,7 @@ const grade = (solution: Solution): Effect.Effect<Grade, never, Services | HttpC
 
 /** @hime5 vpa-git-hooks.test.skill-tasks.writes-hooks */
 const writesHooks = Effect.gen(function* writesHooks() {
-  deepStrictEqual(gitHooks.key, "gitHooks");
+  deepStrictEqual(gitHooks().key, "gitHooks");
   const graded = yield* grade(CORRECT);
   assertTrue(graded.prepared);
   deepStrictEqual(Str.trim(graded.commitMsg), 'vpa-commitlint file "$1"');

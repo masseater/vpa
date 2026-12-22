@@ -1,12 +1,27 @@
 import { readRawPackageJson } from "@r_masseater/node-repo/kestrion/npm";
 import { listGitFiles, toolFailed } from "@r_masseater/vpa";
-import type { Finding, Outcome, ToolContext, ToolError, ToolServices } from "@r_masseater/vpa";
+import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, Schema, pipe } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import type { CheckResult, Problem } from "#attw-upstream/index.js";
+
 import { attwModule } from "./attw-module.ts";
-import type { CheckResult, Problem } from "./attw.ts";
 import type { Settings } from "./settings.ts";
+
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+
+type Outcome = ReturnType<typeof mergeOutcomes>;
+
+type ToolContext = Parameters<
+  NonNullable<Parameters<typeof defineTool<string, Settings, unknown>>[0]["check"]>
+>[0];
+
+type ToolError = Effect.Error<typeof installAll>;
+
+type ToolServices = Effect.Services<
+  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
+>;
 
 /** @hime5 vpa-attw.attw-check.manifest-glob */
 const MANIFESTS = ":(glob)**/package.json";
@@ -121,7 +136,7 @@ const wantedIn =
 export const attwCheck = ({
   root,
   settings,
-}: ToolContext<Settings>): Effect.Effect<Outcome, ToolError, ToolServices> =>
+}: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* check() {
     const fs = yield* FileSystem.FileSystem;
     const staging = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-attw-" });

@@ -32,7 +32,7 @@ description: Use when a Vite+ repository must lint Markdown or other prose with 
      },
      run: {
        tasks: {
-         textlint: textlint.task,
+         textlint: textlint().task,
          verify: { command: [], dependsOn: ["textlint"] },
        },
      },

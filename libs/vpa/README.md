@@ -33,7 +33,7 @@ export default defineConfig({
   gitHooks: { "pre-push": ["vp run verify"] },
   run: {
     tasks: {
-      fallow: fallow.task,
+      fallow: fallow().task,
       verify: { command: [], dependsOn: ["fallow"] },
     },
   },

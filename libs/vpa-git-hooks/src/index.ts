@@ -6,7 +6,7 @@ import { install } from "./install.ts";
 import { SettingsSchema } from "./settings.ts";
 
 /** @hime5 vpa-git-hooks.index.git-hooks */
-export const gitHooks = defineTool({
+const GIT_HOOKS = defineTool({
   key: "gitHooks",
   manifest,
   module: import.meta.url,
@@ -14,5 +14,7 @@ export const gitHooks = defineTool({
   install,
 });
 
+/** @stability experimental */
+export const gitHooks = (): typeof GIT_HOOKS => GIT_HOOKS;
+
 export { prePush } from "./pre-push.ts";
-export type { Settings } from "./settings.ts";

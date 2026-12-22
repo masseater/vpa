@@ -1,10 +1,12 @@
 import { toolFailed } from "@r_masseater/vpa";
-import type { ToolError } from "@r_masseater/vpa";
+import type { installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Record as Rec, pipe } from "effect";
 
 import { sha256 } from "#/digest.ts";
 
 import { isNativeRule } from "./native.ts";
+
+type ToolError = Effect.Error<typeof installAll>;
 
 /** @hime5 vpa-lintframe.addon.identity.plugin-rules */
 export type PluginRules = Readonly<

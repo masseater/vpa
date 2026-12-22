@@ -7,7 +7,8 @@ const abiOf = (platform: string): string =>
     Match.orElse(() => ""),
   );
 
-/** @hime5 vpa-lintframe.addon.target.platform-target */
-export const platformTarget = `${process.platform}-${process.arch}${abiOf(process.platform)}`;
+/** @stability experimental */
+export const platformTarget = (): string =>
+  `${process.platform}-${process.arch}${abiOf(process.platform)}`;
 
-export const addonFileOf = (binary: string): string => `${binary}.${platformTarget}.node`;
+export const addonFileOf = (binary: string): string => `${binary}.${platformTarget()}.node`;

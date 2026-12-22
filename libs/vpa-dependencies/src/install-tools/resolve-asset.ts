@@ -1,6 +1,5 @@
 import { baseName } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Config,
@@ -18,6 +17,8 @@ import type { Lock } from "./lock.ts";
 import { PLATFORMS, pickAsset } from "./pick-asset.ts";
 import { releaseBase } from "./plan.ts";
 import type { Planned } from "./plan.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /**
  * @hime5 vpa-dependencies.resolve-asset.resolved

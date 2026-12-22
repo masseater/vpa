@@ -1,4 +1,4 @@
-import type { VpaError } from "@r_masseater/vpa";
+import type { checksFailed } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -11,6 +11,8 @@ import {
 } from "effect";
 import type { PlatformError } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-git-hooks.git-hooks.hooks-directory */
 const HOOKS_DIRECTORY = ".vite-hooks";

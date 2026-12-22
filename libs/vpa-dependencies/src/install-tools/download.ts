@@ -1,12 +1,13 @@
 import { sha256Of } from "@r_masseater/quinvaro";
 import { checksFailed, toolFailed } from "@r_masseater/vpa";
-import type { VpaError } from "@r_masseater/vpa";
 import { fetchBytes } from "@r_masseater/vpa/download";
 import { Effect, Option } from "effect";
 import { HttpClientRequest } from "effect/http";
 import type { HttpClient } from "effect/http";
 
 import type { Planned } from "./plan.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
 
 /**
  * @hime5 vpa-dependencies.download.downloaded

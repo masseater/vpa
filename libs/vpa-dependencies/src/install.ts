@@ -1,12 +1,16 @@
-import type { InstallRun } from "@r_masseater/vpa";
+import type { defineTool } from "@r_masseater/vpa";
 import { Console, Effect, Option } from "effect";
 
 import { installLinuxPackages } from "./install-linux-packages/index.ts";
 import { installTools } from "./install-tools/index.ts";
 import type { Settings } from "./settings.ts";
 
+type InstallRun = NonNullable<
+  Parameters<typeof defineTool<string, Settings, unknown>>[0]["install"]
+>;
+
 /** @internal */
-export const install: InstallRun<Settings> = ({ root, settings }) =>
+export const install: InstallRun = ({ root, settings }) =>
   Effect.gen(function* all() {
     const packages = yield* installLinuxPackages(root);
     yield* Option.match(packages, {
