@@ -111,7 +111,31 @@ const readsPublishConfig = Effect.gen(function* readsPublishConfig() {
   deepStrictEqual(outcome.findings, []);
 });
 
+/** @hime5 vpa-attw.test.attw-check.skips-styles */
+const skipsStyles = Effect.gen(function* skipsStyles() {
+  const root = yield* repositoryWith({
+    ...packageWith("./index.d.mts"),
+    "package.json":
+      '{ "name": "fixture-package", "version": "0.0.0", "type": "module", "packageManager": "pnpm@12.29.0", "exports": { ".": "./src/index.ts", "./kit.css": "./src/kit.css" }, "publishConfig": { "exports": { ".": { "types": "./index.d.mts", "default": "./index.mjs" }, "./kit.css": "./kit.css" } } }\n',
+    "kit.css": ":root {}\n",
+  });
+  const outcome = yield* attwCheck({
+    key: "attw",
+    root,
+    configFiles: [],
+    settings: {},
+    arguments: [],
+  });
+  deepStrictEqual(outcome.findings, []);
+});
+
 layer(fixtureLayer)("attwCheck", (it) => {
+  it.effect(
+    "leaves out the entry points that are not code, such as style sheets",
+    () => Effect.scoped(skipsStyles),
+    { timeout: ATTW_TIMEOUT },
+  );
+
   it.effect(
     "checks the manifest that publishConfig gives the published package",
     () => Effect.scoped(readsPublishConfig),

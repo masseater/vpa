@@ -1,4 +1,7 @@
+import { JSON_EXTENSION, SCRIPT_EXTENSIONS } from "@r_masseater/glossary";
+import { publicEntriesOf } from "@r_masseater/kestrion";
 import { readRawPackageJson } from "@r_masseater/kestrion/npm";
+import { extensionOf } from "@r_masseater/quinvaro";
 import { listGitFiles, toolFailed } from "@r_masseater/vpa";
 import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, Schema, pipe } from "effect";
@@ -32,12 +35,43 @@ const DEFAULT_IGNORED_RESOLUTIONS = ["node10", "node16-cjs"];
 /** @hime5 vpa-attw.attw-check.concurrency */
 const CONCURRENCY = 1;
 
+/** @hime5 vpa-attw.attw-check.typed-extensions */
+const TYPED_EXTENSIONS: readonly string[] = [...SCRIPT_EXTENSIONS, JSON_EXTENSION];
+
 /** @hime5 vpa-attw.attw-check.package */
 interface PublicPackage {
   readonly directory: string;
   readonly manifest: string;
   readonly name: string;
+  readonly untyped: readonly string[];
 }
+
+const isUntyped = (file: string): boolean =>
+  Option.exists(extensionOf(file), (extension) => !Arr.contains(TYPED_EXTENSIONS, extension));
+
+const publishedExportsOf = (raw: Readonly<Record<string, unknown>>): unknown =>
+  pipe(
+    Option.liftPredicate(raw["publishConfig"], Predicate.hasProperty("exports")),
+    Option.match({
+      onNone: () => raw["exports"],
+      onSome: ({ exports: published }) => published,
+    }),
+  );
+
+const untypedEntriesOf = (
+  name: string,
+  raw: Readonly<Record<string, unknown>>,
+): readonly string[] =>
+  pipe(
+    publicEntriesOf({ name, exports: publishedExportsOf(raw) }),
+    Arr.filter(({ targets }) =>
+      pipe(
+        targets,
+        Arr.every(({ file }) => isUntyped(file)),
+      ),
+    ),
+    Arr.map(({ subpath }) => subpath),
+  );
 
 const publicPackagesOf = (
   root: string,
@@ -57,6 +91,7 @@ const publicPackagesOf = (
                 directory: path.dirname(path.join(root, manifest)),
                 manifest,
                 name,
+                untyped: untypedEntriesOf(name, raw),
               })),
             ),
           ),
@@ -160,7 +195,8 @@ export const attwCheck = ({
         packed(entry.directory, staging).pipe(
           Effect.flatMap((tarball) =>
             Effect.tryPromise({
-              try: () => attwModule.checkPackage(tarball, {}),
+              try: () =>
+                attwModule.checkPackage(tarball, { excludeEntrypoints: [...entry.untyped] }),
               catch: toolFailed("attw"),
             }),
           ),
