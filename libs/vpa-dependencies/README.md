@@ -4,6 +4,8 @@
 
 Installs command-line binaries pinned in the `dependencies` key of `vite.config.ts`, and the apt packages of `.github/linux-packages.txt`, on `vpa install`.
 
+This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
+
 ## Core Concepts
 
 - **Pin**: a tool named by its repository with an exact version, under the `dependencies` key.

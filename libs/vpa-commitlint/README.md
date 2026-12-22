@@ -4,6 +4,8 @@
 
 Lints commit messages with [commitlint](https://commitlint.js.org), configured in the `commitlint` key of `vite.config.ts` instead of `commitlint.config.js`, as a vpa tool. It checks the messages of the current branch in a task and the message being written in a `commit-msg` hook.
 
+This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
+
 ## Core Concepts
 
 - **`commitlint` key**: the commitlint config, written in `vite.config.ts`.

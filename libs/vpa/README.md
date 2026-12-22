@@ -6,6 +6,8 @@ Puts tools in the `vite.config.ts` of a [Vite+](https://viteplus.dev) repository
 
 Every tool prints its findings in the same format, with the rule, file, line, column and the line itself, and fails the task when there is any.
 
+This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
+
 ## Core Concepts
 
 - **Tool**: one checker or installer, configured by its own top-level key of `vite.config.ts` and run from a Vite+ task.

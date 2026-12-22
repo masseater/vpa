@@ -4,6 +4,8 @@
 
 Puts the checks and installs of a [Vite+](https://viteplus.dev) repository into its `vite.config.ts`, where each tool reads one top-level key that the config type-checks, runs as a Vite+ task and reports findings in one shared format. `vp run verify` then runs every check and `vpa install` sets up every hook, binary and skill, while a tool refuses to run as long as its own config file (`commitlint.config.js`, `.textlintrc`, `.fallowrc.json`) still exists.
 
+This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
+
 ## Packages
 
 - [`@r_masseater/vpa`](https://www.npmjs.com/package/@r_masseater/vpa): the base. `defineConfig`, `defineTool`, the format of findings, and the `vpa install` command

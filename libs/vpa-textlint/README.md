@@ -4,6 +4,8 @@
 
 Lints Markdown and other prose with [textlint](https://textlint.org), configured in the `textlint` key of `vite.config.ts` instead of `.textlintrc`, as a vpa tool.
 
+This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
+
 ## Core Concepts
 
 - **`textlint` key**: the textlint config, written in `vite.config.ts`.
