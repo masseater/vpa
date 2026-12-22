@@ -33,6 +33,7 @@ catalog:
   fflate: 0.8.4
   validate-npm-package-name: 8.0.0
   "@r_masseater/msch": 0.195.2
+  "@r_masseater/glossary": 0.1.0
   "@r_masseater/node-repo": 0.18.0
   "@npmcli/package-json": 8.0.1
   "@r_masseater/quinvaro": 0.3.0
