@@ -71,8 +71,30 @@ type SarifResult = typeof Result.Type;
 
 type Physical = typeof PhysicalLocation.Type;
 
+/** @hime5 vpa-fallow.fallow-check.notification */
+const Notification = Schema.Struct({
+  message: Message,
+  properties: Schema.Struct({
+    reasonCode: Schema.String,
+    actions: Schema.Array(Schema.String),
+  }),
+});
+
+type SarifNotification = typeof Notification.Type;
+
+/** @hime5 vpa-fallow.fallow-check.notifications */
+const Notifications = Notification.pipe(Schema.Array, Schema.optionalKey);
+
+/** @hime5 vpa-fallow.fallow-check.invocation */
+const Invocation = Schema.Struct({ toolExecutionNotifications: Notifications });
+
+/** @hime5 vpa-fallow.fallow-check.invocations */
+const Invocations = Invocation.pipe(Schema.Array, Schema.optionalKey);
+
 /** @hime5 vpa-fallow.fallow-check.run */
-const Run = Schema.Struct({ results: Schema.Array(Result) });
+const Run = Schema.Struct({ results: Schema.Array(Result), invocations: Invocations });
+
+type SarifRun = typeof Run.Type;
 
 /** @hime5 vpa-fallow.fallow-check.sarif */
 const Sarif = Schema.Struct({ runs: Schema.Array(Run) });
@@ -125,20 +147,47 @@ const NOT_INSTALLED: Outcome = {
   ],
 };
 
-const reportOfResults =
+const findingOfNotification = ({ message, properties }: SarifNotification): Finding => ({
+  rule: properties.reasonCode,
+  file: ROOT,
+  message: Arr.join([message.text, ...properties.actions], " "),
+});
+
+const notificationsOf = ({ invocations = [] }: SarifRun): readonly SarifNotification[] =>
+  pipe(
+    invocations,
+    Arr.flatMap(({ toolExecutionNotifications = [] }) => toolExecutionNotifications),
+  );
+
+const failureFindings =
+  (args: readonly string[]) =>
+  (runs: readonly SarifRun[]): readonly Finding[] => {
+    const findings = pipe(
+      runs,
+      Arr.flatMap(({ results }) => results),
+      Arr.map((result) => findingOf(result)),
+    );
+    if (Arr.isReadonlyArrayNonEmpty(findings)) {
+      return findings;
+    }
+    const notified = pipe(
+      runs,
+      Arr.flatMap(notificationsOf),
+      Arr.map((notification) => findingOfNotification(notification)),
+    );
+    if (Arr.isReadonlyArrayNonEmpty(notified)) {
+      return notified;
+    }
+    return [silentFailure(args)];
+  };
+
+const reportOfRuns =
   (args: readonly string[], passed: boolean) =>
-  (results: readonly SarifResult[]): Outcome => {
+  (runs: readonly SarifRun[]): Outcome => {
     if (passed) {
       return { findings: [] };
     }
-    const findings = pipe(
-      results,
-      Arr.map((result) => findingOf(result)),
-    );
-    if (Arr.isReadonlyArrayEmpty(findings)) {
-      return { findings: [silentFailure(args)] };
-    }
-    return { findings };
+    return { findings: failureFindings(args)(runs) };
   };
 
 const reportOfRun =
@@ -147,12 +196,7 @@ const reportOfRun =
     decodeSarif(sarif).pipe(
       Effect.mapBoth({
         onFailure: () => toolFailed("fallow")(`${commandOf(args)} printed no SARIF.`),
-        onSuccess: ({ runs }) =>
-          pipe(
-            runs,
-            Arr.flatMap(({ results }) => results),
-            reportOfResults(args, passed),
-          ),
+        onSuccess: ({ runs }) => reportOfRuns(args, passed)(runs),
       }),
     );
 
