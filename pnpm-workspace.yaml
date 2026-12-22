@@ -57,6 +57,8 @@ overrides:
 allowBuilds:
   "@r_masseater/vite-plus-adopt": true
 permissions:
+  "@r_masseater/glossary":
+    skills: true
   "@r_masseater/msch":
     skills: true
   "@r_masseater/node-repo":
@@ -64,6 +66,8 @@ permissions:
   "@r_masseater/quinvaro":
     skills: true
   "@r_masseater/vite-plus-adopt":
+    skills: true
+  "@tanstack/oracles":
     skills: true
   fallow:
     skills: true
