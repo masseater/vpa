@@ -26,9 +26,3 @@ export const SettingsSchema = Schema.Struct({
 });
 
 export type Settings = typeof SettingsSchema.Type;
-
-declare module "vite" {
-  interface UserConfig {
-    readonly attw?: typeof SettingsSchema.Encoded;
-  }
-}

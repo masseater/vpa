@@ -35,9 +35,3 @@ export const SettingsSchema = Schema.declare((input: unknown): input is Textlint
 );
 
 export type Settings = typeof SettingsSchema.Type;
-
-declare module "vite" {
-  interface UserConfig {
-    readonly textlint?: typeof SettingsSchema.Encoded;
-  }
-}

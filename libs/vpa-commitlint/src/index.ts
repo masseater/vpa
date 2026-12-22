@@ -5,6 +5,12 @@ import manifest from "#package.json" with { type: "json" };
 import { COMMANDS, commitlintCheck } from "./commands.ts";
 import { SettingsSchema } from "./settings.ts";
 
+declare module "vite" {
+  interface UserConfig {
+    readonly commitlint?: typeof SettingsSchema.Encoded;
+  }
+}
+
 /** @hime5 vpa-commitlint.index.commitlint */
 const COMMITLINT = defineTool({
   key: "commitlint",
