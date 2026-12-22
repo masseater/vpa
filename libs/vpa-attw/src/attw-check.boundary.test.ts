@@ -129,7 +129,34 @@ const skipsStyles = Effect.gen(function* skipsStyles() {
   deepStrictEqual(outcome.findings, []);
 });
 
+/** @hime5 vpa-attw.test.attw-check.skips-unversioned */
+const skipsUnversioned = Effect.gen(function* skipsUnversioned() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* repositoryWith(packageWith("./index.d.mts"));
+  yield* fs.makeDirectory(path.join(root, "fixtures"));
+  yield* fs.writeFileString(
+    path.join(root, "fixtures", "package.json"),
+    '{ "name": "unversioned-fixture" }\n',
+  );
+  yield* git(root, ["add", "."]);
+  const outcome = yield* attwCheck({
+    key: "attw",
+    root,
+    configFiles: [],
+    settings: {},
+    arguments: [],
+  });
+  deepStrictEqual(outcome, { files: ONE_PACKAGE, findings: [] });
+});
+
 layer(fixtureLayer)("attwCheck", (it) => {
+  it.effect(
+    "leaves out a package.json without a version, which npm cannot publish",
+    () => Effect.scoped(skipsUnversioned),
+    { timeout: ATTW_TIMEOUT },
+  );
+
   it.effect(
     "leaves out the entry points that are not code, such as style sheets",
     () => Effect.scoped(skipsStyles),
