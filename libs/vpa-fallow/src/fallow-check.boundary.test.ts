@@ -12,6 +12,8 @@ import {
   Path,
   PlatformError,
   Record as Rec,
+  Sink,
+  Stream,
   pipe,
 } from "effect";
 import type { Scope } from "effect";
@@ -136,6 +138,84 @@ const reportsMissingFallow = Effect.gen(function* reportsMissingFallow() {
   );
 });
 
+/** @hime5 vpa-fallow.test.fallow-check.partial-sarif */
+const PARTIAL_SARIF = toJson({
+  runs: [
+    {
+      results: [],
+      invocations: [
+        {
+          toolExecutionNotifications: [
+            {
+              message: { text: "Type-aware type-coupling was partial" },
+              properties: { reasonCode: "project-error", actions: ["Fix the project."] },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.failed-code */
+const FAILED_CODE = 1;
+
+/** @hime5 vpa-fallow.test.fallow-check.process-id */
+const PROCESS_ID = 4242;
+
+/** @hime5 vpa-fallow.test.fallow-check.failed */
+const FAILED = ChildProcessSpawner.ExitCode(FAILED_CODE);
+
+const failedProcess = (output: string): ChildProcessSpawner.ChildProcessHandle => {
+  const stdout = Stream.succeed(new TextEncoder().encode(output));
+  return ChildProcessSpawner.makeHandle({
+    pid: ChildProcessSpawner.ProcessId(PROCESS_ID),
+    exitCode: Effect.succeed(FAILED),
+    exitStatus: Effect.succeed({ _tag: "Exited", code: FAILED }),
+    isRunning: Effect.succeed(false),
+    kill: () => Effect.void,
+    stdin: Sink.drain,
+    stdout,
+    stderr: Stream.empty,
+    all: stdout,
+    getInputFd: () => Sink.drain,
+    getOutputFd: () => Stream.empty,
+    unref: Effect.succeed(Effect.void),
+  });
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.partial-fallow-layer */
+const partialFallowLayer = Layer.mergeAll(
+  fileSystemLayer,
+  pathLayer,
+  Layer.succeed(
+    ChildProcessSpawner.ChildProcessSpawner,
+    ChildProcessSpawner.make(() => Effect.succeed(failedProcess(PARTIAL_SARIF))),
+  ),
+);
+
+/** @hime5 vpa-fallow.test.fallow-check.reports-partial-analysis */
+const reportsPartialAnalysis = Effect.gen(function* reportsPartialAnalysis() {
+  const root = yield* filesIn(PROJECT);
+  const report = yield* fallowCheck({
+    key: "fallow",
+    root,
+    configFiles: [],
+    settings: {},
+    arguments: [],
+  });
+  deepStrictEqual(
+    Arr.dedupeWith(report.findings, (left, right) => left.message === right.message),
+    [
+      {
+        rule: "project-error",
+        file: ".",
+        message: "Type-aware type-coupling was partial Fix the project.",
+      },
+    ],
+  );
+});
+
 layer(fixtureLayer)("fallowCheck", (it) => {
   it.effect(
     "reports each fallow finding with its rule and file",
@@ -147,4 +227,8 @@ layer(fixtureLayer)("fallowCheck", (it) => {
 
 layer(missingFallowLayer)("fallowCheck without fallow", (it) => {
   it.effect("reports a missing fallow as a finding", () => reportsMissingFallow);
+});
+
+layer(partialFallowLayer)("fallowCheck with a partial analysis", (it) => {
+  it.effect("reports why fallow could not analyze the types", () => reportsPartialAnalysis);
 });
