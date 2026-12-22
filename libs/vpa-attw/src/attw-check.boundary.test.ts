@@ -94,7 +94,30 @@ const ignores = Effect.gen(function* ignores() {
   deepStrictEqual(outcome.findings, []);
 });
 
+/** @hime5 vpa-attw.test.attw-check.reads-publish-config */
+const readsPublishConfig = Effect.gen(function* readsPublishConfig() {
+  const root = yield* repositoryWith({
+    ...packageWith("./index.d.mts"),
+    "package.json":
+      '{ "name": "fixture-package", "version": "0.0.0", "type": "module", "packageManager": "pnpm@12.29.0", "exports": { ".": "./src/index.ts" }, "publishConfig": { "exports": { ".": { "types": "./index.d.mts", "default": "./index.mjs" } } } }\n',
+  });
+  const outcome = yield* attwCheck({
+    key: "attw",
+    root,
+    configFiles: [],
+    settings: {},
+    arguments: [],
+  });
+  deepStrictEqual(outcome.findings, []);
+});
+
 layer(fixtureLayer)("attwCheck", (it) => {
+  it.effect(
+    "checks the manifest that publishConfig gives the published package",
+    () => Effect.scoped(readsPublishConfig),
+    { timeout: ATTW_TIMEOUT },
+  );
+
   it.effect("passes a package whose entry points have types", () => Effect.scoped(passes), {
     timeout: ATTW_TIMEOUT,
   });
