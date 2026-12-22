@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vpa-attw",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Checks the types of the packages a repository publishes with arethetypeswrong on tsrs, from the attw key of vite.config.ts, as a vpa tool.",
   "keywords": [
     "arethetypeswrong",
