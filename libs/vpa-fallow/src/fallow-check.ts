@@ -178,24 +178,31 @@ const notificationsOf = ({ invocations = [] }: SarifRun): readonly SarifNotifica
 const failureFindings =
   (args: readonly string[]) =>
   (runs: readonly SarifRun[]): readonly Finding[] => {
-    const findings = pipe(
+    const results = pipe(
       runs,
-      Arr.flatMap(({ results }) => results),
-      Arr.filter(failsTheRun),
-      Arr.map((result) => findingOf(result)),
+      Arr.flatMap((found) => found.results),
     );
-    if (Arr.isReadonlyArrayNonEmpty(findings)) {
-      return findings;
-    }
-    const notified = pipe(
-      runs,
-      Arr.flatMap(notificationsOf),
-      Arr.map((notification) => findingOfNotification(notification)),
+    const causes: readonly (readonly Finding[])[] = [
+      pipe(
+        results,
+        Arr.filter(failsTheRun),
+        Arr.map((result) => findingOf(result)),
+      ),
+      pipe(
+        runs,
+        Arr.flatMap(notificationsOf),
+        Arr.map((notification) => findingOfNotification(notification)),
+      ),
+      pipe(
+        results,
+        Arr.map((result) => findingOf(result)),
+      ),
+    ];
+    return pipe(
+      causes,
+      Arr.findFirst(Arr.isReadonlyArrayNonEmpty),
+      Option.getOrElse(() => [silentFailure(args)]),
     );
-    if (Arr.isReadonlyArrayNonEmpty(notified)) {
-      return notified;
-    }
-    return [silentFailure(args)];
   };
 
 const reportOfRuns =

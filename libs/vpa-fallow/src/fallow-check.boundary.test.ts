@@ -106,6 +106,49 @@ const passesWhenFallowExitsCleanly = Effect.gen(function* passesWhenFallowExitsC
   deepStrictEqual(report.findings, []);
 });
 
+const totalOf = (name: string): string =>
+  Arr.join(
+    [
+      `export const ${name} = (prices: number[], rates: number[]): number => {`,
+      "  let total = 0;",
+      "  for (const [index, price] of prices.entries()) {",
+      "    const rate = rates[index] ?? 1;",
+      "    const taxed = price * rate + Math.max(price, rate);",
+      "    total += Math.round(taxed * 100) / 100;",
+      "    total -= Math.min(price, rate) * 2;",
+      "    total += Math.abs(taxed - price) + Math.sqrt(rate);",
+      "  }",
+      "  return total;",
+      "};",
+      "",
+    ],
+    "\n",
+  );
+
+/** @hime5 vpa-fallow.test.fallow-check.names-the-clones */
+const namesTheClones = Effect.gen(function* namesTheClones() {
+  const root = yield* directoryWith({
+    "package.json": PROJECT["package.json"],
+    "src/index.ts": 'export { cart } from "./cart.ts";\nexport { order } from "./order.ts";\n',
+    "src/cart.ts": totalOf("cart"),
+    "src/order.ts": totalOf("order"),
+  });
+  const report = yield* fallowCheck({
+    key: "fallow",
+    root,
+    configFiles: [],
+    settings: {},
+    arguments: [],
+  });
+  deepStrictEqual(
+    pipe(
+      report.findings,
+      Arr.map(({ rule, file }) => `${file} ${rule}`),
+    ),
+    ["src/cart.ts fallow/code-duplication", "src/order.ts fallow/code-duplication"],
+  );
+});
+
 /** @hime5 vpa-fallow.test.fallow-check.missing-fallow-layer */
 const missingFallowLayer = Layer.mergeAll(
   fileSystemLayer,
@@ -267,6 +310,8 @@ layer(fixtureLayer)("fallowCheck", (it) => {
     "reports each fallow finding with its rule and file",
     () => reportsEachFindingByRuleAndFile,
   );
+
+  it.effect("names the clones that failed the run as warnings", () => namesTheClones);
 
   it.effect("passes when fallow exits cleanly", () => passesWhenFallowExitsCleanly);
 });
