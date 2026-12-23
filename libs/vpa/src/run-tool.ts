@@ -1,10 +1,11 @@
 import { reportFindings } from "@r_masseater/node-repo/findings";
-import { Array as Arr, Effect, Option, Path, Record as Rec, pipe } from "effect";
-import { Argument, Command } from "effect/cli";
+import { Array as Arr, Effect, Option, Path, Predicate, Record as Rec, pipe } from "effect";
+import { Argument, Command, Flag } from "effect/cli";
 
-import type { Outcome } from "./diagnostic.ts";
+import type { Finding, Outcome } from "./diagnostic.ts";
 import { checksFailed } from "./errors.ts";
 import type { CommandError, ToolError } from "./errors.ts";
+import { fixing } from "./fix-files.ts";
 import { leftoverFindings } from "./leftover.ts";
 import { loadConfig } from "./load-settings.ts";
 import { registeredTool } from "./tool.ts";
@@ -29,6 +30,13 @@ const pathspecs = (): Argument.Argument<readonly string[]> =>
       "Git pathspecs of the files to inspect, in place of the configured ones",
     ),
     Argument.variadic(),
+  );
+
+const fixFlag = (): Flag.Flag<boolean> =>
+  Flag.Boolean("fix").pipe(
+    Flag.withDescription(
+      "Rewrite the files for the findings that have a fix, then report the rest",
+    ),
   );
 
 const failureOf = (
@@ -91,6 +99,7 @@ interface Check {
   readonly runner: Runner;
   readonly root: string;
   readonly given: readonly string[];
+  readonly fix: boolean;
 }
 
 const checkIn = ({
@@ -98,11 +107,18 @@ const checkIn = ({
   runner,
   root,
   given,
+  fix,
 }: Check): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* check() {
     const config = yield* loadConfig(root);
     yield* refuseLeftovers(tool, root);
-    const outcome = yield* runner.run(root, config, given);
+    const run = runner.run(root, config, given);
+    const outcome = yield* Effect.suspend(() => {
+      if (fix) {
+        return fixing(root, run);
+      }
+      return run;
+    });
     return yield* refuseEmpty(tool, outcome);
   });
 
@@ -112,45 +128,76 @@ const NO_CHECK: Runner = {
   run: () => Effect.succeed({ findings: [] }),
 };
 
+const runRegistered =
+  (fix: boolean) =>
+  <Key extends string, Settings, Encoded>(
+    given: Tool<Key, Settings, Encoded>,
+    root: string,
+    selected: readonly string[] = [],
+  ): Effect.Effect<Outcome, ToolError, ToolServices> =>
+    Effect.gen(function* check() {
+      const tool = yield* Effect.fromOption(registeredTool(given.key)).pipe(
+        Effect.mapError(() => checksFailed(`vpa: ${given.key} は登録されていない`)),
+      );
+      const runner = Option.getOrElse(tool.check, () => NO_CHECK);
+      return yield* checkIn({ tool, runner, root, given: selected, fix });
+    });
+
 /** @stability experimental */
 export const checkTool = <Key extends string, Settings, Encoded>(
   given: Tool<Key, Settings, Encoded>,
   root: string,
-  selected: readonly string[] = [],
-): Effect.Effect<Outcome, ToolError, ToolServices> =>
-  Effect.gen(function* check() {
-    const tool = yield* Effect.fromOption(registeredTool(given.key)).pipe(
-      Effect.mapError(() => checksFailed(`vpa: ${given.key} は登録されていない`)),
-    );
-    const runner = Option.getOrElse(tool.check, () => NO_CHECK);
-    return yield* checkIn({ tool, runner, root, given: selected });
-  });
+  selected?: readonly string[],
+): Effect.Effect<Outcome, ToolError, ToolServices> => runRegistered(false)(given, root, selected);
+
+/** @stability experimental */
+export const fixTool = <Key extends string, Settings, Encoded>(
+  given: Tool<Key, Settings, Encoded>,
+  root: string,
+  selected?: readonly string[],
+): Effect.Effect<Outcome, ToolError, ToolServices> => runRegistered(true)(given, root, selected);
+
+const withFixHint =
+  (tool: RegisteredTool) =>
+  (finding: Finding): Finding => {
+    if (Predicate.isUndefined(finding.fix)) {
+      return finding;
+    }
+    return { ...finding, message: `${finding.message} (${tool.name} --fix で直る)` };
+  };
+
+/** @hime5 vpa.run-tool.given */
+interface Given {
+  readonly given: readonly string[];
+  readonly fix: boolean;
+}
 
 const execute =
   (tool: RegisteredTool, runner: Runner) =>
-  (given: readonly string[]): Effect.Effect<void, CommandError, ToolServices> =>
+  ({ given, fix }: Given): Effect.Effect<void, CommandError, ToolServices> =>
     Effect.gen(function* main() {
       const path = yield* Path.Path;
-      const outcome = yield* checkIn({ tool, runner, root: path.resolve("."), given });
-      yield* reportFindings(outcome);
+      const outcome = yield* checkIn({ tool, runner, root: path.resolve("."), given, fix });
+      const findings = pipe(outcome.findings, Arr.map(withFixHint(tool)));
+      yield* reportFindings({ ...outcome, findings });
     });
 
 /** @hime5 vpa.run-tool.command-line */
 type CommandLine = Command.Command<
   string,
-  { readonly given: readonly string[] },
+  Given,
   Readonly<Record<string, never>>,
   CommandError,
   ToolServices
 >;
 
 const subcommandOf = (tool: RegisteredTool, name: string, runner: Runner): CommandLine =>
-  Command.make(name, { given: pathspecs() }, ({ given }) => execute(tool, runner)(given)).pipe(
+  Command.make(name, { given: pathspecs(), fix: fixFlag() }, execute(tool, runner)).pipe(
     Command.withDescription(runner.description),
   );
 
 const rootCommandOf = (tool: RegisteredTool, runner: Runner): CommandLine =>
-  Command.make(tool.name, { given: pathspecs() }, ({ given }) => execute(tool, runner)(given)).pipe(
+  Command.make(tool.name, { given: pathspecs(), fix: fixFlag() }, execute(tool, runner)).pipe(
     Command.withDescription(tool.description),
   );
 

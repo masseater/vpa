@@ -1,9 +1,34 @@
 import type { reportFindings } from "@r_masseater/node-repo/findings";
 import { Array as Arr, Number as Num, Option, pipe } from "effect";
 
-export type Outcome = Parameters<typeof reportFindings>[0];
+type Inspection = Parameters<typeof reportFindings>[0];
 
-export type Finding = Outcome["findings"][number];
+/**
+ * @hime5 vpa.diagnostic.fix
+ * @stability experimental
+ */
+export interface Fix {
+  readonly range: readonly [start: number, end: number];
+  readonly text: string;
+}
+
+type Reported = Inspection["findings"][number];
+
+/**
+ * @hime5 vpa.diagnostic.finding
+ * @stability experimental
+ */
+export interface Finding extends Reported {
+  readonly fix?: Fix | undefined;
+}
+
+/**
+ * @hime5 vpa.diagnostic.outcome
+ * @stability experimental
+ */
+export interface Outcome extends Omit<Inspection, "findings"> {
+  readonly findings: readonly Finding[];
+}
 
 const countOf = (values: readonly (number | undefined)[]): Option.Option<readonly number[]> =>
   pipe(

@@ -115,6 +115,8 @@ impl Rule for NoTodo {
 plugin!(NoTodo);
 ```
 
+A rule whose correction is certain sets `fix: Some(Fix::new(&file.text, start..end, "replacement"))` on the finding, with the range in bytes of the file's text. `--fix` of the linter writes it, as <skill:@r_masseater/vpa#write-tool> describes for a `fix` returned by TypeScript.
+
 Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.meta.url)` from it. In a repository, the frame builds the crate with Cargo before the check. A published package carries the addon that `build-addon --profile release` builds, and the frame loads it from the package's `native` directory, or else from the platform package `<package>-<platform>` (such as `@scope/words-linux-x64-gnu`) whose `main` is the addon.
 
 `Read` is what the linter passes as `read` with `encodeInput` and `checkNative` from `@r_masseater/vpa-lintframe/addon`, so a linter that reads files in TypeScript also has a crate that declares that type.

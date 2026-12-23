@@ -1,6 +1,6 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertFalse, assertTrue } from "@effect/vitest/utils";
+import { assertFalse, assertTrue, deepStrictEqual } from "@effect/vitest/utils";
 import { toJson } from "@r_masseater/quinvaro";
 import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str, pipe } from "effect";
@@ -31,6 +31,9 @@ const mentions =
       findings,
       Arr.some(({ rule, file, message }) => Str.includes(text)(`${rule} ${file} ${message}`)),
     );
+
+/** @hime5 vpa-textlint.test.textlint.document-start */
+const DOCUMENT_START = 0;
 
 /** @hime5 vpa-textlint.test.textlint.no-foo-rule */
 const NO_FOO_RULE = lines(
@@ -164,6 +167,35 @@ const runsGivenPresets = Effect.gen(function* runsGivenPresets() {
   assertTrue(mentions("baz/no-baz")(report));
 });
 
+const correctingRule: Exclude<TextlintPreset["rules"][string], { readonly linter: unknown }> = (
+  context,
+) => ({
+  [context.Syntax.Str](node): void {
+    const fix = context.fixer.replaceText(node, "bar");
+    context.report(node, new context.RuleError("say bar", { fix }));
+  },
+});
+
+/** @hime5 vpa-textlint.test.textlint.correcting-preset */
+const CORRECTING_PRESET: TextlintPreset = {
+  rules: { "say-bar": { linter: correctingRule, fixer: correctingRule } },
+  rulesConfig: { "say-bar": true },
+};
+
+/** @hime5 vpa-textlint.test.textlint.keeps-fixes */
+const keepsFixes = Effect.gen(function* keepsFixes() {
+  const root = yield* directoryWith({ "foo.md": "あ\n" });
+  const config = { presets: { correcting: CORRECTING_PRESET }, rules: { correcting: true } };
+  const { findings } = yield* lintTexts(config, root, ["foo.md"]);
+  deepStrictEqual(
+    pipe(
+      findings,
+      Arr.map(({ fix }) => fix),
+    ),
+    [{ range: [DOCUMENT_START, "あ".length], text: "bar" }],
+  );
+});
+
 /** @hime5 vpa-textlint.test.textlint.turns-off-preset-rules */
 const turnsOffPresetRules = Effect.gen(function* turnsOffPresetRules() {
   const root = yield* directoryWith(BAZ_FILES);
@@ -174,9 +206,6 @@ const turnsOffPresetRules = Effect.gen(function* turnsOffPresetRules() {
   const report = yield* lintTexts(config, root, ["baz.md"]);
   assertTrue(clean(report));
 });
-
-/** @hime5 vpa-textlint.test.textlint.document-start */
-const DOCUMENT_START = 0;
 
 const ignoreMarked: NonNullable<Settings["filterModules"]>[string] = (context) => ({
   [`${context.Syntax.Document}:exit`](): void {
@@ -321,4 +350,8 @@ layer(fixtureLayer)("linting text", (it) => {
   it.effect("passes when there is no file to check", () => passesNoFiles);
 
   it.effect("loads rules written in TypeScript from node_modules", () => loadsTypeScriptRules);
+});
+
+layer(fixtureLayer)("the fix of a textlint rule", (it) => {
+  it.effect("comes with the finding, counted in the text of the file", () => keepsFixes);
 });

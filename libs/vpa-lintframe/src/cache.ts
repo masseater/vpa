@@ -12,6 +12,7 @@ import {
 } from "effect";
 
 import { digestOf } from "./digest.ts";
+import { FixSchema } from "./fix-schema.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
@@ -28,6 +29,7 @@ const FindingSchema = Schema.Struct({
   column: PositionSchema,
   length: PositionSchema,
   message: Schema.String,
+  fix: Schema.optional(FixSchema),
 });
 
 /** @hime5 vpa-lintframe.cache.entry */

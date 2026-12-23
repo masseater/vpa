@@ -61,6 +61,11 @@ const messageFindings =
         line: message.loc.start.line,
         column: message.loc.start.column,
         message: message.message,
+        fix: pipe(
+          Option.fromUndefinedOr(message.fix),
+          Option.map(({ range, text }): Finding["fix"] => ({ range, text })),
+          Option.getOrUndefined,
+        ),
       })),
     );
 

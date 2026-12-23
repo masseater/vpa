@@ -1,4 +1,4 @@
-use vpa_lintframe::{Context, Finding, Rule, plugin};
+use vpa_lintframe::{Context, Finding, Fix, Rule, plugin};
 
 pub struct NoTodo;
 
@@ -11,11 +11,14 @@ impl Rule for NoTodo {
         let found: Vec<Finding> = context
             .files()
             .iter()
-            .filter(|file| file.text.contains("TODO"))
-            .map(|file| Finding {
-                file: file.path.clone(),
-                message: "TODO is left".to_owned(),
-                ..Finding::default()
+            .filter_map(|file| {
+                let at = file.text.find("TODO")?;
+                Some(Finding {
+                    file: file.path.clone(),
+                    message: "TODO is left".to_owned(),
+                    fix: Some(Fix::new(&file.text, at..at + "TODO".len(), "DONE")),
+                    ..Finding::default()
+                })
             })
             .collect();
         for finding in found {
