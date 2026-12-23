@@ -401,10 +401,8 @@ const nativeFix = Effect.gen(function* nativeFix() {
     settings: { plugins: { rs: words.nativePlugin(NATIVE) }, rules: { "rs/no-todo": "error" } },
     given: ["a.md"],
   };
-  const fresh = yield* checked(run);
-  const remembered = yield* checked(run);
   const fixes = pipe(
-    [fresh, remembered],
+    [yield* checked(run), yield* checked(run)],
     Arr.map(({ findings }) =>
       pipe(
         findings,
