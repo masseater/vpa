@@ -2,6 +2,8 @@ import { toolFailed } from "@r_masseater/vpa";
 import type { mergeOutcomes, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Schema, pipe } from "effect";
 
+import { FixSchema } from "#/fix-schema.ts";
+
 import type { NativeRule } from "./native.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
@@ -18,6 +20,7 @@ const ReportedFindingSchema = Schema.Struct({
   column: PositionSchema,
   length: PositionSchema,
   message: Schema.String,
+  fix: Schema.optionalKey(FixSchema),
 });
 
 /** @hime5 vpa-lintframe.addon.native-check.reported */
@@ -82,6 +85,7 @@ export const checkNative =
               column: found.column,
               length: found.length,
               message: found.message,
+              fix: found.fix,
             })),
           ),
       }),

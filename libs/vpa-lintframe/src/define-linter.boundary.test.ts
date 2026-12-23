@@ -390,6 +390,36 @@ const native = Effect.gen(function* native() {
   );
 });
 
+/** @hime5 vpa-lintframe.test.define-linter.native-fix */
+const nativeFix = Effect.gen(function* nativeFix() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* repository();
+  yield* fs.writeFileString(path.join(root, "a.md"), "\uFEFF😀あ TODO\n").pipe(Effect.orDie);
+  const run: Run = {
+    root,
+    settings: { plugins: { rs: words.nativePlugin(NATIVE) }, rules: { "rs/no-todo": "error" } },
+    given: ["a.md"],
+  };
+  const fresh = yield* checked(run);
+  const remembered = yield* checked(run);
+  const fixes = pipe(
+    [fresh, remembered],
+    Arr.map(({ findings }) =>
+      pipe(
+        findings,
+        Arr.map(({ fix }) => fix),
+      ),
+    ),
+  );
+  const start = "😀あ ".length;
+  const done: Outcome["findings"][number]["fix"] = {
+    range: [start, start + "TODO".length],
+    text: "DONE",
+  };
+  deepStrictEqual(fixes, [[done], [done]]);
+});
+
 /** @hime5 vpa-lintframe.test.define-linter.published-name */
 const PUBLISHED = "@scope/words";
 
@@ -491,4 +521,10 @@ layer(fixtureLayer)("defineLinter", (it) => {
     () => platformPackage,
     { timeout: NATIVE_TIMEOUT },
   );
+});
+
+layer(fixtureLayer)("the fix of a rule", (it) => {
+  it.effect("keeps the fix of a Rust rule, counted in the text of the file", () => nativeFix, {
+    timeout: NATIVE_TIMEOUT,
+  });
 });

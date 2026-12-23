@@ -4,7 +4,7 @@
 
 Puts tools in the `vite.config.ts` of a [Vite+](https://viteplus.dev) repository, each configured by one top-level key that `vite.config.ts` type-checks and run as its own binary from a Vite+ task. `vpa install` runs the installs of the tools that `vite.config.ts` imports, such as Git hooks or pinned command-line binaries.
 
-Every tool prints its findings in the same format, with the rule, file, line, column and the line itself, and fails the task when there is any.
+Every tool prints its findings in the same format, with the rule, file, line, column and the line itself, and fails the task when there is any. Run the tool's binary with `--fix` to correct the findings that carry a fix.
 
 This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
 

@@ -76,13 +76,17 @@ A tool package declares its key's type and calls `defineTool` once. vpa then dec
 
 `check` receives the root, the decoded settings and the pathspecs given on the command line, and returns an `Outcome`: the `findings`, plus `files` and `rules` when the tool knows them. vpa fails the run when `files` or `rules` is 0, so report them for a linter; a tool that checks commits reports `commits` instead of `files`. Each finding carries `rule`, `file`, and `line` and `column` when it has a place.
 
+### Fixes
+
+A finding whose correction is certain also carries `fix`, a `range` and the `text` that replaces it, the same shape as a fix of an Oxlint rule. `range` counts UTF-16 units in the text of `file` without its byte order mark. `<tool> --fix`, and `fixTool` in a test, writes the fixes and checks again until none applies, at most 10 times, and prints the findings that are left. When fixes overlap or touch, the first one is written and the others wait for the next check. Without `--fix`, the message of such a finding says that `--fix` corrects it. Leave `fix` out when a person must choose between corrections.
+
 ### Commands and installs
 
 `commands` maps a subcommand to a description and a run with the same context as `check`; its findings print the same way. A subcommand that is not a check, such as a converter or a language server, goes in `cli`: it receives the root command and the subcommands built from `commands`, and returns the command line, usually `command.pipe(Command.withSubcommands([...commands, convert]))` with `Command` from `effect/cli`. Its errors must be a `ToolError` (map others with `toolFailed`), so the binary fails like every other tool. A tool that only installs has `install` and no `check` and no binary; `vpa install` runs it with the settings of its key and fails when the key is absent.
 
 ### Tests
 
-Import the tool in the test to register it, write a `vite.config.ts` with plain settings into a temporary Git repository, and run `checkTool(tool, root)` from `@r_masseater/vpa/run` or `installIn(root)` from `@r_masseater/vpa`. Both go through the same decoding and refusals as the binaries.
+Import the tool in the test to register it, write a `vite.config.ts` with plain settings into a temporary Git repository, and run `checkTool(tool, root)` from `@r_masseater/vpa/run` or `installIn(root)` from `@r_masseater/vpa`. `fixTool(tool, root)` from the same module writes the fixes too. All of them go through the same decoding and refusals as the binaries.
 
 ## Common Mistakes
 

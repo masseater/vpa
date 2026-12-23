@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +27,29 @@ pub struct Input<Read> {
     pub read: Read,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Fix {
+    range: [usize; 2],
+    text: String,
+}
+
+impl Fix {
+    #[must_use]
+    pub fn new(source: &str, bytes: Range<usize>, text: impl Into<String>) -> Self {
+        let unmarked = source.strip_prefix('\u{feff}').unwrap_or(source);
+        let mark = source.len() - unmarked.len();
+        let units = |offset: usize| {
+            unmarked[..offset.saturating_sub(mark)]
+                .encode_utf16()
+                .count()
+        };
+        Self {
+            range: [units(bytes.start), units(bytes.end)],
+            text: text.into(),
+        }
+    }
+}
+
 #[derive(Debug, Default, Serialize)]
 pub struct Finding {
     pub file: String,
@@ -35,6 +60,8 @@ pub struct Finding {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub length: Option<u32>,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<Fix>,
 }
 
 pub struct Context<'input, Read> {

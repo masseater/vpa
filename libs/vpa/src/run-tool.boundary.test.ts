@@ -5,6 +5,7 @@ import {
   Array as Arr,
   Effect,
   FileSystem,
+  Option,
   Path,
   Record as Rec,
   Ref,
@@ -18,7 +19,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import type { Outcome } from "./diagnostic.ts";
 import { loadConfig } from "./load-settings.ts";
-import { checkTool, commandLineOf } from "./run-tool.ts";
+import { checkTool, commandLineOf, fixTool } from "./run-tool.ts";
 import { defineTool, registeredTool } from "./tool.ts";
 import type { ToolContext, ToolServices } from "./tool.ts";
 
@@ -120,6 +121,100 @@ const failureOf = (
     Effect.orDie,
   );
 
+/** @hime5 vpa.test.run-tool.text-file */
+const TEXT_FILE = "text.md";
+
+/** @hime5 vpa.test.run-tool.mark */
+const MARK = "\uFEFF";
+
+const replaced = (
+  text: string,
+  word: string,
+  replacement: string,
+): readonly Outcome["findings"][number][] =>
+  pipe(
+    text,
+    Str.indexOf(word),
+    Option.map((index): Outcome["findings"][number] => ({
+      rule: `no-${word}`,
+      file: TEXT_FILE,
+      message: word,
+      fix: { range: [index, index + word.length], text: replacement },
+    })),
+    Option.toArray,
+  );
+
+const checkText = ({
+  root,
+}: ToolContext<unknown>): Effect.Effect<Outcome, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* checkTextFile() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const read = yield* fs.readFileString(path.join(root, TEXT_FILE)).pipe(Effect.orDie);
+    const text = pipe(read, Str.replace(MARK, ""));
+    return {
+      files: ONE_RULE,
+      findings: [
+        ...replaced(text, "aa", "b"),
+        ...replaced(text, "bb", "c"),
+        ...replaced(text, "xy", "1"),
+        ...replaced(text, "yz", "2"),
+        ...replaced(text, "flip", "flop"),
+        ...replaced(text, "flop", "flip"),
+        ...pipe(
+          [{ rule: "keep", file: TEXT_FILE, message: "keep" }],
+          Arr.filter(({ message }) => Str.includes(message)(text)),
+        ),
+      ],
+    };
+  });
+
+/** @hime5 vpa.test.run-tool.texts */
+const texts = defineTool({
+  key: "texts",
+  manifest: { name: "@vpa-test/texts", version: "0.0.0" },
+  module: import.meta.url,
+  settings: Schema.Struct({}),
+  check: checkText,
+});
+
+const fixedFrom = (
+  text: string,
+): Effect.Effect<
+  { readonly text: string; readonly left: readonly string[] },
+  never,
+  FixtureServices | ToolServices
+> =>
+  Effect.gen(function* fixed() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* directoryWith({
+      "vite.config.ts": "export default {};\n",
+      [TEXT_FILE]: text,
+    });
+    const { findings } = yield* fixTool(texts, root);
+    const bytes = yield* fs.readFile(path.join(root, TEXT_FILE));
+    return {
+      text: new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes),
+      left: pipe(
+        findings,
+        Arr.map(({ message }) => message),
+      ),
+    };
+  }).pipe(Effect.orDie);
+
+/** @hime5 vpa.test.run-tool.fixes-until-clean */
+const fixesUntilClean = Effect.gen(function* fixesUntilClean() {
+  const fixed = yield* fixedFrom(`${MARK}あ aaaa 😀 xyz keep`);
+  deepStrictEqual(fixed, { text: `${MARK}あ c 😀 1z keep`, left: ["keep"] });
+});
+
+/** @hime5 vpa.test.run-tool.stops-fixing */
+const stopsFixing = Effect.gen(function* stopsFixing() {
+  const fixed = yield* fixedFrom("flip");
+  deepStrictEqual(fixed, { text: "flip", left: ["flip"] });
+});
+
 /** @hime5 vpa.test.run-tool.reports-findings */
 const reportsFindings = Effect.gen(function* reportsFindings() {
   const outcome = yield* checkWith({ "vite.config.ts": configOf('{ words: ["good", "bad"] }') });
@@ -174,6 +269,12 @@ layer(fixtureLayer)("running a tool", (it) => {
   );
 
   it.effect("reports what the check of the tool finds", () => Effect.scoped(reportsFindings));
+
+  it.effect("applies fixes that do not overlap and checks again until none is left", () =>
+    Effect.scoped(fixesUntilClean),
+  );
+
+  it.effect("stops when the fixes of two rules undo each other", () => Effect.scoped(stopsFixing));
 
   it.effect("fails when the settings do not match the schema of the tool", () =>
     Effect.scoped(rejectsMismatchedSettings),
