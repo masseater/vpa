@@ -83,6 +83,22 @@ const greeter = defineTool({
   cli: (command, commands) => command.pipe(Command.withSubcommands([...commands, greet])),
 });
 
+/** @hime5 vpa.test.run-tool.checked */
+const checked = Ref.makeUnsafe<readonly string[]>([]);
+
+const checkedAs = (command: string) => (): Effect.Effect<Outcome> =>
+  Ref.update(checked, Arr.append(command)).pipe(Effect.as({ findings: [] }));
+
+/** @hime5 vpa.test.run-tool.recorder */
+const recorder = defineTool({
+  key: "recorder",
+  manifest: { name: "@vpa-test/recorder", version: "0.0.0" },
+  module: import.meta.url,
+  settings: Schema.Struct({}),
+  check: checkedAs("recorder"),
+  commands: { staged: { description: "Records a run", run: checkedAs("staged") } },
+});
+
 const configOf = (settings: string): string => `export default { words: ${settings} };\n`;
 
 const directoryWith = (
@@ -263,10 +279,22 @@ const runsSubcommands = Effect.gen(function* runsSubcommands() {
   deepStrictEqual(names, ["world"]);
 });
 
+/** @hime5 vpa.test.run-tool.checks-without-fix */
+const checksWithoutFix = Effect.gen(function* checksWithoutFix() {
+  const tool = yield* Effect.fromOption(registeredTool(recorder.key));
+  const run = Command.runWith(commandLineOf(tool), { version: "0.0.0" });
+  yield* run([]);
+  yield* run(["staged"]);
+  const names = yield* Ref.get(checked);
+  deepStrictEqual(names, ["recorder", "staged"]);
+});
+
 layer(fixtureLayer)("running a tool", (it) => {
   it.effect("runs a subcommand that the tool brings with its own arguments", () =>
     Effect.orDie(runsSubcommands),
   );
+
+  it.effect("checks from the command line without --fix", () => Effect.orDie(checksWithoutFix));
 
   it.effect("reports what the check of the tool finds", () => Effect.scoped(reportsFindings));
 
