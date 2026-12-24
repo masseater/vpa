@@ -15,9 +15,9 @@ catalog:
   "@commitlint/load": 21.3.0
   "@commitlint/types": 21.3.0
   "@tanstack/oracles": 0.0.7
-  "@textlint/config-loader": 16.1.4
-  "@textlint/kernel": 16.1.4
-  "@textlint/utils": 16.1.4
+  "@textlint/config-loader": 16.2.0
+  "@textlint/kernel": 16.2.0
+  "@textlint/utils": 16.2.0
   "@types/semver": 7.8.0
   fast-check: 4.11.1
   publint: 0.3.25
@@ -26,7 +26,7 @@ catalog:
   micromark-extension-frontmatter: 2.0.0
   semver: 7.8.6
   string-width: 9.0.0
-  textlint: 16.1.4
+  textlint: 16.2.0
   yaml: 2.9.1
   "@andrewbranch/untar.js": 1.0.4
   "@loaderkit/resolve": 1.0.7
