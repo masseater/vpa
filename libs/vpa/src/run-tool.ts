@@ -37,6 +37,7 @@ const fixFlag = (): Flag.Flag<boolean> =>
     Flag.withDescription(
       "Rewrite the files for the findings that have a fix, then report the rest",
     ),
+    Flag.withDefault(false),
   );
 
 const failureOf = (
