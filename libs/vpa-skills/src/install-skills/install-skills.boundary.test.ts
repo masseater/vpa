@@ -465,6 +465,24 @@ const namesAnUnusableCache = Effect.gen(function* namesAnUnusableCache() {
   deepStrictEqual(skills, { gamma: "gamma" });
 });
 
+/** @hime5 vpa-skills.test.install-skills.asks-nothing-without-a-cache */
+const asksNothingWithoutACache = Effect.gen(function* asksNothingWithoutACache() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const world = yield* newWorld;
+  const answers = yield* published;
+  yield* fs.writeFileString(path.join(world.cache, "vpa"), "");
+  const { messages } = yield* install(
+    world,
+    { ...ALPHA_AND_BETA, "other/skills": { commit: COMMIT, skills: ["gamma"] } },
+    answers,
+  );
+  const requested = yield* Ref.get(world.requests);
+  const place = path.join(world.cache, "vpa", "skills");
+  const naming = pipe(messages, Arr.map(Str.includes(place)));
+  deepStrictEqual({ naming, requested }, { naming: [true], requested: [] });
+});
+
 const changeTimes = ({
   root,
   cache,
@@ -641,6 +659,11 @@ layer(fixtureLayer)("the skills of a repository", (it) => {
   it.effect("stay when their source fails, and those of the others come", () => keepsTheOthers);
 
   it.effect("come when the cache takes no lock for another source", () => namesAnUnusableCache);
+
+  it.effect(
+    "fail with one message when there is no place for the cache",
+    () => asksNothingWithoutACache,
+  );
 
   it.effect("are neither downloaded nor linked again in a second run", () => doesNothingTwice);
 

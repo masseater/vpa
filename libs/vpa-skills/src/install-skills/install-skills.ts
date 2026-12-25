@@ -1,6 +1,6 @@
 import { checksFailed } from "@r_masseater/vpa";
 import { vpaCacheDirectory } from "@r_masseater/vpa/download";
-import { Array as Arr, Effect, Option, Record as Rec, Result, pipe } from "effect";
+import { Array as Arr, Effect, Record as Rec, Result, pipe } from "effect";
 
 import type { Settings } from "#/settings.ts";
 
@@ -27,19 +27,8 @@ export interface Linked {
   readonly failures: readonly InstallError[];
 }
 
-type CacheDirectory = ReturnType<typeof vpaCacheDirectory>;
-
 /** @hime5 vpa-skills.install-skills.concurrency */
 const CONCURRENCY = 4;
-
-const linksFrom =
-  (cache: CacheDirectory) =>
-  ([repository, source]: readonly [string, Settings[string]]): Effect.Effect<
-    readonly Link[],
-    FillError,
-    DownloadServices
-  > =>
-    cache.pipe(Effect.flatMap((directory) => resolveSource(directory)({ repository, source })));
 
 const onlyOne = ([name, links]: readonly [string, Arr.NonEmptyReadonlyArray<Link>]): Result.Result<
   Link,
@@ -63,10 +52,12 @@ export const linkSkills = (
   settings: Settings,
 ): Effect.Effect<Linked, InstallError, DownloadServices> =>
   Effect.gen(function* link() {
-    const cache = yield* Effect.cached(vpaCacheDirectory("skills"));
-    const [found, unresolved] = yield* Effect.partition(Rec.toEntries(settings), linksFrom(cache), {
-      concurrency: CONCURRENCY,
-    });
+    const cache = yield* vpaCacheDirectory("skills");
+    const [found, unresolved] = yield* Effect.partition(
+      Rec.toEntries(settings),
+      ([repository, source]) => resolveSource(cache)({ repository, source }),
+      { concurrency: CONCURRENCY },
+    );
     const [links, clashes] = pipe(
       Arr.flatten(found),
       Arr.groupBy(({ name }) => name),
@@ -76,9 +67,8 @@ export const linkSkills = (
     const before = yield* readLinks(root);
     const [linked, refused] = yield* Effect.partition(links, linkInto(before), { concurrency: 1 });
     const failures = [...unresolved, ...clashes, ...refused];
-    const directory = yield* Effect.option(cache);
-    if (Arr.isReadonlyArrayEmpty(failures) && Option.isSome(directory)) {
-      yield* unlinkOthers(before, directory.value, links);
+    if (Arr.isReadonlyArrayEmpty(failures)) {
+      yield* unlinkOthers(before, cache, links);
     }
     return { count: linked.length, failures };
   });
