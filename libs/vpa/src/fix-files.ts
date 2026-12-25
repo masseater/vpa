@@ -18,6 +18,7 @@ import type { Finding, Fix, Outcome } from "./diagnostic.ts";
 import { checksFailed, failWithAll } from "./errors.ts";
 import type { ToolError } from "./errors.ts";
 import { listGitFiles } from "./git.ts";
+import { literally } from "./given-files.ts";
 import type { ToolServices } from "./tool.ts";
 
 /** @hime5 vpa.fix-files.passes */
@@ -40,9 +41,6 @@ const CONCURRENCY = 8;
 
 /** @hime5 vpa.fix-files.settling-time */
 const SETTLING_TIME = 2000;
-
-/** @hime5 vpa.fix-files.literal */
-const LITERAL = ":(literal)";
 
 /** @hime5 vpa.fix-files.byte-order-mark */
 const BYTE_ORDER_MARK = "\uFEFF";
@@ -277,8 +275,6 @@ interface Fixing<Failure, Services> {
 /** @hime5 vpa.fix-files.nothing-found */
 const NOTHING_FOUND: Outcome = { findings: [] };
 
-const literally = Arr.map((file: string) => `${LITERAL}${file}`);
-
 /** @hime5 vpa.fix-files.fixed */
 interface Fixed {
   readonly outcome: Outcome;
@@ -302,7 +298,9 @@ const checkAndFix = <Failure, Services>(
     const outcome = yield* Option.match(files, {
       onNone: () => check(given),
       onSome: (some) =>
-        check(literally(some)).pipe(Effect.orElseSucceed((): Outcome => NOTHING_FOUND)),
+        check(pipe(some, Arr.map(literally))).pipe(
+          Effect.orElseSucceed((): Outcome => NOTHING_FOUND),
+        ),
     });
     const changed = yield* changedBy(root, states, outcome.findings);
     return { outcome, changed };

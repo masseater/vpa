@@ -175,6 +175,8 @@ const formsOf = (root: string, name: string): readonly string[] => [
   `${root}/${name}`,
   `empty/../${name}`,
   `${name}x`,
+  `:(literal)${name}`,
+  `:(literal)${name}/`,
 ];
 
 /** @hime5 vpa.test.given-files.agrees-with-git */
@@ -183,7 +185,7 @@ const agreesWithGit = Effect.gen(function* agreesWithGit() {
   const given = pipe(
     ["a.md", "docs", "docs/deep", "日本/語 語.md"],
     Arr.flatMap((name) => formsOf(root, name)),
-    Arr.appendAll([".", "./", root, `${root}/`]),
+    Arr.appendAll([".", "./", root, `${root}/`, ":(literal)", ":(literal)app/[id]/page.md"]),
   );
   const found = yield* Effect.forEach(
     given,
@@ -228,7 +230,12 @@ const throughALink = Effect.gen(function* throughALink() {
 const asksGitSeldom = Effect.gen(function* asksGitSeldom() {
   const root = yield* repository();
   const runs = yield* Effect.forEach(
-    [[], ["a.md", "./docs/", `${root}/docs-old`], ["docs/*.md"], ["docs/*.md", "a.md", "app/?/*"]],
+    [
+      [],
+      ["a.md", "./docs/", `${root}/docs-old`, ":(literal)app/[id]/page.md"],
+      ["docs/*.md"],
+      ["docs/*.md", "a.md", "app/?/*"],
+    ],
     (given) => countingPrograms(targetsOf(root, given)),
     { concurrency: 1 },
   );

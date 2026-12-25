@@ -1,4 +1,4 @@
-import { endsWithAny, includesAny, isInside, toPosix } from "@r_masseater/quinvaro";
+import { afterPrefix, endsWithAny, includesAny, isInside, toPosix } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, Option, Path, String as Str, pipe } from "effect";
 
 import { checksFailed } from "./errors.ts";
@@ -14,6 +14,9 @@ const ALONE = 1;
 
 /** @hime5 vpa.given-files.magic */
 const MAGIC = ":";
+
+/** @hime5 vpa.given-files.literal */
+const LITERAL = ":(literal)";
 
 /** @hime5 vpa.given-files.above */
 const ABOVE = "..";
@@ -50,32 +53,44 @@ interface Lead {
   readonly refusal: Option.Option<string>;
 }
 
-const filesNamed = (
-  path: Path.Path,
-  { context: { root }, listed }: GivenPaths,
-): ((given: string) => readonly string[]) => {
-  const files = new Set(listed);
+/** @internal */
+export const literally = (name: string): string => `${LITERAL}${name}`;
+
+const nameIn = (path: Path.Path): ((given: string) => Option.Option<string>) => {
   const isWildcard = includesAny(
     pipe(
       WILDCARDS,
       Arr.filter((wildcard) => wildcard !== path.sep),
     ),
   );
-  const isName = (given: string): boolean =>
-    Str.isNonEmpty(given) &&
-    !Str.startsWith(MAGIC)(given) &&
-    !Str.startsWith(ABOVE)(path.normalize(given)) &&
-    !isWildcard(given);
-  return (given) => {
-    if (!isName(given)) {
-      return [];
+  const isPlain = (given: string): boolean => !Str.startsWith(MAGIC)(given) && !isWildcard(given);
+  return (given) =>
+    pipe(
+      afterPrefix(LITERAL)(given),
+      Option.orElse(() => Option.liftPredicate(given, isPlain)),
+      Option.filter((name) => Str.isNonEmpty(name) && !Str.startsWith(ABOVE)(path.normalize(name))),
+    );
+};
+
+const filesNamed = (
+  path: Path.Path,
+  { context: { root }, listed }: GivenPaths,
+): ((given: string) => readonly string[]) => {
+  const files = new Set(listed);
+  const filesAt = (name: string): readonly string[] => {
+    const file = toPosix(path.relative(root, path.resolve(root, name)));
+    if (files.has(file) && !endsWithAny(FOLDER_ENDS)(toPosix(name))) {
+      return [file];
     }
-    const name = toPosix(path.relative(root, path.resolve(root, given)));
-    if (files.has(name) && !endsWithAny(FOLDER_ENDS)(toPosix(given))) {
-      return [name];
-    }
-    return pipe(listed, Arr.filter(isInside(name)));
+    return pipe(listed, Arr.filter(isInside(file)));
   };
+  const toName = nameIn(path);
+  return (given) =>
+    pipe(
+      toName(given),
+      Option.map(filesAt),
+      Option.getOrElse(() => []),
+    );
 };
 
 const filesGitFinds = ({
