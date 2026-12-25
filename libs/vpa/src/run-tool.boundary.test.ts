@@ -148,6 +148,15 @@ const reportsFindings = Effect.gen(function* reportsFindings() {
   );
 });
 
+/** @hime5 vpa.test.run-tool.asks-for-its-key */
+const asksForItsKey = Effect.gen(function* asksForItsKey() {
+  const outcome = yield* checkWith({
+    "vite.config.ts": `import { requestedKey } from "${import.meta.resolve("./requested-key.ts")}";
+${configOf('{ words: requestedKey().value === "words" ? ["bad"] : ["good"] }')}`,
+  });
+  deepStrictEqual(outcome.findings.length, ONE_RULE);
+});
+
 /** @hime5 vpa.test.run-tool.rejects-mismatched-settings */
 const rejectsMismatchedSettings = Effect.gen(function* rejectsMismatchedSettings() {
   const message = yield* failureOf({ "vite.config.ts": configOf("{ words: 1 }") });
@@ -202,6 +211,8 @@ layer(fixtureLayer)("running a tool", (it) => {
   it.effect("checks from the command line without --fix", () => Effect.orDie(checksWithoutFix));
 
   it.effect("reports what the check of the tool finds", () => Effect.scoped(reportsFindings));
+
+  it.effect("lets the config build only the key of the tool", () => Effect.scoped(asksForItsKey));
 
   it.effect("fails when the settings do not match the schema of the tool", () =>
     Effect.scoped(rejectsMismatchedSettings),

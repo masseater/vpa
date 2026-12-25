@@ -8,6 +8,7 @@ import { attempt } from "./attempt.ts";
 import { configMissing } from "./errors.ts";
 import type { VpaError } from "./errors.ts";
 import { isInstalled } from "./installed.ts";
+import { requesting } from "./requested-key.ts";
 import type { LoadedConfig } from "./tool.ts";
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadUserConfig>>>;
@@ -48,9 +49,13 @@ const filesOf = ({ path, dependencies }: Loaded): readonly string[] => {
 };
 
 /** @stability experimental */
-export const loadConfig = (root: string): Effect.Effect<LoadedConfig, VpaError> =>
+export const loadConfig = (root: string, key?: string): Effect.Effect<LoadedConfig, VpaError> =>
   recordingModules.pipe(
-    Effect.andThen(attempt("vite.config")(() => loadUserConfig({ cwd: root }))),
+    Effect.andThen(
+      attempt("vite.config")(() =>
+        requesting(Option.fromUndefinedOr(key), () => loadUserConfig({ cwd: root })),
+      ),
+    ),
     Effect.scoped,
     Effect.map(Option.fromUndefinedOr),
     Effect.flatMap(

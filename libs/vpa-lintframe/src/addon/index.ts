@@ -4,5 +4,5 @@ export { addonFileOf, platformTarget } from "./target.ts";
 export { aligned, stringWords, wordBytes, fieldsOf, spanText, wordAt, wordsOf } from "./words.ts";
 export { traceparent } from "./trace.ts";
 export { isNativeRule, loadNativePlugin } from "./native.ts";
-export { checkNative, encodeInput } from "./native-check.ts";
+export { checkNative } from "./native-check.ts";
 export { addonFiles } from "./files.ts";

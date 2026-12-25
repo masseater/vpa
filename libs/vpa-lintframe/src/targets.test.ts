@@ -17,9 +17,13 @@ import type { NativeRule } from "./native-rule.ts";
 import type { LintSettings, NativePlugin, Plugin, RuleEntry, RuleMeta } from "./settings.ts";
 import { plannedAmong } from "./targets.ts";
 
+/** @hime5 vpa-lintframe.test.targets.own-value */
+type OwnValue = string | readonly string[] | { readonly [key: string]: OwnValue };
+
 /** @hime5 vpa-lintframe.test.targets.own */
 interface Own {
-  readonly marker?: string;
+  readonly marker?: OwnValue;
+  readonly tools?: OwnValue;
 }
 
 /** @hime5 vpa-lintframe.test.targets.settings */
@@ -42,8 +46,21 @@ interface Override extends Entries {
 interface Layer extends Entries {
   readonly overrides: readonly Override[];
   readonly ignores: string;
-  readonly marker: string;
   readonly plugin: string;
+}
+
+/** @hime5 vpa-lintframe.test.targets.own-plan */
+interface OwnPlan {
+  readonly isNested: boolean;
+  readonly base: string;
+  readonly preset: string;
+  readonly own: string;
+}
+
+/** @hime5 vpa-lintframe.test.targets.written */
+interface Written {
+  readonly place: string;
+  readonly value: unknown;
 }
 
 /** @hime5 vpa-lintframe.test.targets.plan */
@@ -71,7 +88,8 @@ const LAW = "each file is linted once, with the rules the settings leave on for 
 const GROUPS = "groups";
 
 /** @hime5 vpa-lintframe.test.targets.own-law */
-const OWN_LAW = "the own fields of the upper layer win, and the frame keeps its fields out of them";
+const OWN_LAW =
+  "the upper layer wins key by key in the own fields, and the frame keeps its fields out of them";
 
 /** @hime5 vpa-lintframe.test.targets.own-fields */
 const OWN = "own";
@@ -121,8 +139,30 @@ const layerArb = record({
   two: entryArb,
   overrides: array(overrideArb, { maxLength: MOST_OVERRIDES }),
   ignores: globArb,
-  marker: wordArb,
   plugin: wordArb,
+});
+
+/** @hime5 vpa-lintframe.test.targets.own-layers */
+const OWN_LAYERS: Readonly<Record<string, Own>> = {
+  nothing: {},
+  word: { marker: "left" },
+  list: { marker: ["left"] },
+  "list and word": { marker: ["right"], tools: "left" },
+  "one tool": { tools: { one: "left" } },
+  "two tools": { tools: { one: "right", two: ["left"] } },
+  "deep tool": { tools: { two: { deep: "left" } } },
+  "deeper tool": { tools: { two: { deeper: ["right"] } } },
+};
+
+/** @hime5 vpa-lintframe.test.targets.own-layer-arb */
+const ownLayerArb = constantFrom(...Rec.keys(OWN_LAYERS));
+
+/** @hime5 vpa-lintframe.test.targets.own-plan-arb */
+const ownPlanArb = record({
+  isNested: boolean(),
+  base: ownLayerArb,
+  preset: ownLayerArb,
+  own: ownLayerArb,
 });
 
 /** @hime5 vpa-lintframe.test.targets.plan-arb */
@@ -162,7 +202,6 @@ const writtenWord = (word: string): Option.Option<string> =>
   Option.liftPredicate(word, (given) => given !== ABSENT);
 
 const settingsOf = (layer: Layer, below: readonly Settings[]): Settings => ({
-  ...Rec.getSomes({ marker: writtenWord(layer.marker) }),
   extends: below,
   plugins: Rec.getSomes({ notes: pipe(writtenWord(layer.plugin), Option.map(pluginOf)) }),
   rules: rulesOf(layer),
@@ -173,20 +212,83 @@ const settingsOf = (layer: Layer, below: readonly Settings[]): Settings => ({
   ignores: [layer.ignores],
 });
 
-const composed = ({ base, preset, own, isNested }: Plan): Settings => {
-  const lowest = settingsOf(base, []);
+interface Stack<Of> {
+  readonly isNested: boolean;
+  readonly base: Of;
+  readonly preset: Of;
+  readonly own: Of;
+}
+
+const composed = <Of>(
+  { base, preset, own, isNested }: Stack<Of>,
+  settings: (layer: Of, below: readonly Settings[]) => Settings,
+): Settings => {
+  const lowest = settings(base, []);
   if (isNested) {
-    return settingsOf(own, [settingsOf(preset, [lowest])]);
+    return settings(own, [settings(preset, [lowest])]);
   }
-  return settingsOf(own, [lowest, settingsOf(preset, [])]);
+  return settings(own, [lowest, settings(preset, [])]);
+};
+
+const ownOf = (name: string): Own =>
+  pipe(
+    Rec.get(OWN_LAYERS, name),
+    Option.getOrElse(() => ({})),
+  );
+
+const ownSettings = (plan: OwnPlan): Settings =>
+  composed(plan, (name, below) => ({ ...ownOf(name), extends: below, rules: {} }));
+
+const isKeyed = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  Predicate.isObject(value) && !Arr.isArray(value);
+
+const writtenIn =
+  (place: string) =>
+  (value: unknown): readonly Written[] => {
+    if (isKeyed(value)) {
+      return pipe(
+        Rec.toEntries(value),
+        Arr.flatMap(([key, inner]) => writtenIn(`${place}${key}/`)(inner)),
+      );
+    }
+    return [{ place, value }];
+  };
+
+const inPlaces = (written: readonly Written[]): Readonly<Record<string, unknown>> =>
+  pipe(
+    written,
+    Arr.map(({ place, value }) => [place, value] as const),
+    Rec.fromEntries,
+  );
+
+const overlap = (one: string, other: string): boolean =>
+  Str.startsWith(one)(other) || Str.startsWith(other)(one);
+
+const leftOf = ({ base, preset, own }: OwnPlan): readonly Written[] => {
+  const written = pipe([base, preset, own], Arr.map(ownOf), Arr.map(writtenIn("")));
+  return pipe(
+    written,
+    Arr.flatMap((layer, index) => {
+      const above = pipe(written, Arr.drop(index), Arr.flatten);
+      return pipe(
+        layer,
+        Arr.filter((one) =>
+          pipe(
+            above,
+            Arr.every((other) => Arr.contains(layer, other) || !overlap(one.place, other.place)),
+          ),
+        ),
+      );
+    }),
+  );
 };
 
 const layersOf = ({ base, preset, own }: Plan): readonly Layer[] => [base, preset, own];
 
-const lastWord = (plan: Plan, field: "marker" | "plugin"): Option.Option<string> =>
+const lastPlugin = (plan: Plan): Option.Option<string> =>
   pipe(
     layersOf(plan),
-    Arr.map((layer) => layer[field]),
+    Arr.map((layer) => layer.plugin),
     Arr.findLast((word) => word !== ABSENT),
   );
 
@@ -207,7 +309,7 @@ const writtenFor =
   };
 
 const rulesFor = (plan: Plan, path: string): readonly string[] => {
-  const plugin = Option.toArray(lastWord(plan, "plugin"));
+  const plugin = Option.toArray(lastPlugin(plan));
   return pipe(
     NAMES,
     Arr.map((name) => ({ name, written: writtenFor(plan, path)(name) })),
@@ -245,7 +347,7 @@ const isScripted = (plugin: Plugin<RuleMeta> | NativePlugin): plugin is Plugin<R
   Predicate.hasProperty(plugin, "rules");
 
 const groupsOf = (plan: Plan): ReturnType<typeof grouped<RuleMeta | NativeRule>> => {
-  const folded = fold(composed(plan));
+  const folded = fold(composed(plan, settingsOf));
   const prepared = { folded, plugins: pipe(folded.plugins, Rec.filter(isScripted)) };
   return grouped(plannedAmong({ files: [plan.files], prepared })(LISTED));
 };
@@ -267,11 +369,13 @@ const lintedFrom = (plan: Plan): readonly unknown[] => {
   );
 };
 
-/** @hime5 vpa-lintframe.test.targets.driver */
-type Driver = (plan: Plan, observe: (checkpoint: string, value: unknown) => void) => Promise<void>;
+type Driver<Of> = (
+  plan: Of,
+  observe: (checkpoint: string, value: unknown) => void,
+) => Promise<void>;
 
 const observed =
-  (checkpoint: string, read: (plan: Plan) => unknown): Driver =>
+  <Of>(checkpoint: string, read: (plan: Of) => unknown): Driver<Of> =>
   (plan, observe) =>
     Effect.sync(() => read(plan)).pipe(
       Effect.catchCause((cause) => Effect.succeed(String(cause))),
@@ -372,25 +476,53 @@ oracleProperty({
   ],
 });
 
+/** @hime5 vpa-lintframe.test.targets.own-states */
+const OWN_STATES: readonly (readonly [string, string, string])[] = [
+  ["one tool", "deep tool", "deeper tool"],
+  ["two tools", "list and word", "one tool"],
+];
+
 oracleProperty({
   id: "vpa-lintframe.targets.own-fields",
   owns: ["src/fold.ts#fold"],
   law: {
     statement:
-      "The settings that a linter receives hold each of its own fields as the uppermost layer that writes it wrote it, and none of the fields that the frame reads itself.",
+      "The settings that a linter receives hold everything that a layer writes into the linter's own fields, except where a layer above it writes the same place, a place inside it or one around it. A list is one value. None of the fields that the frame reads itself is among them.",
     authority: "libs/vpa-lintframe/skills/write-linter/SKILL.md, Settings",
-    limits: "Three layers, nested or side by side, and one own field.",
+    limits: "Three layers, nested or side by side, two own fields, and objects up to three deep.",
   },
-  histories: { arbitrary: planArb, runs: RUNS, fixedSeeds: FIXED_SEEDS },
-  model: (plan) => Rec.getSomes({ marker: lastWord(plan, "marker") }),
-  driver: observed(OWN, (plan) => ({ ...fold(composed(plan)).own })),
+  histories: {
+    arbitrary: ownPlanArb,
+    runs: RUNS,
+    fixedSeeds: FIXED_SEEDS,
+    states: pipe(OWN_STATES, Arr.map(stackedText)),
+    constructed: pipe(
+      OWN_STATES,
+      Arr.map(([base, preset, own]) => ({
+        name: `${base}, ${preset}, ${own}`,
+        enters: [stackedText([base, preset, own])],
+        build: (generated: OwnPlan): OwnPlan => ({ ...generated, base, preset, own }),
+      })),
+    ),
+  },
+  reached: ({ base, preset, own }) =>
+    pipe(
+      OWN_STATES,
+      Arr.map(stackedText),
+      Arr.filter((state) => state === stackedText([base, preset, own])),
+    ),
+  model: (plan) => inPlaces(leftOf(plan)),
+  driver: observed(OWN, (plan: OwnPlan) => {
+    const { own } = fold(ownSettings(plan));
+    return inPlaces(writtenIn("")({ ...own }));
+  }),
   check: (_plan, observations, expected) =>
     differs(OWN, OWN_LAW, valueIn(observations), expected) ?? pass,
   calibrations: [
     {
       name: "passes the fields of the frame on",
       law: OWN_LAW,
-      driver: observed(OWN, (plan) => ({ ...composed(plan) })),
+      driver: observed(OWN, (plan: OwnPlan) => inPlaces(writtenIn("")({ ...ownSettings(plan) }))),
     },
   ],
 });

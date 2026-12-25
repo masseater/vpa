@@ -1,4 +1,4 @@
-import { Array as Arr, Match, Option, Record as Rec, pipe } from "effect";
+import { Array as Arr, Match, Option, Predicate, Record as Rec, pipe } from "effect";
 
 import type {
   LintSettings,
@@ -79,14 +79,31 @@ const mergedRecords = <Value>(
     Rec.fromEntries,
   );
 
+const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  Predicate.isObject(value) && Object.getPrototypeOf(value) === Object.prototype;
+
+const layered = (lower: unknown, upper: unknown): unknown => {
+  if (isPlainObject(lower) && isPlainObject(upper)) {
+    return Rec.union(lower, upper, layered);
+  }
+  return upper;
+};
+
+const ownFieldsOf = (layer: object): readonly (readonly [string, unknown])[] =>
+  pipe(
+    Rec.toEntries<string, unknown>({ ...layer }),
+    Arr.filter(([field]) => !Arr.contains(SHARED_FIELDS, field)),
+  );
+
 const ownOf = <Rule, Own>(
   layers: readonly LintSettings<Rule, Own>[],
   settings: LintSettings<Rule, Own>,
 ): Own => {
-  const own = { ...settings };
-  for (const layer of layers) {
-    Object.assign(own, layer);
+  const written: Record<string, unknown> = {};
+  for (const [field, upper] of pipe(layers, Arr.flatMap(ownFieldsOf))) {
+    written[field] = layered(written[field], upper);
   }
+  const own = { ...settings, ...written };
   for (const field of SHARED_FIELDS) {
     Reflect.deleteProperty(own, field);
   }

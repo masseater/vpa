@@ -26,7 +26,7 @@ const CONCURRENCY = 64;
 const LIST_FILES = [
   "ls-files",
   "-z",
-  "-t",
+  "-v",
   "--stage",
   "--cached",
   "--deleted",

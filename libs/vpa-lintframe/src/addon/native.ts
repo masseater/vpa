@@ -35,7 +35,7 @@ type ToolServices = Effect.Services<
 export interface NativeAddon {
   readonly vpaLintframeVersion: () => string;
   readonly rules: () => string;
-  readonly check: (name: string, input: Uint8Array, options: string) => string;
+  readonly check: (input: Uint8Array, rules: string) => string;
 }
 
 /**

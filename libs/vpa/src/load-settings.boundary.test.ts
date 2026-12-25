@@ -1,7 +1,16 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Record as Rec,
+  String as Str,
+  pipe,
+} from "effect";
 import type { Scope } from "effect";
 
 import { loadConfig } from "./load-settings.ts";
@@ -99,6 +108,31 @@ const alone = Effect.gen(function* alone() {
   deepStrictEqual(files, ["vite.config.ts"]);
 });
 
+/** @hime5 vpa.test.load-settings.asking-config */
+const ASKING_CONFIG = `import { setImmediate } from "node:timers/promises";
+import { requestedKey } from "${import.meta.resolve("./requested-key.ts")}";
+const before = requestedKey();
+await setImmediate();
+export default async () => {
+  await setImmediate();
+  return { before, called: requestedKey() };
+};
+`;
+
+/** @hime5 vpa.test.load-settings.asked */
+const asked = Effect.gen(function* asked() {
+  const root = yield* directoryOf({
+    files: { "package.json": '{ "type": "module" }', "vite.config.ts": ASKING_CONFIG },
+  });
+  const everything = yield* loadConfig(root);
+  const [words, names] = yield* Effect.all([loadConfig(root, "words"), loadConfig(root, "names")], {
+    concurrency: "unbounded",
+  });
+  deepStrictEqual(everything.values, { before: Option.none(), called: Option.none() });
+  deepStrictEqual(words.values, { before: Option.some("words"), called: Option.some("words") });
+  deepStrictEqual(names.values, { before: Option.some("names"), called: Option.some("names") });
+});
+
 layer(fixtureLayer)("loading vite.config", (it) => {
   it.effect("names every file outside node_modules whose code the config ran", () =>
     Effect.scoped(linked),
@@ -106,5 +140,9 @@ layer(fixtureLayer)("loading vite.config", (it) => {
 
   it.effect("names the config itself and not the bundle that Vite writes beside it", () =>
     Effect.scoped(alone),
+  );
+
+  it.effect("tells the config which key each load reads, and none when it reads them all", () =>
+    Effect.scoped(asked),
   );
 });
