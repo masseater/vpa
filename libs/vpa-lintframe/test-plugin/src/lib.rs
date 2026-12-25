@@ -1,4 +1,4 @@
-use vpa_lintframe::{Context, Finding, Fix, Rule, plugin};
+use vpa_lintframe::{Context, Finding, Rule, plugin};
 
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -11,21 +11,16 @@ impl Rule for NoTodo {
     const DESCRIPTION: &'static str = "Leaves no TODO in a file";
 
     fn check(&self, context: &mut Context<'_, Self::Read>) {
-        let found: Vec<Finding> = context
-            .files()
-            .iter()
-            .filter_map(|file| {
-                let at = file.text.find("TODO")?;
-                Some(Finding {
+        let word = context.options()["word"].as_str().unwrap_or("TODO");
+        for file in context.files() {
+            if let Some(at) = file.text.find(word) {
+                context.report(Finding {
                     file: file.path.clone(),
-                    message: "TODO is left".to_owned(),
-                    fix: Some(Fix::new(&file.text, at..at + "TODO".len(), "DONE")),
+                    message: format!("{word} is left"),
+                    fix: Some(file.fix(at..at + word.len(), "DONE")),
                     ..Finding::default()
-                })
-            })
-            .collect();
-        for finding in found {
-            context.report(finding);
+                });
+            }
         }
     }
 }
@@ -41,4 +36,16 @@ impl Rule for SeesSiblings {
     fn check(&self, _context: &mut Context<'_, Self::Read>) {}
 }
 
-plugin!(NoTodo, SeesSiblings);
+pub struct Breaks;
+
+impl Rule for Breaks {
+    type Read = serde_json::Value;
+    const NAME: &'static str = "breaks";
+    const DESCRIPTION: &'static str = "Fails on every file";
+
+    fn check(&self, context: &mut Context<'_, Self::Read>) {
+        assert!(context.files().is_empty(), "it cannot read a file");
+    }
+}
+
+plugin!(NoTodo, SeesSiblings, Breaks);

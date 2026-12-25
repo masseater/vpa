@@ -1,4 +1,8 @@
+use std::any::Any;
+use std::borrow::Cow;
 use std::ops::Range;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::OnceLock;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -8,16 +12,56 @@ pub mod telemetry;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+const BLOCK: usize = 64;
+
 #[doc(hidden)]
 pub mod __private {
     pub use napi;
     pub use napi_derive;
 }
 
+fn utf16_units(block: &[u8]) -> usize {
+    let units: u8 = block
+        .iter()
+        .map(|&byte| u8::from(byte & 0xC0 != 0x80) + u8::from(byte >= 0xF0))
+        .sum();
+    usize::from(units)
+}
+
+fn units_before_blocks(text: &str) -> Vec<usize> {
+    let mut units = vec![0];
+    let mut before = 0;
+    for block in text.as_bytes().chunks(BLOCK) {
+        before += utf16_units(block);
+        units.push(before);
+    }
+    units
+}
+
 #[derive(Debug, Deserialize)]
 pub struct File {
     pub path: String,
     pub text: String,
+    #[serde(skip)]
+    blocks: OnceLock<Vec<usize>>,
+}
+
+impl File {
+    #[must_use]
+    pub fn fix(&self, bytes: Range<usize>, text: impl Into<String>) -> Fix {
+        Fix {
+            range: [self.units_before(bytes.start), self.units_before(bytes.end)],
+            text: text.into(),
+        }
+    }
+
+    fn units_before(&self, offset: usize) -> usize {
+        let before = &self.text[..offset];
+        let block = offset / BLOCK;
+        let blocks = self.blocks.get_or_init(|| units_before_blocks(&self.text));
+        blocks[block] + utf16_units(&before.as_bytes()[block * BLOCK..])
+            - usize::from(before.starts_with('\u{feff}'))
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -27,27 +71,16 @@ pub struct Input<Read> {
     pub read: Read,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct Call {
+    pub name: String,
+    pub options: serde_json::Value,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Fix {
     range: [usize; 2],
     text: String,
-}
-
-impl Fix {
-    #[must_use]
-    pub fn new(source: &str, bytes: Range<usize>, text: impl Into<String>) -> Self {
-        let unmarked = source.strip_prefix('\u{feff}').unwrap_or(source);
-        let mark = source.len() - unmarked.len();
-        let units = |offset: usize| {
-            unmarked[..offset.saturating_sub(mark)]
-                .encode_utf16()
-                .count()
-        };
-        Self {
-            range: [units(bytes.start), units(bytes.end)],
-            text: text.into(),
-        }
-    }
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -70,24 +103,24 @@ pub struct Context<'input, Read> {
     findings: Vec<Finding>,
 }
 
-impl<Read> Context<'_, Read> {
+impl<'input, Read> Context<'input, Read> {
     #[must_use]
-    pub fn root(&self) -> &str {
+    pub fn root(&self) -> &'input str {
         &self.input.root
     }
 
     #[must_use]
-    pub fn files(&self) -> &[File] {
+    pub fn files(&self) -> &'input [File] {
         &self.input.files
     }
 
     #[must_use]
-    pub const fn read(&self) -> &Read {
+    pub const fn read(&self) -> &'input Read {
         &self.input.read
     }
 
     #[must_use]
-    pub const fn options(&self) -> &serde_json::Value {
+    pub const fn options(&self) -> &'input serde_json::Value {
         self.options
     }
 
@@ -108,44 +141,78 @@ pub trait Rule {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Meta {
-    name: &'static str,
-    description: &'static str,
-    reads_other_files: bool,
+    pub name: Cow<'static, str>,
+    pub description: Cow<'static, str>,
+    pub reads_other_files: bool,
 }
 
 impl Meta {
     #[must_use]
     pub const fn of<R: Rule>() -> Self {
         Self {
-            name: R::NAME,
-            description: R::DESCRIPTION,
+            name: Cow::Borrowed(R::NAME),
+            description: Cow::Borrowed(R::DESCRIPTION),
             reads_other_files: R::READS_OTHER_FILES,
         }
     }
 }
 
-#[must_use]
-pub fn describe(rules: &[Meta]) -> String {
-    serde_json::to_string(rules).unwrap_or_default()
+#[doc(hidden)]
+pub fn describe(rules: &[Meta]) -> Result<String, String> {
+    serde_json::to_string(rules).map_err(|error| error.to_string())
 }
 
-pub fn run<R: Rule>(rule: &R, input: &[u8], options: &str) -> Result<String, String> {
-    let input: Input<R::Read> = serde_json::from_slice(input)
-        .map_err(|error| format!("{} could not read its input: {error}", R::NAME))?;
-    let options: serde_json::Value = serde_json::from_str(options)
-        .map_err(|error| format!("{} could not read its options: {error}", R::NAME))?;
+fn said_by(panic: &(dyn Any + Send)) -> &str {
+    panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| panic.downcast_ref::<&str>().copied())
+        .unwrap_or("it gave no message")
+}
+
+fn caught<Found>(what: &str, check: impl FnOnce() -> Found) -> Result<Found, String> {
+    catch_unwind(AssertUnwindSafe(check))
+        .map_err(|panic| format!("{what} panicked: {}", said_by(&*panic)))
+}
+
+pub fn run<R: Rule>(
+    rule: &R,
+    input: &Input<R::Read>,
+    options: &serde_json::Value,
+) -> Result<Vec<Finding>, String> {
     let mut context = Context {
-        input: &input,
-        options: &options,
+        input,
+        options,
         findings: Vec::new(),
     };
-    rule.check(&mut context);
-    serde_json::to_string(&context.findings).map_err(|error| error.to_string())
+    caught(R::NAME, || rule.check(&mut context))?;
+    Ok(context.findings)
+}
+
+#[doc(hidden)]
+pub fn answer<Read: DeserializeOwned>(
+    input: &[u8],
+    rules: &str,
+    check: impl FnOnce(&Input<Read>, &[Call]) -> Result<Vec<Vec<Finding>>, String>,
+) -> Result<String, String> {
+    let input: Input<Read> = serde_json::from_slice(input)
+        .map_err(|error| format!("could not read the input: {error}"))?;
+    let calls: Vec<Call> = serde_json::from_str(rules)
+        .map_err(|error| format!("could not read the rules to run: {error}"))?;
+    let found = caught("the plugin", || check(&input, &calls))??;
+    if found.len() != calls.len() {
+        return Err(format!(
+            "the plugin answered {} of {} rules",
+            found.len(),
+            calls.len()
+        ));
+    }
+    serde_json::to_string(&found).map_err(|error| error.to_string())
 }
 
 #[macro_export]
 macro_rules! plugin {
-    ($($rule:ident),+ $(,)?) => {
+    (rules: $rules:expr, check: $check:expr $(,)?) => {
         #[allow(unsafe_code)]
         mod __vpa_lintframe_plugin {
             use super::*;
@@ -157,23 +224,198 @@ macro_rules! plugin {
             }
 
             #[$crate::__private::napi_derive::napi]
-            pub fn rules() -> String {
-                $crate::describe(&[$($crate::Meta::of::<$rule>()),+])
+            pub fn rules() -> napi::Result<String> {
+                $crate::describe(&$rules()).map_err(napi::Error::from_reason)
             }
 
             #[$crate::__private::napi_derive::napi]
             pub fn check(
-                name: String,
                 input: napi::bindgen_prelude::Buffer,
-                options: String,
+                rules: String,
             ) -> napi::Result<String> {
-                $(
-                    if name == <$rule as $crate::Rule>::NAME {
-                        return $crate::run(&$rule, &input, &options).map_err(napi::Error::from_reason);
-                    }
-                )+
-                Err(napi::Error::from_reason(format!("no rule {name}")))
+                $crate::answer(&input, &rules, $check).map_err(napi::Error::from_reason)
             }
         }
     };
+    ($first:ident $(, $rule:ident)* $(,)?) => {
+        fn __vpa_lintframe_rules() -> ::std::vec::Vec<$crate::Meta> {
+            ::std::vec![$crate::Meta::of::<$first>() $(, $crate::Meta::of::<$rule>())*]
+        }
+
+        fn __vpa_lintframe_check(
+            input: &$crate::Input<<$first as $crate::Rule>::Read>,
+            calls: &[$crate::Call],
+        ) -> ::std::result::Result<::std::vec::Vec<::std::vec::Vec<$crate::Finding>>, ::std::string::String> {
+            calls
+                .iter()
+                .map(|call| match call.name.as_str() {
+                    <$first as $crate::Rule>::NAME => $crate::run(&$first, input, &call.options),
+                    $(<$rule as $crate::Rule>::NAME => $crate::run(&$rule, input, &call.options),)*
+                    name => Err(::std::format!("no rule {name}")),
+                })
+                .collect()
+        }
+
+        $crate::plugin!(rules: __vpa_lintframe_rules, check: __vpa_lintframe_check);
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::{
+        Call, Context, File, Finding, Input, Meta, Rule, answer, run, units_before_blocks,
+    };
+
+    struct Shout;
+
+    impl Rule for Shout {
+        type Read = Value;
+        const NAME: &'static str = "shout";
+        const DESCRIPTION: &'static str = "Leaves no exclamation mark";
+
+        fn check(&self, context: &mut Context<'_, Self::Read>) {
+            let marks = context.options()["mark"].as_str().unwrap_or("!").to_owned();
+            for file in context.files() {
+                for (at, _) in file.text.match_indices(&marks) {
+                    context.report(Finding {
+                        file: file.path.clone(),
+                        message: format!("{marks} in {}", context.root()),
+                        fix: Some(file.fix(at..at + marks.len(), ".")),
+                        ..Finding::default()
+                    });
+                }
+            }
+        }
+    }
+
+    struct Breaks;
+
+    impl Rule for Breaks {
+        type Read = Value;
+        const NAME: &'static str = "breaks";
+        const DESCRIPTION: &'static str = "Fails on every input";
+
+        fn check(&self, context: &mut Context<'_, Self::Read>) {
+            assert!(context.files().is_empty(), "read {}", context.read());
+        }
+    }
+
+    fn file(text: &str) -> File {
+        serde_json::from_value(json!({ "path": "a.md", "text": text })).expect("a file")
+    }
+
+    fn slow_units(text: &str, offset: usize) -> usize {
+        let unmarked = text.strip_prefix('\u{feff}').unwrap_or(text);
+        let mark = text.len() - unmarked.len();
+        unmarked[..offset.saturating_sub(mark)]
+            .encode_utf16()
+            .count()
+    }
+
+    fn input(texts: &[&str]) -> Vec<u8> {
+        let files: Vec<Value> = texts
+            .iter()
+            .enumerate()
+            .map(|(index, text)| json!({ "path": format!("{index}.md"), "text": text }))
+            .collect();
+        json!({ "root": "/r", "files": files, "read": { "kind": "words" } })
+            .to_string()
+            .into_bytes()
+    }
+
+    fn check(input: &Input<Value>, calls: &[Call]) -> Result<Vec<Vec<Finding>>, String> {
+        calls
+            .iter()
+            .map(|call| match call.name.as_str() {
+                Shout::NAME => run(&Shout, input, &call.options),
+                Breaks::NAME => run(&Breaks, input, &call.options),
+                name => Err(format!("no rule {name}")),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_fix_counts_utf16_units_without_the_byte_order_mark() {
+        let word = "a é漢😀\r\n";
+        for text in [
+            String::new(),
+            word.to_owned(),
+            word.repeat(40),
+            format!("\u{feff}{}", word.repeat(40)),
+            "x".repeat(256),
+            "😀".repeat(64),
+        ] {
+            let made = file(&text);
+            for offset in (0..=text.len()).filter(|&offset| text.is_char_boundary(offset)) {
+                assert_eq!(
+                    made.fix(offset..text.len(), "").range,
+                    [slow_units(&text, offset), slow_units(&text, text.len())],
+                    "at {offset} of {text:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_units_of_a_text_are_counted_once() {
+        let made = file("one!");
+        assert!(made.blocks.get().is_none());
+        let first = made.fix(3..4, ".");
+        assert_eq!(made.blocks.get(), Some(&units_before_blocks("one!")));
+        assert_eq!(made.fix(3..4, "."), first);
+    }
+
+    #[test]
+    fn every_rule_is_answered_in_the_order_it_was_asked() {
+        let rules = json!([
+            { "name": "shout", "options": { "mark": "?" } },
+            { "name": "breaks", "options": {} },
+            { "name": "shout", "options": {} },
+        ])
+        .to_string();
+        assert_eq!(
+            answer(&input(&[]), &rules, check).as_deref(),
+            Ok("[[],[],[]]")
+        );
+        let asked = json!([
+            { "name": "shout", "options": { "mark": "?" } },
+            { "name": "shout", "options": {} },
+        ])
+        .to_string();
+        let answered = answer(&input(&["a?", "é!"]), &asked, check).expect("findings");
+        let found: Value = serde_json::from_str(&answered).expect("JSON");
+        assert_eq!(
+            found,
+            json!([
+                [{ "file": "0.md", "message": "? in /r", "fix": { "range": [1, 2], "text": "." } }],
+                [{ "file": "1.md", "message": "! in /r", "fix": { "range": [1, 2], "text": "." } }],
+            ])
+        );
+    }
+
+    #[test]
+    fn a_rule_that_panics_fails_the_check_with_its_name() {
+        let rules = json!([{ "name": "breaks", "options": {} }]).to_string();
+        let failed = answer(&input(&["a"]), &rules, check).expect_err("a failure");
+        assert_eq!(failed, r#"breaks panicked: read {"kind":"words"}"#);
+    }
+
+    #[test]
+    fn a_plugin_that_leaves_a_rule_unanswered_fails() {
+        let rules = json!([{ "name": "shout", "options": {} }]).to_string();
+        let failed = answer::<Value>(&input(&["a"]), &rules, |_, _| Ok(Vec::new()));
+        assert_eq!(failed, Err("the plugin answered 0 of 1 rules".to_owned()));
+    }
+
+    #[test]
+    fn a_rule_is_described_by_its_constants() {
+        assert_eq!(
+            super::describe(&[Meta::of::<Shout>()]).as_deref(),
+            Ok(
+                r#"[{"name":"shout","description":"Leaves no exclamation mark","readsOtherFiles":false}]"#
+            )
+        );
+    }
 }

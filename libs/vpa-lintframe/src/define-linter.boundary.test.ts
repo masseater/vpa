@@ -24,7 +24,6 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import {
   addonFileOf,
   checkNative,
-  encodeInput,
   isNativeRule,
   loadNativePlugin,
   platformTarget,
@@ -43,7 +42,7 @@ type ToolServices = Effect.Services<
 
 type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
 
-type NativeRule = Parameters<ReturnType<typeof checkNative>>[0]["rule"];
+type NativeRule = Parameters<ReturnType<typeof checkNative>>[0][number]["rule"];
 
 /**
  * @hime5 vpa-lintframe.test.words.word-rule
@@ -99,13 +98,6 @@ const wordFindings =
       })),
     );
 
-const nativeFindings =
-  (call: LintCall, files: readonly TextFile[]) =>
-  (active: ActiveRule<NativeRule>): Effect.Effect<readonly Finding[], ToolError> =>
-    encodeInput({ root: call.root, files, read: call.settings }).pipe(
-      Effect.flatMap((input) => checkNative(input)(active)),
-    );
-
 const isNative = (active: Active): active is ActiveRule<NativeRule> => isNativeRule(active.rule);
 
 const isWord = (active: Active): active is ActiveRule<WordRule> => !isNativeRule(active.rule);
@@ -125,13 +117,11 @@ const lintGroup =
             .pipe(Effect.map((text): TextFile => ({ path: file, text }))),
         { concurrency: "unbounded" },
       ).pipe(Effect.orDie);
-      const native = yield* Effect.forEach(
+      const native = yield* checkNative({ root: call.root, files, read: call.settings })(
         pipe(group.rules, Arr.filter(isNative)),
-        nativeFindings(call, files),
-        { concurrency: 1 },
       );
       const words = pipe(group.rules, Arr.filter(isWord), Arr.flatMap(wordFindings(files)));
-      return [...Arr.flatten(native), ...words];
+      return [...native, ...words];
     });
 
 const lint = (call: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
@@ -154,7 +144,10 @@ const whole = defineLinter<WordRule, typeof OwnSchema.fields>({
   files: ["**/*.md"],
   scope: "repository",
   settings: OwnSchema,
-  lint,
+  lint: (call) =>
+    lint(call).pipe(
+      Effect.map(Arr.append({ rule: "whole", file: "b.txt", message: "no document names it" })),
+    ),
 });
 
 /**
@@ -189,6 +182,9 @@ const SELECTED = ["a.md", "docs/d.md", "docs/e.md"];
 
 /** @hime5 vpa-lintframe.test.define-linter.reported */
 const REPORTED = ["a.md", "docs/d.md"];
+
+/** @hime5 vpa-lintframe.test.define-linter.docs */
+const DOCS = 2;
 
 /** @hime5 vpa-lintframe.test.define-linter.native-plugin */
 const NATIVE = new URL("../test-plugin/Cargo.toml", import.meta.url).href;
@@ -378,6 +374,19 @@ const targets = Effect.gen(function* targets() {
   deepStrictEqual([filesOf(all), allLinted, filesOf(docs)], [REPORTED, SELECTED, ["docs/d.md"]]);
 });
 
+/** @hime5 vpa-lintframe.test.define-linter.whole-repository */
+const wholeRepository = Effect.gen(function* wholeRepository() {
+  const root = yield* repository();
+  const run = { key: "whole", root, configFiles: [], settings: TODO };
+  linted.length = 0;
+  const outcome = yield* whole.check({ ...run, arguments: ["docs", "b.txt"] });
+  const none = yield* whole.check({ ...run, arguments: ["docs/e.md"] });
+  deepStrictEqual(
+    [lintedNow(), filesOf(outcome), outcome.files, filesOf(none)],
+    [SELECTED, ["b.txt", "docs/d.md"], DOCS, []],
+  );
+});
+
 /** @hime5 vpa-lintframe.test.define-linter.remembers */
 const remembers = Effect.gen(function* remembers() {
   const fs = yield* FileSystem.FileSystem;
@@ -459,6 +468,43 @@ const nativeFix = Effect.gen(function* nativeFix() {
   deepStrictEqual(fixes, [[done], [done]]);
 });
 
+/** @hime5 vpa-lintframe.test.define-linter.native-options */
+const nativeOptions = Effect.gen(function* nativeOptions() {
+  const root = yield* repository();
+  const plugins = { rs: words.nativePlugin(NATIVE), again: words.nativePlugin(NATIVE) };
+  const { findings } = yield* checked({
+    root,
+    settings: {
+      plugins,
+      rules: { "rs/no-todo": ["error", { word: "here" }], "again/no-todo": "error" },
+    },
+    given: ["a.md"],
+  });
+  deepStrictEqual(
+    pipe(
+      findings,
+      Arr.map(({ rule, message }) => [rule, message]),
+    ),
+    [
+      ["again/no-todo", "TODO is left"],
+      ["rs/no-todo", "here is left"],
+    ],
+  );
+});
+
+/** @hime5 vpa-lintframe.test.define-linter.native-panic */
+const nativePanic = Effect.gen(function* nativePanic() {
+  const root = yield* repository();
+  const error = yield* checked({
+    root,
+    settings: {
+      plugins: { rs: words.nativePlugin(NATIVE) },
+      rules: { "rs/no-todo": "error", "rs/breaks": "error" },
+    },
+  }).pipe(Effect.flip);
+  assertTrue(Str.includes("breaks panicked: it cannot read a file")(error.message));
+});
+
 /** @hime5 vpa-lintframe.test.define-linter.published-name */
 const PUBLISHED = "@scope/words";
 
@@ -521,6 +567,7 @@ const platformPackage = Effect.gen(function* platformPackage() {
     [
       ["no-todo", false, addon],
       ["sees-siblings", true, addon],
+      ["breaks", false, addon],
     ],
   );
 });
@@ -547,25 +594,36 @@ layer(fixtureLayer)("defineLinter", (it) => {
     () => targets,
   );
 
+  it.effect(
+    "shows a linter of the whole repository every file and keeps what lies in the arguments",
+    () => wholeRepository,
+  );
+
   it.effect("remembers the findings of each file until the file changes", () => remembers);
 
   it.effect("runs a rule that reads other files on every check", () => sibling);
+});
 
-  it.effect("runs a rule written in Rust from the same plugins and rules", () => native, {
+layer(fixtureLayer)("a rule written in Rust", (it) => {
+  it.effect("runs from the same plugins and rules", () => native, { timeout: NATIVE_TIMEOUT });
+
+  it.effect("gets its own options and reports under its own id", () => nativeOptions, {
+    timeout: NATIVE_TIMEOUT,
+  });
+
+  it.effect("fails the check with its name when it panics", () => nativePanic, {
+    timeout: NATIVE_TIMEOUT,
+  });
+
+  it.effect("keeps its fix, counted in the text of the file", () => nativeFix, {
     timeout: NATIVE_TIMEOUT,
   });
 
   it.effect(
-    "loads a published Rust plugin from its platform package with each rule's metadata",
+    "is loaded from the platform package of a published plugin, with its metadata",
     () => platformPackage,
     { timeout: NATIVE_TIMEOUT },
   );
-});
-
-layer(fixtureLayer)("the fix of a rule", (it) => {
-  it.effect("keeps the fix of a Rust rule, counted in the text of the file", () => nativeFix, {
-    timeout: NATIVE_TIMEOUT,
-  });
 });
 
 layer(fixtureLayer)("a plan", (it) => {

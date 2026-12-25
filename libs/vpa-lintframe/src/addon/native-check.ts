@@ -23,8 +23,8 @@ const ReportedFindingSchema = Schema.Struct({
   fix: Schema.optionalKey(FixSchema),
 });
 
-/** @hime5 vpa-lintframe.addon.native-check.reported */
-const ReportedSchema = ReportedFindingSchema.pipe(Schema.Array, Schema.fromJsonString);
+/** @hime5 vpa-lintframe.addon.native-check.answers */
+const AnswersSchema = ReportedFindingSchema.pipe(Schema.Array, Schema.Array, Schema.fromJsonString);
 
 /** @hime5 vpa-lintframe.addon.native-check.json */
 const JsonSchema = Schema.fromJsonString(Schema.Unknown);
@@ -42,15 +42,6 @@ export interface NativeInput<Read> {
   readonly read: Read;
 }
 
-/** @stability experimental */
-export const encodeInput = <Read>(input: NativeInput<Read>): Effect.Effect<Uint8Array, ToolError> =>
-  Schema.encodeUnknownEffect(JsonSchema)(input).pipe(
-    Effect.mapBoth({
-      onFailure: toolFailed("vpa-lintframe"),
-      onSuccess: (text) => new TextEncoder().encode(text),
-    }),
-  );
-
 /**
  * @hime5 vpa-lintframe.addon.native-check.native-check
  * @stability experimental
@@ -61,32 +52,64 @@ export interface NativeCheck {
   readonly options: Readonly<Record<string, unknown>>;
 }
 
-/** @stability experimental */
-export const checkNative =
+const written = Schema.encodeUnknownEffect(JsonSchema);
+
+const sameAddon = (one: NativeCheck, other: NativeCheck): boolean =>
+  one.rule.native.addon === other.rule.native.addon;
+
+const findingOf =
+  (id: string) =>
+  (found: typeof ReportedFindingSchema.Type): Finding => ({
+    rule: id,
+    file: found.file,
+    line: found.line,
+    column: found.column,
+    length: found.length,
+    message: found.message,
+    fix: found.fix,
+  });
+
+const checkIn =
   (input: Uint8Array) =>
-  ({ id, rule, options }: NativeCheck): Effect.Effect<readonly Finding[], ToolError> =>
-    Schema.encodeUnknownEffect(JsonSchema)(options).pipe(
-      Effect.flatMap((written) =>
-        Effect.try({
-          try: () => rule.native.addon.check(rule.native.name, input, written),
-          catch: toolFailed(id),
-        }),
+  (
+    checks: Arr.NonEmptyReadonlyArray<NativeCheck>,
+  ): Effect.Effect<readonly Finding[], ToolError> => {
+    const { addon, file } = Arr.headNonEmpty(checks).rule.native;
+    const calls = pipe(
+      checks,
+      Arr.map(({ rule, options }) => ({ name: rule.native.name, options })),
+    );
+    return written(calls).pipe(
+      Effect.flatMap((rules) =>
+        Effect.try({ try: () => addon.check(input, rules), catch: String }),
       ),
-      Effect.flatMap(Schema.decodeEffect(ReportedSchema)),
+      Effect.flatMap(Schema.decodeEffect(AnswersSchema)),
       Effect.mapBoth({
-        onFailure: toolFailed(id),
-        onSuccess: (reported) =>
+        onFailure: toolFailed(file),
+        onSuccess: (answers) =>
           pipe(
-            reported,
-            Arr.map((found): Finding => ({
-              rule: id,
-              file: found.file,
-              line: found.line,
-              column: found.column,
-              length: found.length,
-              message: found.message,
-              fix: found.fix,
-            })),
+            Arr.zip(checks, answers),
+            Arr.flatMap(([{ id }, found]) => pipe(found, Arr.map(findingOf(id)))),
           ),
       }),
     );
+  };
+
+/** @stability experimental */
+export const checkNative =
+  <Read>(input: NativeInput<Read>) =>
+  (checks: readonly NativeCheck[]): Effect.Effect<readonly Finding[], ToolError> =>
+    Arr.match(checks, {
+      onEmpty: () => Effect.succeed<readonly Finding[]>([]),
+      onNonEmpty: (all) =>
+        written(input).pipe(
+          Effect.mapBoth({
+            onFailure: toolFailed("vpa-lintframe"),
+            onSuccess: (text) => new TextEncoder().encode(text),
+          }),
+          Effect.flatMap((encoded) =>
+            Effect.forEach(Arr.groupWith(all, sameAddon), checkIn(encoded), { concurrency: 1 }),
+          ),
+          Effect.map(Arr.flatten),
+        ),
+    });

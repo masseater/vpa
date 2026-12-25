@@ -63,11 +63,13 @@ The key takes the linter's own fields and five more.
 - `overrides`: rules for the files that match `files`, applied in order after `rules`.
 - `ignores`: globs of files not to check.
 
+The linter's own fields are layered in the same order. An object is merged key by key at every depth, and any other value, a list included, replaces the one below it.
+
 An id that no plugin has fails before any file is read. `resolve` returns the rules that apply to one file, which is how a test checks the folding. `plan` returns the groups for a list of paths that the caller gives, without asking Git or the disk, together with the number of rules that the settings switch on. It serves input that is no file of the repository, such as a commit message or the text in an editor.
 
 ### Files and scope
 
-The files are those that `listGitFiles` of `@r_masseater/vpa` returns, narrowed to the arguments of the command, that match `files` and no `ignores`. They are the files that Git tracks or would add. Deleted files, links to a directory or to nothing and nested repositories are left out, and a file in a merge conflict comes once. With `scope: "file"`, `lint` receives groups of files that share the same rules and options. With `scope: "repository"`, it receives every file in one group, and `overrides` fail because the rules cannot differ by file.
+The files are those that `listGitFiles` of `@r_masseater/vpa` returns, narrowed to the arguments of the command, that match `files` and no `ignores`. They are the files that Git tracks or would add. Deleted files, links to a directory or to nothing and nested repositories are left out, and a file in a merge conflict comes once. With `scope: "file"`, `lint` receives groups of files that share the same rules and options. With `scope: "repository"`, it receives every file in one group, and `overrides` fail because the rules cannot differ by file. Such a linter also receives every file when the command names paths, and the frame keeps the findings in the files that those paths match.
 
 ### Cache
 
@@ -91,7 +93,7 @@ A Rust rule implements `Rule` of the `vpa-lintframe` crate, and `plugin!` turns 
 crate-type = ["cdylib"]
 
 [dependencies]
-vpa-lintframe = { git = "https://github.com/masseater/vpa", tag = "vpa-lintframe-v0.1.0" }
+vpa-lintframe = { git = "https://github.com/masseater/vpa", tag = "vpa-lintframe-v0.8.0" }
 serde_json = "1"
 
 [lints.rust]
@@ -109,14 +111,16 @@ impl Rule for NoTodo {
     const DESCRIPTION: &'static str = "Leaves no TODO in a file";
 
     fn check(&self, context: &mut Context<'_, Self::Read>) {
-        let found: Vec<Finding> = context
-            .files()
-            .iter()
-            .filter(|file| file.text.contains("TODO"))
-            .map(|file| Finding { file: file.path.clone(), message: "TODO is left".to_owned(), ..Finding::default() })
-            .collect();
-        for finding in found {
-            context.report(finding);
+        let word = context.options()["word"].as_str().unwrap_or("TODO");
+        for file in context.files() {
+            for (at, _) in file.text.match_indices(word) {
+                context.report(Finding {
+                    file: file.path.clone(),
+                    message: format!("{word} is left"),
+                    fix: Some(file.fix(at..at + word.len(), "DONE")),
+                    ..Finding::default()
+                });
+            }
         }
     }
 }
@@ -124,17 +128,20 @@ impl Rule for NoTodo {
 plugin!(NoTodo);
 ```
 
-A rule whose correction is certain sets `fix: Some(Fix::new(&file.text, start..end, "replacement"))` on the finding, with the range in bytes of the file's text. `--fix` of the linter writes it, as <skill:@r_masseater/vpa#write-tool> describes for a `fix` returned by TypeScript.
+Set `fix` where the correction is certain. `file.fix` takes the range in bytes of the file's text. `--fix` of the linter writes it, as <skill:@r_masseater/vpa#write-tool> describes for a `fix` returned by TypeScript.
+
+`plugin!(NoTodo, NoFixme)` exports several rules, which share one `Read` type because they get the same input. A plugin that knows its rules only at run time, such as one that wraps another linter, exports `plugin!(rules: described, check: run)`. `described()` returns a `Vec<Meta>`, and `run(&Input<Read>, &[Call])` gets all the rules to run at once and returns the findings of each in the same order, so it can parse a file once for all of them. A rule that panics fails the check under its name, unless the release profile sets `panic = "abort"`, which ends Node.js.
 
 Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.meta.url)` from it. In a repository, the frame builds the crate with Cargo before the check. A published package carries the addon that `build-addon --profile release` builds, and the frame loads it from the package's `native` directory, or else from the platform package `<package>-<platform>` (such as `@scope/words-linux-x64-gnu`) whose `main` is the addon.
 
-`Read` is what the linter passes as `read` with `encodeInput` and `checkNative` from `@r_masseater/vpa-lintframe/addon`, so a linter that reads files in TypeScript also has a crate that declares that type.
+The linter picks the Rust rules of a group with `isNativeRule(active.rule)` and hands them all to one `checkNative({ root, files, read })(rules)` from `@r_masseater/vpa-lintframe/addon`. `Read` is the type of `read`, so a linter that reads files in TypeScript also has a crate that declares that type.
 
 ## Common Mistakes
 
 - **`"warn"` in `rules`.** A finding either fails the check or is not a rule. Use `"error"` or `"off"`.
 - **A rule that reads other files without `readsOtherFiles`.** The cache keeps its old findings after the other file changes.
 - **A rule that takes `groups` for the whole repository.** From the second check on it sees only the files that changed. Read the others from `root`, or use `scope: "repository"`.
+- **One `checkNative` call per rule.** Each call writes all the files out and has the addon parse them again, so ten rules take ten times as long. Pass every Rust rule of the group in one call.
 - **An addon built for another version.** The check fails with `vpa-lintframe <version> で作ってあり、<version> と合わない`. Move the tag in `Cargo.toml` to the installed npm version.
 - **`unsafe_code = "forbid"`.** `plugin!` cannot allow it inside the crate, and the build fails.
 
