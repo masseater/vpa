@@ -22,7 +22,7 @@ import type { ToolServices } from "./tool.ts";
  */
 export interface GitEntry {
   readonly path: string;
-  readonly kind: "file" | "link" | "submodule";
+  readonly kind: (typeof KINDS_BY_MODE)[keyof typeof KINDS_BY_MODE];
 }
 
 /** @hime5 vpa.git.entry-listing */
@@ -76,11 +76,11 @@ const UNDECODED = "\uFFFD";
 const MODE_TYPE_LENGTH = 3;
 
 /** @hime5 vpa.git.kinds-by-mode */
-const KINDS_BY_MODE: Readonly<Record<string, GitEntry["kind"]>> = {
+const KINDS_BY_MODE = {
   "100": "file",
   "120": "link",
   "160": "submodule",
-};
+} as const;
 
 /** @hime5 vpa.git.record */
 interface GitRecord {
@@ -99,7 +99,7 @@ const recordOf = (record: string): GitRecord => {
   return {
     file: Arr.join(file, BEFORE_PATH),
     tag,
-    kind: Rec.get(KINDS_BY_MODE, Str.takeLeft(MODE_TYPE_LENGTH)(mode)),
+    kind: Rec.get<string, GitEntry["kind"]>(KINDS_BY_MODE, Str.takeLeft(MODE_TYPE_LENGTH)(mode)),
   };
 };
 
@@ -157,12 +157,16 @@ const kindOf =
 
 const entryIn =
   (root: string) =>
-  (
-    records: Arr.NonEmptyReadonlyArray<GitRecord>,
-  ): Effect.Effect<Option.Option<GitEntry>, ToolError, ToolServices> => {
-    const { file } = Arr.headNonEmpty(records);
+  ([file, records]: readonly [string, readonly GitRecord[]]): Effect.Effect<
+    Option.Option<GitEntry>,
+    ToolError,
+    ToolServices
+  > => {
     const path = withoutSuffix(FOLDER_END)(file);
-    return kindOf(root)(records).pipe(Effect.map(Option.map((kind) => ({ path, kind }))));
+    return Arr.match(records, {
+      onEmpty: (): ReturnType<ReturnType<typeof kindOf>> => Effect.succeedNone,
+      onNonEmpty: kindOf(root),
+    }).pipe(Effect.map(Option.map((kind) => ({ path, kind }))));
   };
 
 /** @stability experimental */
@@ -172,16 +176,9 @@ export const listGitEntries: {
 } = Fn.dual(DATA_FIRST_ARITY, (root: string, pathspecs: readonly string[]): EntryListing =>
   Effect.gen(function* list() {
     const output = yield* run("git", [...LIST_FILES, ...pathspecs], { cwd: root });
-    const records = pipe(
-      Str.split(output, "\0"),
-      Arr.filter(Str.isNonEmpty),
-      Arr.map(recordOf),
-      Arr.match({
-        onEmpty: () => [],
-        onNonEmpty: Arr.groupWith((left: GitRecord, right: GitRecord) => left.file === right.file),
-      }),
-    );
-    const entries = yield* Effect.forEach(records, entryIn(root), { concurrency: CONCURRENCY });
+    const records = pipe(Str.split(output, "\0"), Arr.filter(Str.isNonEmpty), Arr.map(recordOf));
+    const byFile = Map.groupBy(records, ({ file }) => file);
+    const entries = yield* Effect.forEach(byFile, entryIn(root), { concurrency: CONCURRENCY });
     return Arr.getSomes(entries);
   }),
 );

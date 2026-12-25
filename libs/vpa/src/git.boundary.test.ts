@@ -219,6 +219,18 @@ const unreadableName = Effect.gen(function* unreadableName() {
   );
 });
 
+/** @hime5 vpa.test.git.in-order */
+const IN_ORDER = ["10", "9", "__proto__", "a.md"];
+
+/** @hime5 vpa.test.git.order */
+const order = Effect.gen(function* order() {
+  const root = yield* committed(
+    Rec.fromIterableWith(Arr.reverse(IN_ORDER), (file) => [file, TEXT]),
+  );
+  const files = yield* listGitFiles(root, []).pipe(Effect.orDie);
+  deepStrictEqual(files, IN_ORDER);
+});
+
 layer(fixtureLayer)("listGitEntries", (it) => {
   it.effect("tells files, links and submodules apart as they are in the working tree", () =>
     Effect.scoped(kinds),
@@ -235,6 +247,8 @@ layer(fixtureLayer)("listGitFiles", (it) => {
   );
 
   it.effect("leaves out the repositories inside the repository", () => Effect.scoped(nested));
+
+  it.effect("keeps the order of git for every name", () => Effect.scoped(order));
 
   it.effect("lists a file once while a merge has conflicts in it", () => Effect.scoped(conflict));
 

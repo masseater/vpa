@@ -67,7 +67,35 @@ const typeErrorsOf = (
     return codesIn(output);
   }).pipe(Effect.orDie);
 
+/** @hime5 vpa.test.define-config.load-entry */
+const LOAD_ENTRY = `
+import { registerHooks } from "node:module";
+const loaded = [];
+registerHooks({
+  load: (url, context, nextLoad) => {
+    loaded.push(url);
+    return nextLoad(url, context);
+  },
+});
+const hasVitePlus = () => loaded.some((url) => url.includes("/node_modules/vite-plus/"));
+const { defineConfig } = await import(process.argv[1]);
+const before = hasVitePlus();
+const { fmt } = await defineConfig({ fmt: { semi: false } });
+process.stdout.write(JSON.stringify({ before, after: hasVitePlus(), fmt }));
+`;
+
 layer(platformLayer)("defineConfig", (it) => {
+  it.effect("loads Vite+ when a config is defined, not when vpa is imported", () =>
+    Effect.gen(function* lazily() {
+      const output = yield* run(
+        "node",
+        ["--input-type=module", "--eval", LOAD_ENTRY, import.meta.resolve("./index.ts")],
+        { cwd: "." },
+      );
+      deepStrictEqual(output, '{"before":false,"after":true,"fmt":{"semi":false}}');
+    }).pipe(Effect.orDie),
+  );
+
   it.effect("accepts the key of a tool beside the keys of Vite+", () =>
     Effect.gen(function* rightKeys() {
       const errors = yield* typeErrorsOf('{ words: { extends: ["all"] }, fmt: {} }');

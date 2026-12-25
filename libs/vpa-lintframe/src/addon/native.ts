@@ -17,8 +17,9 @@ import {
 } from "effect";
 
 import { buildCrate } from "#/cargo.ts";
-import manifest from "#package.json" with { type: "json" };
 
+import { isFramedAddon, isOfThisVersion, madeByOtherVersion } from "./framed.ts";
+import type { FramedAddon } from "./framed.ts";
 import { exposes } from "./guard.ts";
 import { addonFileOf, platformTarget } from "./target.ts";
 
@@ -32,8 +33,7 @@ type ToolServices = Effect.Services<
  * @hime5 vpa-lintframe.addon.native.native-addon
  * @stability experimental
  */
-export interface NativeAddon {
-  readonly vpaLintframeVersion: () => string;
+export interface NativeAddon extends FramedAddon {
   readonly rules: () => string;
   readonly check: (input: Uint8Array, rules: string) => string;
 }
@@ -60,8 +60,10 @@ const PackageNameSchema = Schema.fromJsonString(Schema.Struct({ name: Schema.Str
 /** @hime5 vpa-lintframe.addon.native.described */
 const DescribedSchema = DescribedRuleSchema.pipe(Schema.Array, Schema.fromJsonString);
 
-/** @hime5 vpa-lintframe.addon.native.is-native-addon */
-const isNativeAddon = exposes<NativeAddon>(["vpaLintframeVersion", "rules", "check"]);
+const isPlugin = exposes<Omit<NativeAddon, keyof FramedAddon>>(["rules", "check"]);
+
+const isNativeAddon = (value: unknown): value is NativeAddon =>
+  isPlugin(value) && isFramedAddon(value);
 
 /** @hime5 vpa-lintframe.addon.native.loaded */
 const loaded = new Map<string, NativeAddon>();
@@ -93,12 +95,8 @@ const refuseOtherVersion =
   (file: string) =>
   (addon: NativeAddon): Effect.Effect<NativeAddon, ToolError> =>
     Effect.succeed(addon).pipe(
-      Effect.filterOrFail(
-        (found) => found.vpaLintframeVersion() === manifest.version,
-        (found) =>
-          checksFailed(
-            `${file} は vpa-lintframe ${found.vpaLintframeVersion()} で作ってあり、${manifest.version} と合わない。作り直す`,
-          ),
+      Effect.filterOrFail(isOfThisVersion, (found) =>
+        checksFailed(`${file} は ${madeByOtherVersion(found)}`),
       ),
     );
 

@@ -49,7 +49,7 @@ export const spanText =
   (words: Uint32Array) =>
   (blob: Uint8Array, encoding: string) =>
   (spansAt: number, unit: number): ((index: number) => string) => {
-    const decoder = new TextDecoder(encoding);
+    const decoder = new TextDecoder(encoding, { ignoreBOM: true });
     const cache = new Map<number, string>();
     const read = (index: number): string => {
       const at = spansAt + index * STRING_WORDS;

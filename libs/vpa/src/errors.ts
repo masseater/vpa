@@ -1,6 +1,6 @@
 import type { reportFindings } from "@r_masseater/node-repo/findings";
 import type { run } from "@r_masseater/node-repo/process";
-import { Array as Arr, Effect, Schema, pipe } from "effect";
+import { Array as Arr, Effect, Schema, String as Str, pipe } from "effect";
 import type { PlatformError } from "effect";
 
 const taggedError = Schema.TaggedError;
@@ -32,14 +32,26 @@ export type CommandError = FindingsReported | ToolError;
 export const configMissing = (message: string): VpaError =>
   VpaError.make({ kind: "config-missing", message });
 
-export const checksFailed = (message: string): VpaError =>
-  VpaError.make({ kind: "checks-failed", message });
+/** @hime5 vpa.errors.indent */
+const INDENT = "  ";
+
+export const checksFailed = (message: string, details: readonly string[] = []): VpaError =>
+  VpaError.make({
+    kind: "checks-failed",
+    message: pipe(
+      details,
+      Arr.flatMap((detail) => Str.split(detail, "\n")),
+      Arr.map((line) => `${INDENT}${line}`),
+      Arr.prepend(message),
+      Arr.join("\n"),
+    ),
+  });
 
 /** @internal */
 export const failWithAll = (messages: readonly string[]): Effect.Effect<void, VpaError> =>
   Arr.match(messages, {
     onEmpty: () => Effect.void,
-    onNonEmpty: (all) => pipe(all, Arr.join("\n"), checksFailed, Effect.fail),
+    onNonEmpty: (all) => Effect.fail(checksFailed(Arr.join(all, "\n"))),
   });
 
 export const toolFailed =

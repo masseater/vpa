@@ -13,6 +13,12 @@ const NO_COMMIT = /^0+$/u;
 /** @hime5 vpa-git-hooks.pushed-refs.branches */
 const BRANCHES = "refs/heads/";
 
+/** @hime5 vpa-git-hooks.pushed-refs.unless-on-the-remote */
+const UNLESS_ON_THE_REMOTE = ["--not", "--remotes=origin"];
+
+/** @hime5 vpa-git-hooks.pushed-refs.concurrency */
+const CONCURRENCY = 8;
+
 /** @hime5 vpa-git-hooks.pushed-refs.separator */
 const SEPARATOR = " ";
 
@@ -44,8 +50,25 @@ export const pushedRefsIn = (stdin: string): Option.Option<readonly PushedRef[]>
     Option.all(refs),
   );
 
-const updatesBranch = ({ localOid, remoteRef }: PushedRef): boolean =>
-  Str.startsWith(BRANCHES)(remoteRef) && !NO_COMMIT.test(localOid);
+const isBranch = ({ remoteRef }: PushedRef): boolean => Str.startsWith(BRANCHES)(remoteRef);
+
+const bringsUncheckedCommit =
+  (root: string, head: string) =>
+  (ref: PushedRef): Effect.Effect<boolean, never, CommandServices> => {
+    if (ref.localOid === head) {
+      return Effect.succeed(false);
+    }
+    if (isBranch(ref)) {
+      return Effect.succeed(true);
+    }
+    const commit = `${ref.localOid}^{commit}`;
+    return run("git", ["rev-list", "--max-count=1", commit, ...UNLESS_ON_THE_REMOTE], {
+      cwd: root,
+    }).pipe(
+      Effect.map((brought) => Str.isNonEmpty(brought) && brought !== head),
+      Effect.orElseSucceed(() => true),
+    );
+  };
 
 const messageFor = (refs: readonly PushedRef[]): string =>
   pipe(
@@ -55,7 +78,7 @@ const messageFor = (refs: readonly PushedRef[]): string =>
         refs,
         Arr.map(({ localRef, remoteRef }) => `  ${localRef} -> ${remoteRef}`),
       ),
-      "Check out each branch and push it on its own, so its own tree is checked.",
+      "Check out each branch or tag and push it on its own, so its own tree is checked.",
     ],
     Arr.join("\n"),
   );
@@ -78,20 +101,23 @@ export const checkPushedRefs = (
 ): Effect.Effect<readonly string[], CommandError, CommandServices> =>
   Effect.gen(function* pushedRefs() {
     const refs = yield* refsFromGit;
-    const branches = pipe(refs, Arr.filter(updatesBranch));
-    if (Arr.isReadonlyArrayEmpty(branches)) {
+    const updates = pipe(
+      refs,
+      Arr.filter(({ localOid }) => !NO_COMMIT.test(localOid)),
+    );
+    if (Arr.isReadonlyArrayEmpty(updates)) {
       return [];
     }
     const head = yield* run("git", ["rev-parse", "HEAD"], { cwd: root });
-    const others = pipe(
-      branches,
-      Arr.filter(({ localOid }) => localOid !== head),
-    );
+    const others = yield* Effect.filter(updates, bringsUncheckedCommit(root, head), {
+      concurrency: CONCURRENCY,
+    });
     if (Arr.isReadonlyArrayNonEmpty(others)) {
       return yield* checksFailed(messageFor(others));
     }
     return pipe(
-      branches,
+      updates,
+      Arr.filter(isBranch),
       Arr.map(({ remoteRef }) => Str.slice(BRANCHES.length)(remoteRef)),
     );
   });
