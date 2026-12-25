@@ -17,18 +17,23 @@ import { array, constantFrom, record } from "fast-check";
 import { checkRemembering, isLeftToLint } from "./remember.ts";
 import { ruleSetOf } from "./rule-set.ts";
 
+/** @hime5 vpa-lintframe.test.remember.rule */
 type Rule = Readonly<{ meta: Readonly<{ readsOtherFiles: boolean }> }>;
 
 type Checking = Parameters<typeof checkRemembering<Rule, never, never>>[0];
 
 type Target = Checking["targets"][number];
 
+/** @hime5 vpa-lintframe.test.remember.memory */
 type Memory = Option.Option.Value<Target["memory"]>;
 
+/** @hime5 vpa-lintframe.test.remember.finding */
 type Finding = Effect.Success<ReturnType<Checking["lint"]>>[number];
 
-/** @hime5 vpa-lintframe.test.remember.file-name */
-type FileName = "here" | "there";
+/** @hime5 vpa-lintframe.test.remember.files */
+const FILES = ["here", "there"] as const;
+
+type FileName = (typeof FILES)[number];
 
 /** @hime5 vpa-lintframe.test.remember.written */
 interface Written {
@@ -103,12 +108,6 @@ const ALONE = "rules/alone";
 
 /** @hime5 vpa-lintframe.test.remember.around */
 const AROUND = "rules/around";
-
-/** @hime5 vpa-lintframe.test.remember.files */
-const FILES = ["here", "there"] as const;
-
-/** @hime5 vpa-lintframe.test.remember.beside */
-const BESIDE: Readonly<Record<FileName, FileName>> = { here: "there", there: "here" };
 
 /** @hime5 vpa-lintframe.test.remember.unreadable */
 const UNREADABLE = "unreadable";
@@ -214,8 +213,15 @@ const foundWhen = (isFound: boolean, file: string, rule: string): readonly Findi
 
 const isOfARule = ({ rule }: Finding): boolean => Str.startsWith("rules/")(rule);
 
+const besideOf = (file: FileName): FileName =>
+  pipe(
+    FILES,
+    Arr.findFirst((other) => other !== file),
+    Option.getOrElse(() => file),
+  );
+
 const brokenIn = ({ world, file, ran }: Reading): readonly Finding[] => {
-  const beside = BESIDE[file];
+  const beside = besideOf(file);
   const { content } = world[beside];
   const isAlone = Arr.contains([BREAKS_ALONE, DISABLES_ALONE], world[file].content);
   const isAround = Arr.contains(ran, AROUND);

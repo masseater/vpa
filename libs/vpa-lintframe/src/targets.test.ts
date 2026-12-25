@@ -22,6 +22,7 @@ interface Own {
   readonly marker?: string;
 }
 
+/** @hime5 vpa-lintframe.test.targets.settings */
 type Settings = LintSettings<RuleMeta, Own>;
 
 type Active = ReturnType<typeof grouped<RuleMeta | NativeRule>>[number]["rules"][number];
