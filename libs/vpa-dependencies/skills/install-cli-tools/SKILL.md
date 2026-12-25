@@ -124,7 +124,7 @@ On Linux outside CI, `vpa install` also installs the packages listed one per lin
 
 Change `version` and run `vpa install`; the new URL has no lock entry yet, so the tool records its sha256. Review the new lock entries in the same change. In a tool with `sha256`, change `version` and every value together, because the old values fit no archive of the new version.
 
-The Renovate preset `github>masseater/vpa//libs/vpa-dependencies/renovate` raises `version` of each GitHub key and of `dotnet`.
+The Renovate preset `github>masseater/vpa//libs/vpa-dependencies/renovate` raises `version` of each GitHub key and of `dotnet`. In the same pull request it raises each `sha256` of a GitHub key without `base`, when the file has the same name in the new release apart from the version. Values that it leaves behind fail at the install, so write them into its pull request. It reads only tools whose first key is `version`.
 
 Delete a tool's entry and run `vpa install` to remove its links from `node_modules/.bin`. Keep `dependencies: {}` for that run when it was the last tool.
 
