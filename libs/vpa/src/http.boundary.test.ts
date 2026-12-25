@@ -12,6 +12,9 @@ const STEPS = 60;
 /** @hime5 vpa.test.http.missing */
 const MISSING = 404;
 
+/** @hime5 vpa.test.http.too-many-requests */
+const TOO_MANY_REQUESTS = 429;
+
 /** @hime5 vpa.test.http.whole */
 const WHOLE = "the whole archive";
 
@@ -26,10 +29,17 @@ const CLOSED = Stream.fail(new Error("the connection closed"));
 const answer = (body: Stream.Stream<Uint8Array<ArrayBuffer>, Error>): Effect.Effect<Response> =>
   Effect.map(Stream.toReadableStreamEffect(body), (stream) => new Response(stream));
 
+const refused = (seconds: string): Effect.Effect<Response> =>
+  Effect.sync(
+    () => new Response("", { status: TOO_MANY_REQUESTS, headers: { "retry-after": seconds } }),
+  );
+
 /** @hime5 vpa.test.http.answers */
 const ANSWERS = {
   cut: PARTS.pipe(Stream.concat(CLOSED), answer),
   empty: answer(Stream.empty),
+  limited: refused("20"),
+  "limited-for-an-hour": refused("3600"),
   missing: Effect.sync(() => new Response("no such file", { status: MISSING })),
   silent: Effect.never,
   slow: PARTS.pipe(
@@ -103,6 +113,25 @@ describe("fetchBytes", () => {
     Effect.gen(function* slow() {
       const got = yield* fetched("slow", "whole");
       deepStrictEqual(got, { asked: ["slow"], outcome: WHOLE });
+    }),
+  );
+});
+
+describe("fetchBytes, when no try helps", () => {
+  it.effect("waits as long as the server asks for, but not for more than a minute", () =>
+    Effect.gen(function* limited() {
+      const soon = yield* fetched("limited", "whole");
+      const later = yield* fetched("limited-for-an-hour", "whole");
+      deepStrictEqual(
+        [soon, later],
+        [
+          { asked: ["limited", "whole"], outcome: WHOLE },
+          {
+            asked: ["limited-for-an-hour"],
+            outcome: "StatusCode: non 2xx status code (429 GET https://example.com/archive)",
+          },
+        ],
+      );
     }),
   );
 
