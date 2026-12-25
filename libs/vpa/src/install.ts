@@ -1,15 +1,15 @@
-import { Array as Arr, Effect, Option, Path, pipe } from "effect";
+import { Array as Arr, Effect, Option, Path, String as Str, pipe } from "effect";
 import { Command } from "effect/cli";
 
-import { checksFailed } from "./errors.ts";
+import { checksFailed, failWithAll } from "./errors.ts";
 import type { ToolError } from "./errors.ts";
 import { loadConfig } from "./load-settings.ts";
 import { registeredTools } from "./tool.ts";
-import type { InstallServices, LoadedConfig, RegisteredTool } from "./tool.ts";
+import type { InstallServices, LoadedConfig } from "./tool.ts";
 
 /** @hime5 vpa.install.installer */
 interface Installer {
-  readonly tool: RegisteredTool;
+  readonly name: string;
   readonly install: (
     root: string,
     config: LoadedConfig,
@@ -19,27 +19,14 @@ interface Installer {
 const installersOf = (): readonly Installer[] =>
   pipe(
     registeredTools(),
-    Arr.flatMap((tool) =>
+    Arr.flatMap(({ name, install }) =>
       pipe(
-        tool.install,
-        Option.map((install) => ({ tool, install })),
+        install,
+        Option.map((run) => ({ name, install: run })),
         Option.toArray,
       ),
     ),
   );
-
-const together = (failures: Arr.NonEmptyReadonlyArray<ToolError>): ToolError =>
-  Arr.match(Arr.tailNonEmpty(failures), {
-    onEmpty: () => Arr.headNonEmpty(failures),
-    onNonEmpty: () =>
-      checksFailed(
-        pipe(
-          failures,
-          Arr.map(({ message }) => message),
-          Arr.join("\n"),
-        ),
-      ),
-  });
 
 const installEach = (
   root: string,
@@ -49,13 +36,14 @@ const installEach = (
   Effect.gen(function* each() {
     const [, failures] = yield* Effect.partition(
       installers,
-      ({ install }) => install(root, config),
+      ({ name, install }) =>
+        install(root, config).pipe(
+          Effect.catchDefect((defect) => Effect.fail({ message: String(defect) })),
+          Effect.mapError(({ message }) => `${name}: ${Str.replaceAll("\n", "\n  ")(message)}`),
+        ),
       { concurrency: 1 },
     );
-    yield* Arr.match(failures, {
-      onEmpty: () => Effect.void,
-      onNonEmpty: (found) => Effect.fail(together(found)),
-    });
+    yield* failWithAll(failures);
   });
 
 /** @stability experimental */
@@ -64,7 +52,7 @@ export const installIn = (root: string): Effect.Effect<void, ToolError, InstallS
     const config = yield* loadConfig(root);
     yield* Arr.match(installersOf(), {
       onEmpty: () =>
-        Effect.fail(checksFailed("vpa: vite.config.ts が import した道具に導入を持つものが無い")),
+        Effect.fail(checksFailed("vite.config.ts が import した道具に導入を持つものが無い")),
       onNonEmpty: (found) => installEach(root, config, found),
     });
   });
