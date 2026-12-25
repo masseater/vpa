@@ -32,7 +32,9 @@ export interface Outcome extends Omit<Inspection, "findings"> {
 }
 
 /** @hime5 vpa.diagnostic.count */
-type Count = "commits" | "files" | "packages" | "rules";
+type Count = {
+  [Key in keyof Outcome]-?: Outcome[Key] extends number | undefined ? Key : never;
+}[keyof Outcome];
 
 const together =
   (combine: (counts: Arr.NonEmptyReadonlyArray<number>) => number) =>
