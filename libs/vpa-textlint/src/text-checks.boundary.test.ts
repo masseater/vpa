@@ -254,7 +254,9 @@ const REFUSED: Files = {
   "rules: { one: true }, sources: []": 'at ["sources"]',
   "rules: { one: true }, plugins: {}": 'at ["plugins"]',
   "rules: { one: true }, pluginModules: {}": 'at ["pluginModules"]',
-  'rules: { one: true }, ignores: ["!guide.md"]': 'at ["ignores"][0]',
+  'rules: { one: true }, ignores: ["!guide.md"]':
+    'a glob without a leading !, because an ignored file cannot be taken back\n  at ["ignores"][0]',
+  'rules: { one: true }, ignores: ["**"]': "検査するファイルが 0 件",
   "rules: { one: true }, presets: { one: {} }": 'at ["presets"]["one"]',
   "rules: { one: true }, presets: { one: { rules: 1, rulesConfig: {} } }": NO_PRESET,
   "rules: { one: true }, presets: { one: { rules: { foo: 1 }, rulesConfig: {} } }": NO_PRESET,
@@ -431,7 +433,8 @@ const TYPESCRIPT_RULE = lines(
   "",
   "const rule: TextlintRuleModule = (context) => ({",
   "  [context.Syntax.Document](node): void {",
-  '    context.report(node, new context.RuleError("typed"));',
+  "    const told = [context.getConfigBaseDir(), context.getFilePath()];",
+  '    context.report(node, new context.RuleError(told.join(" ")));',
   "  },",
   "});",
   "",
@@ -440,6 +443,7 @@ const TYPESCRIPT_RULE = lines(
 
 /** @hime5 vpa-textlint.test.text-checks.runs-packages */
 const runsPackages = Effect.gen(function* runsPackages() {
+  const path = yield* Path.Path;
   const root = yield* projectWith(
     'rules: { "preset-first": { shared: false }, "preset-second": true, typed: true }',
     {
@@ -455,8 +459,13 @@ const runsPackages = Effect.gen(function* runsPackages() {
       "guide.md": DIRTY,
     },
   );
-  const outcome = yield* checked(root);
-  deepStrictEqual(placesOf(outcome), ["second/shared guide.md:1:1", "typed guide.md:1:1"]);
+  const { findings } = yield* checked(root);
+  const told = pipe(
+    findings,
+    Arr.map(({ rule, message }) => `${rule}: ${message}`),
+    sorted,
+  );
+  deepStrictEqual(told, ["second/shared: shared", `typed: ${root} ${path.join(root, "guide.md")}`]);
 });
 
 /** @hime5 vpa-textlint.test.text-checks.reports-unused-directives */
@@ -516,7 +525,10 @@ layer(nodeLayer)("textlintCheck", (it) => {
     () => composesLikeTextlint,
   );
 
-  it.effect("runs a rule that another preset has off, and rules in TypeScript", () => runsPackages);
+  it.effect(
+    "runs a rule that another preset has off, and rules in TypeScript that ask where they are",
+    () => runsPackages,
+  );
 
   it.effect("reports a comment that hides nothing when asked", () => reportsUnusedDirectives);
 
