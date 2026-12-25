@@ -4,7 +4,7 @@ The `textlint` section takes the fields of a `.textlintrc` plus the keys below. 
 
 ## Turn a module on by name
 
-`presets`, `filterModules` and `pluginModules` take the module itself instead of a package name. Each only registers the module: it runs when the same name is also turned on under `rules`, `filters` or `plugins`. A module that is only registered runs nothing and reports nothing.
+`presets`, `filterModules` and `pluginModules` take the module itself instead of a package name. Each only registers the module: it runs when the same name is also turned on under `rules`, `filters` or `plugins`, at the top level or in an entry of `sources`. A module that none of them names fails the run, and `false` keeps it off.
 
 ```ts
 import { defineConfig } from "@r_masseater/vpa";
@@ -23,13 +23,13 @@ export default defineConfig({
 });
 ```
 
-- Options of a preset go under its name in `rules`, keyed by the rule inside the preset. A rule set to `false` there is turned off.
+- Options of a preset go under its name in `rules`, keyed by the rule inside the preset. `false` turns a rule off, and `true` turns on a rule that the preset has off. A rule that the preset does not have fails the run.
 - A plugin from `pluginModules` parses its extensions before the built-in Markdown and text plugins.
-- `reportUnusedDirectives: true` reports each `textlint-disable` comment that hides no message as `unused-directive`. It works only with a filter module registered in `filterModules` under the exact name `comments` and turned on in `filters`: vpa-textlint records what that filter hides, then lints each file with a disable comment a second time without filters. With the filter named as a package string instead, nothing is ever reported.
+- `reportUnusedDirectives: true` reports each `textlint-disable` comment that hides no message as `unused-directive`. It needs textlint-filter-rule-comments turned on in `filters`, registered as the module `comments` or named by its package. Under any other name its comments are never reported. When several entries lint one file, a comment is unused only if it hides nothing in all of them.
 
 ## Lint files other than Markdown
 
-The top-level settings apply only to `*.md` files. Each entry of `sources` lists globs in `files` and its own `rules`, `filters` and `plugins`; it shares only `presets`, `filterModules`, `pluginModules` and `reportUnusedDirectives` with the top level. `ignores` applies only to the Markdown files.
+The top-level settings apply only to `*.md` files, which are linted when the top level turns on a rule. Each entry of `sources` lists globs in `files` and its own `rules`, `filters` and `plugins`; it shares only `presets`, `filterModules`, `pluginModules` and `reportUnusedDirectives` with the top level. `ignores` applies only to the Markdown files. Globs are Git pathspecs with `**`, so write one glob for each case instead of braces.
 
 ```ts
 import { defineConfig } from "@r_masseater/vpa";
@@ -43,4 +43,6 @@ export default defineConfig({
 });
 ```
 
-An entry without `rules` lints its files with no rules and passes. A glob that matches no file Git lists lints nothing and passes too, so check that the files you meant are tracked or untracked but not ignored.
+The run fails when an entry turns on no rule, and when one of its globs matches no file that Git lists. A file that its entry cannot lint is a finding: `no-plugin` when no plugin reads its extension, `not-utf-8` when its text cannot be decoded.
+
+`--fix` rewrites only files whose own text the rules read. A finding in a text that a plugin made, such as the comments of a source file, has no fix.

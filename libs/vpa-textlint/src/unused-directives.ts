@@ -1,154 +1,122 @@
-import type { TextlintKernelFilterRule, TextlintMessage, TextlintResult } from "@textlint/kernel";
-import { Array as Arr, Match, Option, String as Str, pipe } from "effect";
+import type { mergeOutcomes } from "@r_masseater/vpa";
+import type { TextlintMessage } from "@textlint/kernel";
+import { normalizeTextlintFilterRuleKey } from "@textlint/utils";
+import { Array as Arr, Match, Predicate, String as Str, pipe } from "effect";
 
-export type Reporter = TextlintKernelFilterRule["rule"];
+type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
-type FirstParameter<Fn> = Fn extends (first: infer First, ...rest: readonly never[]) => unknown
-  ? First
-  : never;
+/** @hime5 vpa-textlint.unused-directives.unused-directive */
+const UNUSED_DIRECTIVE = "unused-directive";
 
-/** @hime5 vpa-textlint.unused-directives.context */
-type Context = FirstParameter<Reporter>;
+/** @hime5 vpa-textlint.unused-directives.directive-filter */
+const DIRECTIVE_FILTER = "comments";
 
-/** @hime5 vpa-textlint.unused-directives.range */
-export type Range = readonly [start: number, end: number];
+/** @hime5 vpa-textlint.unused-directives.every-rule */
+const EVERY_RULE = "*";
 
-/** @hime5 vpa-textlint.unused-directives.wildcard */
-const WILDCARD = "*";
+/** @hime5 vpa-textlint.unused-directives.text-start */
+const TEXT_START = 0;
 
 /** @hime5 vpa-textlint.unused-directives.first-column */
-const FIRST = 1;
+const FIRST_COLUMN = 1;
 
-/** @hime5 vpa-textlint.unused-directives.start */
-const START = 0;
+/** @hime5 vpa-textlint.unused-directives.line-end */
+const LINE_END = /\r\n|\r|\n/v;
 
-/** @hime5 vpa-textlint.unused-directives.ignored */
-export interface Ignored {
+type Message = Pick<TextlintMessage, "range" | "ruleId">;
+
+/** @hime5 vpa-textlint.unused-directives.ignore */
+interface Ignore extends Message {
+  readonly ignoringRuleId: string;
+}
+
+/**
+ * @hime5 vpa-textlint.unused-directives.raised
+ * @internal
+ */
+export interface Raised {
   readonly file: string;
-  readonly range: Range;
+  readonly text: string;
+  readonly messages: readonly Message[];
+}
+
+/** @hime5 vpa-textlint.unused-directives.directive */
+interface Directive {
+  readonly file: string;
+  readonly line: number;
+  readonly column: number;
   readonly ruleId: string;
-  readonly line: number;
-  readonly column: number;
 }
 
-/** @hime5 vpa-textlint.unused-directives.recording */
-export interface Recording {
-  readonly wrap: (reporter: Reporter) => Reporter;
-  readonly ignored: () => readonly Ignored[];
+/**
+ * @hime5 vpa-textlint.unused-directives.directives
+ * @internal
+ */
+export interface Directives {
+  readonly given: readonly Directive[];
+  readonly hiding: readonly Directive[];
 }
 
-/** @hime5 vpa-textlint.unused-directives.unused */
-export interface Unused {
-  readonly file: string;
-  readonly line: number;
-  readonly column: number;
-  readonly message: string;
-}
+const isIgnore = (message: Message): message is Ignore =>
+  Predicate.hasProperty(message, "ignoringRuleId");
 
-const positionOf = (text: string, index: number): Pick<Ignored, "line" | "column"> => {
-  const before = pipe(text, Str.slice(START, index), Str.split("\n"));
+const isDirective = ({ ruleId }: Ignore): boolean =>
+  normalizeTextlintFilterRuleKey(ruleId) === DIRECTIVE_FILTER;
+
+const hides =
+  ({ range: [start, end], ignoringRuleId }: Ignore) =>
+  ({ range: [from, to], ruleId }: Message): boolean =>
+    start <= from && to <= end && (ignoringRuleId === EVERY_RULE || ignoringRuleId === ruleId);
+
+const directiveOf =
+  ({ file, text }: Raised) =>
+  ({ range: [start], ignoringRuleId: ruleId }: Ignore): Directive => {
+    const lines = pipe(text, Str.slice(TEXT_START, start), Str.split(LINE_END));
+    return {
+      file,
+      line: lines.length,
+      column: Str.length(Arr.lastNonEmpty(lines)) + FIRST_COLUMN,
+      ruleId,
+    };
+  };
+
+/** @internal */
+export const directivesIn = (raised: Raised): Directives => {
+  const directives = pipe(raised.messages, Arr.filter(isIgnore), Arr.filter(isDirective));
+  const found = pipe(
+    raised.messages,
+    Arr.filter((message) => !isIgnore(message)),
+  );
+  const isHiding = (directive: Ignore): boolean => pipe(found, Arr.some(hides(directive)));
   return {
-    line: before.length,
-    column:
-      pipe(
-        Arr.last(before),
-        Option.getOrElse(() => ""),
-        Str.length,
-      ) + FIRST,
+    given: pipe(directives, Arr.map(directiveOf(raised))),
+    hiding: pipe(directives, Arr.filter(isHiding), Arr.map(directiveOf(raised))),
   };
 };
 
-const ruleIdOf = (optional: Readonly<Record<string, unknown>> | undefined): string =>
-  Match.value(
-    pipe(
-      Option.fromNullishOr(optional),
-      Option.flatMap((given) => Option.fromNullishOr(given["ruleId"])),
-      Option.getOrUndefined,
-    ),
-  ).pipe(
-    Match.when(Match.string, (ruleId) => ruleId),
-    Match.orElse(() => WILDCARD),
+const messageOf = (ruleId: string): string =>
+  Match.value(ruleId).pipe(
+    Match.when(EVERY_RULE, () => "This textlint-disable comment hides no message."),
+    Match.orElse((rule) => `This textlint-disable comment hides no message of ${rule}.`),
   );
 
-const delegating = (context: Context, shouldIgnore: Context["shouldIgnore"]): Context => ({
-  id: context.id,
-  Syntax: context.Syntax,
-  severity: context.severity,
-  RuleError: context.RuleError,
-  locator: context.locator,
-  getFilePath: () => context.getFilePath(),
-  getSource: (...args) => context.getSource(...args),
-  getConfigBaseDir: () => context.getConfigBaseDir(),
-  shouldIgnore,
-});
-
-export const recording = (): Recording => {
-  const found: Ignored[] = [];
-  return {
-    wrap: (reporter) => (context, options) =>
-      reporter(
-        delegating(context, (range, optional) => {
-          const file = pipe(
-            Option.fromNullishOr(context.getFilePath()),
-            Option.getOrElse(() => ""),
-          );
-          found.push({
-            file,
-            range,
-            ruleId: ruleIdOf(optional),
-            ...positionOf(context.getSource(), range[START]),
-          });
-          context.shouldIgnore(range, optional);
-        }),
-        options,
-      ),
-    ignored: () => found,
-  };
-};
-
-const suppresses = (ignored: Ignored, message: TextlintMessage): boolean => {
-  const [start, end] = ignored.range;
-  const [from, to] = message.range;
-  return (
-    start <= from && to <= end && (ignored.ruleId === WILDCARD || ignored.ruleId === message.ruleId)
+/** @internal */
+export const unusedIn = (passes: readonly Directives[]): readonly Finding[] => {
+  const hiding = pipe(
+    passes,
+    Arr.flatMap((pass) => pass.hiding),
   );
-};
-
-const unusedMessage = (ignored: Ignored): string =>
-  Match.value(ignored.ruleId).pipe(
-    Match.when(WILDCARD, () => "This textlint-disable comment hides no message."),
-    Match.orElse((ruleId) => `This textlint-disable comment hides no message of ${ruleId}.`),
-  );
-
-/** @hime5 vpa-textlint.unused-directives.unused-input */
-export interface UnusedInput {
-  readonly unfiltered: readonly TextlintResult[];
-  readonly ignored: readonly Ignored[];
-}
-
-export const unusedIn = ({ unfiltered, ignored }: UnusedInput): readonly Unused[] =>
-  pipe(
-    ignored,
-    Arr.filter(
-      (entry) =>
-        !pipe(
-          unfiltered,
-          Arr.filter((result) => result.filePath === entry.file),
-          Arr.flatMap((result) => result.messages),
-          Arr.some((message) => suppresses(entry, message)),
-        ),
-    ),
-    Arr.map(({ file, line, column, ...entry }) => ({
+  return pipe(
+    passes,
+    Arr.flatMap((pass) => pass.given),
+    Arr.difference(hiding),
+    Arr.dedupe,
+    Arr.map(({ file, line, column, ruleId }) => ({
+      rule: UNUSED_DIRECTIVE,
       file,
       line,
       column,
-      message: unusedMessage({ file, line, column, ...entry }),
+      message: messageOf(ruleId),
     })),
   );
-
-export const filesWithDirectives = (ignored: readonly Ignored[]): readonly string[] =>
-  pipe(
-    ignored,
-    Arr.map(({ file }) => file),
-    Arr.dedupe,
-  );
+};
