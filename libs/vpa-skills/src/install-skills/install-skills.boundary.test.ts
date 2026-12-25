@@ -10,17 +10,16 @@ import {
   Path,
   Record as Rec,
   Ref,
-  Stream,
   String as Str,
   pipe,
 } from "effect";
 import type { Layer, Scope } from "effect";
-import { Tar } from "effect/encoding";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { TestClock } from "effect/testing";
 
+import { answering, file, symlink } from "#/archive.test.fixture.ts";
 import type { Settings } from "#/settings.ts";
 
 import { installSkills } from "./index.ts";
@@ -87,14 +86,10 @@ const URL_OF_SKILLS = urlOf("owner/skills", COMMIT);
 const skill = (name: string, title: string = name): string =>
   `---\nname: ${name}\ndescription: x\n---\n\n# ${title}\n`;
 
-const file = (path: string, text: string, mode: number = TEXT): Tar.Entry =>
-  Tar.file(`skills-${COMMIT}/${path}`, text, { mode });
-
 /** @hime5 vpa-skills.test.install-skills.archive */
 const ARCHIVE = [
   file("README.md", "of the repository\n"),
   file("copies/alpha/SKILL.md", skill("alpha", "alpha of copies")),
-  file("odd/SKILL.md", skill("../../../odd")),
   file("other/gamma/SKILL.md", skill("gamma")),
   file("skills/alpha/SKILL.md", skill("alpha", "alpha of skills")),
   file("skills/alpha/examples/inner/SKILL.md", skill("inner")),
@@ -103,28 +98,12 @@ const ARCHIVE = [
   file("skills/renamed/SKILL.md", skill("beta")),
 ];
 
-const zipped = (tar: Uint8Array<ArrayBuffer>): Promise<Uint8Array> => {
-  const stream = new Blob([tar]).stream().pipeThrough(new CompressionStream("gzip"));
-  return new Response(stream).bytes();
-};
-
-const answering = (entries: readonly Tar.Entry[]): Effect.Effect<() => Response> =>
-  Stream.fromIterable(entries).pipe(
-    Stream.pipeThroughChannel(Tar.encode()),
-    Stream.mkUint8Array,
-    Effect.orDie,
-    Effect.flatMap((tar) => Effect.promise(() => zipped(tar))),
-    Effect.map((archive) => (): Response => new Response(new Uint8Array(archive))),
-  );
-
 /** @hime5 vpa-skills.test.install-skills.published */
 const published: Effect.Effect<Answers> = answering(ARCHIVE).pipe(
   Effect.map((archive) => ({ [URL_OF_SKILLS]: archive })),
 );
 
-const choosing = (
-  choice: Omit<Extract<Settings[string], { commit: string }>, "commit">,
-): Settings => ({
+const choosing = (choice: Omit<Settings[string], "commit">): Settings => ({
   "owner/skills": { commit: COMMIT, ...choice },
 });
 
@@ -237,22 +216,13 @@ const linksTheChosen = Effect.gen(function* linksTheChosen() {
   deepStrictEqual(skills, { alpha: "alpha of skills", beta: "beta" });
 });
 
-/** @hime5 vpa-skills.test.install-skills.takes-all */
-const takesAll = Effect.gen(function* takesAll() {
-  const world = yield* newWorld;
-  const answers = yield* published;
-  yield* install(world, choosing({ root: ["skills", "other"], skills: "all" }), answers);
-  const skills = yield* skillsIn(world);
-  deepStrictEqual(skills, { alpha: "alpha of skills", beta: "beta", gamma: "gamma" });
-});
-
 /** @hime5 vpa-skills.test.install-skills.follows-the-root */
 const followsTheRoot = Effect.gen(function* followsTheRoot() {
   const world = yield* newWorld;
   const other = yield* elsewhere(world);
   const answers = yield* published;
   yield* install(world, ALPHA_AND_BETA, answers);
-  yield* install(other, choosing({ root: "copies", skills: "all" }), answers);
+  yield* install(other, choosing({ root: "copies", skills: ["alpha"] }), answers);
   const skills = yield* skillsIn(other);
   const requested = yield* Ref.get(world.requests);
   deepStrictEqual(skills, { alpha: "alpha of copies" });
@@ -304,9 +274,9 @@ const followsLinks = Effect.gen(function* followsLinks() {
   const archive = yield* answering([
     file("shared/style.md", "the shared style"),
     file("skills/alpha/SKILL.md", skill("alpha")),
-    Tar.symlink(`skills-${COMMIT}/skills/alpha/shared`, "../../shared"),
-    Tar.symlink(`skills-${COMMIT}/skills/alpha/style.md`, "shared/style.md"),
-    Tar.symlink(`skills-${COMMIT}/skills/alpha/outside.md`, "../../../../outside.md"),
+    symlink("skills/alpha/shared", "../../shared"),
+    symlink("skills/alpha/style.md", "shared/style.md"),
+    symlink("skills/alpha/outside.md", "../../../../outside.md"),
   ]);
   yield* install(world, choosing({ skills: ["alpha"] }), { [URL_OF_SKILLS]: archive });
   const files = yield* Effect.forEach(
@@ -330,7 +300,7 @@ const keepsNothingThatReachesOutside = Effect.gen(function* keepsNothingThatReac
     file("skills/alpha/../../../../../escaped", "written outside"),
   ]);
   const answers = { [URL_OF_SKILLS]: archive };
-  const outcome = yield* install(world, choosing({ skills: "all" }), answers);
+  const outcome = yield* install(world, choosing({ skills: ["alpha"] }), answers);
   const files = yield* fs.readDirectory(world.cache, { recursive: true });
   const kept = pipe(
     files,
@@ -467,8 +437,8 @@ const keepsTheOthers = Effect.gen(function* keepsTheOthers() {
   const outcome = yield* install(
     world,
     {
-      "owner/skills": { commit: commitOf("b"), skills: "all" },
-      "other/skills": { commit: COMMIT, root: "other", skills: "all" },
+      "owner/skills": { commit: commitOf("b"), skills: ["alpha"] },
+      "other/skills": { commit: COMMIT, skills: ["gamma"] },
     },
     { [urlOf("other/skills", COMMIT)]: answers[URL_OF_SKILLS] ?? notFound },
   );
@@ -487,7 +457,7 @@ const namesAnUnusableCache = Effect.gen(function* namesAnUnusableCache() {
   yield* fs.makeDirectory(path.join(kept, `skills@${COMMIT}.lock`), { recursive: true });
   const outcome = yield* install(
     world,
-    { ...ALPHA_AND_BETA, "other/skills": { commit: COMMIT, root: "other", skills: "all" } },
+    { ...ALPHA_AND_BETA, "other/skills": { commit: COMMIT, skills: ["gamma"] } },
     { ...answers, [urlOf("other/skills", COMMIT)]: answers[URL_OF_SKILLS] ?? notFound },
   );
   const skills = yield* skillsIn(world);
@@ -540,31 +510,6 @@ const makesNoFolder = Effect.gen(function* makesNoFolder() {
   deepStrictEqual({ outcome, names }, { outcome: NOTHING_DONE, names: [] });
 });
 
-const writeSkill = (
-  folder: string,
-  name: string,
-  title: string,
-): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* write() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = path.join(folder, name);
-    yield* fs.makeDirectory(directory, { recursive: true });
-    yield* fs.writeFileString(path.join(directory, "SKILL.md"), skill("unread", title));
-  }).pipe(Effect.orDie);
-
-/** @hime5 vpa-skills.test.install-skills.with-local-skills */
-const withLocalSkills: Effect.Effect<World, never, FixtureServices> = Effect.gen(function* local() {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const world = yield* newWorld;
-  const folder = path.join(world.root, "docs", "skills");
-  yield* writeSkill(folder, "alpha", "alpha of docs");
-  yield* writeSkill(folder, "delta", "delta of docs");
-  yield* fs.writeFileString(path.join(folder, "notes.md"), "no skill\n");
-  return world;
-}).pipe(Effect.orDie);
-
 /** @hime5 vpa-skills.test.install-skills.links-nothing-empty */
 const linksNothingEmpty = Effect.gen(function* linksNothingEmpty() {
   const world = yield* newWorld;
@@ -579,59 +524,60 @@ const linksNothingEmpty = Effect.gen(function* linksNothingEmpty() {
 
 /** @hime5 vpa-skills.test.install-skills.follows-the-settings */
 const followsTheSettings = Effect.gen(function* followsTheSettings() {
-  const world = yield* withLocalSkills;
+  const world = yield* newWorld;
   const answers = yield* published;
-  yield* install(world, { ...ALPHA_AND_BETA, "./docs/skills": { skills: ["delta"] } }, answers);
+  yield* install(world, ALPHA_AND_BETA, answers);
   const before = yield* skillsIn(world);
   yield* install(world, choosing({ root: "copies", skills: ["alpha"] }), answers);
   const changed = yield* skillsIn(world);
   yield* install(world, {}, answers);
   const left = yield* skillsIn(world);
-  deepStrictEqual(before, { ...WHOLE, delta: "delta of docs" });
-  deepStrictEqual([changed, left], [{ alpha: "alpha of copies" }, {}]);
-});
-
-/** @hime5 vpa-skills.test.install-skills.links-local-folders */
-const linksLocalFolders = Effect.gen(function* linksLocalFolders() {
-  const path = yield* Path.Path;
-  const world = yield* withLocalSkills;
-  yield* install(world, { "./docs/skills": { skills: "all" } }, {});
-  const before = yield* skillsIn(world);
-  yield* writeSkill(path.join(world.root, "docs", "skills"), "delta", "edited");
-  const after = yield* skillsIn(world);
-  deepStrictEqual(before, { alpha: "alpha of docs", delta: "delta of docs" });
-  deepStrictEqual(after, { alpha: "alpha of docs", delta: "edited" });
+  deepStrictEqual([before, changed, left], [WHOLE, { alpha: "alpha of copies" }, {}]);
 });
 
 /** @hime5 vpa-skills.test.install-skills.takes-a-skill-from-one-place */
 const takesASkillFromOnePlace = Effect.gen(function* takesASkillFromOnePlace() {
-  const world = yield* withLocalSkills;
+  const world = yield* newWorld;
   const answers = yield* published;
-  const settings = { ...ALPHA_AND_BETA, "./docs/skills": { skills: "all" } } as const;
-  const outcome = yield* install(world, settings, answers);
+  const outcome = yield* install(
+    world,
+    {
+      ...ALPHA_AND_BETA,
+      "other/skills": { commit: COMMIT, root: "copies", skills: ["alpha"] },
+    },
+    { ...answers, [urlOf("other/skills", COMMIT)]: answers[URL_OF_SKILLS] ?? notFound },
+  );
   const skills = yield* skillsIn(world);
-  deepStrictEqual(outcome.messages, [
-    "More than one source provides alpha (owner/skills, ./docs/skills)",
-  ]);
-  deepStrictEqual(skills, { beta: "beta", delta: "delta of docs" });
+  deepStrictEqual(outcome, {
+    count: ["beta"].length,
+    messages: ["More than one source provides alpha (owner/skills, other/skills)"],
+  });
+  deepStrictEqual(skills, { beta: "beta" });
 });
+
+const writtenByHand = (world: World, name: string): Effect.Effect<void, never, FixtureServices> =>
+  Effect.gen(function* write() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const folder = yield* linkOf(world, name);
+    yield* fs.makeDirectory(folder, { recursive: true });
+    yield* fs.writeFileString(path.join(folder, "SKILL.md"), skill(name, "by hand"));
+  }).pipe(Effect.orDie);
 
 /** @hime5 vpa-skills.test.install-skills.leaves-a-folder */
 const leavesAFolder = Effect.gen(function* leavesAFolder() {
-  const world = yield* withLocalSkills;
-  const directory = yield* linkOf(world);
-  yield* writeSkill(directory, "delta", "delta by hand");
-  const outcome = yield* install(world, { "./docs/skills": { skills: "all" } }, {});
+  const world = yield* newWorld;
+  const answers = yield* published;
+  yield* writtenByHand(world, "alpha");
+  const outcome = yield* install(world, ALPHA_AND_BETA, answers);
   const skills = yield* skillsIn(world);
-  assertTrue(mentions(outcome, "delta is no link"), Arr.join(outcome.messages, "\n"));
-  deepStrictEqual(outcome.count, ["alpha"].length);
-  deepStrictEqual(skills, { alpha: "alpha of docs", delta: "delta by hand" });
+  assertTrue(mentions(outcome, "alpha is no link"), Arr.join(outcome.messages, "\n"));
+  deepStrictEqual(outcome.count, ["beta"].length);
+  deepStrictEqual(skills, { alpha: "by hand", beta: "beta" });
 });
 
 layer(fixtureLayer)("the skills of a commit", (it) => {
   it.effect("are linked by the names that they give themselves", () => linksTheChosen);
-
-  it.effect("are the outermost ones under every root for all", () => takesAll);
 
   it.effect("are looked up under the root of each repository", () => followsTheRoot);
 
@@ -655,14 +601,7 @@ layer(fixtureLayer)("the skills of a commit", (it) => {
   );
 
   it.effect("are missed when there is none under the root", () =>
-    refuses(choosing({ root: "skils", skills: "all" }), "under skils has no skill"),
-  );
-
-  it.effect("are refused for all when one of them has no usable name", () =>
-    refuses(
-      choosing({ root: "odd", skills: "all" }),
-      "the frontmatter of odd/SKILL.md has no name",
-    ),
+    refuses(choosing({ root: "skils", skills: ["alpha"] }), "under skils has no skill"),
   );
 });
 
@@ -707,20 +646,7 @@ layer(fixtureLayer)("the skills of a repository", (it) => {
 
   it.effect("take no folder when there are none", () => makesNoFolder);
 
-  it.effect("come from folders of the repository, named by their folder", () => linksLocalFolders);
-
   it.effect("come from one source each", () => takesASkillFromOnePlace);
 
   it.effect("take no name of a folder that somebody wrote", () => leavesAFolder);
-
-  it.effect("need no commit in a folder of the repository", () =>
-    refuses(
-      { "./docs/skills": { commit: COMMIT, skills: "all" } },
-      "./docs/skills is a folder in this repository and takes no commit",
-    ),
-  );
-
-  it.effect("need a folder that is there", () =>
-    refuses({ "./docs/skills": { skills: "all" } }, "./docs/skills is not a folder"),
-  );
 });

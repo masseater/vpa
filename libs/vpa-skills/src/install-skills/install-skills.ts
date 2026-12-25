@@ -1,25 +1,14 @@
 import { checksFailed } from "@r_masseater/vpa";
 import { vpaCacheDirectory } from "@r_masseater/vpa/download";
-import {
-  Array as Arr,
-  Effect,
-  Option,
-  Record as Rec,
-  Result,
-  Schema,
-  String as Str,
-  pipe,
-} from "effect";
+import { Array as Arr, Effect, Option, Record as Rec, Result, pipe } from "effect";
 
-import { RemoteSkillSourceSchema } from "#/settings.ts";
 import type { Settings } from "#/settings.ts";
 
 import type { DownloadServices } from "./download.ts";
 import type { FillError } from "./fill.ts";
 import { linkInto, readLinks, unlinkOthers } from "./link.ts";
 import type { Link, LinkError } from "./link.ts";
-import { resolveLocal } from "./local.ts";
-import { resolveRemote } from "./source.ts";
+import { resolveSource } from "./source.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
 
@@ -38,40 +27,19 @@ export interface Linked {
   readonly failures: readonly InstallError[];
 }
 
-/** @hime5 vpa-skills.install-skills.entry */
-type Entry = readonly [string, Settings[string]];
-
 type CacheDirectory = ReturnType<typeof vpaCacheDirectory>;
-
-const isRemote = Schema.is(RemoteSkillSourceSchema);
-
-/** @hime5 vpa-skills.install-skills.local-prefix */
-const LOCAL_PREFIX = "./";
 
 /** @hime5 vpa-skills.install-skills.concurrency */
 const CONCURRENCY = 4;
 
-const linksOf =
-  (root: string, cache: CacheDirectory) =>
-  ([key, source]: Entry): Effect.Effect<readonly Link[], FillError, DownloadServices> => {
-    const isLocal = Str.startsWith(LOCAL_PREFIX)(key);
-    if (isRemote(source)) {
-      if (isLocal) {
-        return Effect.fail(
-          checksFailed(
-            `vite.config "skills": ${key} is a folder in this repository and takes no commit`,
-          ),
-        );
-      }
-      return cache.pipe(
-        Effect.flatMap((directory) => resolveRemote(directory)({ repository: key, source })),
-      );
-    }
-    if (!isLocal) {
-      return Effect.fail(checksFailed(`vite.config "skills": ${key} needs a commit`));
-    }
-    return resolveLocal(root)({ directory: key, skills: source.skills });
-  };
+const linksFrom =
+  (cache: CacheDirectory) =>
+  ([repository, source]: readonly [string, Settings[string]]): Effect.Effect<
+    readonly Link[],
+    FillError,
+    DownloadServices
+  > =>
+    cache.pipe(Effect.flatMap((directory) => resolveSource(directory)({ repository, source })));
 
 const onlyOne = ([name, links]: readonly [string, Arr.NonEmptyReadonlyArray<Link>]): Result.Result<
   Link,
@@ -96,11 +64,9 @@ export const linkSkills = (
 ): Effect.Effect<Linked, InstallError, DownloadServices> =>
   Effect.gen(function* link() {
     const cache = yield* Effect.cached(vpaCacheDirectory("skills"));
-    const [found, unresolved] = yield* Effect.partition(
-      Rec.toEntries(settings),
-      linksOf(root, cache),
-      { concurrency: CONCURRENCY },
-    );
+    const [found, unresolved] = yield* Effect.partition(Rec.toEntries(settings), linksFrom(cache), {
+      concurrency: CONCURRENCY,
+    });
     const [links, clashes] = pipe(
       Arr.flatten(found),
       Arr.groupBy(({ name }) => name),
@@ -110,9 +76,9 @@ export const linkSkills = (
     const before = yield* readLinks(root);
     const [linked, refused] = yield* Effect.partition(links, linkInto(before), { concurrency: 1 });
     const failures = [...unresolved, ...clashes, ...refused];
-    if (Arr.isReadonlyArrayEmpty(failures)) {
-      const cached = yield* Effect.option(cache);
-      yield* unlinkOthers(before, [root, ...Option.toArray(cached)], links);
+    const directory = yield* Effect.option(cache);
+    if (Arr.isReadonlyArrayEmpty(failures) && Option.isSome(directory)) {
+      yield* unlinkOthers(before, directory.value, links);
     }
     return { count: linked.length, failures };
   });

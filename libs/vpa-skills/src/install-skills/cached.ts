@@ -4,8 +4,6 @@ import { checksFailed } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Option, Path, Schema, pipe } from "effect";
 import type { PlatformError } from "effect";
 
-import { SkillName } from "#/settings.ts";
-
 import { selectSkills } from "./select.ts";
 import type { FoundSkill, SkillFolder, Wanted } from "./select.ts";
 
@@ -47,8 +45,6 @@ const Index = Schema.Struct({
   name: Schema.OptionFromOptionalKey(Schema.String),
 }).pipe(Schema.Array, Schema.fromJsonString);
 
-const isSkillName = Schema.is(SkillName);
-
 /** @internal */
 export const writeIndex =
   (entry: string) =>
@@ -69,14 +65,7 @@ const readIndex = (
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const text = yield* fs.readFileString(path.join(entry, INDEX_FILE));
-    const folders = yield* Schema.decodeEffect(Index)(text);
-    return pipe(
-      folders,
-      Arr.map(({ directory, name }) => ({
-        directory,
-        name: name.pipe(Option.filter(isSkillName)),
-      })),
-    );
+    return yield* Schema.decodeEffect(Index)(text);
   }).pipe(Effect.option);
 
 /** @internal */
