@@ -1,280 +1,290 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
-import type { Observation, Verdict } from "@tanstack/oracles";
-import { Array as Arr, Option, pipe } from "effect";
-import { boolean, constantFrom, integer, record, shuffledSubarray } from "fast-check";
+import { Array as Arr, Option, Record as Rec, Result, pipe } from "effect";
+import { constantFrom, record, shuffledSubarray } from "fast-check";
 
 import { pickAsset } from "./pick-asset.ts";
 
 /** @hime5 vpa-dependencies.test.pick-asset.runs */
-const RUNS = 100;
+const RUNS = 300;
+
+/** @hime5 vpa-dependencies.test.pick-asset.seed */
+const SEED = 1;
+
+/** @hime5 vpa-dependencies.test.pick-asset.most-builds */
+const MOST_BUILDS = 6;
 
 /** @hime5 vpa-dependencies.test.pick-asset.authority */
-const AUTHORITY = "libs/vpa-dependencies/AGENTS.md and masseater/masseater.dev#2281";
+const AUTHORITY =
+  "libs/vpa-dependencies/skills/install-cli-tools/SKILL.md, section A GitHub release";
+
+/** @hime5 vpa-dependencies.test.pick-asset.none */
+const NONE = "none";
+
+/** @hime5 vpa-dependencies.test.pick-asset.error */
+const ERROR = "an error";
+
+/** @hime5 vpa-dependencies.test.pick-asset.tools */
+const TOOLS = ["demo", "win-tool", "mac-cli", "linux64-arm64"];
+
+/** @hime5 vpa-dependencies.test.pick-asset.builds */
+const BUILDS = {
+  "linux-x64": [
+    "linux_amd64",
+    "linux-x64",
+    "linux-x86-64",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "x86_64_v3-unknown-linux-gnu",
+    "linux_amd64v1",
+    "linux-intel64",
+    "linux-em64t",
+    "Linux-64bit",
+    "linux64",
+    "manylinux_2_28_x86_64",
+    "manylinux2014_x86_64",
+    "musllinux_1_2_x86_64",
+    "ubuntu22.04-x64",
+    "debian12-x64",
+    "fedora41-x64",
+    "centos7-x64",
+    "rhel9-x64",
+    "alpine3-x64",
+  ],
+  "linux-arm64": [
+    "linux_arm64",
+    "linux-aarch64",
+    "Linux-ARM64",
+    "linux_arm64v8",
+    "linux-armv8",
+    "linux-arm64e",
+    "linux-aarch64-bit",
+    "aarch64-unknown-linux-gnu",
+  ],
+  "darwin-x64": [
+    "darwin_amd64",
+    "macOS_x86_64",
+    "macos-intel",
+    "osx-x64",
+    "mac-x64",
+    "macosx-x64",
+    "macos14-x64",
+    "macos64",
+    "mac64",
+    "osx64",
+    "x86_64-apple-darwin",
+  ],
+  "darwin-arm64": [
+    "darwin_arm64",
+    "macOS-aarch64",
+    "macos-apple-silicon",
+    "apple-silicon",
+    "aarch64-apple-darwin",
+  ],
+  "win32-x64": [
+    "windows_amd64",
+    "win-x64",
+    "win64",
+    "Windows-64bit",
+    "win32-x64",
+    "mingw-x64",
+    "mingw64",
+    "mingw32-x86_64",
+    "x86_64-pc-windows-msvc",
+    "x86_64-pc-windows-gnu",
+  ],
+  "win32-arm64": ["windows_arm64", "aarch64-pc-windows-msvc"],
+  foreign: [
+    "linux_386",
+    "linux-x86",
+    "linux-i686",
+    "linux-ia32",
+    "linux-ia64",
+    "linux-x32",
+    "linux_arm",
+    "linux-arm32",
+    "linux_armv7",
+    "linux-armv7l",
+    "linux-armel",
+    "linux-armv6hf",
+    "arm-unknown-linux-gnueabihf",
+    "linux-riscv64",
+    "linux-loong64",
+    "linux-ppc64le",
+    "powerpc64le-unknown-linux-gnu",
+    "thumbv7neon-unknown-linux-gnueabihf",
+    "linux-s390x",
+    "linux-mips64",
+    "linux-sparc64",
+    "Linux-32bit",
+    "linux32",
+    "aarch64-linux-android",
+    "freebsd_amd64",
+    "netbsd_amd64",
+    "openbsd_amd64",
+    "dragonfly_amd64",
+    "illumos_amd64",
+    "solaris_amd64",
+    "aix_ppc64",
+    "ios-arm64-apple",
+    "darwin-ppc64",
+    "windows_386",
+    "wasm32-wasip1",
+  ],
+} as const;
 
 /** @hime5 vpa-dependencies.test.pick-asset.platforms */
-const PLATFORMS: readonly string[] = [
-  "linux-x64",
-  "linux-arm64",
-  "darwin-x64",
-  "darwin-arm64",
-  "win32-x64",
-];
+const PLATFORMS: readonly string[] = [...Rec.keys(Rec.remove(BUILDS, "foreign")), "sunos-x64"];
 
-/** @hime5 vpa-dependencies.test.pick-asset.tool-names */
-const TOOL_NAMES: readonly string[] = ["weaver", "otelcol", "gh", "win-tool", "mac-cli"];
-
-/** @hime5 vpa-dependencies.test.pick-asset.noise-assets */
-const NOISE_ASSETS: readonly string[] = [
-  "checksums.txt",
-  "dist-manifest.json",
-  "sha256.sum",
-  "source.tar.gz",
-  "source.tar.gz.sha256",
-  "installer.sh",
-  "installer.ps1",
-  "package_linux_amd64.deb",
-  "package_windows_amd64.msi",
-  "package_macOS_universal.pkg",
-];
-
-/** @hime5 vpa-dependencies.test.pick-asset.zero */
-const ZERO = 0;
-
-/** @hime5 vpa-dependencies.test.pick-asset.one */
-const ONE = 1;
-
-/** @hime5 vpa-dependencies.test.pick-asset.fixed-seeds */
-const FIXED_SEEDS: readonly number[] = [ONE];
-
-/** @hime5 vpa-dependencies.test.pick-asset.max-noise */
-const MAX_NOISE = 5;
-
-/** @hime5 vpa-dependencies.test.pick-asset.max-rotate */
-const MAX_ROTATE = 16;
-
-/** @hime5 vpa-dependencies.test.pick-asset.field-check */
-interface FieldCheck {
-  readonly observations: readonly Observation[];
-  readonly checkpoint: string;
-  readonly law: string;
-  readonly expected: unknown;
+/** @hime5 vpa-dependencies.test.pick-asset.build */
+interface Build {
+  readonly platform: string;
+  readonly words: string;
 }
 
-const observedAt = (observations: readonly Observation[], checkpoint: string): unknown => {
-  for (const entry of observations) {
-    if (entry.checkpoint === checkpoint) {
-      return entry.value;
-    }
-  }
-  return { missingCheckpoint: checkpoint };
+/** @hime5 vpa-dependencies.test.pick-asset.every-build */
+const EVERY_BUILD: readonly Build[] = pipe(
+  Rec.toEntries(BUILDS),
+  Arr.flatMap(([platform, spelled]) =>
+    pipe(
+      spelled,
+      Arr.map((words) => ({ platform, words })),
+    ),
+  ),
+);
+
+/** @hime5 vpa-dependencies.test.pick-asset.ranked */
+const RANKED: Readonly<Record<string, readonly string[]>> = {
+  "linux-x64": [
+    "demo-1.2.3-x86_64-unknown-linux-gnu.tar.gz",
+    "demo-1.2.3-x86_64-unknown-linux-gnu.tar.xz",
+    "demo-1.2.3-x86_64-unknown-linux-gnu.tar.zst",
+    "demo-1.2.3-linux-x64.tar.gz",
+    "demo_1.2.3_linux_x64.tar.gz",
+    "demo-contrib-1.2.3-linux-x64.tar.gz",
+    "demo-1.2.3-x86_64-unknown-linux-musl.tar.gz",
+    "demo-1.2.3-x86_64-unknown-linux-gnu-debug.tar.gz",
+    "demo-1.2.3-linux-x64-test.tar.gz",
+    "demo-1.2.3-linux.tar.gz",
+    "toolbox-1.2.3-x86_64-unknown-linux-gnu.tar.gz",
+    "helper-x86_64-unknown-linux-gnu.tar.gz",
+    "demonstration-x86_64-unknown-linux-gnu.tar.gz",
+  ],
+  "darwin-arm64": [
+    "Demo-1.2.3-aarch64-apple-darwin.tgz",
+    "Demo-1.2.3-aarch64-apple-darwin.tar.bz2",
+    "Demo-1.2.3-aarch64-apple-darwin.tzst",
+    "Demo-1.2.3-aarch64-apple-darwin.zip",
+    "demo-1.2.3-darwin-universal.tar.gz",
+    "toolbox-1.2.3-aarch64-apple-darwin.tar.gz",
+  ],
+  "win32-x64": [
+    "demo-1.2.3-x86_64-pc-windows-msvc.zip",
+    "demo-1.2.3-x86_64-pc-windows-msvc.tar.gz",
+    "demo-1.2.3-x86_64-pc-windows-msvc.txz",
+    "demo-1.2.3-windows-x64.ZIP",
+    "demo-1.2.3-x86_64-pc-windows-gnu.zip",
+    "demo-1.2.3-win32.zip",
+    "toolbox-1.2.3-x86_64-pc-windows-msvc.zip",
+  ],
 };
 
-const checkField = ({ observations, checkpoint, law, expected }: FieldCheck): Verdict =>
-  differs(checkpoint, law, observedAt(observations, checkpoint), expected) ?? pass;
+/** @hime5 vpa-dependencies.test.pick-asset.never */
+const NEVER = [
+  "checksums.txt",
+  "demo-1.2.3.tar.gz",
+  "demo-1.2.3-linux-x64",
+  "demo-1.2.3-linux-x64.zip",
+  "demo-1.2.3-linux-x64.deb",
+  "demo-1.2.3-linux-x64.tar.gz.sha256",
+  "demo-1.2.3-aarch64-apple-darwin.pkg",
+  "demo-1.2.3-x86_64-pc-windows-msvc.msi",
+];
 
-const combineVerdicts = (verdicts: readonly Verdict[]): Verdict => {
-  for (const verdict of verdicts) {
-    if (verdict.kind === "violation") {
-      return verdict;
-    }
-  }
-  return pass;
-};
+const orNone = Option.getOrElse(() => NONE);
 
-const rotate = <Item>(items: readonly Item[], offset: number): readonly Item[] => {
-  if (items.length === ZERO) {
-    return items;
-  }
-  const splitAt = offset % items.length;
-  return [...Arr.drop(items, splitAt), ...Arr.take(items, splitAt)];
-};
-
-const assetForPlatform = (tool: string, layout: "rust" | "go" | "gh", platform: string): string => {
-  if (layout === "rust") {
-    const triples: Readonly<Record<string, string>> = {
-      "linux-x64": `${tool}-x86_64-unknown-linux-gnu.tar.xz`,
-      "linux-arm64": `${tool}-aarch64-unknown-linux-gnu.tar.xz`,
-      "darwin-x64": `${tool}-x86_64-apple-darwin.tar.xz`,
-      "darwin-arm64": `${tool}-aarch64-apple-darwin.tar.xz`,
-      "win32-x64": `${tool}-x86_64-pc-windows-msvc.zip`,
-    };
-    return triples[platform] ?? "";
-  }
-  if (layout === "go") {
-    const goAssets: Readonly<Record<string, string>> = {
-      "linux-x64": `${tool}_1.2.3_linux_amd64.tar.gz`,
-      "linux-arm64": `${tool}_1.2.3_linux_arm64.tar.gz`,
-      "darwin-x64": `${tool}_1.2.3_darwin_amd64.tar.gz`,
-      "darwin-arm64": `${tool}_1.2.3_darwin_arm64.tar.gz`,
-      "win32-x64": `${tool}_1.2.3_windows_amd64.tar.gz`,
-    };
-    return goAssets[platform] ?? "";
-  }
-  const ghAssets: Readonly<Record<string, string>> = {
-    "linux-x64": `${tool}_2.0.0_linux_amd64.tar.gz`,
-    "linux-arm64": `${tool}_2.0.0_linux_arm64.tar.gz`,
-    "darwin-x64": `${tool}_2.0.0_macOS_amd64.zip`,
-    "darwin-arm64": `${tool}_2.0.0_macOS_arm64.zip`,
-    "win32-x64": `${tool}_2.0.0_windows_amd64.zip`,
-  };
-  return ghAssets[platform] ?? "";
-};
-
-const expectedLinuxAsset = (tool: string, linuxZipOnly: boolean, hasLinuxGnu: boolean): string => {
-  if (linuxZipOnly) {
-    return "";
-  }
-  if (hasLinuxGnu) {
-    return `${tool}-1.0.0-x86_64-unknown-linux-gnu.tar.gz`;
-  }
-  return `${tool}-1.0.0-x86_64-unknown-linux-musl.tar.gz`;
-};
-
-const expectedWindowsAsset = (tool: string, hasWindowsMsvc: boolean): string => {
-  if (hasWindowsMsvc) {
-    return `${tool}-1.0.0-x86_64-pc-windows-msvc.zip`;
-  }
-  return `${tool}-1.0.0-x86_64-pc-windows-gnu.zip`;
-};
-
-const buildLinuxAssets = (
-  tool: string,
-  linuxZipOnly: boolean,
-  hasLinuxGnu: boolean,
-): readonly string[] => {
-  if (linuxZipOnly) {
-    return [`${tool}-linux-x64.zip`];
-  }
-  if (hasLinuxGnu) {
-    return [
-      `${tool}-1.0.0-x86_64-unknown-linux-gnu.tar.gz`,
-      `${tool}-1.0.0-x86_64-unknown-linux-musl.tar.gz`,
-    ];
-  }
-  return [`${tool}-1.0.0-x86_64-unknown-linux-musl.tar.gz`];
-};
-
-const buildWindowsAssets = (tool: string, hasWindowsMsvc: boolean): readonly string[] => {
-  if (hasWindowsMsvc) {
-    return [`${tool}-1.0.0-x86_64-pc-windows-msvc.zip`, `${tool}-1.0.0-x86_64-pc-windows-gnu.zip`];
-  }
-  return [`${tool}-1.0.0-x86_64-pc-windows-gnu.zip`];
-};
-
-const optionText = (value: Option.Option<string>): string => Option.getOrElse(value, () => "");
+const pickedBy = (pick: () => ReturnType<typeof pickAsset>): string =>
+  Result.try(() => orNone(pick())).pipe(Result.getOrElse(() => ERROR));
 
 oracleProperty({
-  id: "vpa-dependencies.pick-asset.target-selection",
+  id: "vpa-dependencies.pick-asset.fits-the-platform",
   owns: ["src/install-tools/pick-asset.ts#pickAsset"],
   law: {
     statement:
-      "pickAsset selects the unique matching platform archive across Rust, Go, and GitHub release layouts regardless of asset ordering, ignores non-archive noise and sibling build names, and never misreads an OS token inside the tool name itself.",
+      "pickAsset picks an archive that is built for the asked operating system and architecture, however its name spells them and in whatever order GitHub lists the assets, and picks nothing when the release holds no such archive. The words of the tool's own name say nothing about the platform.",
     authority: AUTHORITY,
-    limits:
-      "Evaluated over the five supported platforms with one matching archive per platform plus distractors.",
+    limits: "Evaluated on the spellings of the table, one program per release.",
   },
   histories: {
     arbitrary: record({
       platform: constantFrom(...PLATFORMS),
-      tool: constantFrom(...TOOL_NAMES),
-      layout: constantFrom("rust", "go", "gh"),
-      noise: shuffledSubarray([...NOISE_ASSETS], { minLength: ZERO, maxLength: MAX_NOISE }),
-      rotation: integer({ min: ZERO, max: MAX_ROTATE }),
+      tool: constantFrom(...TOOLS),
+      builds: shuffledSubarray([...EVERY_BUILD], { maxLength: MOST_BUILDS }),
     }),
     runs: RUNS,
-    fixedSeeds: FIXED_SEEDS,
+    fixedSeeds: [SEED],
   },
-  model: (plan) => {
-    const expected = assetForPlatform(plan.tool, plan.layout, plan.platform);
-    return { picked: expected, rotated: expected };
-  },
-  driver: (plan, observe) => {
-    const primary = pipe(
-      PLATFORMS,
-      Arr.map((plat) => assetForPlatform(plan.tool, plan.layout, plat)),
+  model: ({ platform, builds }) =>
+    pipe(
+      builds,
+      Arr.map((build) => build.platform),
+      Arr.findFirst((built) => built === platform),
+      orNone,
+    ),
+  driver: ({ platform, tool, builds }, observe) => {
+    const platformOf = pipe(
+      builds,
+      Arr.map((build): readonly [string, string] => [
+        `${tool}-1.2.3-${build.words}.tar.gz`,
+        build.platform,
+      ]),
+      Rec.fromEntries,
     );
-    const distractors = [
-      ...plan.noise,
-      `${plan.tool}-contrib_1.2.3_linux_amd64.tar.gz`,
-      `${assetForPlatform(plan.tool, plan.layout, plan.platform)}.sha256`,
-      `${assetForPlatform(plan.tool, plan.layout, plan.platform)}.sig`,
-    ];
-    const assets = [...distractors, ...primary];
-    const rotated = rotate(assets, plan.rotation);
-    observe("picked", optionText(pickAsset(plan.platform, [plan.tool], assets)));
-    observe("rotated", optionText(pickAsset(plan.platform, [plan.tool], rotated)));
+    const picked = pickedBy(() => pickAsset(platform, [tool], Rec.keys(platformOf)));
+    observe(
+      "built for",
+      Option.getOrElse(Rec.get(platformOf, picked), () => picked),
+    );
   },
   check: (_plan, observations, expected) =>
-    combineVerdicts([
-      checkField({
-        observations,
-        checkpoint: "picked",
-        law: "pickAsset chooses the matching platform archive",
-        expected: expected.picked,
-      }),
-      checkField({
-        observations,
-        checkpoint: "rotated",
-        law: "pickAsset is invariant to asset order",
-        expected: expected.rotated,
-      }),
-    ]),
+    differs("built for", "the pick is built for the platform", observations, [
+      { checkpoint: "built for", value: expected },
+    ]) ?? pass,
 });
 
 oracleProperty({
-  id: "vpa-dependencies.pick-asset.libc-and-format-rules",
+  id: "vpa-dependencies.pick-asset.preference",
   owns: ["src/install-tools/pick-asset.ts#pickAsset"],
   law: {
     statement:
-      "pickAsset prefers gnu over musl on Linux (falling back to musl when gnu is absent), prefers msvc over gnu on Windows, rejects .zip archives on Linux, and returns Option.none() when no archive targets the requested platform.",
+      "Among the archives that fit, pickAsset prefers the program named by bin over the repository's name and over other programs, a name that says the architecture, a build that is not for debugging, the C library of the platform, the format that needs no further program, and the shorter name, in this order. It never picks a file that is not an archive tar unpacks there.",
     authority: AUTHORITY,
-    limits: "Evaluated on synthetic Linux and Windows release sets with explicit libc variants.",
+    limits: "Evaluated on every subset of one ranked list of names for each of three platforms.",
   },
   histories: {
-    arbitrary: record({
-      tool: constantFrom(...TOOL_NAMES),
-      hasLinuxGnu: boolean(),
-      hasWindowsMsvc: boolean(),
-      linuxZipOnly: boolean(),
-      rotation: integer({ min: ZERO, max: MAX_ROTATE }),
-    }),
+    arbitrary: constantFrom(...Rec.toEntries(RANKED)).chain(([platform, ranked]) =>
+      record({
+        platform: constantFrom(platform),
+        ranked: constantFrom(ranked),
+        assets: shuffledSubarray([...ranked, ...NEVER]),
+      }),
+    ),
     runs: RUNS,
-    fixedSeeds: FIXED_SEEDS,
+    fixedSeeds: [SEED],
   },
-  model: (plan) => ({
-    linux: expectedLinuxAsset(plan.tool, plan.linuxZipOnly, plan.hasLinuxGnu),
-    windows: expectedWindowsAsset(plan.tool, plan.hasWindowsMsvc),
-    missing: "",
-  }),
-  driver: (plan, observe) => {
-    const linuxAssets = buildLinuxAssets(plan.tool, plan.linuxZipOnly, plan.hasLinuxGnu);
-    const windowsAssets = buildWindowsAssets(plan.tool, plan.hasWindowsMsvc);
-    const rotatedLinux = rotate(linuxAssets, plan.rotation);
-    const rotatedWindows = rotate(windowsAssets, plan.rotation);
-    const allAssets = ["source.tar.gz", ...linuxAssets, ...windowsAssets];
-    observe("linux", optionText(pickAsset("linux-x64", [plan.tool], rotatedLinux)));
-    observe("windows", optionText(pickAsset("win32-x64", [plan.tool], rotatedWindows)));
-    observe("missing", optionText(pickAsset("linux-arm64", [plan.tool], allAssets)));
+  model: ({ ranked, assets }) =>
+    pipe(
+      ranked,
+      Arr.findFirst((asset) => Arr.contains(assets, asset)),
+      orNone,
+    ),
+  driver: ({ platform, assets }, observe) => {
+    observe(
+      "picked",
+      pickedBy(() => pickAsset(platform, ["demo", "toolbox"], assets)),
+    );
   },
   check: (_plan, observations, expected) =>
-    combineVerdicts([
-      checkField({
-        observations,
-        checkpoint: "linux",
-        law: "Linux prefers gnu, falls back to musl, and rejects zip",
-        expected: expected.linux,
-      }),
-      checkField({
-        observations,
-        checkpoint: "windows",
-        law: "Windows prefers msvc over gnu",
-        expected: expected.windows,
-      }),
-      checkField({
-        observations,
-        checkpoint: "missing",
-        law: "Returns Option.none() when no asset matches the platform",
-        expected: expected.missing,
-      }),
-    ]),
+    differs("picked", "the best archive is picked", observations, [
+      { checkpoint: "picked", value: expected },
+    ]) ?? pass,
 });
