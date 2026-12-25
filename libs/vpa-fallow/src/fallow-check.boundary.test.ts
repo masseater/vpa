@@ -251,8 +251,15 @@ const countsNoFiles = Effect.gen(function* countsNoFiles() {
 /** @hime5 vpa-fallow.test.fallow-check.reports-missing-fallow */
 const reportsMissingFallow = Effect.gen(function* reportsMissingFallow() {
   const root = yield* directoryWith({ "src/index.ts": "export const used = 1;\n" });
-  const outcome = yield* checked(root);
-  deepStrictEqual(placesOf(outcome), ["not-installed package.json"]);
+  const { findings } = yield* checked(root);
+  deepStrictEqual(findings, [
+    {
+      rule: "not-installed",
+      file: "package.json",
+      message:
+        "fallow is not installed beside vite.config.ts. Add fallow to the devDependencies there and run vp install.",
+    },
+  ]);
 });
 
 /** @hime5 vpa-fallow.test.fallow-check.full-project */
@@ -549,6 +556,7 @@ const failsWhenKilled = Effect.gen(function* failsWhenKilled() {
 /** @hime5 vpa-fallow.test.fallow-check.talking-stand-in */
 const TALKING_STAND_IN: Files = {
   [LAUNCHER]: script([
+    "fs.readFileSync(0);",
     'const told = ["FALLOW_PRODUCTION", "VPA_FALLOW_TEST"].filter((name) => name in process.env);',
     'console.error("loading ".repeat(200000));',
     'console.error("0.1s WARN given " + told.join(" and "));',
@@ -570,6 +578,14 @@ const handsOnTheEnvironment = Effect.gen(function* handsOnTheEnvironment() {
     ),
     ["given VPA_FALLOW_TEST"],
   );
+}).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
+
+/** @hime5 vpa-fallow.test.fallow-check.hears-a-hidden-log */
+const hearsAHiddenLog = Effect.gen(function* hearsAHiddenLog() {
+  vi.stubEnv("RUST_LOG", "off");
+  const root = yield* directoryWith(CLEAN_PROJECT);
+  const outcome = yield* checked(root, MISSPELT_RULE);
+  deepStrictEqual(placesOf(outcome), ["warning ."]);
 }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
 
 /** @hime5 vpa-fallow.test.fallow-check.time-to-answer */
@@ -665,6 +681,7 @@ const namesAsGitDoes = Effect.gen(function* namesAsGitDoes() {
 /** @hime5 vpa-fallow.test.fallow-check.lists-nothing-when-refused */
 const listsNothingWhenRefused = Effect.gen(function* listsNothingWhenRefused() {
   const { message } = yield* Effect.flip(analyzedIn(CLEAN_PROJECT, { unusedFiles: true }));
+  assertTrue(Str.includes("list --files --workspaces --no-production exited with 2.")(message));
   assertTrue(Str.includes("unknown field `unusedFiles`")(message));
   assertTrue(Str.includes("the fallow key of vite.config.ts")(message));
 });
@@ -715,8 +732,13 @@ layer(nodeLayer)("a run of fallow", (it) => {
   it.effect("leaves no process behind when one run fails", () => stopsTheOthers);
 
   it.effect(
-    "reads a long log and hides the variables that change what fallow checks",
+    "gives fallow no input, reads a long log and hides the variables that change what it checks",
     () => handsOnTheEnvironment,
+  );
+
+  it.effect(
+    "reports the warnings of fallow where the environment turns its log off",
+    () => hearsAHiddenLog,
   );
 });
 
