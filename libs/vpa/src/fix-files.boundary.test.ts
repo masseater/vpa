@@ -93,6 +93,8 @@ const texts = defineTool({
   manifest: { name: "@vpa-test/texts", version: "0.0.0" },
   module: import.meta.url,
   settings: Schema.Struct({}),
+  takes: "pathspecs",
+  fixes: true,
   check: checkText,
 });
 
@@ -123,12 +125,53 @@ const editedTexts = defineTool({
   manifest: { name: "@vpa-test/edited-texts", version: "0.0.0" },
   module: import.meta.url,
   settings: Schema.Struct({}),
+  takes: "pathspecs",
+  fixes: true,
   check: (context) =>
     editText(context.root).pipe(
       Effect.andThen(checkText(context)),
       Effect.tap(() => editText(context.root)),
     ),
 });
+
+/** @hime5 vpa.test.fix-files.offset */
+const OFFSET = { start: 0, inside: 2, afterInside: 3, far: 1000, farther: 1005 };
+
+/** @hime5 vpa.test.fix-files.ranges */
+const RANGES = {
+  inside: [OFFSET.start, OFFSET.inside],
+  reversed: [OFFSET.afterInside, OFFSET.inside],
+  outside: [OFFSET.far, OFFSET.farther],
+} as const;
+
+const misplaced = (rule: keyof typeof RANGES, file: string): Findings[number] => ({
+  rule,
+  file,
+  message: rule,
+  fix: { range: RANGES[rule], text: "b" },
+});
+
+/** @hime5 vpa.test.fix-files.misplaced-texts */
+const misplacedTexts = defineTool({
+  key: "misplacedTexts",
+  manifest: { name: "@vpa-test/misplaced-texts", version: "0.0.0" },
+  module: import.meta.url,
+  settings: Schema.Struct({}),
+  takes: "pathspecs",
+  fixes: true,
+  check: () =>
+    Effect.succeed({
+      findings: [
+        misplaced("inside", TEXT_FILE),
+        misplaced("reversed", TEXT_FILE),
+        misplaced("outside", TEXT_FILE),
+        misplaced("inside", LINK_FILE),
+      ],
+    }),
+});
+
+/** @hime5 vpa.test.fix-files.utf-16 */
+const UTF_16 = Buffer.from(`${MARK}aa`, "utf16le");
 
 /** @hime5 vpa.test.fix-files.fixed */
 interface Fixed {
@@ -206,6 +249,51 @@ const fixesLinksOnce = Effect.gen(function* fixesLinksOnce() {
   deepStrictEqual(fixed, { text: "b end", left: [] });
 });
 
+/** @hime5 vpa.test.fix-files.names-misplaced-fixes */
+const namesMisplacedFixes = Effect.gen(function* namesMisplacedFixes() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* textRoot("aa TODO あ😀");
+  yield* fs.writeFileString(path.join(root, LINK_FILE), "aa end");
+  const { message } = yield* Effect.flip(fixTool(misplacedTexts, root));
+  const files = yield* Effect.forEach(
+    [LINK_FILE, TEXT_FILE],
+    (file) => fs.readFileString(path.join(root, file)),
+    { concurrency: 1 },
+  );
+  deepStrictEqual(
+    { message, files },
+    {
+      message: `reversed が text.md に付けた修正の範囲 [3, 2] は、長さ 11 の本文に当てられない
+outside が text.md に付けた修正の範囲 [1000, 1005] は、長さ 11 の本文に当てられない`,
+      files: ["b end", "aa TODO あ😀"],
+    },
+  );
+});
+
+/** @hime5 vpa.test.fix-files.checks-shortened-texts-again */
+const checksShortenedTextsAgain = Effect.gen(function* checksShortenedTextsAgain() {
+  const root = yield* textRoot("a text that ends with xy");
+  yield* Ref.set(edits, [Option.none(), Option.some("aa")]);
+  const fixed = yield* fixedIn(root, editedTexts);
+  deepStrictEqual(fixed, { text: "b", left: [] });
+});
+
+/** @hime5 vpa.test.fix-files.names-undecodable-files */
+const namesUndecodableFiles = Effect.gen(function* namesUndecodableFiles() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* textRoot("aa end");
+  const target = path.join(root, LINK_FILE);
+  yield* fs.writeFile(target, UTF_16);
+  const { message } = yield* Effect.flip(fixTool(misplacedTexts, root));
+  const kept = yield* fs.readFile(target);
+  deepStrictEqual(
+    { named: Str.includes("link.md は UTF-8 ではない")(message), kept: Arr.fromIterable(kept) },
+    { named: true, kept: Arr.fromIterable(UTF_16) },
+  );
+});
+
 layer(fixtureLayer)("fixing files", (it) => {
   it.effect("applies fixes that do not overlap and checks again until none is left", () =>
     Effect.scoped(fixesUntilClean),
@@ -219,6 +307,18 @@ layer(fixtureLayer)("fixing files", (it) => {
 
   it.effect("does not apply fixes to a text that was edited and restored during the check", () =>
     Effect.scoped(keepsUndoneEdits),
+  );
+
+  it.effect("names the rule, the file and the range of every fix that its text cannot take", () =>
+    namesMisplacedFixes.pipe(Effect.scoped, Effect.orDie),
+  );
+
+  it.effect("names the file when its fixes cannot be written because it is not UTF-8", () =>
+    namesUndecodableFiles.pipe(Effect.scoped, Effect.orDie),
+  );
+
+  it.effect("checks again when a text became too short for its fixes during the check", () =>
+    Effect.scoped(checksShortenedTextsAgain),
   );
 
   it.effect("applies the fixes of a file once when a link to it is checked too", () =>

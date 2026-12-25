@@ -5,6 +5,7 @@ import {
   FileSystem,
   Formatter,
   HashMap,
+  Number as Num,
   Option,
   Order,
   Path,
@@ -14,6 +15,7 @@ import {
 } from "effect";
 
 import type { Finding, Fix, Outcome } from "./diagnostic.ts";
+import { checksFailed, failWithAll } from "./errors.ts";
 import type { ToolError } from "./errors.ts";
 import { listGitFiles } from "./git.ts";
 import type { ToolServices } from "./tool.ts";
@@ -38,6 +40,7 @@ const BYTE_ORDER_MARK = "\uFEFF";
 
 /** @hime5 vpa.fix-files.fixable */
 interface Fixable {
+  readonly rule: string;
   readonly file: string;
   readonly fix: Fix;
 }
@@ -54,14 +57,27 @@ const byRange: Order.Order<Fixable> = Order.combine(
 const fixableIn = (findings: readonly Finding[]): readonly Fixable[] =>
   pipe(
     findings,
-    Arr.map(({ file, fix }) =>
+    Arr.map(({ rule, file, fix }) =>
       pipe(
         Option.fromUndefinedOr(fix),
-        Option.map((given): Fixable => ({ file, fix: given })),
+        Option.map((given): Fixable => ({ rule, file, fix: given })),
       ),
     ),
     Arr.getSomes,
   );
+
+const misplacedIn = (text: string, fixables: readonly Fixable[]): readonly string[] => {
+  const isInOrder = ({ fix }: Fixable): boolean =>
+    Num.between(startOf(fix), { minimum: TEXT_START, maximum: endOf(fix) });
+  return pipe(
+    fixables,
+    Arr.filter((fixable) => !isInOrder(fixable) || endOf(fixable.fix) > text.length),
+    Arr.map(
+      ({ rule, file, fix }) =>
+        `${rule} が ${file} に付けた修正の範囲 [${startOf(fix)}, ${endOf(fix)}] は、長さ ${text.length} の本文に当てられない`,
+    ),
+  );
+};
 
 const fixedText = (text: string, fixables: readonly Fixable[]): string => {
   const parts: string[] = [];
@@ -69,7 +85,7 @@ const fixedText = (text: string, fixables: readonly Fixable[]): string => {
   let last = BEFORE_TEXT;
   for (const { fix } of Arr.sort(fixables, byRange)) {
     const [start, end] = fix.range;
-    if (start > last && end >= start && end <= text.length) {
+    if (start > last) {
       parts.push(Str.slice(kept, start)(text), fix.text);
       kept = end;
       last = end;
@@ -148,32 +164,35 @@ interface FixableFile {
 
 const writeFixed = Effect.fn(function* writeFixed(
   { target, bytes }: Read,
-  fixables: readonly Fixable[],
+  { file, fixables }: FixableFile,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const fixed = pipe(
-    writtenIn(bytes),
-    Option.map(({ mark, text }) => ({ mark, text, next: fixedText(text, fixables) })),
-    Option.filter(({ text, next }) => text !== next),
+  const { mark, text } = yield* Effect.fromOption(writtenIn(bytes)).pipe(
+    Effect.mapError(() =>
+      checksFailed(`${file} は UTF-8 ではないので、修正を当てられない。UTF-8 で保存し直す`),
+    ),
   );
-  yield* Option.match(fixed, {
-    onNone: () => Effect.void,
-    onSome: ({ mark, next }) => fs.writeFileString(target, `${mark}${next}`),
-  });
-  return Option.isSome(fixed);
+  yield* failWithAll(misplacedIn(text, fixables));
+  const fixed = fixedText(text, fixables);
+  if (fixed === text) {
+    return false;
+  }
+  yield* fs.writeFileString(target, `${mark}${fixed}`);
+  return true;
 });
 
-const fixFile = Effect.fn(function* fixFile(root: string, { file, state, fixables }: FixableFile) {
-  const read = yield* readIn(root, file);
-  return yield* pipe(
-    read,
-    Option.filter((now) => now.state === state),
-    Option.match({
-      onNone: () => Effect.succeed(true),
-      onSome: (unchanged) => writeFixed(unchanged, fixables),
-    }),
-  );
-});
+const fixFile =
+  (root: string) =>
+  (given: FixableFile): Effect.Effect<boolean, ToolError, FileSystem.FileSystem | Path.Path> =>
+    readIn(root, given.file).pipe(
+      Effect.map(Option.filter((now) => now.state === given.state)),
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.succeed(true),
+          onSome: (unchanged) => writeFixed(unchanged, given),
+        }),
+      ),
+    );
 
 interface Fixing<Failure, Services> {
   readonly root: string;
@@ -211,9 +230,14 @@ export const fixing = <Failure, Services>({
         ),
         Arr.getSomes,
       );
-      const changed = yield* Effect.forEach(files, (file) => fixFile(root, file), {
+      const [changed, failures] = yield* Effect.partition(files, fixFile(root), {
         concurrency: 1,
       });
+      yield* pipe(
+        failures,
+        Arr.map(({ message }) => message),
+        failWithAll,
+      );
       if (Arr.contains(changed, true)) {
         return yield* pass(left - ONE_PASS);
       }
