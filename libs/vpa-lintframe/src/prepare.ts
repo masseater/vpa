@@ -3,8 +3,10 @@ import type { installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect } from "effect";
 import type { Schema } from "effect";
 
+import type { AllFiles } from "./all-files.ts";
 import { fold } from "./fold.ts";
 import type { Folded } from "./fold.ts";
+import { refuseIdle } from "./idle.ts";
 import { layersOf } from "./layers.ts";
 import { ownFrom } from "./own.ts";
 import type { Merge } from "./own.ts";
@@ -33,6 +35,7 @@ export interface PrepareRequest<Rule, Own> {
     readonly merge?: Merge<Own>;
   };
   readonly settings: LintSettings<Rule, Own>;
+  readonly files: AllFiles["files"];
 }
 
 const refuseOverrides = (scope: Scope, { overrides }: Folded): Effect.Effect<void, ToolError> => {
@@ -50,6 +53,7 @@ const refuseOverrides = (scope: Scope, { overrides }: Folded): Effect.Effect<voi
 export const preparedOf = <Rule extends RuleMeta, Own>({
   linter,
   settings,
+  files,
 }: PrepareRequest<Rule, Own>): Effect.Effect<Prepared<Rule, Own>, ToolError, ToolServices> =>
   Effect.gen(function* prepare() {
     const layers = layersOf(settings);
@@ -57,5 +61,6 @@ export const preparedOf = <Rule extends RuleMeta, Own>({
     yield* refuseOverrides(linter.scope, folded);
     const ruled = yield* ruledBy(layers);
     const own = yield* ownFrom(layers, linter);
+    yield* refuseIdle({ layers, files: linter.files }, files);
     return { ...ruled, own, folded };
   });

@@ -41,6 +41,7 @@ export interface Plan<Rule, Own> extends LintCall<Rule, Own> {
 export const resolveBy =
   <Rule extends RuleMeta, Own>(linter: PrepareRequest<Rule, Own>["linter"]) =>
   ({
+    root,
     settings,
     file,
   }: ResolveRequest<LintSettings<Rule, Own>>): Effect.Effect<
@@ -48,7 +49,11 @@ export const resolveBy =
     ToolError,
     ToolServices
   > =>
-    Effect.map(preparedOf({ linter, settings }), (prepared) => activeRules(prepared)(file).rules);
+    Effect.gen(function* resolved() {
+      const { files } = yield* allFilesIn(root);
+      const prepared = yield* preparedOf({ linter, settings, files });
+      return activeRules(prepared)(file).rules;
+    });
 
 /** @internal */
 export const planBy =
@@ -64,7 +69,7 @@ export const planBy =
   > =>
     Effect.gen(function* planned() {
       const all = yield* allFilesIn(root);
-      const prepared = yield* preparedOf({ linter, settings });
+      const prepared = yield* preparedOf({ linter, settings, files: all.files });
       const groups = grouped(plannedAmong({ files: linter.files, prepared })(files));
       return {
         root,

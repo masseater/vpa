@@ -3,8 +3,19 @@ import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { run } from "@r_masseater/node-repo/process";
 import type { defineTool, installAll } from "@r_masseater/vpa";
-import { Array as Arr, Effect, FileSystem, Path, Record as Rec, Ref, Schema, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  FileSystem,
+  Number as Num,
+  Path,
+  Record as Rec,
+  Ref,
+  Schema,
+  pipe,
+} from "effect";
 import type { Scope } from "effect";
+import { ChildProcessSpawner } from "effect/process";
 
 import { defineLinter } from "./index.ts";
 
@@ -24,6 +35,12 @@ const FILES = {
   "docs/old/c.md": "three\n",
   "e.ts": "four\n",
 };
+
+/** @hime5 vpa-lintframe.test.prepare.no-program */
+const NO_PROGRAM = 0;
+
+/** @hime5 vpa-lintframe.test.prepare.one-program */
+const ONE_PROGRAM = 1;
 
 /** @hime5 vpa-lintframe.test.prepare.most-secrets */
 const MOST_SECRETS = 2;
@@ -101,6 +118,9 @@ const CLASH =
 
 /** @hime5 vpa-lintframe.test.prepare.misfits */
 const MISFITS = "ルールに渡したオプションが、ルールの受け取る形に合わない";
+
+/** @hime5 vpa-lintframe.test.prepare.without-effect */
+const WITHOUT_EFFECT = "効いていない設定がある";
 
 /** @hime5 vpa-lintframe.test.prepare.refused-settings */
 const REFUSED: readonly Refused[] = [
@@ -186,6 +206,22 @@ const REFUSED: readonly Refused[] = [
       '  ["secrets"]: Expected a value with a length of at most 2, got ["one","two","three"]',
     ],
   },
+  {
+    name: "an off that a lower override beats, and globs that nothing meets",
+    settings: {
+      extends: [{ overrides: [{ files: ["docs/**"], rules: { "notes/plain": "error" } }] }],
+      plugins: { notes: PLUGIN },
+      rules: { "notes/plain": "off" },
+      overrides: [{ files: ["doc/**"], rules: { "notes/one": "error" } }],
+      ignores: ["docs/old/**", "*.ts"],
+    },
+    message: [
+      WITHOUT_EFFECT,
+      '  ["rules"]["notes/plain"]: off は効いていない。["extends"][0]["overrides"][0] が docs/** で有効にしている。overrides に同じ files で off を書く',
+      '  ["ignores"][1]: *.ts に当たる対象のファイルが無い',
+      '  ["overrides"][0]["files"][0]: doc/** に当たる対象のファイルが無い',
+    ],
+  },
 ];
 
 const repository = (): Effect.Effect<string, never, FixtureServices> =>
@@ -247,9 +283,39 @@ const inEveryWay = (told: string): readonly (readonly [string, string])[] => [
   ["resolve", told],
 ];
 
+const programsStartedBy = (
+  asked: Effect.Effect<unknown, ToolError, ToolServices>,
+): Effect.Effect<number, never, ToolServices> =>
+  Effect.gen(function* counting() {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const started = yield* Ref.make(NO_PROGRAM);
+    const counted = ChildProcessSpawner.make((command) =>
+      Ref.update(started, Num.increment).pipe(Effect.andThen(spawner.spawn(command))),
+    );
+    yield* asked.pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, counted),
+      Effect.orDie,
+    );
+    return yield* Ref.get(started);
+  });
+
 /** @hime5 vpa-lintframe.test.prepare.accepted */
 const ACCEPTED: Readonly<Record<string, Settings>> = {
   "the same plugin in two layers": { extends: [PLAIN, { extends: [PLAIN] }], ...PLAIN },
+  "globs that come through extends and that nothing meets": {
+    extends: [
+      {
+        ignores: ["none/**"],
+        overrides: [{ files: ["none/**"], rules: { "notes/plain": "error" } }],
+      },
+    ],
+    ...PLAIN,
+  },
+  "an off beside a lower override for no file of this repository": {
+    extends: [{ overrides: [{ files: ["none/**"], rules: { "notes/plain": "error" } }] }],
+    plugins: { notes: PLUGIN },
+    rules: { "notes/plain": "off", "notes/one": "error" },
+  },
 };
 
 layer(fixtureLayer)("settings that cannot do what they say", (it) => {
@@ -292,6 +358,24 @@ layer(fixtureLayer)("the own settings of a linter", (it) => {
       const planned = yield* notes.plan({ root, settings, files: ["a.md"] }).pipe(Effect.orDie);
       const own = { secrets: ["one", "two"], tool: "right" };
       deepStrictEqual([yield* Ref.get(received), planned.settings], [[own], own]);
+    }).pipe(Effect.scoped),
+  );
+});
+
+layer(fixtureLayer)("the listing of Git", (it) => {
+  it.effect("is taken once by plan and resolve, and only when a glob or an off is judged", () =>
+    Effect.gen(function* listing() {
+      const root = yield* repository();
+      const counts = yield* Effect.forEach(
+        [PLAIN, { ...PLAIN, ignores: ["docs/old/**"] }],
+        (settings) =>
+          Effect.forEach(Rec.values(waysOf(root, settings)), programsStartedBy, { concurrency: 1 }),
+        { concurrency: 1 },
+      );
+      deepStrictEqual(counts, [
+        [ONE_PROGRAM, ONE_PROGRAM, NO_PROGRAM, NO_PROGRAM],
+        [ONE_PROGRAM, ONE_PROGRAM, ONE_PROGRAM, ONE_PROGRAM],
+      ]);
     }).pipe(Effect.scoped),
   );
 });

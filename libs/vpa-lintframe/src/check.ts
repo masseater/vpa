@@ -32,7 +32,7 @@ export const checkBy =
     Effect.gen(function* checked() {
       const all = yield* allFilesIn(context.root);
       const { settings } = context;
-      const prepared = yield* preparedOf({ linter, settings });
+      const prepared = yield* preparedOf({ linter, settings, files: all.files });
       const { files, scope, lint } = linter;
       return yield* checkFiles({ files, scope, lint, context, prepared, all });
     });
