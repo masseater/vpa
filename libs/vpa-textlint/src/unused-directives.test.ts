@@ -227,7 +227,7 @@ oracleProperty({
     "src/unused-directives.ts#unusedIn",
     "src/unused-directives.ts#hides",
     "src/unused-directives.ts#isIgnore",
-    "src/unused-directives.ts#isDirective",
+    "src/unused-directives.ts#readsDirectives",
     "src/unused-directives.ts#messageOf",
     "src/unused-directives.ts#DIRECTIVE_FILTER",
     "src/unused-directives.ts#EVERY_RULE",

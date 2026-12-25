@@ -24,7 +24,7 @@ export default defineConfig({
 ```
 
 - Options of a preset go under its name in `rules`, keyed by the rule inside the preset. `false` turns a rule off, and `true` turns on a rule that the preset has off. A rule that the preset does not have fails the run.
-- `reportUnusedDirectives: true` reports each `textlint-disable` comment that hides no message as `unused-directive`. It needs textlint-filter-rule-comments turned on in `filters`, registered as the module `comments` or named by its package. Under any other name its comments are never reported.
+- `reportUnusedDirectives: true` reports each `textlint-disable` comment that hides no message as `unused-directive`. It needs textlint-filter-rule-comments turned on in `filters`, registered as the module `comments` or named by its package. Without a filter of that name the run fails.
 
 ## Leave files out
 

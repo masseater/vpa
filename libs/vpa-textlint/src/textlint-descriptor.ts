@@ -3,10 +3,12 @@ import { attempt, checksFailed, toolFailed } from "@r_masseater/vpa";
 import { loadPackagesFromRawConfig } from "@textlint/config-loader";
 import type { TextlintConfigDescriptor } from "@textlint/config-loader";
 import { TextlintKernelDescriptor } from "@textlint/kernel";
+import type { TextlintKernelFilterRule } from "@textlint/kernel";
 import { Array as Arr, Effect, Path, pipe } from "effect";
 
 import type { Settings } from "./settings.ts";
 import { filterRulesOf, misfitsIn, rawConfigOf, rulesOf } from "./textlint-presets.ts";
+import { readsDirectives } from "./unused-directives.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
 
@@ -43,6 +45,20 @@ const refuseMisfits = (misfits: readonly string[]): Effect.Effect<void, VpaError
       ),
   });
 
+const refuseUnread = (
+  { reportUnusedDirectives }: Settings,
+  filters: readonly TextlintKernelFilterRule[],
+): Effect.Effect<void, VpaError> => {
+  if (reportUnusedDirectives !== true || pipe(filters, Arr.some(readsDirectives))) {
+    return Effect.void;
+  }
+  return Effect.fail(
+    checksFailed(
+      "vite.config.ts の textlint の reportUnusedDirectives は、filters の comments が有効でないと何も調べない",
+    ),
+  );
+};
+
 /** @internal */
 export const descriptorOf = (
   root: string,
@@ -51,9 +67,11 @@ export const descriptorOf = (
   Effect.gen(function* descriptor() {
     const { rules, filterRules } = yield* loadedFrom(root, settings);
     yield* refuseMisfits(misfitsIn(settings, rules));
+    const filters = filterRulesOf(settings, filterRules);
+    yield* refuseUnread(settings, filters);
     return new TextlintKernelDescriptor({
       rules: [...rulesOf(settings, rules)],
-      filterRules: [...filterRulesOf(settings, filterRules)],
+      filterRules: [...filters],
       plugins: [],
       configBaseDir: root,
     });

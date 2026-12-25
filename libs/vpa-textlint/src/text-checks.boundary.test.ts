@@ -245,6 +245,9 @@ const reportsUnreadFiles = Effect.gen(function* reportsUnreadFiles() {
 /** @hime5 vpa-textlint.test.text-checks.no-preset */
 const NO_PRESET = "a textlint preset with rules and rulesConfig";
 
+/** @hime5 vpa-textlint.test.text-checks.no-comments */
+const NO_COMMENTS = "filters の comments が有効でないと何も調べない";
+
 /** @hime5 vpa-textlint.test.text-checks.refused */
 const REFUSED: Files = {
   "rule: { one: true }": 'at ["rule"]',
@@ -271,6 +274,9 @@ const REFUSED: Files = {
   "rules: { one: true, ones: true }": '"ones" is not found',
   "rules: { one: true }, filters: { comment: true }": '"comment" is not found',
   "rules: { one: { foo: false } }": "有効なルールが 0 個",
+  "rules: { one: true }, reportUnusedDirectives: true": NO_COMMENTS,
+  "rules: { one: true }, filterModules: { comments, notes: comments }, filters: { notes: true }, reportUnusedDirectives: true":
+    NO_COMMENTS,
 };
 
 /** @hime5 vpa-textlint.test.text-checks.refuses-what-cannot-take-effect */
