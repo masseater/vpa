@@ -481,20 +481,28 @@ const script = (lines: readonly string[]): string =>
 
 /** @hime5 vpa-fallow.test.fallow-check.printed */
 interface Printed {
-  readonly code: string;
+  readonly code: number;
   readonly sarif: string;
   readonly report: string;
 }
 
-const standIn = ({ code, sarif, report }: Printed): Files => ({
+/** @hime5 vpa-fallow.test.fallow-check.nothing-found */
+const NOTHING_FOUND: Printed = {
+  code: 0,
+  sarif: toJson({ runs: [] }),
+  report: toJson({ gate_outcomes: {} }),
+};
+
+const standIn = (security: Partial<Printed>): Files => ({
   [LAUNCHER]: script([
-    'fs.copyFileSync(__filename + ".report", process.argv.at(-1));',
-    'process.stdout.write(fs.readFileSync(__filename + ".sarif"));',
+    `const nothing = ${toJson(NOTHING_FOUND)};`,
+    `const broken = { security: ${toJson(security)} }[process.argv[2]];`,
+    "const { code, sarif, report } = { ...nothing, ...broken };",
+    "fs.writeFileSync(process.argv.at(-1), report);",
+    "process.stdout.write(sarif);",
     'console.error("fallow said why");',
-    `process.exitCode = ${code};`,
+    "process.exitCode = code;",
   ]),
-  [`${LAUNCHER}.report`]: report,
-  [`${LAUNCHER}.sarif`]: sarif,
 });
 
 const failureOf = (
@@ -515,25 +523,19 @@ const tellsWhyRefused = Effect.gen(function* tellsWhyRefused() {
   assertTrue(Str.includes("the fallow key of vite.config.ts")(message));
 });
 
-/** @hime5 vpa-fallow.test.fallow-check.empty-sarif */
-const EMPTY_SARIF = toJson({ runs: [] });
-
-/** @hime5 vpa-fallow.test.fallow-check.empty-report */
-const EMPTY_REPORT = toJson({ gate_outcomes: {} });
-
 /** @hime5 vpa-fallow.test.fallow-check.fails-without-a-report */
 const failsWithoutAReport = Effect.gen(function* failsWithoutAReport() {
   const messages = yield* Effect.forEach(
-    [
-      standIn({ code: "2", sarif: EMPTY_SARIF, report: EMPTY_REPORT }),
-      standIn({ code: "0", sarif: "", report: EMPTY_REPORT }),
-      standIn({ code: "1", sarif: EMPTY_SARIF, report: "" }),
-    ],
-    (files) => failureOf(files),
+    [{}, { code: 2 }, { sarif: "" }, { code: 1, report: "" }],
+    (security) => failureOf(standIn(security)),
     { concurrency: "unbounded" },
   );
-  const saysWhy = Str.endsWith("fallow said why");
-  deepStrictEqual(pipe(messages, Arr.filter(saysWhy)), messages);
+  deepStrictEqual(messages, [
+    "passed",
+    "fallow failed: fallow security exited with 2.\nfallow said why",
+    "fallow failed: fallow security exited with 0.\nfallow said why",
+    "fallow failed: fallow security exited with 1.\nfallow said why",
+  ]);
 });
 
 /** @hime5 vpa-fallow.test.fallow-check.fails-when-killed */
