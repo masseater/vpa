@@ -42,19 +42,8 @@ export interface Raised {
 
 /** @hime5 vpa-textlint.unused-directives.directive */
 interface Directive {
-  readonly file: string;
-  readonly line: number;
-  readonly column: number;
+  readonly start: TextlintMessage["loc"]["start"];
   readonly ruleId: string;
-}
-
-/**
- * @hime5 vpa-textlint.unused-directives.directives
- * @internal
- */
-export interface Directives {
-  readonly given: readonly Directive[];
-  readonly hiding: readonly Directive[];
 }
 
 const isIgnore = (message: Message): message is Ignore =>
@@ -68,31 +57,13 @@ const hides =
   ({ range: [from, to], ruleId }: Message): boolean =>
     start <= from && to <= end && (ignoringRuleId === EVERY_RULE || ignoringRuleId === ruleId);
 
-const directiveOf =
-  ({ file, text }: Raised) =>
+const directiveIn =
+  (text: string) =>
   ({ range: [start], ignoringRuleId: ruleId }: Ignore): Directive => {
     const lines = pipe(text, Str.slice(TEXT_START, start), Str.split(LINE_END));
-    return {
-      file,
-      line: lines.length,
-      column: Str.length(Arr.lastNonEmpty(lines)) + FIRST_COLUMN,
-      ruleId,
-    };
+    const column = Str.length(Arr.lastNonEmpty(lines)) + FIRST_COLUMN;
+    return { start: { line: lines.length, column }, ruleId };
   };
-
-/** @internal */
-export const directivesIn = (raised: Raised): Directives => {
-  const directives = pipe(raised.messages, Arr.filter(isIgnore), Arr.filter(isDirective));
-  const found = pipe(
-    raised.messages,
-    Arr.filter((message) => !isIgnore(message)),
-  );
-  const isHiding = (directive: Ignore): boolean => pipe(found, Arr.some(hides(directive)));
-  return {
-    given: pipe(directives, Arr.map(directiveOf(raised))),
-    hiding: pipe(directives, Arr.filter(isHiding), Arr.map(directiveOf(raised))),
-  };
-};
 
 const messageOf = (ruleId: string): string =>
   Match.value(ruleId).pipe(
@@ -101,21 +72,24 @@ const messageOf = (ruleId: string): string =>
   );
 
 /** @internal */
-export const unusedIn = (passes: readonly Directives[]): readonly Finding[] => {
-  const hiding = pipe(
-    passes,
-    Arr.flatMap((pass) => pass.hiding),
+export const unusedIn = ({ file, text, messages }: Raised): readonly Finding[] => {
+  const directives = pipe(messages, Arr.filter(isIgnore), Arr.filter(isDirective));
+  const found = pipe(
+    messages,
+    Arr.filter((message) => !isIgnore(message)),
   );
+  const isHiding = (directive: Ignore): boolean => pipe(found, Arr.some(hides(directive)));
+  const hiding = pipe(directives, Arr.filter(isHiding), Arr.map(directiveIn(text)));
   return pipe(
-    passes,
-    Arr.flatMap((pass) => pass.given),
+    directives,
+    Arr.map(directiveIn(text)),
     Arr.difference(hiding),
     Arr.dedupe,
-    Arr.map(({ file, line, column, ruleId }) => ({
+    Arr.map(({ start, ruleId }) => ({
       rule: UNUSED_DIRECTIVE,
       file,
-      line,
-      column,
+      line: start.line,
+      column: start.column,
       message: messageOf(ruleId),
     })),
   );

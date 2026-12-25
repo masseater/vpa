@@ -240,6 +240,9 @@ catalogs:
     '@textlint/kernel':
       specifier: 16.2.0
       version: 16.2.0
+    '@textlint/textlint-plugin-markdown':
+      specifier: 16.2.0
+      version: 16.2.0
     '@textlint/utils':
       specifier: 16.2.0
       version: 16.2.0
@@ -279,9 +282,6 @@ catalogs:
     string-width:
       specifier: 9.0.0
       version: 9.0.0
-    textlint:
-      specifier: 16.2.0
-      version: 16.2.0
     validate-npm-package-name:
       specifier: 8.0.0
       version: 8.0.0
@@ -823,10 +823,10 @@ importers:
       '@textlint/kernel':
         specifier: 'catalog:'
         version: 16.2.0
-      '@textlint/utils':
+      '@textlint/textlint-plugin-markdown':
         specifier: 'catalog:'
         version: 16.2.0
-      textlint:
+      '@textlint/utils':
         specifier: 'catalog:'
         version: 16.2.0
     devDependencies:

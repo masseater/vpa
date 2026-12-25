@@ -1,9 +1,8 @@
-import { attempt, checksFailed, listGitFiles } from "@r_masseater/vpa";
+import { attempt, listGitFiles } from "@r_masseater/vpa";
 import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
-import { Array as Arr, Effect, HashSet, Option, pipe } from "effect";
+import { Array as Arr, Effect, HashSet, pipe } from "effect";
 
-import type { Settings, TextlintSource } from "./settings.ts";
-import type { Pass } from "./textlint.ts";
+import type { Settings } from "./settings.ts";
 
 type Outcome = ReturnType<typeof mergeOutcomes>;
 
@@ -23,73 +22,30 @@ const MARKDOWN = "*.md";
 /** @hime5 vpa-textlint.text-checks.nothing */
 const NOTHING: Outcome = { findings: [], files: 0 };
 
-const markdownPass = (
+const markdownIn = (
   root: string,
-  { ignores = [], ...config }: Settings,
-): Effect.Effect<Pass, ToolError, ToolServices> =>
+  { ignores = [] }: Settings,
+): Effect.Effect<readonly string[], ToolError, ToolServices> =>
   listGitFiles(root, [
     MARKDOWN,
     ...pipe(
       ignores,
       Arr.map((glob) => `:(glob,exclude)${glob}`),
     ),
-  ]).pipe(Effect.map((files) => ({ source: Option.none(), config, files })));
+  ]);
 
-const filesOf = (
-  root: string,
-  source: string,
-  glob: string,
-): Effect.Effect<readonly string[], ToolError, ToolServices> =>
-  listGitFiles(root, [`:(glob)${glob}`]).pipe(
-    Effect.filterOrFail(Arr.isReadonlyArrayNonEmpty, () =>
-      checksFailed(
-        `${source}.files の ${glob} に合うファイルが 0 件\n  vite.config.ts の textlint を確かめる`,
-      ),
-    ),
-  );
-
-const sourcePass =
-  (root: string, { presets = {}, filterModules = {}, pluginModules = {} }: Settings) =>
-  (
-    { files: globs, ...own }: TextlintSource,
-    index: number,
-  ): Effect.Effect<Pass, ToolError, ToolServices> => {
-    const source = `sources[${index}]`;
-    return Effect.forEach(globs, (glob) => filesOf(root, source, glob), {
-      concurrency: "unbounded",
-    }).pipe(
-      Effect.map((listed) => ({
-        source: Option.some(source),
-        config: { ...own, presets, filterModules, pluginModules },
-        files: pipe(listed, Arr.flatten, Arr.dedupe),
-      })),
-    );
-  };
-
-const passesOf = (
-  root: string,
-  settings: Settings,
-): Effect.Effect<readonly Pass[], ToolError, ToolServices> => {
-  const sources = pipe(settings.sources ?? [], Arr.map(sourcePass(root, settings)));
-  return Effect.all([markdownPass(root, settings), ...sources], { concurrency: "unbounded" });
-};
-
-const selectionOf = (
+const selectedBy = (
   root: string,
   pathspecs: readonly string[],
-): Effect.Effect<(pass: Pass) => Pass, ToolError, ToolServices> =>
+): Effect.Effect<(file: string) => boolean, ToolError, ToolServices> =>
   Arr.match(pathspecs, {
-    onEmpty: () => Effect.succeed((pass: Pass) => pass),
+    onEmpty: () => Effect.succeed(() => true),
     onNonEmpty: (given) =>
       listGitFiles(root, given).pipe(
-        Effect.map(HashSet.fromIterable),
-        Effect.map((selected) => (pass: Pass) => ({
-          ...pass,
-          files: pipe(
-            pass.files,
-            Arr.filter((file) => HashSet.has(selected, file)),
-          ),
-        })),
+        Effect.map((files) => {
+          const selected = HashSet.fromIterable(files);
+          return (file) => HashSet.has(selected, file);
+        }),
       ),
   });
 
@@ -100,22 +56,14 @@ export const textlintCheck = ({
   arguments: pathspecs,
 }: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* check() {
-    const [narrowed, configured] = yield* Effect.all(
-      [selectionOf(root, pathspecs), passesOf(root, settings)],
+    const [isSelected, listed] = yield* Effect.all(
+      [selectedBy(root, pathspecs), markdownIn(root, settings)],
       { concurrency: "unbounded" },
     );
-    const passes = pipe(
-      configured,
-      Arr.map(narrowed),
-      Arr.filter(({ files }) => Arr.isReadonlyArrayNonEmpty(files)),
-    );
-    if (!Arr.isReadonlyArrayNonEmpty(passes)) {
+    const files = pipe(listed, Arr.filter(isSelected));
+    if (!Arr.isReadonlyArrayNonEmpty(files)) {
       return NOTHING;
     }
-    const { lintPasses } = yield* attempt("textlint")(() => import("./textlint.ts"));
-    return yield* lintPasses({
-      root,
-      passes,
-      reportUnusedDirectives: settings.reportUnusedDirectives,
-    });
+    const { lintFiles } = yield* attempt("textlint")(() => import("./textlint.ts"));
+    return yield* lintFiles({ root, settings, files });
   });

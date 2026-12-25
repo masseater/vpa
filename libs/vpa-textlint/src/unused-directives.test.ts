@@ -12,7 +12,7 @@ import {
 } from "effect";
 import { array, constantFrom, integer, record } from "fast-check";
 
-import { directivesIn, unusedIn } from "./unused-directives.ts";
+import { unusedIn } from "./unused-directives.ts";
 import type { Raised } from "./unused-directives.ts";
 
 type Message = Raised["messages"][number];
@@ -31,7 +31,6 @@ interface Comment extends Span {
 
 /** @hime5 vpa-textlint.test.unused-directives.linted-file */
 interface LintedFile {
-  readonly file: string;
   readonly found: readonly Span[];
   readonly comments: readonly Comment[];
 }
@@ -82,18 +81,11 @@ const commentArb = record({
   filter: constantFrom(...COMMENTS_FILTER, ...OTHER_FILTERS),
 });
 
-/** @hime5 vpa-textlint.test.unused-directives.passes-arb */
-const passesArb = array(
-  record({
-    file: constantFrom("a.md", "b.md"),
-    found: array(spanArb, { maxLength: 3 }),
-    comments: array(commentArb, { maxLength: 3 }),
-  }),
-  { maxLength: 3 },
-);
-
-/** @hime5 vpa-textlint.test.unused-directives.passes */
-type Passes = readonly LintedFile[];
+/** @hime5 vpa-textlint.test.unused-directives.linted-arb */
+const lintedArb = record({
+  found: array(spanArb, { maxLength: 4 }),
+  comments: array(commentArb, { maxLength: 4 }),
+});
 
 const messageAt = ({ rule, from, size }: Span): Message => ({
   ruleId: rule,
@@ -121,8 +113,11 @@ const saidOf = (rule: string): string =>
     Option.getOrElse(() => `This textlint-disable comment hides no message of ${rule}.`),
   );
 
-const textOf = (file: string, place: string, rule: string): string =>
-  Arr.join(["unused-directive", file, place, saidOf(rule)], " | ");
+/** @hime5 vpa-textlint.test.unused-directives.file */
+const FILE = "docs/a.md";
+
+const textOf = (place: string, rule: string): string =>
+  Arr.join(["unused-directive", FILE, place, saidOf(rule)], " | ");
 
 const hiddenBy =
   (comment: Comment) =>
@@ -137,19 +132,14 @@ const sorted = (texts: readonly string[]): readonly string[] =>
     Arr.sortWith((text) => text, Order.String),
   );
 
-const expectedReports = (passes: Passes): readonly string[] =>
+const expectedReports = ({ found, comments }: LintedFile): readonly string[] =>
   pipe(
-    passes,
-    Arr.flatMap(({ file, found, comments }) =>
-      pipe(
-        comments,
-        Arr.filter(({ filter }) => Arr.contains(COMMENTS_FILTER, filter)),
-        Arr.map((comment) => ({
-          text: textOf(file, `1:${String(comment.from + ONE)}`, comment.rule),
-          isUsed: pipe(found, Arr.some(hiddenBy(comment))),
-        })),
-      ),
-    ),
+    comments,
+    Arr.filter(({ filter }) => Arr.contains(COMMENTS_FILTER, filter)),
+    Arr.map((comment) => ({
+      text: textOf(`1:${String(comment.from + ONE)}`, comment.rule),
+      isUsed: pipe(found, Arr.some(hiddenBy(comment))),
+    })),
     Arr.groupBy(({ text }) => text),
     Rec.filter(
       (same) =>
@@ -171,19 +161,10 @@ const reportsOf = (findings: ReturnType<typeof unusedIn>): readonly string[] =>
     sorted,
   );
 
-const reportedIn = (passes: Passes): readonly string[] =>
-  pipe(
-    passes,
-    Arr.map(({ file, found, comments }) =>
-      directivesIn({
-        file,
-        text: LINE,
-        messages: [...pipe(found, Arr.map(messageAt)), ...pipe(comments, Arr.map(ignoreAt))],
-      }),
-    ),
-    unusedIn,
-    reportsOf,
-  );
+const reportedIn = ({ found, comments }: LintedFile): readonly string[] => {
+  const messages = [...pipe(found, Arr.map(messageAt)), ...pipe(comments, Arr.map(ignoreAt))];
+  return reportsOf(unusedIn({ file: FILE, text: LINE, messages }));
+};
 
 const observing =
   <Given>(read: (given: Given) => unknown) =>
@@ -212,36 +193,37 @@ const COMMENT: Comment = { rule: "one/a", from: 1, size: 2, filter: "comments" }
 /** @hime5 vpa-textlint.test.unused-directives.inside */
 const INSIDE: Span = { rule: "one/a", from: 1, size: 2 };
 
-const linted = (comment: Comment, found: readonly Span[] = [], file = "a.md"): LintedFile => ({
-  file,
+const linted = (comment: Comment, found: readonly Span[] = []): LintedFile => ({
   found,
   comments: [comment],
 });
 
 /** @hime5 vpa-textlint.test.unused-directives.cases */
-const CASES: Readonly<Record<string, Passes>> = {
-  "a message that fills the range": [linted(COMMENT, [INSIDE])],
-  "a message that starts before the comment": [linted(COMMENT, [{ ...INSIDE, from: 0 }])],
-  "a message that ends after the range": [linted(COMMENT, [{ ...INSIDE, from: 2 }])],
-  "a message of another rule": [linted(COMMENT, [{ ...INSIDE, rule: "two/b" }])],
-  "a comment for every rule": [linted({ ...COMMENT, rule: EVERY_RULE }, [INSIDE])],
-  "a comment for every rule that hides nothing": [linted({ ...COMMENT, rule: EVERY_RULE })],
-  "a comment that only the second pass needs": [linted(COMMENT), linted(COMMENT, [INSIDE])],
-  "a comment that no pass needs": [linted(COMMENT), linted(COMMENT)],
-  "the same place in two files": [linted(COMMENT), linted(COMMENT, [INSIDE], "b.md")],
-  "the filter under the name of its package": [
-    linted({ ...COMMENT, filter: "textlint-filter-rule-comments" }),
-  ],
-  "what another filter leaves out": [linted({ ...COMMENT, filter: "allowlist" })],
+const CASES: Readonly<Record<string, LintedFile>> = {
+  "a message that fills the range": linted(COMMENT, [INSIDE]),
+  "a message that starts before the comment": linted(COMMENT, [{ ...INSIDE, from: 0 }]),
+  "a message that ends after the range": linted(COMMENT, [{ ...INSIDE, from: 2 }]),
+  "a message of another rule": linted(COMMENT, [{ ...INSIDE, rule: "two/b" }]),
+  "a comment for every rule": linted({ ...COMMENT, rule: EVERY_RULE }, [INSIDE]),
+  "a comment for every rule that hides nothing": linted({ ...COMMENT, rule: EVERY_RULE }),
+  "a rule named twice, once with a range that ends too early": {
+    found: [INSIDE],
+    comments: [{ ...COMMENT, size: 0 }, COMMENT],
+  },
+  "a rule named twice for nothing": { found: [], comments: [COMMENT, COMMENT] },
+  "the filter under the name of its package": linted({
+    ...COMMENT,
+    filter: "textlint-filter-rule-comments",
+  }),
+  "what another filter leaves out": linted({ ...COMMENT, filter: "allowlist" }),
 };
 
 /** @hime5 vpa-textlint.test.unused-directives.unused-law */
-const UNUSED_LAW = "a comment is reported once, and only when it hides nothing in any pass";
+const UNUSED_LAW = "a comment is reported once, and only when it hides nothing";
 
 oracleProperty({
   id: "vpa-textlint.unused-directives.unused",
   owns: [
-    "src/unused-directives.ts#directivesIn",
     "src/unused-directives.ts#unusedIn",
     "src/unused-directives.ts#hides",
     "src/unused-directives.ts#isIgnore",
@@ -253,25 +235,25 @@ oracleProperty({
   ],
   law: {
     statement:
-      "A textlint-disable comment is reported once when no message of its rule, or of any rule when it names none, lies inside its range in any pass over the file. What another filter leaves out is never reported.",
+      "A textlint-disable comment is reported once when no message of its rule, or of any rule when it names none, lies inside one of its ranges. What another filter leaves out is never reported.",
     authority: AUTHORITY,
     limits:
-      "At most three passes over two files, each with at most three messages and three comments on one line, and the names under which textlint-filter-rule-comments can be registered.",
+      "At most four messages and four comments on one line, and the names under which textlint-filter-rule-comments can be registered.",
   },
   histories: {
-    arbitrary: passesArb,
+    arbitrary: lintedArb,
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
     states: Rec.keys(CASES),
     constructed: pipe(
       Rec.toEntries(CASES),
-      Arr.map(([name, passes]) => ({ name, enters: [name], build: (): Passes => passes })),
+      Arr.map(([name, file]) => ({ name, enters: [name], build: (): LintedFile => file })),
     ),
   },
-  reached: (given: Passes): readonly string[] =>
+  reached: (given: LintedFile): readonly string[] =>
     pipe(
       CASES,
-      Rec.filter((passes) => Equal.equals(passes, given)),
+      Rec.filter((file) => Equal.equals(file, given)),
       Rec.keys,
     ),
   model: expectedReports,
@@ -280,11 +262,11 @@ oracleProperty({
     differs(REPORTED, UNUSED_LAW, valueIn(observations), expected) ?? pass,
   calibrations: [
     {
-      name: "reports a comment that another pass needs",
+      name: "reports a comment that hides a message",
       law: UNUSED_LAW,
-      history: { constructed: "a comment that only the second pass needs" },
+      history: { constructed: "a message that fills the range" },
       corrupt: (): readonly Observation[] => [
-        { checkpoint: REPORTED, value: [textOf("a.md", "1:2", "one/a")] },
+        { checkpoint: REPORTED, value: [textOf("1:2", "one/a")] },
       ],
     },
   ],
@@ -317,20 +299,17 @@ const expectedPlace = (before: readonly string[]): readonly string[] => {
     Arr.scan(START, walked),
     Arr.lastNonEmpty,
   );
-  return [textOf("a.md", `${String(line)}:${String(column)}`, "one/a")];
+  return [textOf(`${String(line)}:${String(column)}`, "one/a")];
 };
 
 const placeIn = (before: readonly string[]): readonly string[] => {
   const text = Arr.join(before, "");
-  return pipe(
-    directivesIn({
-      file: "a.md",
+  return reportsOf(
+    unusedIn({
+      file: FILE,
       text: `${text}<!-- textlint-disable one/a -->\n`,
       messages: [ignoreAt({ ...COMMENT, from: text.length })],
     }),
-    Arr.of,
-    unusedIn,
-    reportsOf,
   );
 };
 
@@ -350,7 +329,7 @@ const PLACE_LAW = "a report points at its comment";
 oracleProperty({
   id: "vpa-textlint.unused-directives.place",
   owns: [
-    "src/unused-directives.ts#directiveOf",
+    "src/unused-directives.ts#directiveIn",
     "src/unused-directives.ts#LINE_END",
     "src/unused-directives.ts#FIRST_COLUMN",
     "src/unused-directives.ts#TEXT_START",
@@ -391,7 +370,7 @@ oracleProperty({
       law: PLACE_LAW,
       history: { constructed: "after a carriage return" },
       corrupt: (): readonly Observation[] => [
-        { checkpoint: REPORTED, value: [textOf("a.md", "1:7", "one/a")] },
+        { checkpoint: REPORTED, value: [textOf("1:7", "one/a")] },
       ],
     },
   ],

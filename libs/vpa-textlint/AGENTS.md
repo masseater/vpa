@@ -1,6 +1,6 @@
 # @r_masseater/vpa-textlint
 
-This workspace carries textlint as a vpa tool. It lints the Markdown files that Git lists, and the files of each entry of `sources`.
+This workspace carries textlint as a vpa tool. It lints the Markdown files that Git lists, and no other kind of file.
 
 Read the settings only from the `textlint` key of `vite.config.ts`. Rule packages come in as modules in the settings, never from a config file.
 
