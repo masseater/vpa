@@ -1,183 +1,304 @@
-import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
+import { layer as nodeLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
-import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
-import { Array as Arr, Effect, FileSystem, Path, Record as Rec, pipe } from "effect";
+import { toJson } from "@r_masseater/quinvaro";
+import { checkTool } from "@r_masseater/vpa/run";
+import {
+  Array as Arr,
+  Effect,
+  FileSystem,
+  Order,
+  Path,
+  Record as Rec,
+  String as Str,
+  pipe,
+} from "effect";
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { attwCheck } from "./attw-check.ts";
+import { attw } from "./index.ts";
 import type { Settings } from "./settings.ts";
 
-type Outcome = ReturnType<typeof mergeOutcomes>;
+type Outcome = Effect.Success<ReturnType<typeof checkTool>>;
 
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+type Failure = Effect.Error<ReturnType<typeof checkTool>>;
 
 /** @hime5 vpa-attw.test.attw-check.fixture-services */
-type FixtureServices = ToolServices | Scope.Scope;
+type FixtureServices =
+  | ChildProcessSpawner.ChildProcessSpawner
+  | FileSystem.FileSystem
+  | Path.Path
+  | Scope.Scope;
 
-/** @hime5 vpa-attw.test.attw-check.attw-timeout */
-const ATTW_TIMEOUT = 120_000;
+/** @hime5 vpa-attw.test.attw-check.files */
+type Files = Readonly<Record<string, string>>;
 
-/** @hime5 vpa-attw.test.attw-check.one-package */
-const ONE_PACKAGE = 1;
+/** @hime5 vpa-attw.test.attw-check.manifest */
+type Manifest = Readonly<Record<string, unknown>>;
 
-const manifestOf = (types: string): string =>
-  `{ "name": "fixture-package", "version": "0.0.0", "type": "module", "exports": { ".": { "types": "${types}", "default": "./index.mjs" } } }\n`;
+/** @hime5 vpa-attw.test.attw-check.timeout */
+const TIMEOUT = { timeout: 120_000 };
 
-const packageWith = (types: string): Readonly<Record<string, string>> => ({
-  "package.json": manifestOf(types),
-  "index.mjs": "export const one = 1;\n",
-  "index.d.mts": "export declare const one: 1;\n",
-});
+/** @hime5 vpa-attw.test.attw-check.published */
+const PUBLISHED: Manifest = {
+  name: "fixture-package",
+  version: "0.0.0",
+  type: "module",
+  files: ["dist"],
+};
 
-const git = (root: string, args: readonly string[]): Effect.Effect<number, never, ToolServices> =>
-  ChildProcessSpawner.ChildProcessSpawner.pipe(
-    Effect.flatMap((spawner) => spawner.exitCode(ChildProcess.make("git", args, { cwd: root }))),
-    Effect.orDie,
+/** @hime5 vpa-attw.test.attw-check.modern */
+const MODERN = { types: "./dist/index.d.mts", default: "./dist/index.mjs" };
+
+/** @hime5 vpa-attw.test.attw-check.script */
+const SCRIPT: Files = { "dist/index.mjs": "export const one = 1;\n" };
+
+/** @hime5 vpa-attw.test.attw-check.typed-script */
+const TYPED_SCRIPT: Files = {
+  ...SCRIPT,
+  "dist/index.d.mts": "export declare const one: 1;\n",
+};
+
+const packageIn = (directory: string, manifest: Manifest, files: Files): Files =>
+  Rec.mapKeys(
+    { "package.json": toJson({ ...PUBLISHED, ...manifest }), ...files },
+    (file) => `${directory}/${file}`,
   );
 
 const repositoryWith = (
-  files: Readonly<Record<string, string>>,
+  files: Files,
+  settings: Settings = {},
 ): Effect.Effect<string, never, FixtureServices> =>
   Effect.gen(function* repository() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-attw-" }).pipe(Effect.orDie);
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-attw-test-" });
+    const written = {
+      "package.json": toJson({ private: true, packageManager: "pnpm@12.29.0" }),
+      "vite.config.ts": `export default { attw: ${toJson(settings)} };\n`,
+      ...files,
+    };
     yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, source]) => fs.writeFileString(path.join(root, file), source),
+      Rec.toEntries(written),
+      ([file, source]) => {
+        const target = path.join(root, file);
+        return fs
+          .makeDirectory(path.dirname(target), { recursive: true })
+          .pipe(Effect.andThen(fs.writeFileString(target, source)));
+      },
       { concurrency: 1 },
-    ).pipe(Effect.orDie);
-    yield* git(root, ["init", "-q"]);
-    yield* git(root, ["add", "."]);
+    );
+    yield* spawner.exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }));
     return root;
-  });
+  }).pipe(Effect.orDie);
 
 const checked = (
-  types: string,
-  settings: Settings,
-): Effect.Effect<Outcome, ToolError, FixtureServices> =>
-  repositoryWith(packageWith(types)).pipe(
-    Effect.flatMap((root) =>
-      attwCheck({ key: "attw", root, configFiles: [], settings, arguments: [] }),
-    ),
+  root: string,
+  given: readonly string[] = [],
+): Effect.Effect<Outcome, Failure, FixtureServices> => checkTool(attw(), root, given);
+
+const saidIn = ({ findings }: Outcome): readonly string[] =>
+  pipe(
+    findings,
+    Arr.map(({ file, message }) => `${file}: ${message}`),
+    Arr.sortWith((text) => text, Order.String),
   );
 
-const rulesOf = (outcome: Outcome): readonly string[] =>
-  pipe(
-    outcome.findings,
-    Arr.map(({ rule }) => rule),
-    Arr.dedupe,
-  );
+/** @hime5 vpa-attw.test.attw-check.fine */
+const FINE: Files = {
+  ...packageIn("typed", { exports: { ".": MODERN } }, TYPED_SCRIPT),
+  ...packageIn(
+    "from-publish-config",
+    {
+      exports: { ".": "./src/index.ts", "./kit.css": "./src/kit.css" },
+      publishConfig: { exports: { ".": MODERN, "./kit.css": "./dist/kit.css" } },
+    },
+    { ...TYPED_SCRIPT, "dist/kit.css": ":root {}\n" },
+  ),
+  ...packageIn(
+    "command",
+    { bin: "./dist/index.mjs" },
+    { "dist/index.mjs": "#!/usr/bin/env node\n", "dist/index.d.mts": "export {};\n" },
+  ),
+  ...packageIn("words", {}, { "dist/words.txt": "Words.\n" }),
+};
+
+/** @hime5 vpa-attw.test.attw-check.unpublished */
+const UNPUBLISHED: Files = {
+  "unversioned/package.json": toJson({ name: "fixture-package", exports: "./gone.mjs" }),
+  "private/package.json": toJson({ ...PUBLISHED, private: true, exports: "./gone.mjs" }),
+};
 
 /** @hime5 vpa-attw.test.attw-check.passes */
 const passes = Effect.gen(function* passes() {
-  const outcome = yield* checked("./index.d.mts", {});
-  deepStrictEqual(outcome.files, ONE_PACKAGE);
-  deepStrictEqual(outcome.findings, []);
+  const root = yield* repositoryWith({ ...FINE, ...UNPUBLISHED });
+  const outcome = yield* checked(root);
+  deepStrictEqual(outcome, { files: 4, findings: [] });
 });
+
+/** @hime5 vpa-attw.test.attw-check.untyped */
+const UNTYPED = packageIn("untyped", { exports: { ".": MODERN } }, SCRIPT);
+
+/** @hime5 vpa-attw.test.attw-check.untyped-said */
+const UNTYPED_SAID = [
+  "untyped/package.json: UntypedResolution (. bundler)",
+  "untyped/package.json: UntypedResolution (. node16-esm)",
+];
+
+/** @hime5 vpa-attw.test.attw-check.broken */
+const BROKEN: Files = {
+  ...UNTYPED,
+  ...packageIn("entryless", {}, TYPED_SCRIPT),
+  ...packageIn(
+    "imports-nothing",
+    { exports: { ".": MODERN } },
+    { ...SCRIPT, "dist/index.d.mts": 'export * from "./gone.js";\nexport * from "./lost.js";\n' },
+  ),
+  ...packageIn(
+    "partly-typed",
+    { exports: { ".": MODERN, "./other": { ...MODERN, types: "./dist/gone.d.mts" } } },
+    TYPED_SCRIPT,
+  ),
+  ...packageIn(
+    "wildcard",
+    { exports: { ".": MODERN, "./*": "./dist/*.mjs", "./words/*": "./dist/words/*" } },
+    { ...TYPED_SCRIPT, "dist/words/one.txt": "Words.\n" },
+  ),
+};
 
 /** @hime5 vpa-attw.test.attw-check.reports */
 const reports = Effect.gen(function* reports() {
-  const outcome = yield* checked("./missing.d.mts", {});
-  assertTrue(Arr.contains(rulesOf(outcome), "attw/FallbackCondition"));
+  const root = yield* repositoryWith(BROKEN);
+  const outcome = yield* checked(root);
+  deepStrictEqual({ files: outcome.files }, { files: 5 });
+  deepStrictEqual(saidIn(outcome), [
+    "entryless/package.json: NoResolution (. bundler)",
+    "entryless/package.json: NoResolution (. node16-esm)",
+    "imports-nothing/package.json: InternalResolutionError (dist/index.d.mts ./gone.js bundler)",
+    "imports-nothing/package.json: InternalResolutionError (dist/index.d.mts ./gone.js node16)",
+    "imports-nothing/package.json: InternalResolutionError (dist/index.d.mts ./lost.js bundler)",
+    "imports-nothing/package.json: InternalResolutionError (dist/index.d.mts ./lost.js node16)",
+    "partly-typed/package.json: FallbackCondition (./other bundler)",
+    "partly-typed/package.json: FallbackCondition (./other node16-esm)",
+    ...UNTYPED_SAID,
+    "wildcard/package.json: ./* stands for several entry points, so their types were not checked. List them one by one in exports.",
+  ]);
 });
 
-/** @hime5 vpa-attw.test.attw-check.ignores */
-const ignores = Effect.gen(function* ignores() {
-  const outcome = yield* checked("./missing.d.mts", { ignoreProblems: ["FallbackCondition"] });
-  deepStrictEqual(outcome.findings, []);
-});
-
-/** @hime5 vpa-attw.test.attw-check.reads-publish-config */
-const readsPublishConfig = Effect.gen(function* readsPublishConfig() {
+/** @hime5 vpa-attw.test.attw-check.reports-unreadable-manifests */
+const reportsUnreadableManifests = Effect.gen(function* reportsUnreadableManifests() {
   const root = yield* repositoryWith({
-    ...packageWith("./index.d.mts"),
-    "package.json":
-      '{ "name": "fixture-package", "version": "0.0.0", "type": "module", "packageManager": "pnpm@12.29.0", "exports": { ".": "./src/index.ts" }, "publishConfig": { "exports": { ".": { "types": "./index.d.mts", "default": "./index.mjs" } } } }\n',
+    ...UNTYPED,
+    "unreadable/package.json": '{ "name": "fixture-package", }\n',
   });
-  const outcome = yield* attwCheck({
-    key: "attw",
-    root,
-    configFiles: [],
-    settings: {},
-    arguments: [],
-  });
-  deepStrictEqual(outcome.findings, []);
+  const outcome = yield* checked(root);
+  const [first = "", ...others] = saidIn(outcome);
+  deepStrictEqual({ files: outcome.files, others }, { files: 2, others: UNTYPED_SAID });
+  assertTrue(Str.startsWith("unreadable/package.json: ")(first));
+  assertTrue(Str.includes("Invalid package.json")(first));
 });
 
-/** @hime5 vpa-attw.test.attw-check.skips-styles */
-const skipsStyles = Effect.gen(function* skipsStyles() {
-  const root = yield* repositoryWith({
-    ...packageWith("./index.d.mts"),
-    "package.json":
-      '{ "name": "fixture-package", "version": "0.0.0", "type": "module", "packageManager": "pnpm@12.29.0", "exports": { ".": "./src/index.ts", "./kit.css": "./src/kit.css" }, "publishConfig": { "exports": { ".": { "types": "./index.d.mts", "default": "./index.mjs" }, "./kit.css": "./kit.css" } } }\n',
-    "kit.css": ":root {}\n",
-  });
-  const outcome = yield* attwCheck({
-    key: "attw",
-    root,
-    configFiles: [],
-    settings: {},
-    arguments: [],
-  });
-  deepStrictEqual(outcome.findings, []);
+/** @hime5 vpa-attw.test.attw-check.only-required */
+const ONLY_REQUIRED = packageIn(
+  "only-required",
+  {
+    exports: {
+      ".": {
+        import: MODERN,
+        require: { types: "./dist/index.d.mts", default: "./dist/index.cjs" },
+      },
+    },
+  },
+  { ...TYPED_SCRIPT, "dist/index.cjs": "exports.one = 1;\n" },
+);
+
+/** @hime5 vpa-attw.test.attw-check.follows-settings */
+const followsSettings = Effect.gen(function* followsSettings() {
+  const outcomes = yield* Effect.forEach(
+    [
+      {},
+      { ignoreResolutions: ["node10"] },
+      { ignoreResolutions: ["bundler"], ignoreProblems: ["FalseESM"] },
+    ] satisfies readonly Settings[],
+    (settings) =>
+      repositoryWith({ ...ONLY_REQUIRED, ...UNTYPED }, settings).pipe(Effect.flatMap(checked)),
+    { concurrency: "unbounded" },
+  );
+  deepStrictEqual(pipe(outcomes, Arr.map(saidIn)), [
+    UNTYPED_SAID,
+    [
+      "only-required/package.json: FalseESM (dist/index.d.mts dist/index.cjs)",
+      "untyped/package.json: CJSResolvesToESM (. node16-cjs)",
+      "untyped/package.json: UntypedResolution (. bundler)",
+      "untyped/package.json: UntypedResolution (. node16-cjs)",
+      "untyped/package.json: UntypedResolution (. node16-esm)",
+    ],
+    [
+      "only-required/package.json: NoResolution (. node10)",
+      "untyped/package.json: CJSResolvesToESM (. node16-cjs)",
+      "untyped/package.json: NoResolution (. node10)",
+      "untyped/package.json: UntypedResolution (. node16-cjs)",
+      "untyped/package.json: UntypedResolution (. node16-esm)",
+    ],
+  ]);
 });
 
-/** @hime5 vpa-attw.test.attw-check.skips-unversioned */
-const skipsUnversioned = Effect.gen(function* skipsUnversioned() {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const root = yield* repositoryWith(packageWith("./index.d.mts"));
-  yield* fs.makeDirectory(path.join(root, "fixtures"));
-  yield* fs.writeFileString(
-    path.join(root, "fixtures", "package.json"),
-    '{ "name": "unversioned-fixture" }\n',
+/** @hime5 vpa-attw.test.attw-check.follows-arguments */
+const followsArguments = Effect.gen(function* followsArguments() {
+  const root = yield* repositoryWith({ ...FINE, ...UNTYPED });
+  const typed = yield* checked(root, ["typed", "gone"]);
+  const untyped = yield* checked(root, ["typed", "untyped/package.json"]);
+  const { message } = yield* Effect.flip(checked(root, ["typed/dist"]));
+  deepStrictEqual(typed, { files: 1, findings: [] });
+  deepStrictEqual(
+    { files: untyped.files, said: saidIn(untyped) },
+    { files: 2, said: UNTYPED_SAID },
   );
-  yield* git(root, ["add", "."]);
-  const outcome = yield* attwCheck({
-    key: "attw",
-    root,
-    configFiles: [],
-    settings: {},
-    arguments: [],
-  });
-  deepStrictEqual(outcome, { files: ONE_PACKAGE, findings: [] });
+  assertTrue(Str.includes("検査するファイルが 0 件")(message));
 });
 
-layer(fixtureLayer)("attwCheck", (it) => {
+/** @hime5 vpa-attw.test.attw-check.tells-why-packing-failed */
+const tellsWhyPackingFailed = Effect.gen(function* tellsWhyPackingFailed() {
+  const root = yield* repositoryWith(
+    packageIn("unpackable", { dependencies: { gone: "workspace:*" } }, TYPED_SCRIPT),
+  );
+  const { message } = yield* Effect.flip(checked(root));
+  assertTrue(Str.includes("unpackable/package.json")(message));
+  assertTrue(Str.includes("vp pm pack failed: exit code 1\n")(message));
+  assertTrue(Str.includes('Cannot resolve workspace protocol of dependency "gone"')(message));
+});
+
+layer(nodeLayer)("attwCheck", (it) => {
   it.effect(
-    "leaves out a package.json without a version, which npm cannot publish",
-    () => Effect.scoped(skipsUnversioned),
-    { timeout: ATTW_TIMEOUT },
+    "passes the packages whose entry points have types or are no code, and leaves out what npm cannot publish",
+    () => passes,
+    TIMEOUT,
   );
 
   it.effect(
-    "leaves out the entry points that are not code, such as style sheets",
-    () => Effect.scoped(skipsStyles),
-    { timeout: ATTW_TIMEOUT },
+    "reports every entry point without types and the entry points that it cannot check",
+    () => reports,
+    TIMEOUT,
   );
 
   it.effect(
-    "checks the manifest that publishConfig gives the published package",
-    () => Effect.scoped(readsPublishConfig),
-    { timeout: ATTW_TIMEOUT },
+    "reports a manifest that it cannot read, and checks the other packages",
+    () => reportsUnreadableManifests,
+    TIMEOUT,
   );
 
-  it.effect("passes a package whose entry points have types", () => Effect.scoped(passes), {
-    timeout: ATTW_TIMEOUT,
-  });
+  it.effect(
+    "drops the problems that only an ignored resolution shows, and the ignored kinds",
+    () => followsSettings,
+    TIMEOUT,
+  );
 
-  it.effect("reports an entry point whose types are missing", () => Effect.scoped(reports), {
-    timeout: ATTW_TIMEOUT,
-  });
+  it.effect("checks the packages that the arguments list", () => followsArguments, TIMEOUT);
 
-  it.effect("drops the problem kinds that ignoreProblems names", () => Effect.scoped(ignores), {
-    timeout: ATTW_TIMEOUT,
-  });
+  it.effect(
+    "tells which package could not be packed and why",
+    () => tellsWhyPackingFailed,
+    TIMEOUT,
+  );
 });

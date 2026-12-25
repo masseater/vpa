@@ -4,4 +4,4 @@ The repository publishes an ES module package whose `exports` gives `types` and 
 
 ## Check
 
-[The check](../../../src/attw-check.boundary.test.ts) packs a fixture package from a new repository and checks it. It expects no finding when `types` points at the shipped `.d.mts`, an `attw/FallbackCondition` finding when it points at a missing file, and no finding for that case once `ignoreProblems` names the kind.
+[The check](../../../src/attw-check.boundary.test.ts) packs fixture packages from a new repository and checks them. It expects no finding when `types` points at the shipped `.d.mts`, a finding for each entry point whose types file is missing, and no finding of a kind that `ignoreProblems` names.

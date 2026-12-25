@@ -2,4 +2,6 @@
 
 This workspace carries arethetypeswrong as a vpa tool, and the module that `vp pack` takes as `attw.module`. `upstream/attw-core` is @arethetypeswrong/core 0.18.5 with a patch; `src/typescript/` is the replacement of the `typescript` package that it needs on tsrs.
 
+A package, an entry point or a manifest that the check could not look at is a finding or fails the run. Never skip one in silence. `checkPackage` of the upstream core looks at nothing when a package ships no type file, so `src/packed-package.ts` merges the package with itself first, which makes the core analyse its entry points as untyped.
+
 `vp run build` builds the module that the repository's own `vite.config.ts` loads from `dist`, so build before a test.

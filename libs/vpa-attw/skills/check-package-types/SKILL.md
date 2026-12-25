@@ -1,11 +1,11 @@
 ---
 name: check-package-types
-description: Use when the published types of the npm packages in a Vite+ repository must be checked with arethetypeswrong on tsrs, without installing @arethetypeswrong/core or typescript, either as the vpa-attw check over every public package or inside vp pack through the attw option. Also use when vpa-attw reports NoResolution, FalseESM, FalseCJS, CJSResolvesToESM or another attw problem, or when ignoring resolutions or problems.
+description: Use when the published types of the npm packages in a Vite+ repository must be checked with arethetypeswrong on tsrs, without installing @arethetypeswrong/core or typescript, either as the vpa-attw check over every public package or inside vp pack through the attw option. Also use when vpa-attw reports NoResolution, UntypedResolution, FalseESM, FalseCJS, CJSResolvesToESM, wildcard-entry, unreadable-manifest or another attw problem, or when ignoring resolutions or problems.
 ---
 
 # check-package-types
 
-`@r_masseater/vpa-attw` runs the checks of `@arethetypeswrong/core` on tsrs, the Rust port of TypeScript. The `vpa-attw` check packs every package that Git lists and that is not private with `npm pack`, and reports each problem of each entry point. `@r_masseater/vpa-attw/module` has the API of `@arethetypeswrong/core` for the `attw` option of `vp pack`.
+`@r_masseater/vpa-attw` runs the checks of `@arethetypeswrong/core` on tsrs, the Rust port of TypeScript. The `vpa-attw` check packs every package that Git lists and that is not private with `vp pm pack`, and reports each problem of each entry point. `@r_masseater/vpa-attw/module` has the API of `@arethetypeswrong/core` for the `attw` option of `vp pack`.
 
 ## 前提
 
@@ -19,7 +19,7 @@ description: Use when the published types of the npm packages in a Vite+ reposit
    vp add -D @r_masseater/vpa @r_masseater/vpa-attw
    ```
 
-2. Add the task after the builds, because `npm pack` packs what is on disk.
+2. Add the task after the builds, because `vp pm pack` packs what is on disk.
 
    ```ts
    import { defineConfig } from "@r_masseater/vpa";
@@ -38,6 +38,21 @@ description: Use when the published types of the npm packages in a Vite+ reposit
 
 ## Core Patterns
 
+### What is checked
+
+The check reads the packed package, so `publishConfig` counts and a file that `files` leaves out is missing. It covers each `package.json` that Git lists, unless the package is private or has no name or version. Arguments after the command limit it to the packages whose `package.json` they list.
+
+| In the package                                                                     | Result                                                   |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| An entry point without types, also when the package ships no types at all          | `attw/UntypedResolution`                                 |
+| An entry point that resolves to no file, or a library that names no entry point    | `attw/NoResolution`                                      |
+| An entry point with a wildcard that stands for scripts                             | `attw/wildcard-entry`, because its types are not checked |
+| A `package.json` that cannot be read                                               | `attw/unreadable-manifest`                               |
+| An entry point whose files are all neither scripts nor JSON, such as a style sheet | Left out                                                 |
+| No entry point, and only a command or no scripts                                   | Nothing to report                                        |
+
+arethetypeswrong [explains the other kinds](https://github.com/arethetypeswrong/arethetypeswrong.github.io/tree/47d16fbb15d26baf209194b0440c363c79360bfa/docs/problems). The message names the entry point and the resolution of a problem, or its files.
+
 ### Inside vp pack
 
 ```ts
@@ -53,7 +68,7 @@ Set `level: "error"`; with the default `warn` a broken `exports` map is only pri
 
 ### Ignoring
 
-`ignoreResolutions` drops whole resolutions (`node10`, `node16-cjs`, `node16-esm`, `bundler`); without the key `node10` and `node16-cjs` are dropped, for packages that ship only ES modules. `ignoreProblems` drops problem kinds such as `FalseExportDefault`.
+`ignoreResolutions` drops the problems that only the named resolutions show (`node10`, `node16-cjs`, `node16-esm`, `bundler`); without the key these are `node10` and `node16-cjs`, for packages that ship only ES modules. `ignoreProblems` drops problem kinds such as `FalseExportDefault`.
 
 ## Completion
 
