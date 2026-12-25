@@ -40,7 +40,7 @@ description: Use when the published types of the npm packages in a Vite+ reposit
 
 ### What is checked
 
-The check reads the packed package, so `publishConfig` counts and a file that `files` leaves out is missing. It covers each `package.json` that Git lists, unless the package is private or has no name or version. Arguments after the command limit it to the packages whose `package.json` they list.
+The check reads the packed package, so `publishConfig` counts and a file that `files` leaves out is missing. It covers each `package.json` that Git lists, unless the package is private or has no name or version. Arguments after the command limit it to the packages whose `package.json` they lead to. A path that leads to none, such as a private package or a folder inside a package, fails the run and is named.
 
 | In the package                                                                     | Result                                                   |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------- |

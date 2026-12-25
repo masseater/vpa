@@ -155,7 +155,7 @@ const UNPUBLISHED: Files = {
 const passes = Effect.gen(function* passes() {
   const root = yield* repositoryWith({ ...FINE, ...UNPUBLISHED });
   const outcome = yield* checked(root);
-  deepStrictEqual(outcome, { files: 4, findings: [] });
+  deepStrictEqual(outcome, { packages: 4, findings: [] });
 });
 
 /** @hime5 vpa-attw.test.attw-check.untyped */
@@ -191,7 +191,7 @@ const BROKEN: Files = {
 const reports = Effect.gen(function* reports() {
   const root = yield* repositoryWith(BROKEN);
   const outcome = yield* checked(root);
-  deepStrictEqual({ files: outcome.files }, { files: 5 });
+  deepStrictEqual({ packages: outcome.packages }, { packages: 5 });
   deepStrictEqual(saidIn(outcome), [
     told("NoResolution", 'entryless/package.json: entry point "." (node16-esm, bundler)'),
     told(
@@ -219,7 +219,7 @@ const reportsUnreadableManifests = Effect.gen(function* reportsUnreadableManifes
   });
   const outcome = yield* checked(root);
   const [first = "", ...others] = saidIn(outcome);
-  deepStrictEqual({ files: outcome.files, others }, { files: 2, others: UNTYPED_SAID });
+  deepStrictEqual({ packages: outcome.packages, others }, { packages: 2, others: UNTYPED_SAID });
   assertTrue(Str.startsWith("unreadable/package.json: ")(first));
   assertTrue(Str.includes("Invalid package.json")(first));
 });
@@ -413,15 +413,26 @@ const tellsEveryKind = Effect.gen(function* tellsEveryKind() {
 /** @hime5 vpa-attw.test.attw-check.follows-arguments */
 const followsArguments = Effect.gen(function* followsArguments() {
   const root = yield* repositoryWith({ ...FINE, ...UNTYPED });
-  const typed = yield* checked(root, ["typed", "gone"]);
+  const typed = yield* checked(root, ["typed"]);
   const untyped = yield* checked(root, ["typed", "untyped/package.json"]);
-  const { message } = yield* Effect.flip(checked(root, ["typed/dist"]));
-  deepStrictEqual(typed, { files: 1, findings: [] });
+  deepStrictEqual(typed, { packages: 1, findings: [] });
   deepStrictEqual(
-    { files: untyped.files, said: saidIn(untyped) },
-    { files: 2, said: UNTYPED_SAID },
+    { packages: untyped.packages, said: saidIn(untyped) },
+    { packages: 2, said: UNTYPED_SAID },
   );
-  assertTrue(Str.includes("検査するファイルが 0 件")(message));
+});
+
+/** @hime5 vpa-attw.test.attw-check.refuses-other-paths */
+const refusesOtherPaths = Effect.gen(function* refusesOtherPaths() {
+  const root = yield* repositoryWith(FINE);
+  const given = ["typed", "gone", "typed/dist", "package.json"];
+  const { message } = yield* Effect.flip(checked(root, given));
+  deepStrictEqual(Str.split(message, "\n"), [
+    "渡したパスに検査するファイルが無い",
+    "  gone に当たるファイルが Git の一覧に無い",
+    "  typed/dist は attw の対象ではない",
+    "  package.json は attw の対象ではない",
+  ]);
 });
 
 /** @hime5 vpa-attw.test.attw-check.tells-why-packing-failed */
@@ -605,7 +616,9 @@ layer(nodeLayer)("attwCheck", (it) => {
     TIMEOUT,
   );
 
-  it.effect("checks the packages that the arguments list", () => followsArguments, TIMEOUT);
+  it.effect("checks the packages that the given paths lead to", () => followsArguments, TIMEOUT);
+
+  it.effect("names every given path that leads to no package to check", () => refusesOtherPaths);
 
   it.effect(
     "packs a package that holds another one alone, because packing writes a file for a moment",
