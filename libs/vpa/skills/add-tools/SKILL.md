@@ -54,7 +54,29 @@ The key of a tool takes only its settings. A check tool whose key is absent runs
 
 ### One tool at a time
 
-Each check tool is a binary named after its package. `vpa-fallow` runs fallow alone, with the settings of the `fallow` key. Some tools also have subcommands, such as `vpa-commitlint file .git/COMMIT_EDITMSG`. Arguments after the command are Git pathspecs that replace the files the tool would pick.
+Each check tool is a binary named after its package. `vpa-fallow` runs fallow alone, with the settings of the `fallow` key. Some tools also have subcommands, such as `vpa-commitlint file .git/COMMIT_EDITMSG`. Arguments after the command are Git pathspecs: the tool checks only those of its files that they list. `vpa-commitlint` lints commits instead of files, so without a subcommand it takes no argument.
+
+### A config that builds its keys
+
+Every check tool loads `vite.config.ts` in a process of its own and reads its own key. A shared `defineConfig` that works out many keys can skip the others: `requestedKey()` from `@r_masseater/vpa` holds the key of the tool while the config is loaded for it, and nothing while Vite+ or `vpa install` loads the whole config.
+
+```ts
+import { requestedKey } from "@r_masseater/vpa";
+import { Option, Record as Rec, pipe } from "effect";
+
+const builders = { fallow: buildFallow, lint: buildLint, run: buildRun };
+
+export const defineShared = () =>
+  pipe(
+    builders,
+    Rec.filter((_, key) =>
+      Option.match(requestedKey(), { onNone: () => true, onSome: (asked) => asked === key }),
+    ),
+    Rec.map((build) => build()),
+  );
+```
+
+The key must come out the same either way, because a check tool whose key is absent runs with its default settings and says nothing. `loadConfig(root, "fallow")` loads the config as that tool does, so a test can compare its `values.fallow` with that of `loadConfig(root)`. Outside the loading of a config, `requestedKey()` holds nothing, so do not keep what was built for one key in a module and return it for another.
 
 ### Output
 
