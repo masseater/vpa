@@ -2,7 +2,7 @@ import { registerHooks } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Array as Arr, Effect, Option, String as Str, pipe } from "effect";
-import { loadUserConfig } from "vite-plus/config";
+import type { loadUserConfig } from "vite-plus/config";
 
 import { attempt } from "./attempt.ts";
 import { configMissing } from "./errors.ts";
@@ -51,7 +51,8 @@ const filesOf = ({ path, dependencies }: Loaded): readonly string[] => {
 /** @stability experimental */
 export const loadConfig = (root: string, key?: string): Effect.Effect<LoadedConfig, VpaError> =>
   recordingModules.pipe(
-    Effect.andThen(
+    Effect.andThen(attempt("vite.config")(() => import("vite-plus/config"))),
+    Effect.flatMap(({ loadUserConfig }) =>
       attempt("vite.config")(() =>
         requesting(Option.fromUndefinedOr(key), () => loadUserConfig({ cwd: root })),
       ),
