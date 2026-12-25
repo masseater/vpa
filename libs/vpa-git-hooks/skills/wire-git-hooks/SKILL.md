@@ -48,7 +48,7 @@ Commands run in order under `sh -e`, so the first failing command stops the hook
 
 ### Merging the default branch before a push
 
-`prePush` of this package refuses a push whose branch points at a commit other than the checked-out `HEAD`, then fetches the default branch of `origin` and the pushed branch and merges what `HEAD` lacks. After a merge it stops the push with `Merged ... Push again so the merged tree is checked and pushed.`; on a conflict it aborts the merge and asks you to merge by hand. A command that runs it must come first in `pre-push`, because it reads the refs Git passes on standard input.
+`prePush` of this package refuses a push whose branch points at a commit other than the checked-out `HEAD`, then reads the default branch of `origin` and the branch that the push updates, and merges what `HEAD` lacks. It leaves out commits that this clone pushed and has replaced since, such as by an amend. A shallow clone that seems to lack commits gets the rest of its history first, because a merge from a cut history can bring back files that the branch deleted. After a merge it stops the push with `Merged ... Push again so the merged tree is checked and pushed.`; on a conflict it aborts the merge and asks you to merge by hand. When `origin` cannot be read, or a merge of yours is not concluded yet, it stops the push and changes nothing. A command that runs it must come first in `pre-push`, because it reads the refs Git passes on standard input.
 
 ### Git LFS
 
