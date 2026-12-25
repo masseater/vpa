@@ -1,12 +1,9 @@
-import { localDirectory } from "@r_masseater/node-repo/local-state";
 import { checksFailed } from "@r_masseater/vpa";
-import { Array as Arr, Effect, Option, Path, Record as Rec, String as Str, pipe } from "effect";
-import type { HttpClient } from "effect/http";
+import { Array as Arr, Effect, Option, Record as Rec, pipe } from "effect";
 
+import { unpacked } from "./cached.ts";
+import type { InstallError, InstallServices } from "./cached.ts";
 import { archiveOf } from "./download.ts";
-import type { Archive } from "./download.ts";
-import { unpackArchive } from "./extract.ts";
-import type { ExtractError, ExtractServices } from "./extract.ts";
 import { findExecutable } from "./find-executable.ts";
 import type { Executable } from "./find-executable.ts";
 import type { Lock } from "./lock.ts";
@@ -15,18 +12,6 @@ import { knownAsset, releasedAsset } from "./resolve-asset.ts";
 import type { Resolved } from "./resolve-asset.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
-
-/**
- * @hime5 vpa-dependencies.install-one.install-services
- * @internal
- */
-export type InstallServices = ExtractServices | HttpClient.HttpClient;
-
-/**
- * @hime5 vpa-dependencies.install-one.install-error
- * @internal
- */
-export type InstallError = ExtractError | VpaError;
 
 /**
  * @hime5 vpa-dependencies.install-one.place
@@ -47,24 +32,6 @@ export interface Installed {
   readonly executables: readonly Executable[];
   readonly recorded: Lock;
 }
-
-/** @hime5 vpa-dependencies.install-one.short-hash */
-const SHORT_HASH = 12;
-
-const unpacked = (
-  cache: string,
-  { name, version, platform }: Planned,
-  { sha256, bytes }: Archive,
-): Effect.Effect<string, InstallError, InstallServices> =>
-  Path.Path.pipe(
-    Effect.flatMap((path) =>
-      localDirectory({
-        in: path.join(cache, name),
-        name: `${version}-${platform}-${Str.takeLeft(SHORT_HASH)(sha256)}`,
-        fill: (into) => bytes.pipe(Effect.flatMap(unpackArchive(into))),
-      }),
-    ),
-  );
 
 const installFrom =
   ({ root, cache, lock }: Place, planned: Planned) =>

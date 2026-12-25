@@ -2,11 +2,11 @@ import { Effect, Option } from "effect";
 
 import type { Settings } from "#/settings.ts";
 
-import type { InstallError, InstallServices } from "./install-one.ts";
+import type { InstallError, InstallServices } from "./cached.ts";
 import type { Linked } from "./install-tools.ts";
 import { plannedTools } from "./planned-tools.ts";
 
-export type { InstallError, InstallServices } from "./install-one.ts";
+export type { InstallError, InstallServices } from "./cached.ts";
 export { unlinkedTools } from "./linked-check.ts";
 
 /** @internal */

@@ -1,8 +1,9 @@
 import { vpaCacheDirectory } from "@r_masseater/vpa/download";
 import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
 
+import type { InstallError, InstallServices } from "./cached.ts";
 import { installOne } from "./install-one.ts";
-import type { InstallError, InstallServices, Installed } from "./install-one.ts";
+import type { Installed } from "./install-one.ts";
 import { linkExecutables, unlinkOthers } from "./link-bin.ts";
 import { readLock, recordPins } from "./lock.ts";
 import type { Lock } from "./lock.ts";

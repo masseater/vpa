@@ -1,5 +1,5 @@
 import { localDirectory, once } from "@r_masseater/node-repo/local-state";
-import { baseName, parent } from "@r_masseater/quinvaro";
+import { baseName, parent, reasonOf } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
 import {
   Array as Arr,
@@ -146,4 +146,12 @@ export const resolveRemote =
           ),
         { concurrency: 1 },
       );
-    });
+    }).pipe(
+      Effect.catchDefect((defect) =>
+        Effect.fail(
+          checksFailed(
+            `${declared.repository} cannot be kept under ${cache}, check that it is writable: ${reasonOf(defect)}`,
+          ),
+        ),
+      ),
+    );

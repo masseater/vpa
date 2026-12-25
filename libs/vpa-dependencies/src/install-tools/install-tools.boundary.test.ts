@@ -504,6 +504,34 @@ const keepsTheOthers = Effect.gen(function* keepsTheOthers() {
   deepStrictEqual(linked, { demo: "demo of version 1.2.3" });
 });
 
+const worldWithoutLock = (answers: Answers): Effect.Effect<World, never, FixtureServices> =>
+  Effect.gen(function* world() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const { cache } = yield* installedWorld(answers);
+    const kept = path.join(cache, "vpa", "tools", "owner", "demo");
+    const names = yield* fs.readDirectory(kept);
+    const locks = pipe(names, Arr.filter(Str.endsWith(".lock")));
+    yield* fs.remove(kept, { recursive: true });
+    yield* Effect.forEach(
+      locks,
+      (lock) => fs.makeDirectory(path.join(kept, lock), { recursive: true }),
+      { concurrency: 1 },
+    );
+    return { ...(yield* newWorld), cache };
+  }).pipe(Effect.orDie);
+
+/** @hime5 vpa-dependencies.test.install-tools.names-an-unusable-cache */
+const namesAnUnusableCache = Effect.gen(function* namesAnUnusableCache() {
+  const answers = yield* releases;
+  const world = yield* worldWithoutLock(answers);
+  const settings = { ...DEMO, ...toolAt("other", "1.0.0") };
+  const outcome = yield* install(world, { settings, answers });
+  const linked = yield* linkedIn(world);
+  assertTrue(mentions(outcome, `owner/demo@1.2.3 cannot be kept under ${world.cache}`));
+  deepStrictEqual(linked, { other: "other of version 1.0.0" });
+});
+
 /** @hime5 vpa-dependencies.test.install-tools.follows-the-settings */
 const followsTheSettings = Effect.gen(function* followsTheSettings() {
   const world = yield* newWorld;
@@ -587,6 +615,8 @@ layer(fixtureLayer)("the tools of a repository", (it) => {
   it.effect("are neither downloaded nor linked again in a second run", () => doesNothingTwice);
 
   it.effect("are linked and pinned when another one fails", () => keepsTheOthers);
+
+  it.effect("are linked when the cache takes no lock for another one", () => namesAnUnusableCache);
 
   it.effect(
     "follow their version, and leave node_modules/.bin once they left the settings",

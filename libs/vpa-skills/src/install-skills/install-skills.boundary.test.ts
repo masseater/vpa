@@ -477,6 +477,24 @@ const keepsTheOthers = Effect.gen(function* keepsTheOthers() {
   deepStrictEqual(skills, { alpha: "alpha of skills", beta: "beta", gamma: "gamma" });
 });
 
+/** @hime5 vpa-skills.test.install-skills.names-an-unusable-cache */
+const namesAnUnusableCache = Effect.gen(function* namesAnUnusableCache() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const world = yield* newWorld;
+  const answers = yield* published;
+  const kept = path.join(world.cache, "vpa", "skills", "owner");
+  yield* fs.makeDirectory(path.join(kept, `skills@${COMMIT}.lock`), { recursive: true });
+  const outcome = yield* install(
+    world,
+    { ...ALPHA_AND_BETA, "other/skills": { commit: COMMIT, root: "other", skills: "all" } },
+    { ...answers, [urlOf("other/skills", COMMIT)]: answers[URL_OF_SKILLS] ?? notFound },
+  );
+  const skills = yield* skillsIn(world);
+  assertTrue(mentions(outcome, `owner/skills cannot be kept under ${world.cache}`));
+  deepStrictEqual(skills, { gamma: "gamma" });
+});
+
 const changeTimes = ({
   root,
   cache,
@@ -682,6 +700,8 @@ layer(fixtureLayer)("the skills of a repository", (it) => {
   it.effect("follow the settings, and leave once they left them", () => followsTheSettings);
 
   it.effect("stay when their source fails, and those of the others come", () => keepsTheOthers);
+
+  it.effect("come when the cache takes no lock for another source", () => namesAnUnusableCache);
 
   it.effect("are neither downloaded nor linked again in a second run", () => doesNothingTwice);
 
