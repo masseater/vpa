@@ -1,6 +1,6 @@
 import { layer as nodeLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
+import { deepStrictEqual } from "@effect/vitest/utils";
 import { toJson } from "@r_masseater/quinvaro";
 import { checkTool, fixTool } from "@r_masseater/vpa/run";
 import { loadPackagesFromRawConfig } from "@textlint/config-loader";
@@ -170,21 +170,28 @@ const NOTES: Files = {
 const lintsTheGivenFiles = Effect.gen(function* lintsTheGivenFiles() {
   const root = yield* projectWith('ignores: ["notes/c.md"], rules: { one: true }', NOTES);
   const outcomes = yield* Effect.forEach(
-    [["guide.md", "notes/none.md"], ["notes"]],
+    [["guide.md", "notes/b.md"], ["notes"], ["*.md"]],
     (given) => checked(root, given),
     { concurrency: 1 },
   );
   deepStrictEqual(pipe(outcomes, Arr.map(placesOf)), [
-    ["one/foo guide.md:1:18"],
+    ["one/foo guide.md:1:18", "one/foo notes/b.md:1:18"],
     ["one/foo notes/b.md:1:18"],
+    ["one/foo guide.md:1:18", "one/foo notes/b.md:1:18"],
   ]);
-  const messages = yield* Effect.forEach(
-    ["none.md", "notes/a.txt", "notes/c.md"],
-    (given) => Effect.flip(checked(root, [given])).pipe(Effect.map(({ message }) => message)),
-    { concurrency: 1 },
-  );
-  const isEmpty = Str.includes("検査するファイルが 0 件");
-  assertTrue(pipe(messages, Arr.every(isEmpty)));
+});
+
+/** @hime5 vpa-textlint.test.text-checks.refuses-other-paths */
+const refusesOtherPaths = Effect.gen(function* refusesOtherPaths() {
+  const root = yield* projectWith('ignores: ["notes/c.md"], rules: { one: true }', NOTES);
+  const given = ["guide.md", "notes/none.md", "notes/a.txt", "notes/c.md"];
+  const { message } = yield* Effect.flip(checked(root, given));
+  deepStrictEqual(Str.split(message, "\n"), [
+    "渡したパスに検査するファイルが無い",
+    "  notes/none.md に当たるファイルが Git の一覧に無い",
+    "  notes/a.txt は textlint の対象ではない",
+    "  notes/c.md は textlint の対象ではない",
+  ]);
 });
 
 /** @hime5 vpa-textlint.test.text-checks.first-byte */
@@ -464,10 +471,9 @@ const fixesInPlace = Effect.gen(function* fixesInPlace() {
 layer(nodeLayer)("textlintCheck", (it) => {
   it.effect("lints every Markdown file that Git lists, whatever its name", () => lintsEveryName);
 
-  it.effect(
-    "lints the Markdown among the given files, and fails when none is left",
-    () => lintsTheGivenFiles,
-  );
+  it.effect("lints the Markdown that the given paths lead to", () => lintsTheGivenFiles);
+
+  it.effect("names every given path that leads to no file to lint", () => refusesOtherPaths);
 
   it.effect("reports a file that no rule could read", () => reportsUnreadFiles);
 

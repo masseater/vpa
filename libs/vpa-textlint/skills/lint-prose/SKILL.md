@@ -54,7 +54,7 @@ Before adding `presets`, `filterModules` or `reportUnusedDirectives`, read [text
 
 ## Completion
 
-- `vp run textlint` prints the summary line with the number of files and rules and passes. `vp exec vpa-textlint docs` checks only the files under `docs`, with the same rules.
+- `vp run textlint` prints the summary line with the number of files and rules and passes. `vp exec vpa-textlint docs` checks only the files under `docs`, with the same rules. A path that leads to no file to lint, such as one that `ignores` leaves out, fails the run and is named.
 - A sentence that breaks a rule on purpose is reported with its file, line and rule.
 
 ## 出典

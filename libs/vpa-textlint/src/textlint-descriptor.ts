@@ -37,13 +37,8 @@ const refuseMisfits = (misfits: readonly string[]): Effect.Effect<void, VpaError
     onNonEmpty: (found) =>
       Effect.fail(
         checksFailed(
-          Arr.join(
-            [
-              "vite.config.ts の textlint に、プリセットに無いルールか、true・false・オプションのどれでもない値がある",
-              ...found,
-            ],
-            "\n  ",
-          ),
+          "vite.config.ts の textlint に、プリセットに無いルールか、true・false・オプションのどれでもない値がある",
+          found,
         ),
       ),
   });

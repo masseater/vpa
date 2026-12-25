@@ -1,4 +1,4 @@
-import { listGitFiles } from "@r_masseater/vpa";
+import { listGitFiles, listTargets } from "@r_masseater/vpa";
 import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, HashSet, pipe } from "effect";
 
@@ -23,10 +23,10 @@ const MARKDOWN = "*.md";
 /** @hime5 vpa-textlint.text-checks.nothing */
 const NOTHING: Outcome = { findings: [], files: 0 };
 
-const markdownIn = (
-  root: string,
-  { ignores = [] }: Settings,
-): Effect.Effect<readonly string[], ToolError, ToolServices> =>
+const lintedIn = ({
+  root,
+  settings: { ignores = [] },
+}: ToolContext): Effect.Effect<readonly string[], ToolError, ToolServices> =>
   listGitFiles(root, [
     MARKDOWN,
     ...pipe(
@@ -35,33 +35,26 @@ const markdownIn = (
     ),
   ]);
 
-const selectedBy = (
-  root: string,
-  pathspecs: readonly string[],
-): Effect.Effect<(file: string) => boolean, ToolError, ToolServices> =>
-  Arr.match(pathspecs, {
-    onEmpty: () => Effect.succeed(() => true),
-    onNonEmpty: (given) =>
-      listGitFiles(root, given).pipe(
-        Effect.map((files) => {
-          const selected = HashSet.fromIterable(files);
-          return (file) => HashSet.has(selected, file);
-        }),
-      ),
+const askedAmong = (
+  context: ToolContext,
+  linted: readonly string[],
+): Effect.Effect<readonly string[], ToolError, ToolServices> =>
+  Arr.match(context.arguments, {
+    onEmpty: () => Effect.succeed(linted),
+    onNonEmpty: () => {
+      const targets = HashSet.fromIterable(linted);
+      return listTargets(context, (file) => HashSet.has(targets, file));
+    },
   });
 
 /** @internal */
-export const textlintCheck = ({
-  root,
-  settings,
-  arguments: pathspecs,
-}: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> =>
+export const textlintCheck = (
+  context: ToolContext,
+): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* check() {
-    const [isSelected, listed] = yield* Effect.all(
-      [selectedBy(root, pathspecs), markdownIn(root, settings)],
-      { concurrency: "unbounded" },
-    );
-    const files = pipe(listed, Arr.filter(isSelected));
+    const { root, settings } = context;
+    const linted = yield* lintedIn(context);
+    const files = yield* askedAmong(context, linted);
     if (!Arr.isReadonlyArrayNonEmpty(files)) {
       return NOTHING;
     }
