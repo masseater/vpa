@@ -1,73 +1,101 @@
 import { createRequire } from "node:module";
 
+import { checksFailed } from "@r_masseater/vpa";
+import type { installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Predicate, Record as Rec, pipe } from "effect";
 
-import type { FailWith } from "./fail.ts";
+import { isFramedAddon, isOfThisVersion, madeByOtherVersion } from "./framed.ts";
+import type { FramedAddon } from "./framed.ts";
+import { calling } from "./spans.ts";
 import { addonFileOf, platformTarget } from "./target.ts";
 
-export interface AddonSource<Addon, Failure> {
+type ToolError = Effect.Error<typeof installAll>;
+
+export interface AddonSource<Addon> {
   readonly packageName: string;
   readonly binary: string;
   readonly from: string;
   readonly isAddon: (value: unknown) => value is Addon;
-  readonly failWith: FailWith<Failure>;
 }
+
+const failedWith =
+  (message: string) =>
+  (cause: unknown): ToolError =>
+    checksFailed(`${message}: ${String(cause)}`);
 
 const exportsOf = (value: unknown): string =>
   pipe(
     Option.liftPredicate(value, Predicate.isObject),
     Option.match({
-      onNone: () => `it is ${typeof value}`,
-      onSome: (found) => `it exports ${Arr.join(Rec.keys(found), ", ")}`,
+      onNone: () => typeof value,
+      onSome: (found) => Arr.join(Rec.keys(found), ", "),
     }),
   );
 
-export const loadAddon = <Addon, Failure>({
+const fileAmong = (
+  specifiers: readonly string[],
+  resolve: (specifier: string) => string,
+): Effect.Effect<string, ToolError> =>
+  pipe(
+    specifiers,
+    Arr.map(Option.liftThrowable(resolve)),
+    Arr.getSomes,
+    Arr.head,
+    Effect.fromOption,
+    Effect.mapError(() =>
+      checksFailed(`アドオンが無い。探した所: ${pipe(specifiers, Arr.join(", "))}`),
+    ),
+  );
+
+/** @stability experimental */
+export const loadAddon = <Addon>({
   packageName,
   binary,
   from,
   isAddon,
-  failWith,
-}: AddonSource<Addon, Failure>): Effect.Effect<Addon, Failure> => {
-  const requireFrom = createRequire(from);
-  const loadFrom = (specifier: string): Effect.Effect<unknown, Failure> =>
-    Effect.try({
-      try: (): unknown => requireFrom(specifier),
-      catch: failWith(`could not load ${specifier}`),
+}: AddonSource<Addon>): Effect.Effect<Addon & FramedAddon, ToolError> =>
+  Effect.gen(function* load() {
+    const requireFrom = createRequire(from);
+    const file = yield* fileAmong(
+      [`${packageName}/native/${addonFileOf(binary)}`, `${packageName}-${platformTarget()}`],
+      (specifier) => requireFrom.resolve(specifier),
+    );
+    const found = yield* Effect.try({
+      try: (): unknown => requireFrom(file),
+      catch: failedWith(`${file} を読み込めない`),
     });
-  return loadFrom(`${packageName}/native/${addonFileOf(binary)}`).pipe(
-    Effect.catchCause(() => loadFrom(`${packageName}-${platformTarget()}`)),
-    Effect.filterOrFail(isAddon, (found) =>
-      failWith(`no ${binary} addon for ${platformTarget()}`)(exportsOf(found)),
-    ),
-  );
-};
+    return yield* Effect.succeed(found).pipe(
+      Effect.filterOrFail(
+        (value): value is Addon & FramedAddon => isAddon(value) && isFramedAddon(value),
+        (value) => checksFailed(`${file} は ${binary} のアドオンではない: ${exportsOf(value)}`),
+      ),
+      Effect.filterOrFail(isOfThisVersion, (addon) =>
+        checksFailed(`${file} は ${madeByOtherVersion(addon)}`),
+      ),
+    );
+  });
 
-/** @hime5 vpa-lintframe.addon.load.telemetered */
-export interface Telemetered {
-  readonly flushTelemetry: () => Promise<void>;
-}
-
-export interface AddonCall<Addon extends Telemetered, Result, Failure> {
-  readonly addon: Effect.Effect<Addon, Failure>;
+export interface AddonCall<Addon extends FramedAddon, Result> {
+  readonly addon: Effect.Effect<Addon, ToolError>;
   readonly name: string;
   readonly files: number;
   readonly call: (addon: Addon) => Result;
-  readonly failWith: FailWith<Failure>;
 }
 
-export const callAddon = <Addon extends Telemetered, Result, Failure>({
+/** @stability experimental */
+export const callAddon = <Addon extends FramedAddon, Result>({
   addon,
   name,
   files,
   call,
-  failWith,
-}: AddonCall<Addon, Result, Failure>): Effect.Effect<Result, Failure> =>
+}: AddonCall<Addon, Result>): Effect.Effect<Result, ToolError> =>
   addon.pipe(
     Effect.flatMap((loaded) =>
-      Effect.try({ try: () => call(loaded), catch: failWith(`${name} could not lint`) }).pipe(
-        Effect.tap(() => Effect.promise(() => loaded.flushTelemetry())),
-      ),
+      calling({
+        addon: loaded,
+        call: () => call(loaded),
+        failure: failedWith("アドオンが失敗した"),
+      }),
     ),
     Effect.withSpan(`${name}.native`, { attributes: { [`${name}.files`]: files } }),
   );

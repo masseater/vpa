@@ -22,6 +22,8 @@ type Addon = Check["rule"]["native"]["addon"];
 
 type Finding = Effect.Success<ReturnType<ReturnType<typeof checkNative>>>[number];
 
+const idOf = ({ addon, name }: Asked): string => `${addon}/${name}`;
+
 /** @hime5 vpa-lintframe.test.native-check.asked */
 interface Asked {
   readonly addon: string;
@@ -94,6 +96,9 @@ const TOGETHER = "neighbours of one addon";
 /** @hime5 vpa-lintframe.test.native-check.silent */
 const SILENT = "an addon that gives no findings";
 
+/** @hime5 vpa-lintframe.test.native-check.panicked-state */
+const PANICKED = "a rule that panics";
+
 /** @hime5 vpa-lintframe.test.native-check.unwritable */
 const UNWRITABLE = "an input that JSON cannot hold";
 
@@ -103,8 +108,35 @@ const THROWS = "throws";
 /** @hime5 vpa-lintframe.test.native-check.mumbles */
 const MUMBLES = "mumbles";
 
+/** @hime5 vpa-lintframe.test.native-check.recorded */
+const RECORDED = "recorded spans that nobody receives";
+
+/** @hime5 vpa-lintframe.test.native-check.broken */
+const BROKEN = "it broke";
+
+/** @hime5 vpa-lintframe.test.native-check.panicked */
+interface Panicked {
+  readonly call?: number;
+  readonly file?: string;
+  readonly reason: string;
+}
+
+/** @hime5 vpa-lintframe.test.native-check.panics */
+const PANICS: Readonly<Record<string, (call: number) => Panicked>> = {
+  "panics on a file": (call) => ({ call, file: "0.md", reason: BROKEN }),
+  "panics alone": (call) => ({ call, reason: BROKEN }),
+  "panics unnamed": () => ({ reason: BROKEN }),
+};
+
+/** @hime5 vpa-lintframe.test.native-check.panicked-at */
+const PANICKED_AT: Readonly<Record<string, (asked: Asked) => string>> = {
+  "panics on a file": (asked) => `${idOf(asked)} が 0.md で失敗した`,
+  "panics alone": (asked) => `${idOf(asked)} が失敗した`,
+  "panics unnamed": ({ addon }) => `${addon}.node が失敗した`,
+};
+
 /** @hime5 vpa-lintframe.test.native-check.input-failure */
-const INPUT_FAILURE = "vpa-lintframe failed: ";
+const INPUT_FAILURE = "Rust のルールへ渡す入力を JSON にできない: SchemaError(";
 
 /** @hime5 vpa-lintframe.test.native-check.reads */
 const READS = { words: { marker: "" }, endless: 1n };
@@ -132,7 +164,7 @@ type Note = (addon: string) => void;
 const askedArb = record({
   addon: constantFrom("left", "right"),
   name: constantFrom("one", "two"),
-  word: constantFrom("a", "é", "none", THROWS, MUMBLES),
+  word: constantFrom("a", "é", "none", THROWS, MUMBLES, ...Rec.keys(PANICS)),
 });
 
 /** @hime5 vpa-lintframe.addon.native-check-test.plan-arb */
@@ -170,21 +202,48 @@ const reportedBy = (
     }),
   );
 
+const panicIn = (calls: typeof CallsSchema.Type): Option.Option<Panicked> =>
+  pipe(
+    calls,
+    Arr.map(({ options }, index) =>
+      pipe(
+        Rec.get(PANICS, options.word),
+        Option.map((panic) => panic(index)),
+      ),
+    ),
+    Arr.getSomes,
+    Arr.head,
+  );
+
+const findingsIn = (
+  addon: string,
+  { files }: typeof InputSchema.Type,
+  calls: typeof CallsSchema.Type,
+): readonly unknown[] =>
+  pipe(
+    calls,
+    Arr.map(({ name, options }) => reportedBy({ addon, name, word: options.word }, files)),
+  );
+
 const answerOf = (addon: string, given: string, rules: string): Option.Option<string> =>
   pipe(
     Schema.decodeOption(InputSchema)(given),
     Option.product(Schema.decodeOption(CallsSchema)(rules)),
     Option.map(([read, calls]) =>
-      pipe(
-        calls,
-        Arr.map(({ name, options }) => reportedBy({ addon, name, word: options.word }, read.files)),
-      ),
+      Option.match(panicIn(calls), {
+        onSome: (panicked): unknown => ({ panicked }),
+        onNone: () => ({ findings: findingsIn(addon, read, calls) }),
+      }),
     ),
     Option.flatMap(Schema.encodeUnknownOption(JsonSchema)),
   );
 
 const addonOf = (addon: string, note: Note): Addon => ({
   vpaLintframeVersion: () => "",
+  recordSpans: (): void => {
+    note(RECORDED);
+  },
+  takeSpans: () => RECORDED,
   rules: () => "",
   check: (input, rules): string => {
     note(addon);
@@ -198,8 +257,6 @@ const addonOf = (addon: string, note: Note): Addon => ({
     );
   },
 });
-
-const idOf = ({ addon, name }: Asked): string => `${addon}/${name}`;
 
 const checksOf = ({ asked }: Plan, note: Note): readonly Check[] => {
   const addons = { left: addonOf("left", note), right: addonOf("right", note) };
@@ -240,10 +297,25 @@ const wordsOf = (asked: readonly Asked[]): readonly string[] =>
     Arr.map(({ word }) => word),
   );
 
+const isPanicking = ({ word }: Asked): boolean => Rec.has(PANICS, word);
+
 const isAnswered = (asked: readonly Asked[]): boolean =>
   pipe(
-    wordsOf(asked),
-    Arr.every((word) => word !== THROWS && word !== MUMBLES),
+    asked,
+    Arr.every((one) => one.word !== THROWS && one.word !== MUMBLES && !isPanicking(one)),
+  );
+
+const panicText = (asked: readonly Asked[]): string =>
+  pipe(
+    asked,
+    Arr.findFirst(isPanicking),
+    Option.flatMap((one) =>
+      pipe(
+        Rec.get(PANICKED_AT, one.word),
+        Option.map((place) => `${place(one)}: ${BROKEN}`),
+      ),
+    ),
+    Option.getOrElse(() => NO_FAILURE),
   );
 
 const failureOf = (asked: Arr.NonEmptyReadonlyArray<Asked>): string => {
@@ -251,7 +323,10 @@ const failureOf = (asked: Arr.NonEmptyReadonlyArray<Asked>): string => {
   if (Arr.contains(THROWS)(wordsOf(asked))) {
     return `${addon}.node failed: Error: ${THROWS}`;
   }
-  return `${addon}.node failed: `;
+  if (Arr.contains(MUMBLES)(wordsOf(asked))) {
+    return `${addon}.node failed: `;
+  }
+  return panicText(asked);
 };
 
 const groupsOf = ({ asked }: Plan): readonly Arr.NonEmptyReadonlyArray<Asked>[] =>
@@ -300,7 +375,8 @@ const reached = (plan: Plan): readonly string[] => {
       [NO_RULE, Arr.isReadonlyArrayEmpty(plan.asked)],
       [IN_TURN, calls.length > Arr.dedupe(calls).length],
       [TOGETHER, isTogether],
-      [SILENT, Str.includes(".node")(failure)],
+      [SILENT, Str.includes(".node failed")(failure)],
+      [PANICKED, Str.includes(BROKEN)(failure)],
       [UNWRITABLE, failure === INPUT_FAILURE],
     ] as const,
     Arr.filter(([, isReached]) => isReached),
@@ -321,7 +397,7 @@ oracleProperty({
   owns: ["src/addon/native-check.ts#checkNative"],
   law: {
     statement:
-      "A linter gets the findings that each rule reports on its files, under the rule's id and in the order of the rules it gave, with the place and the fix that the rule set. Rules of one addon that follow each other are asked in one call, and an addon without a rule is not called. When an addon throws or answers something other than findings, the check fails and names the addon's file, and no later addon is called. An input that JSON cannot hold fails the check before any addon is called.",
+      "A linter gets the findings that each rule reports on its files, under the rule's id and in the order of the rules it gave, with the place and the fix that the rule set. Rules of one addon that follow each other are asked in one call, and an addon without a rule is not called. When an addon throws or answers something other than findings, the check fails and names the addon's file, and when a rule panics, it names the rule and the file on which it does, as far as the addon knows them. No later addon is called. An input that JSON cannot hold fails the check before any addon is called.",
     authority: "libs/vpa-lintframe/skills/write-linter/SKILL.md, Rules written in Rust",
     limits: "Two addons that answer in this process, two rules each, and at most three files.",
   },
@@ -329,7 +405,7 @@ oracleProperty({
     arbitrary: planArb,
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
-    states: [NO_RULE, IN_TURN, TOGETHER, SILENT, UNWRITABLE],
+    states: [NO_RULE, IN_TURN, TOGETHER, SILENT, PANICKED, UNWRITABLE],
     constructed: [
       {
         name: NO_RULE,
@@ -372,6 +448,22 @@ oracleProperty({
           asked: [{ addon: "right", name: "one", word: MUMBLES }],
         }),
       },
+      ...pipe(
+        Rec.keys(PANICS),
+        Arr.map((word) => ({
+          name: `a rule that ${word}, behind one that reports`,
+          enters: [PANICKED],
+          build: (generated: Plan): Plan => ({
+            ...generated,
+            read: "words",
+            asked: [
+              { addon: "left", name: "one", word: "a" },
+              { addon: "left", name: "two", word },
+              { addon: "right", name: "one", word: "a" },
+            ],
+          }),
+        })),
+      ),
       {
         name: UNWRITABLE,
         enters: [UNWRITABLE],
