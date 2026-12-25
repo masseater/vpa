@@ -4,8 +4,9 @@ use std::{mem, slice};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 
-use crate::{Call, Found, Input};
+use crate::{Call, Found, Input, Meta};
 
 #[derive(Serialize)]
 struct Panicked {
@@ -86,6 +87,19 @@ fn blamed<Read>(
     }
 }
 
+pub fn misfits(rules: &[Meta], name: &str, options: &str) -> Result<String, String> {
+    let options: Value = serde_json::from_str(options)
+        .map_err(|error| format!("could not read the options: {error}"))?;
+    let rule = rules
+        .iter()
+        .find(|rule| rule.name == name)
+        .ok_or_else(|| format!("no rule {name}"))?;
+    let misfits = caught(|| rule.options.read(&options))?
+        .err()
+        .unwrap_or_default();
+    serde_json::to_string(&misfits).map_err(|error| error.to_string())
+}
+
 pub fn answer<Read: DeserializeOwned>(
     input: &[u8],
     rules: &str,
@@ -118,10 +132,16 @@ pub fn answer<Read: DeserializeOwned>(
 mod tests {
     use std::collections::BTreeMap;
 
+    use serde::Deserialize;
     use serde_json::{Value, json};
 
     use super::answer;
-    use crate::{Call, Context, Finding, Found, Input, Rule, run};
+    use crate::{Call, Context, Finding, Found, Input, Options, Rule, run};
+
+    #[derive(Deserialize)]
+    struct Marked {
+        mark: Option<String>,
+    }
 
     struct Shout;
 
@@ -129,11 +149,12 @@ mod tests {
         type Read = Value;
         const NAME: &'static str = "shout";
         const DESCRIPTION: &'static str = "Leaves no exclamation mark";
+        const OPTIONS: Options = Options::of::<Marked>();
 
         fn check(&self, context: &mut Context<'_, Self::Read>) {
-            let marks = context.options()["mark"].as_str().unwrap_or("!").to_owned();
+            let marks = context.options::<Marked>().mark.as_deref().unwrap_or("!");
             for file in context.files() {
-                for (at, _) in file.text.match_indices(&marks) {
+                for (at, _) in file.text.match_indices(marks) {
                     context.report(Finding {
                         file: file.path.clone(),
                         message: format!("{marks} in {}", context.root()),
@@ -204,10 +225,10 @@ mod tests {
         let findings = calls
             .iter()
             .map(|call| match call.name.as_str() {
-                Shout::NAME => Ok(run(&Shout, input, &call.options)),
-                NeedsText::NAME => Ok(run(&NeedsText, input, &call.options)),
-                NeedsRead::NAME => Ok(run(&NeedsRead, input, &call.options)),
-                NeedsFirst::NAME => Ok(run(&NeedsFirst, input, &call.options)),
+                Shout::NAME => run(&Shout, input, &call.options),
+                NeedsText::NAME => run(&NeedsText, input, &call.options),
+                NeedsRead::NAME => run(&NeedsRead, input, &call.options),
+                NeedsFirst::NAME => run(&NeedsFirst, input, &call.options),
                 name => Err(format!("no rule {name}")),
             })
             .collect::<Result<_, _>>()?;

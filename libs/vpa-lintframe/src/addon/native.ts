@@ -35,6 +35,7 @@ type ToolServices = Effect.Services<
  */
 export interface NativeAddon extends FramedAddon {
   readonly rules: () => string;
+  readonly misfits: (rule: string, options: string) => string;
   readonly check: (input: Uint8Array, rules: string) => string;
 }
 
@@ -44,7 +45,12 @@ export interface NativeAddon extends FramedAddon {
  */
 export interface NativeRule {
   readonly meta: { readonly description: string; readonly readsOtherFiles: boolean };
-  readonly native: { readonly addon: NativeAddon; readonly name: string; readonly file: string };
+  readonly native: {
+    readonly addon: NativeAddon;
+    readonly name: string;
+    readonly file: string;
+    readonly takes: readonly string[];
+  };
 }
 
 /** @hime5 vpa-lintframe.addon.native.described-rule */
@@ -52,6 +58,7 @@ const DescribedRuleSchema = Schema.Struct({
   name: Schema.String,
   description: Schema.String,
   readsOtherFiles: Schema.Boolean,
+  options: Schema.Array(Schema.String),
 });
 
 /** @hime5 vpa-lintframe.addon.native.package-name */
@@ -60,7 +67,7 @@ const PackageNameSchema = Schema.fromJsonString(Schema.Struct({ name: Schema.Str
 /** @hime5 vpa-lintframe.addon.native.described */
 const DescribedSchema = DescribedRuleSchema.pipe(Schema.Array, Schema.fromJsonString);
 
-const isPlugin = exposes<Omit<NativeAddon, keyof FramedAddon>>(["rules", "check"]);
+const isPlugin = exposes<Omit<NativeAddon, keyof FramedAddon>>(["rules", "misfits", "check"]);
 
 const isNativeAddon = (value: unknown): value is NativeAddon =>
   isPlugin(value) && isFramedAddon(value);
@@ -163,9 +170,10 @@ const ruleOf =
     name,
     description,
     readsOtherFiles,
+    options: takes,
   }: typeof DescribedRuleSchema.Type): readonly [string, NativeRule] => [
     name,
-    { meta: { description, readsOtherFiles }, native: { addon, name, file } },
+    { meta: { description, readsOtherFiles }, native: { addon, name, file, takes } },
   ];
 
 /** @internal */

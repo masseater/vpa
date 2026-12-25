@@ -2,7 +2,8 @@ import { Array as Arr, Effect, Option, Record as Rec, pipe } from "effect";
 import type { Digest } from "effect/crypto";
 
 import { saveCache } from "./cache.ts";
-import type { Draft, Entries, Files } from "./cache.ts";
+import type { Draft, Entries } from "./cache.ts";
+import type { Files } from "./digest.ts";
 import { keyOf } from "./keyed-files.ts";
 import type { Keyed } from "./keyed-files.ts";
 import type { Known } from "./known.ts";

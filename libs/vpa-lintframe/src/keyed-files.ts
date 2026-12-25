@@ -1,8 +1,9 @@
-import { Array as Arr, Effect, Formatter, Option, Record as Rec, pipe } from "effect";
+import { Array as Arr, Effect, Option, Record as Rec, pipe } from "effect";
 import type { Digest } from "effect/crypto";
 
-import type { Cache, Files } from "./cache.ts";
+import type { Cache } from "./cache.ts";
 import { digestOf } from "./digest.ts";
+import type { Files } from "./digest.ts";
 import type { Planned } from "./group.ts";
 import type { Known } from "./known.ts";
 import { looksBefore } from "./looks.ts";
@@ -59,13 +60,6 @@ export const keyOf = (
   });
 };
 
-const textOf = (rules: Planned<unknown>["rules"]): string =>
-  pipe(
-    rules,
-    Arr.map(({ id, options }) => [id, options]),
-    Formatter.format,
-  );
-
 const keyedFile =
   <Rule>({ entries }: Cache, looks: Looks, alike: Pick<KeyedFile<Rule>, "ruleSet" | "rules">) =>
   ({ path }: Planned<Rule>): Effect.Effect<KeyedFile<Rule>, never, Digest.Digest> =>
@@ -106,11 +100,12 @@ export const keyedFiles = <Rule>(
   Effect.gen(function* keyed() {
     const looks = yield* looksBefore(repository, pathsToLookAt(cache, planned));
     const files = yield* Effect.forEach(
-      Map.groupBy(planned, ({ rules }) => rules),
-      ([active, alike]) =>
+      Rec.values(Arr.groupBy(planned, ({ written }) => written)),
+      (alike) =>
         Effect.gen(function* keyedAlike() {
-          const rules = yield* digestOf(textOf(active));
-          const ruleSet = ruleSetOf(active);
+          const first = Arr.headNonEmpty(alike);
+          const rules = yield* digestOf(first.written);
+          const ruleSet = ruleSetOf(first);
           return yield* Effect.forEach(alike, keyedFile(cache, looks, { ruleSet, rules }), {
             concurrency: CONCURRENCY,
           });

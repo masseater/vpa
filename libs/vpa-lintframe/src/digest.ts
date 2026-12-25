@@ -1,7 +1,13 @@
 import { layerDigest } from "@effect/platform-node-shared/NodeCrypto";
 import { Context, Effect, FileSystem, Layer } from "effect";
-import type { PlatformError } from "effect";
+import type { Path, PlatformError } from "effect";
 import { Digest } from "effect/crypto";
+
+/**
+ * @hime5 vpa-lintframe.digest.files
+ * @internal
+ */
+export type Files = Digest.Digest | FileSystem.FileSystem | Path.Path;
 
 /** @hime5 vpa-lintframe.digest.node-digest */
 const nodeDigest = Layer.build(layerDigest).pipe(

@@ -5,7 +5,8 @@ import manifest from "#package.json" with { type: "json" };
 
 import { addonFiles } from "./addon/index.ts";
 import { openCache } from "./cache.ts";
-import type { Cache, Files } from "./cache.ts";
+import type { Cache } from "./cache.ts";
+import type { Files } from "./digest.ts";
 import type { FileCheck, ListedCheck } from "./file-check.ts";
 import { listedIn } from "./listed.ts";
 import type { Repository } from "./looks.ts";
@@ -35,7 +36,7 @@ const cacheOf = <Rule, Own>({
   return openCache({
     root: context.root,
     key: context.key,
-    identity: [manifest.version, process.versions, prepared.folded.own],
+    identity: [manifest.version, process.versions, prepared.own],
     sources: [...context.configFiles, ...addonFiles(prepared.plugins)],
   });
 };
@@ -46,7 +47,7 @@ export const knownBefore = <Rule, Own>(
 ): Effect.Effect<Option.Option<Known>, ToolError, Files | ToolServices> =>
   Effect.gen(function* known() {
     const opened = yield* cacheOf(check);
-    const entries = yield* check.listing;
+    const entries = yield* check.all.listing;
     const { root } = check.context;
     return pipe(
       opened,

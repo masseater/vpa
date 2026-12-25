@@ -1,7 +1,20 @@
-use vpa_lintframe::{Context, Finding, Rule, plugin};
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use vpa_lintframe::{Context, Finding, Options, Rule, plugin};
 
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+#[derive(Deserialize)]
+struct Wanted {
+    #[serde(default = "todo")]
+    word: String,
+}
+
+fn todo() -> String {
+    "TODO".to_owned()
+}
 
 pub struct NoTodo;
 
@@ -9,9 +22,10 @@ impl Rule for NoTodo {
     type Read = serde_json::Value;
     const NAME: &'static str = "no-todo";
     const DESCRIPTION: &'static str = "Leaves no TODO in a file";
+    const OPTIONS: Options = Options::of::<Wanted>();
 
     fn check(&self, context: &mut Context<'_, Self::Read>) {
-        let word = context.options()["word"].as_str().unwrap_or("TODO");
+        let word = context.options::<Wanted>().word.as_str();
         for file in context.files() {
             if let Some(at) = file.text.find(word) {
                 context.report(Finding {
@@ -48,4 +62,68 @@ impl Rule for Breaks {
     }
 }
 
-plugin!(NoTodo, SeesSiblings, Breaks);
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum Style {
+    Dash,
+    TwoStars,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Lines {
+    Every(f64),
+    PerLevel(Vec<f64>),
+}
+
+#[derive(Deserialize, Serialize)]
+struct Depth {
+    deep: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    most: Option<i32>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Everything {
+    word: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    most: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    share: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    style_of: Option<Style>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    depth: Option<Depth>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    names: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pair: Option<(String, bool)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    table: Option<BTreeMap<String, Depth>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lines: Option<Lines>,
+}
+
+pub struct SaysOptions;
+
+impl Rule for SaysOptions {
+    type Read = serde_json::Value;
+    const NAME: &'static str = "says-options";
+    const DESCRIPTION: &'static str = "Tells the options that it received";
+    const OPTIONS: Options = Options::of::<Everything>();
+
+    fn check(&self, context: &mut Context<'_, Self::Read>) {
+        let options = context.options::<Everything>();
+        let message = serde_json::to_string(options).expect("options that came from JSON");
+        for file in context.files() {
+            context.report(Finding {
+                file: file.path.clone(),
+                message: message.clone(),
+                ..Finding::default()
+            });
+        }
+    }
+}
+
+plugin!(NoTodo, SeesSiblings, Breaks, SaysOptions);

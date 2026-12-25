@@ -21,9 +21,6 @@ interface Answer {
   readonly areAlike: Readonly<Record<string, boolean>>;
 }
 
-/** @hime5 vpa-lintframe.test.listed.kinds */
-const KINDS = ["file", "link", "submodule"] as const;
-
 /** @hime5 vpa-lintframe.test.listed.paths */
 const PATHS = ["a.md", "docs/a.md", "docs/deep/b.md", "docs-old/a.md", "docs/deep/c.md"];
 
@@ -63,8 +60,11 @@ const CHANGED_KIND = "an entry of another kind";
 /** @hime5 vpa-lintframe.test.listed.changed-below-one */
 const CHANGED_BELOW_ONE = "another entry below one folder and not below another";
 
+/** @hime5 vpa-lintframe.test.listed.kind-arb */
+const kindArb = constantFrom<Entry["kind"][]>("file", "link", "submodule");
+
 /** @hime5 vpa-lintframe.test.listed.entry-arb */
-const entryArb = record({ path: constantFrom(...PATHS), kind: constantFrom(...KINDS) });
+const entryArb = record({ path: constantFrom(...PATHS), kind: kindArb });
 
 /** @hime5 vpa-lintframe.test.listed.listing-arb */
 const listingArb = uniqueArray(entryArb, { selector: ({ path }) => path });

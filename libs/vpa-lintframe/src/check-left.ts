@@ -2,7 +2,7 @@ import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, pipe } from "effect";
 
 import { startDraft } from "./cache.ts";
-import type { Cache, Files } from "./cache.ts";
+import type { Cache } from "./cache.ts";
 import { lintIn } from "./file-check.ts";
 import type { ListedCheck } from "./file-check.ts";
 import type { Planned } from "./group.ts";
@@ -19,6 +19,8 @@ type ToolError = Effect.Error<typeof installAll>;
 type ToolServices = Effect.Services<
   ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
 >;
+
+type Files = Effect.Services<ReturnType<typeof keyedFiles>>;
 
 const draftFor = (cache: Cache, left: readonly unknown[]): ReturnType<typeof startDraft> => {
   if (Arr.isReadonlyArrayEmpty(left)) {

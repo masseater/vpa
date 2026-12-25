@@ -1,14 +1,18 @@
 import { checksFailed } from "@r_masseater/vpa";
 import type { installAll, defineTool } from "@r_masseater/vpa";
-import { Array as Arr, Effect, Option, Predicate, Record as Rec, pipe } from "effect";
+import { Array as Arr, Effect } from "effect";
+import type { Schema } from "effect";
 
-import { ruleOf, writtenIds } from "./active.ts";
-import type { Plugins } from "./active.ts";
-import { loadNativePlugin } from "./addon/index.ts";
+import type { AllFiles } from "./all-files.ts";
 import { fold } from "./fold.ts";
 import type { Folded } from "./fold.ts";
-import type { NativeRule } from "./native-rule.ts";
-import type { LintSettings, NativePlugin, Plugin, Scope } from "./settings.ts";
+import { refuseIdle } from "./idle.ts";
+import { layersOf } from "./layers.ts";
+import { ownFrom } from "./own.ts";
+import type { Merge } from "./own.ts";
+import { ruledBy } from "./ruled.ts";
+import type { Ruled } from "./ruled.ts";
+import type { LintSettings, RuleMeta, Scope } from "./settings.ts";
 
 type ToolError = Effect.Error<typeof installAll>;
 
@@ -17,69 +21,46 @@ type ToolServices = Effect.Services<
 >;
 
 /** @internal */
-export interface Prepared<Rule, Own> {
-  readonly folded: Folded<Rule, Own>;
-  readonly plugins: Plugins<Rule | NativeRule>;
+export interface Prepared<Rule, Own> extends Ruled<Rule> {
+  readonly own: Own;
+  readonly folded: Folded;
 }
-
-export interface PrepareRequest<Rule, Own> {
-  readonly scope: Scope;
-  readonly settings: LintSettings<Rule, Own>;
-}
-
-const isNativePlugin = (plugin: unknown): plugin is NativePlugin =>
-  Predicate.hasProperty(plugin, "native");
-
-const loaded = <Rule>(
-  plugin: Plugin<Rule> | NativePlugin,
-): Effect.Effect<Plugin<Rule | NativeRule>, ToolError, ToolServices> => {
-  if (isNativePlugin(plugin)) {
-    return loadNativePlugin(plugin.native);
-  }
-  return Effect.succeed(plugin);
-};
-
-const refuseOverrides = <Rule, Own>(
-  request: PrepareRequest<Rule, Own>,
-  folded: Folded<Rule, Own>,
-): Effect.Effect<void, ToolError> => {
-  const refused = checksFailed("リポジトリ全体を 1 回で検査するリンターに overrides は書けない", [
-    "vite.config.ts の overrides を消す",
-  ]);
-  return Effect.fail(refused).pipe(
-    Effect.when(
-      Effect.sync(
-        () => request.scope === "repository" && Arr.isReadonlyArrayNonEmpty(folded.overrides),
-      ),
-    ),
-    Effect.asVoid,
-  );
-};
-
-const refuseUnknown = <Rule, Own>(prepared: Prepared<Rule, Own>): Effect.Effect<void, ToolError> =>
-  pipe(
-    writtenIds(prepared.folded),
-    Arr.filter((id) => Option.isNone(ruleOf(prepared.plugins)(id))),
-    Arr.match({
-      onEmpty: () => Effect.void,
-      onNonEmpty: (unknown) =>
-        Effect.fail(checksFailed("rules の id が plugins のどのルールにも無い", unknown)),
-    }),
-  );
 
 /** @internal */
-export const preparedOf = <Rule, Own>(
-  request: PrepareRequest<Rule, Own>,
-): Effect.Effect<Prepared<Rule, Own>, ToolError, ToolServices> =>
-  Effect.gen(function* prepare() {
-    const folded = fold(request.settings);
-    yield* refuseOverrides(request, folded);
-    const plugins = yield* Effect.forEach(
-      Rec.toEntries(folded.plugins),
-      ([name, plugin]) => Effect.map(loaded(plugin), (resolved) => [name, resolved] as const),
-      { concurrency: 1 },
+export interface PrepareRequest<Rule, Own> {
+  readonly linter: {
+    readonly files: readonly string[];
+    readonly scope: Scope;
+    readonly settings: Schema.Codec<Own, unknown>;
+    readonly merge?: Merge<Own>;
+  };
+  readonly settings: LintSettings<Rule, Own>;
+  readonly files: AllFiles["files"];
+}
+
+const refuseOverrides = (scope: Scope, { overrides }: Folded): Effect.Effect<void, ToolError> => {
+  if (scope === "repository" && Arr.isReadonlyArrayNonEmpty(overrides)) {
+    return Effect.fail(
+      checksFailed("リポジトリ全体を 1 回で検査するリンターに overrides は書けない", [
+        "vite.config.ts の overrides を消す",
+      ]),
     );
-    const prepared = { folded, plugins: Rec.fromEntries(plugins) };
-    yield* refuseUnknown(prepared);
-    return prepared;
+  }
+  return Effect.void;
+};
+
+/** @internal */
+export const preparedOf = <Rule extends RuleMeta, Own>({
+  linter,
+  settings,
+  files,
+}: PrepareRequest<Rule, Own>): Effect.Effect<Prepared<Rule, Own>, ToolError, ToolServices> =>
+  Effect.gen(function* prepare() {
+    const layers = layersOf(settings);
+    const folded = fold(layers);
+    yield* refuseOverrides(linter.scope, folded);
+    const ruled = yield* ruledBy(layers);
+    const own = yield* ownFrom(layers, linter);
+    yield* refuseIdle({ layers, files: linter.files }, files);
+    return { ...ruled, own, folded };
   });

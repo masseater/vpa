@@ -1,4 +1,4 @@
-import { filesAmong, givenFiles, listGitEntries } from "@r_masseater/vpa";
+import { givenFiles } from "@r_masseater/vpa";
 import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
@@ -61,13 +61,11 @@ export const checkFiles = <Rule, Own>(
 ): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* checkAll() {
     const { context } = given;
-    const entries = yield* listGitEntries(context.root, []);
-    const listed = yield* filesAmong(context.root, entries);
+    const listed = yield* given.all.files;
     const asked = yield* givenFiles({ context, listed, isTarget: isTargetOf(given) });
     const askedFiles = new Set(asked);
     const check = {
       ...given,
-      listing: Effect.succeed(entries),
       isAsked: (file: string): boolean => askedFiles.has(file),
     };
     const planned = plannedAmong(check)(asked);

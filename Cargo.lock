@@ -442,6 +442,7 @@ name = "vpa-lintframe-test-plugin"
 version = "0.0.0"
 dependencies = [
  "mimalloc",
+ "serde",
  "serde_json",
  "vpa-lintframe",
 ]

@@ -12,7 +12,6 @@ import {
   Option,
   Order,
   Path,
-  Predicate,
   Record as Rec,
   Schema,
   String as Str,
@@ -44,11 +43,17 @@ type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
 
 type NativeRule = Parameters<ReturnType<typeof checkNative>>[0][number]["rule"];
 
-/**
- * @hime5 vpa-lintframe.test.words.word-rule
- */
-interface WordRule extends RuleMeta {
-  readonly word: string;
+type OptionFields = NonNullable<RuleMeta["options"]>["fields"];
+
+interface RuleOf<Options> extends RuleMeta {
+  readonly wordFrom: (options: Options) => string;
+}
+
+/** @hime5 vpa-lintframe.test.words.word-rule */
+type WordRule = RuleOf<never>;
+
+interface TypedRule<Fields extends OptionFields> extends RuleOf<Schema.Struct.Type<Fields>> {
+  readonly options?: Schema.Struct<Fields>;
 }
 
 /** @hime5 vpa-lintframe.test.words.own */
@@ -77,26 +82,16 @@ interface TextFile {
   readonly text: string;
 }
 
-const wordOf = ({ rule, options }: ActiveRule<WordRule>): string => {
-  const given = options["word"];
-  if (Predicate.isString(given)) {
-    return given;
-  }
-  return rule.word;
-};
-
 const wordFindings =
   (files: readonly TextFile[]) =>
-  (active: ActiveRule<WordRule>): readonly Finding[] =>
-    pipe(
+  ({ id, rule, options }: ActiveRule<WordRule>): readonly Finding[] => {
+    const word = rule.wordFrom(options);
+    return pipe(
       files,
-      Arr.filter(({ text }) => Str.includes(wordOf(active))(text)),
-      Arr.map(({ path }) => ({
-        rule: active.id,
-        file: path,
-        message: `${wordOf(active)} is left`,
-      })),
+      Arr.filter(({ text }) => Str.includes(word)(text)),
+      Arr.map(({ path }) => ({ rule: id, file: path, message: `${word} is left` })),
     );
+  };
 
 const isNative = (active: Active): active is ActiveRule<NativeRule> => isNativeRule(active.rule);
 
@@ -153,15 +148,24 @@ const whole = defineLinter<WordRule, typeof OwnSchema.fields>({
     ),
 });
 
+const defineRule = <Fields extends OptionFields>(rule: TypedRule<Fields>): WordRule => rule;
+
+/** @hime5 vpa-lintframe.test.words.word */
+const WordSchema = Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("TODO")));
+
 /**
  * @hime5 vpa-lintframe.test.words.plugin
  */
 const plugin = words.definePlugin({
   rules: {
-    todo: words.defineRule({ meta: { description: "Leaves no TODO" }, word: "TODO" }),
-    sibling: words.defineRule({
+    todo: defineRule({
+      meta: { description: "Leaves no TODO" },
+      options: Schema.Struct({ word: WordSchema }),
+      wordFrom: ({ word }) => word,
+    }),
+    sibling: defineRule({
       meta: { description: "Reads other files", readsOtherFiles: true },
-      word: "TODO",
+      wordFrom: () => "TODO",
     }),
   },
 });
@@ -581,6 +585,7 @@ const platformPackage = Effect.gen(function* platformPackage() {
       ["no-todo", false, addon],
       ["sees-siblings", true, addon],
       ["breaks", false, addon],
+      ["says-options", false, addon],
     ],
   );
 });

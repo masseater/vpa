@@ -11,8 +11,8 @@ import {
 import type { PlatformError } from "effect";
 import type { Digest } from "effect/crypto";
 
-import type { Files } from "./cache.ts";
 import { digestOf, digestOfFile } from "./digest.ts";
+import type { Files } from "./digest.ts";
 import type { Listed } from "./listed.ts";
 
 /** @hime5 vpa-lintframe.looks.concurrency */

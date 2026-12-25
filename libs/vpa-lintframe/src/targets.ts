@@ -25,11 +25,13 @@ export const isTargetOf = <Rule, Own>({
 export const plannedAmong =
   <Rule, Own>(selection: Selection<Rule, Own>) =>
   (listed: readonly string[]): readonly Planned<Rule | NativeRule>[] => {
-    const { folded, plugins } = selection.prepared;
-    const rulesFor = activeRules(folded, plugins);
+    const rulesFor = activeRules(selection.prepared);
     return pipe(
       listed,
       Arr.filter(isTargetOf(selection)),
-      Arr.map((path) => ({ path, rules: rulesFor(path) })),
+      Arr.map((path) => {
+        const { rules, written } = rulesFor(path);
+        return { path, rules, written };
+      }),
     );
   };
