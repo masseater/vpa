@@ -78,5 +78,6 @@ export const checkFiles = <Rule, Own>(
       findings: inOrder(findings),
       files: Arr.length(planned),
       rules: distinctRules(planned),
+      readsWholeRepository: check.scope === "repository",
     };
   });

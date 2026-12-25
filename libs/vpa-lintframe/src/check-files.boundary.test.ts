@@ -98,17 +98,23 @@ interface Asked {
   readonly linked?: boolean;
 }
 
-const checked = (
+type Outcome = Effect.Success<ReturnType<Linter["check"]>>;
+
+const outcomeOf = (
   linter: Linter,
   root: string,
   { given = [], linked = false }: Asked = {},
-): Effect.Effect<readonly Finding[], never, ToolServices> =>
+): Effect.Effect<Outcome, never, ToolServices> =>
   linter
     .check({ key: "notes", root, configFiles: [], settings: SETTINGS, arguments: given, linked })
-    .pipe(
-      Effect.map(({ findings }) => findings),
-      Effect.orDie,
-    );
+    .pipe(Effect.orDie);
+
+const checked = (
+  linter: Linter,
+  root: string,
+  asked: Asked = {},
+): Effect.Effect<readonly Finding[], never, ToolServices> =>
+  Effect.map(outcomeOf(linter, root, asked), ({ findings }) => findings);
 
 const countingPrograms = <Value>(
   check: Effect.Effect<Value, never, ToolServices>,
@@ -240,6 +246,26 @@ const runsGitOnce = Effect.gen(function* runsGitOnce() {
   );
 });
 
+/** @hime5 vpa-lintframe.test.check-files.tells-its-reach */
+const tellsItsReach = Effect.gen(function* tellsItsReach() {
+  const root = yield* repository();
+  const outcomes = yield* Effect.forEach(
+    ["file", "repository"] as const,
+    (scope) => outcomeOf(askingFor(NONE, scope), root, { given: ["a.md"] }),
+    { concurrency: 1 },
+  );
+  deepStrictEqual(
+    pipe(
+      outcomes,
+      Arr.map(({ files, readsWholeRepository }) => [files, readsWholeRepository]),
+    ),
+    [
+      [FIRST, false],
+      [FIRST, true],
+    ],
+  );
+});
+
 /** @hime5 vpa-lintframe.test.check-files.refuses-paths */
 const refusesPaths = Effect.gen(function* refusesPaths() {
   const root = yield* repository();
@@ -303,6 +329,10 @@ layer(fixtureLayer)("checking files", (it) => {
 
   it.effect("runs Git once, also for some paths and a linter that asks for everything", () =>
     Effect.scoped(runsGitOnce),
+  );
+
+  it.effect("tells that a linter of the whole repository reads all of it for one path", () =>
+    Effect.scoped(tellsItsReach),
   );
 
   it.effect("names every given path that leads to no file of the linter", () =>
