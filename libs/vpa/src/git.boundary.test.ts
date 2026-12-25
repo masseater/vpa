@@ -122,13 +122,16 @@ const workingTree = Effect.gen(function* workingTree() {
 
 /** @hime5 vpa.test.git.links */
 const links = Effect.gen(function* links() {
-  const root = yield* committed({ "AGENTS.md": TEXT, "docs/a.md": TEXT });
+  const root = yield* committed({ "AGENTS.md": TEXT, "docs/a.md": TEXT, "unwatched.md": TEXT });
   yield* link(root, { "CLAUDE.md": "AGENTS.md", "broken.md": "nowhere", linked: "docs" });
   yield* commit(root);
+  yield* git(root, ["update-index", "--assume-unchanged", "unwatched.md"]);
+  yield* remove(root, "unwatched.md");
   yield* link(root, {
     "new-broken.md": "nowhere",
     "new-link.md": "AGENTS.md",
     "new-linked": "docs",
+    "unwatched.md": "docs",
   });
   const files = yield* listed(root);
   deepStrictEqual(files, ["AGENTS.md", "CLAUDE.md", "docs/a.md", "new-link.md"]);
