@@ -28,19 +28,44 @@ const installersOf = (): readonly Installer[] =>
     ),
   );
 
+const together = (failures: Arr.NonEmptyReadonlyArray<ToolError>): ToolError =>
+  Arr.match(Arr.tailNonEmpty(failures), {
+    onEmpty: () => Arr.headNonEmpty(failures),
+    onNonEmpty: () =>
+      checksFailed(
+        pipe(
+          failures,
+          Arr.map(({ message }) => message),
+          Arr.join("\n"),
+        ),
+      ),
+  });
+
+const installEach = (
+  root: string,
+  config: LoadedConfig,
+  installers: readonly Installer[],
+): Effect.Effect<void, ToolError, InstallServices> =>
+  Effect.gen(function* each() {
+    const [, failures] = yield* Effect.partition(
+      installers,
+      ({ install }) => install(root, config),
+      { concurrency: 1 },
+    );
+    yield* Arr.match(failures, {
+      onEmpty: () => Effect.void,
+      onNonEmpty: (found) => Effect.fail(together(found)),
+    });
+  });
+
 /** @stability experimental */
 export const installIn = (root: string): Effect.Effect<void, ToolError, InstallServices> =>
   Effect.gen(function* all() {
     const config = yield* loadConfig(root);
-    const installers = installersOf();
-    yield* Arr.match(installers, {
+    yield* Arr.match(installersOf(), {
       onEmpty: () =>
         Effect.fail(checksFailed("vpa: vite.config.ts が import した道具に導入を持つものが無い")),
-      onNonEmpty: (found) =>
-        Effect.forEach(found, ({ install }) => install(root, config), {
-          concurrency: 1,
-          discard: true,
-        }),
+      onNonEmpty: (found) => installEach(root, config, found),
     });
   });
 
