@@ -30,6 +30,7 @@ type Definition = Parameters<typeof defineLinter>[0];
 
 type LintCall = Parameters<Definition["lint"]>[0];
 
+/** @hime5 vpa-lintframe.test.check-files.finding */
 type Finding = Effect.Success<ReturnType<Definition["lint"]>>[number];
 
 /** @hime5 vpa-lintframe.test.check-files.fixture-services */
@@ -233,7 +234,39 @@ const runsGitOnce = Effect.gen(function* runsGitOnce() {
     countingPrograms,
     { concurrency: 1 },
   );
-  deepStrictEqual(runs, [FIRST, FIRST, FIRST, SECOND, SECOND, SECOND]);
+  deepStrictEqual(
+    runs,
+    Arr.makeBy(runs.length, () => FIRST),
+  );
+});
+
+/** @hime5 vpa-lintframe.test.check-files.refuses-paths */
+const refusesPaths = Effect.gen(function* refusesPaths() {
+  const root = yield* repository();
+  const given = ["a.md", "no-such.md", "e.txt", "old", "gone.md"];
+  const messages = yield* Effect.forEach(
+    ["file", "repository"] as const,
+    (scope) =>
+      askingFor(NONE, scope)
+        .check({ key: "notes", root, configFiles: [], settings: SETTINGS, arguments: given })
+        .pipe(
+          Effect.flip,
+          Effect.map(({ message }) => message),
+          Effect.orDie,
+        ),
+    { concurrency: 1 },
+  );
+  const refusal = Arr.join(
+    [
+      "渡したパスに検査するファイルが無い",
+      "  no-such.md に当たるファイルが Git の一覧に無い",
+      "  e.txt は notes の対象ではない",
+      "  old は notes の対象ではない",
+      "  gone.md に当たるファイルが Git の一覧に無い",
+    ],
+    "\n",
+  );
+  deepStrictEqual(messages, [refusal, refusal]);
 });
 
 /** @hime5 vpa-lintframe.test.check-files.hands-the-listing */
@@ -268,8 +301,12 @@ layer(fixtureLayer)("checking files", (it) => {
     Effect.scoped(orders),
   );
 
-  it.effect("runs Git once, and once more when a linter asks for everything", () =>
+  it.effect("runs Git once, also for some paths and a linter that asks for everything", () =>
     Effect.scoped(runsGitOnce),
+  );
+
+  it.effect("names every given path that leads to no file of the linter", () =>
+    Effect.scoped(refusesPaths),
   );
 
   it.effect("hands every entry that Git lists to the linter, with its kind", () =>

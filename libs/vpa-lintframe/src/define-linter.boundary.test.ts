@@ -146,7 +146,9 @@ const whole = defineLinter<WordRule, typeof OwnSchema.fields>({
   settings: OwnSchema,
   lint: (call) =>
     lint(call).pipe(
-      Effect.map(Arr.append({ rule: "whole", file: "b.txt", message: "no document names it" })),
+      Effect.map(
+        Arr.append({ rule: "whole", file: "docs/b.txt", message: "no document names it" }),
+      ),
     ),
 });
 
@@ -171,7 +173,7 @@ type FixtureServices = ToolServices | Scope.Scope;
 /** @hime5 vpa-lintframe.test.define-linter.files */
 const FILES = {
   "a.md": "TODO here\n",
-  "b.txt": "TODO here\n",
+  "docs/b.txt": "TODO here\n",
   "old/c.md": "TODO here\n",
   "docs/d.md": "TODO here\n",
   "docs/e.md": "nothing\n",
@@ -388,11 +390,11 @@ const wholeRepository = Effect.gen(function* wholeRepository() {
   const root = yield* repository();
   const run = { key: "whole", root, configFiles: [], settings: TODO };
   linted.length = 0;
-  const outcome = yield* whole.check({ ...run, arguments: ["docs", "b.txt"] });
+  const outcome = yield* whole.check({ ...run, arguments: ["docs"] });
   const none = yield* whole.check({ ...run, arguments: ["docs/e.md"] });
   deepStrictEqual(
     [lintedNow(), filesOf(outcome), outcome.files, filesOf(none)],
-    [SELECTED, ["b.txt", "docs/d.md"], DOCS, []],
+    [SELECTED, ["docs/b.txt", "docs/d.md"], DOCS, []],
   );
 });
 

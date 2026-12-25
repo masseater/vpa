@@ -1,14 +1,14 @@
-import { filesAmong, listGitEntries } from "@r_masseater/vpa";
+import { filesAmong, givenFiles, listGitEntries } from "@r_masseater/vpa";
 import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
 import { checkEachFile } from "./each-file.ts";
 import { lintIn } from "./file-check.ts";
-import type { FileCheck, ListedCheck, Listing } from "./file-check.ts";
+import type { FileCheck, ListedCheck } from "./file-check.ts";
 import type { Planned } from "./group.ts";
 import { inOrder } from "./order.ts";
 import { placesOf } from "./places.ts";
-import { plannedAmong } from "./targets.ts";
+import { isTargetOf, plannedAmong } from "./targets.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
@@ -36,26 +36,20 @@ const distinctRules = (planned: readonly Planned<unknown>[]): number => {
   );
 };
 
-const listingFor = (
-  root: string,
-  pathspecs: readonly string[],
-  listed: Effect.Success<Listing>,
-): Effect.Effect<Listing> => {
-  if (Arr.isReadonlyArrayEmpty(pathspecs)) {
-    return Effect.succeed(Effect.succeed(listed));
-  }
-  return Effect.cached(listGitEntries(root, []));
-};
+/** @hime5 vpa-lintframe.check-files.repository-files */
+interface RepositoryFiles {
+  readonly listed: readonly string[];
+  readonly asked: readonly string[];
+}
 
 const checkWithin = <Rule, Own>(
   check: ListedCheck<Rule, Own>,
-  asked: readonly string[],
+  { listed, asked }: RepositoryFiles,
 ): Effect.Effect<readonly Finding[], ToolError, ToolServices> => {
   const isAsked = placesOf(asked);
-  return check.listing.pipe(
-    Effect.flatMap((entries) => filesAmong(check.context.root, entries)),
-    Effect.flatMap((listed) => lintIn(check)(plannedAmong(check)(listed))),
-    Effect.map(Arr.filter(({ file }) => isAsked(file))),
+  return Effect.map(
+    lintIn(check)(plannedAmong(check)(listed)),
+    Arr.filter(({ file }) => isAsked(file)),
   );
 };
 
@@ -64,21 +58,21 @@ export const checkFiles = <Rule, Own>(
   given: FileCheck<Rule, Own>,
 ): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* checkAll() {
-    const { root, key, arguments: pathspecs } = given.context;
-    const entries = yield* listGitEntries(root, pathspecs);
-    const listed = yield* filesAmong(root, entries);
-    const listing = yield* listingFor(root, pathspecs, entries);
-    const check = { ...given, listing };
-    const planned = plannedAmong(check)(listed);
-    yield* Effect.annotateCurrentSpan(`${key}.files`, Arr.length(planned));
+    const { context } = given;
+    const entries = yield* listGitEntries(context.root, []);
+    const listed = yield* filesAmong(context.root, entries);
+    const asked = yield* givenFiles({ context, listed, isTarget: isTargetOf(given) });
+    const check = { ...given, listing: Effect.succeed(entries) };
+    const planned = plannedAmong(check)(asked);
+    yield* Effect.annotateCurrentSpan(`${context.key}.files`, Arr.length(planned));
     const findings = yield* Effect.suspend(() => {
       if (check.scope === "file") {
         return checkEachFile(check, planned);
       }
-      if (Arr.isReadonlyArrayEmpty(pathspecs) || Arr.isReadonlyArrayEmpty(planned)) {
+      if (Arr.isReadonlyArrayEmpty(context.arguments)) {
         return lintIn(check)(planned);
       }
-      return checkWithin(check, listed);
+      return checkWithin(check, { listed, asked });
     });
     return {
       findings: inOrder(findings),

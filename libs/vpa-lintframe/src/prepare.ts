@@ -27,9 +27,6 @@ export interface PrepareRequest<Rule, Own> {
   readonly settings: LintSettings<Rule, Own>;
 }
 
-/** @hime5 vpa-lintframe.prepare.indent */
-const INDENT = "  ";
-
 const isNativePlugin = (plugin: unknown): plugin is NativePlugin =>
   Predicate.hasProperty(plugin, "native");
 
@@ -42,20 +39,11 @@ const loaded = <Rule>(
   return Effect.succeed(plugin);
 };
 
-const failure = (message: string, lines: readonly string[]): ToolError =>
-  pipe(
-    lines,
-    Arr.map((line) => `${INDENT}${line}`),
-    Arr.prepend(message),
-    Arr.join("\n"),
-    checksFailed,
-  );
-
 const refuseOverrides = <Rule, Own>(
   request: PrepareRequest<Rule, Own>,
   folded: Folded<Rule, Own>,
 ): Effect.Effect<void, ToolError> => {
-  const refused = failure("リポジトリ全体を 1 回で検査するリンターに overrides は書けない", [
+  const refused = checksFailed("リポジトリ全体を 1 回で検査するリンターに overrides は書けない", [
     "vite.config.ts の overrides を消す",
   ]);
   return Effect.fail(refused).pipe(
@@ -75,7 +63,7 @@ const refuseUnknown = <Rule, Own>(prepared: Prepared<Rule, Own>): Effect.Effect<
     Arr.match({
       onEmpty: () => Effect.void,
       onNonEmpty: (unknown) =>
-        Effect.fail(failure("rules の id が plugins のどのルールにも無い", unknown)),
+        Effect.fail(checksFailed("rules の id が plugins のどのルールにも無い", unknown)),
     }),
   );
 
