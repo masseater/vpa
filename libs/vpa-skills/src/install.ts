@@ -2,8 +2,8 @@ import { checksFailed } from "@r_masseater/vpa";
 import type { defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Console, Effect, pipe } from "effect";
 
-import { installSkills } from "./install-skills/install-skills.ts";
-import type { Linked } from "./install-skills/install-skills.ts";
+import { installSkills } from "./install-skills/index.ts";
+import type { Linked } from "./install-skills/index.ts";
 import type { Settings } from "./settings.ts";
 
 type InstallRun = NonNullable<

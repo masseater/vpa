@@ -90,11 +90,11 @@ const onlyOne = ([name, links]: readonly [string, Arr.NonEmptyReadonlyArray<Link
 };
 
 /** @internal */
-export const installSkills = (
+export const linkSkills = (
   root: string,
   settings: Settings,
 ): Effect.Effect<Linked, InstallError, DownloadServices> =>
-  Effect.gen(function* install() {
+  Effect.gen(function* link() {
     const cache = yield* Effect.cached(vpaCacheDirectory("skills"));
     const [found, unresolved] = yield* Effect.partition(
       Rec.toEntries(settings),

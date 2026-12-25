@@ -3,8 +3,8 @@ import type { defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Console, Effect, Function as Fn, Option, pipe } from "effect";
 
 import { installLinuxPackages } from "./install-linux-packages/index.ts";
-import type { InstallError, InstallServices } from "./install-tools/install-one.ts";
-import { installTools } from "./install-tools/install-tools.ts";
+import { installTools } from "./install-tools/index.ts";
+import type { InstallError, InstallServices } from "./install-tools/index.ts";
 import type { Settings } from "./settings.ts";
 
 type InstallRun = NonNullable<

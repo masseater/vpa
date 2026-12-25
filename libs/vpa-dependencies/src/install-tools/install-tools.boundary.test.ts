@@ -23,7 +23,7 @@ import { TestClock } from "effect/testing";
 import type { Settings } from "#/settings.ts";
 
 import { entryNameOf, targetOf } from "./bin-entry.ts";
-import { installTools } from "./install-tools.ts";
+import { installTools } from "./index.ts";
 
 /** @hime5 vpa-dependencies.test.install-tools.fixture-services */
 type FixtureServices = Layer.Success<typeof fixtureLayer> | Scope.Scope;

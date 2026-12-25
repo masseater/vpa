@@ -1,8 +1,8 @@
 import { defineTool } from "@r_masseater/vpa";
-import { Effect } from "effect";
 
 import manifest from "#package.json" with { type: "json" };
 
+import { install } from "./install.ts";
 import { SettingsSchema } from "./settings.ts";
 
 declare module "vite" {
@@ -17,13 +17,10 @@ const DEPENDENCIES = defineTool({
   manifest,
   module: import.meta.url,
   settings: SettingsSchema,
-  install: (context) =>
-    Effect.promise(() => import("./install.ts")).pipe(
-      Effect.flatMap(({ install }) => install(context)),
-    ),
+  install,
 });
 
 /** @stability experimental */
 export const dependencies = (): typeof DEPENDENCIES => DEPENDENCIES;
 
-export { unlinkedTools } from "./install-tools/linked-check.ts";
+export { unlinkedTools } from "./install-tools/index.ts";
