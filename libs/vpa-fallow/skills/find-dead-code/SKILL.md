@@ -5,7 +5,7 @@ description: Use when a Vite+ repository must find unused files, exports and dep
 
 # find-dead-code
 
-`vpa-fallow` writes the `fallow` key to a temporary `.fallowrc.json` and runs fallow four times side by side with `--fail-on-issues`: `--skip health`, `dead-code --no-production`, `health --complexity` and `security`. It reports each result that fails a run as a finding, once.
+`vpa-fallow` writes the `fallow` key to a temporary `.fallowrc.json` and runs fallow four times side by side with `--fail-on-issues`: `--skip health`, `dead-code --no-production`, `health --complexity --coverage-gaps --css` and `security`. It reports each result that fails a run as a finding, once.
 
 ## 前提
 
@@ -42,7 +42,7 @@ description: Use when a Vite+ repository must find unused files, exports and dep
 
 ### What is reported
 
-- Each result of level `error`, and each result that a failed gate of fallow counts: clones fail `duplication-findings` and security candidates fail `security-advisory` although fallow calls them warnings. Advice that fails nothing, such as `fallow/refactoring-target`, is left out.
+- Each result of level `error`, and each result that a failed gate of fallow counts: clones fail `duplication-findings`, security candidates fail `security-advisory` and code without tests fails `health-coverage-gaps` although fallow calls them warnings. Advice that fails nothing, such as `fallow/refactoring-target`, is left out.
 - What fallow did not look at. A finding names the file that it could not parse (`source-parse-degraded`), skipped for its size (`skipped-large-file`, `skipped-minified-file`) or excludes by default (`excluded-by-default-ignore`, for a tracked file under `build/`). A partial type-aware analysis fails when `typeAware.require` is `complete`.
 - Each warning of fallow about its config, under the rule `warning`, such as a rule name that it does not know and ignores.
 - A failed run that names no result, under the name of the gate that failed it.
@@ -58,6 +58,7 @@ The check itself fails, with the message of fallow, when fallow refuses the conf
 - **Relying on a fallow installed elsewhere.** The tool starts `node_modules/fallow` beside `vite.config.ts` and no other one, so that every machine runs the same version. Without it the run reports `not-installed`.
 - **Setting `FALLOW_PRODUCTION` or another variable of fallow that stands for a field of its config.** The settings come from the `fallow` key alone, so the tool takes these variables, and `FALLOW_DIFF_FILE`, out of the environment of fallow.
 - **Upgrading fallow without fallow-type-aware.** fallow reads only the same version of its companion. The Renovate preset `github>masseater/vpa//libs/vpa-fallow/renovate` raises the two together.
+- **Setting a rule that another command of fallow checks.** The tool runs neither `fallow flags` nor `fallow audit`, so `feature-flags` and the rules about a change (`added-dependency`, `added-suppression`, `diverged-clone-sibling`, `introduced-clone-group`, `test-only-branch`, `weakened-tests`) report nothing.
 
 ## Completion
 

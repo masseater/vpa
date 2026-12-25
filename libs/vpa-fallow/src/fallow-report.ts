@@ -139,6 +139,9 @@ const ADVISORY_LEVELS: readonly string[] = ["warning", "note"];
 /** @hime5 vpa-fallow.fallow-report.clone-rule */
 const CLONE_RULE = "fallow/code-duplication";
 
+/** @hime5 vpa-fallow.fallow-report.untested-rules */
+const UNTESTED_RULES: readonly string[] = ["fallow/untested-file", "fallow/untested-export"];
+
 /** @hime5 vpa-fallow.fallow-report.partial-analysis */
 const PARTIAL_ANALYSIS = "partial-analysis";
 
@@ -212,10 +215,13 @@ const isError = ({ level = "error" }: SarifResult): boolean =>
 
 const isClone = ({ ruleId }: SarifResult): boolean => ruleId === CLONE_RULE;
 
+const isUntested = ({ ruleId }: SarifResult): boolean => Arr.contains(UNTESTED_RULES, ruleId);
+
 /** @hime5 vpa-fallow.fallow-report.failing-results */
 const FAILING_RESULTS: Readonly<Record<string, (result: SarifResult) => boolean>> = {
   "error-severity-findings": isError,
   "health-findings": isError,
+  "health-coverage-gaps": isUntested,
   "duplication-findings": isClone,
   "duplication-threshold": isClone,
   "security-advisory": () => true,

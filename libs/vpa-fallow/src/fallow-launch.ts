@@ -31,7 +31,7 @@ type ToolServices = Effect.Services<
 const RUNS: readonly (readonly string[])[] = [
   ["--skip", "health"],
   ["dead-code", "--no-production"],
-  ["health", "--complexity"],
+  ["health", "--complexity", "--coverage-gaps", "--css"],
   ["security"],
 ];
 

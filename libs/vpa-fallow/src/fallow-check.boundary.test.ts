@@ -192,6 +192,36 @@ const reportsGivenFiles = Effect.gen(function* reportsGivenFiles() {
   deepStrictEqual(none.files, NO_FILES);
 });
 
+/** @hime5 vpa-fallow.test.fallow-check.unhealthy-project */
+const UNHEALTHY_PROJECT: Files = {
+  ...CLEAN_PROJECT,
+  "src/index.ts":
+    'import "./look.css";\n\nexport const used = (value: number): number => (value > 1 ? 1 : value);\n',
+  "src/look.css": ".spin { animation: gone 1s; }\n",
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.strict */
+const STRICT = {
+  health: { maxCyclomatic: 1 },
+  rules: { "coverage-gaps": "error", "css-broken-reference": "error" },
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.reports-health */
+const reportsHealth = Effect.gen(function* reportsHealth() {
+  const root = yield* directoryWith(UNHEALTHY_PROJECT);
+  const { strict, plain } = yield* Effect.all(
+    { strict: checked(root, STRICT), plain: checked(root) },
+    { concurrency: "unbounded" },
+  );
+  deepStrictEqual(placesOf(strict), [
+    "fallow/css-broken-reference src/look.css",
+    "fallow/high-cyclomatic-complexity src/index.ts",
+    "fallow/untested-export src/index.ts",
+    "fallow/untested-file src/index.ts",
+  ]);
+  deepStrictEqual(placesOf(plain), []);
+});
+
 /** @hime5 vpa-fallow.test.fallow-check.passes-when-clean */
 const passesWhenClean = Effect.gen(function* passesWhenClean() {
   const root = yield* directoryWith(CLEAN_PROJECT);
@@ -306,6 +336,11 @@ layer(nodeLayer)("fallowCheck", (it) => {
   );
 
   it.effect("reports the results of the given files only", () => reportsGivenFiles);
+
+  it.effect(
+    "reports complex code, code without tests and broken styles as the settings ask",
+    () => reportsHealth,
+  );
 
   it.effect("passes when fallow finds nothing", () => passesWhenClean);
 

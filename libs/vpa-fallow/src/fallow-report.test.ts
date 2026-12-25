@@ -113,6 +113,9 @@ const WHOLE = "whole";
 /** @hime5 vpa-fallow.test.fallow-report.clone */
 const CLONE = "fallow/code-duplication";
 
+/** @hime5 vpa-fallow.test.fallow-report.untested */
+const UNTESTED = ["fallow/untested-file", "fallow/untested-export"];
+
 /** @hime5 vpa-fallow.test.fallow-report.partial-types */
 const PARTIAL_TYPES = "type-aware-require";
 
@@ -134,6 +137,7 @@ const isErrorLevel = (level: string): boolean => level === "error" || level === 
 const COUNTED: Readonly<Record<string, (result: Result) => boolean>> = {
   "error-severity-findings": ({ level }) => isErrorLevel(level),
   "health-findings": ({ level }) => isErrorLevel(level),
+  "health-coverage-gaps": ({ rule }) => Arr.contains(UNTESTED, rule),
   "duplication-findings": ({ rule }) => rule === CLONE,
   "duplication-threshold": ({ rule }) => rule === CLONE,
   "security-advisory": () => true,
@@ -144,7 +148,7 @@ const GATE_NAMES = [...Rec.keys(COUNTED), PARTIAL_TYPES, "parse-error", "a-later
 
 /** @hime5 vpa-fallow.test.fallow-report.result-arb */
 const resultArb = record({
-  rule: constantFrom("fallow/unused-file", CLONE, "fallow/refactoring-target"),
+  rule: constantFrom("fallow/unused-file", CLONE, "fallow/refactoring-target", ...UNTESTED),
   level: constantFrom(ABSENT, "error", "warning", "note"),
   file: constantFrom(ABSENT, "src/a.ts", "src/[id]/b.ts"),
   place: constantFrom(ABSENT, LINE, COLUMN),
@@ -542,6 +546,12 @@ const clone = (level: string): Result => ({
   place: COLUMN,
 });
 
+/** @hime5 vpa-fallow.test.fallow-report.gaps */
+const GAPS = pipe(
+  UNTESTED,
+  Arr.map((rule): Result => ({ rule, level: "warning", file: "src/a.ts", place: LINE })),
+);
+
 /** @hime5 vpa-fallow.test.fallow-report.results-law */
 const RESULTS_LAW = "every result that fails a run is reported at its own path";
 
@@ -562,6 +572,12 @@ const RESULT_CASES = casesOf({
     results: [clone("warning"), clone("error")],
     gates: failing("error-severity-findings"),
   },
+  "code without tests at its gate": {
+    code: FAILED,
+    results: [...GAPS, clone("warning")],
+    gates: failing("health-coverage-gaps"),
+  },
+  "code without tests while the rule is off": { code: PASSED, results: GAPS, gates: [] },
   "a result without a level": { code: PASSED, results: [clone(ABSENT)], gates: [] },
 });
 
@@ -574,6 +590,7 @@ oracleProperty({
     "src/fallow-report.ts#failsAt",
     "src/fallow-report.ts#isError",
     "src/fallow-report.ts#isClone",
+    "src/fallow-report.ts#isUntested",
     "src/fallow-report.ts#FAILING_RESULTS",
     "src/fallow-report.ts#findingOf",
     "src/fallow-report.ts#physicalOf",
