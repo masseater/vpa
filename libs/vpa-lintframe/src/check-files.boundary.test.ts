@@ -98,6 +98,7 @@ interface Asked {
   readonly linked?: boolean;
 }
 
+/** @hime5 vpa-lintframe.test.check-files.outcome */
 type Outcome = Effect.Success<ReturnType<Linter["check"]>>;
 
 const outcomeOf = (
