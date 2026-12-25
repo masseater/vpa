@@ -38,10 +38,10 @@ export const unpacked = (
         fill: (into) => bytes.pipe(Effect.flatMap(unpackArchive(into))),
       }),
     ),
-    Effect.catchDefect((defect) =>
+    Effect.catchTag("PlatformError", (failure) =>
       Effect.fail(
         checksFailed(
-          `${planned.name}@${planned.version} cannot be kept under ${cache}, check that it is writable: ${reasonOf(defect)}`,
+          `${planned.name}@${planned.version} cannot be kept under ${cache}, check that it is writable and its disk has room: ${reasonOf(failure)}`,
         ),
       ),
     ),

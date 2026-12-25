@@ -134,10 +134,10 @@ export const resolveSource =
         { concurrency: 1 },
       );
     }).pipe(
-      Effect.catchDefect((defect) =>
+      Effect.catchTag("PlatformError", (failure) =>
         Effect.fail(
           checksFailed(
-            `${declared.repository} cannot be kept under ${cache}, check that it is writable: ${reasonOf(defect)}`,
+            `${declared.repository} cannot be kept under ${cache}, check that it is writable and its disk has room: ${reasonOf(failure)}`,
           ),
         ),
       ),
