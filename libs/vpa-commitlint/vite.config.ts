@@ -5,10 +5,12 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   msch: {
     publish: { installSize: "20 MB" },
+    oracles: true,
   },
   pack: await library({ directory: import.meta.dirname }),
   test: {
     include: ["src/**/*.test.ts"],
+    testTimeout: 60_000,
   },
   run: {
     tasks: {

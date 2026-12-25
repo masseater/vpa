@@ -28,7 +28,7 @@ export default defineConfig({
   commitlint: { extends: ["@commitlint/config-conventional"] },
   run: {
     tasks: {
-      commitlint: { ...commitlint().task, cache: false },
+      commitlint: commitlint().task,
       verify: { command: [], dependsOn: ["commitlint"] },
     },
   },

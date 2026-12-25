@@ -11,8 +11,8 @@ declare module "vite" {
   }
 }
 
-/** @hime5 vpa-commitlint.index.commitlint */
-const COMMITLINT = defineTool({
+/** @hime5 vpa-commitlint.index.tool */
+const TOOL = defineTool({
   key: "commitlint",
   manifest,
   module: import.meta.url,
@@ -22,6 +22,9 @@ const COMMITLINT = defineTool({
   check: commitlintCheck,
   commands: COMMANDS,
 });
+
+/** @hime5 vpa-commitlint.index.commitlint */
+const COMMITLINT = { ...TOOL, task: { ...TOOL.task, cache: false } } as const;
 
 /** @stability experimental */
 export const commitlint = (): typeof COMMITLINT => COMMITLINT;

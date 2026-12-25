@@ -29,7 +29,7 @@ description: Use when a Vite+ repository must lint its commit messages with comm
      commitlint: { extends: ["@commitlint/config-conventional"] },
      run: {
        tasks: {
-         commitlint: { ...commitlint().task, cache: false },
+         commitlint: commitlint().task,
          verify: { command: [], dependsOn: ["commitlint"] },
        },
      },
@@ -44,11 +44,15 @@ description: Use when a Vite+ repository must lint its commit messages with comm
 
 ### The range of commits
 
-The commits after `VPA_BASE` when it is set, otherwise after the first of `origin/HEAD`, `origin/main` and `origin/master` that exists. Without any of them every commit of the history is linted, so an old commit that breaks a new rule fails the run.
+Every commit that `HEAD` has and the base lacks, commits of merged branches included. The base is `VPA_BASE` when it is set, otherwise the first of `origin/HEAD`, `origin/main` and `origin/master` that exists. Without any of them, or when `VPA_BASE` is all zeros as for a branch that is pushed for the first time, every commit of the history is linted, so an old commit that breaks a new rule fails the run.
 
 ```sh
 VPA_BASE=origin/release vp run commitlint
 ```
+
+In CI on a push to the default branch, `origin/main` is already the pushed commit. Set `VPA_BASE` to the commit before the push, `${{ github.event.before }}` in GitHub Actions, or nothing is linted.
+
+The run fails when it cannot see every commit of the range: when the clone lacks `VPA_BASE`, or is shallow and ends inside the range. `git fetch --unshallow origin` brings the rest; `actions/checkout` does so with `fetch-depth: 0`.
 
 ### In the commit-msg hook
 
@@ -56,10 +60,13 @@ VPA_BASE=origin/release vp run commitlint
 gitHooks: { "commit-msg": ['vpa-commitlint file "\$1"'] }
 ```
 
+`file` lints the message that Git will store. Git drops the lines that begin with `#` only when it opened an editor for the message, so `git commit -m "# title"` is linted, and refused, as `# title`.
+
 ## Common Mistakes
 
-- **Caching the task.** The range reads Git history outside the task's inputs; set `cache: false` so Vite+ does not replay an old result.
-- **Keeping the old config file.** commitlint would merge it under the key; vpa refuses it instead.
+- **Writing the command of the task yourself.** `commitlint().task` turns the cache off, because Git history is no input of a task: a cached task replays the old result after a new commit, and does not get `VPA_BASE`.
+- **Leaving out `file` in the hook.** Without a subcommand the commits of the range are linted, not the message being written; vpa-commitlint refuses an argument there.
+- **Keeping the old config file.** vpa refuses it. Only the `commitlint` key counts; a config file in a directory above the repository is not read.
 
 ## Completion
 
