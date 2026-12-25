@@ -116,7 +116,7 @@ const checkIn = ({
     const run = runner.run(root, config, given);
     const outcome = yield* Effect.suspend(() => {
       if (fix) {
-        return fixing(root, run);
+        return fixing({ root, given, check: run });
       }
       return run;
     });

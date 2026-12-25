@@ -1,20 +1,5 @@
-import { createRequire } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-import { packageJsonAbove } from "@r_masseater/kestrion/node";
 import type { decodeVersionedPackageJson } from "@r_masseater/kestrion/npm";
-import {
-  Array as Arr,
-  Effect,
-  Match,
-  Option,
-  Order,
-  Predicate,
-  Record as Rec,
-  Schema,
-  String as Str,
-  pipe,
-} from "effect";
+import { Array as Arr, Effect, Option, Order, Record as Rec, Schema, pipe } from "effect";
 import type { FileSystem, Path } from "effect";
 import type { Command } from "effect/cli";
 import type { HttpClient } from "effect/http";
@@ -23,6 +8,9 @@ import type { ChildProcessSpawner } from "effect/process";
 import type { Outcome } from "./diagnostic.ts";
 import { checksFailed } from "./errors.ts";
 import type { CommandError, ToolError, VpaError } from "./errors.ts";
+import { isInstalled } from "./installed.ts";
+import { taskOf, unscoped } from "./task.ts";
+import type { Task } from "./task.ts";
 
 /**
  * @hime5 vpa.tool.tool-services
@@ -46,6 +34,7 @@ export interface ToolContext<Settings> {
   readonly configFiles: readonly string[];
   readonly settings: Settings;
   readonly arguments: readonly string[];
+  readonly linked?: boolean;
 }
 
 /** @stability experimental */
@@ -84,11 +73,6 @@ export type PackageManifest = Pick<
   Option.Option.Value<ReturnType<typeof decodeVersionedPackageJson>>,
   "name" | "version" | "description" | "bin"
 >;
-
-/** @hime5 vpa.tool.task */
-export interface Task {
-  readonly command: string;
-}
 
 /** @stability experimental */
 export interface ToolDefinition<Key extends string, Settings, Encoded> {
@@ -161,55 +145,6 @@ const registry = (): Map<string, RegisteredTool> => {
   return globalThis.vpaRegisteredTools;
 };
 
-/** @hime5 vpa.tool.scope-separator */
-const SCOPE_SEPARATOR = "/";
-
-const unscoped = (name: string): string =>
-  pipe(
-    Str.split(name, SCOPE_SEPARATOR),
-    Arr.last,
-    Option.getOrElse(() => name),
-  );
-
-const namedBin =
-  (name: string) =>
-  (declared: Readonly<Record<string, string>> | string): Option.Option<string> =>
-    Match.value(declared).pipe(
-      Match.when(Predicate.isString, (path) => Option.some(path)),
-      Match.orElse((paths) => Rec.get(paths, name)),
-    );
-
-/** @hime5 vpa.tool.installed-manifest */
-const InstalledManifest = Schema.Struct({
-  name: Schema.String,
-  bin: Schema.Union([Schema.String, Schema.Record(Schema.String, Schema.String)]),
-});
-
-const binEntry = (file: string): Option.Option<string> =>
-  pipe(
-    file,
-    Option.liftThrowable((path): unknown => createRequire(path)(path)),
-    Option.flatMap(Schema.decodeUnknownOption(InstalledManifest)),
-    Option.flatMap(({ bin, name }) => namedBin(unscoped(name))(bin)),
-  );
-
-const directoryOf = (module: string): string => fileURLToPath(new URL(".", module));
-
-const binPathOf = (module: string): Option.Option<string> =>
-  pipe(
-    packageJsonAbove(directoryOf(module)),
-    Option.flatMap((file) =>
-      Option.map(binEntry(file), (entry) => fileURLToPath(new URL(entry, pathToFileURL(file)))),
-    ),
-  );
-
-const taskOf = (module: string): Task =>
-  pipe(
-    binPathOf(module),
-    Option.map((bin): Task => ({ command: `node ${bin}` })),
-    Option.getOrElse((): Task => ({ command: "" })),
-  );
-
 const decodeIn =
   <Key extends string, Settings, Encoded>(definition: ToolDefinition<Key, Settings, Encoded>) =>
   (config: LoadedConfig): Effect.Effect<Settings, VpaError> =>
@@ -237,6 +172,7 @@ const runnerOf =
             configFiles: config.files,
             settings,
             arguments: pathspecs,
+            linked: !isInstalled(definition.module),
           }),
         ),
       ),

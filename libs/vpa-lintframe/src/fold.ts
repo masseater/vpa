@@ -9,45 +9,56 @@ import type {
   RuleOptions,
 } from "./settings.ts";
 
+/**
+ * @hime5 vpa-lintframe.fold.folded-rule
+ * @internal
+ */
+export interface FoldedRule {
+  readonly isOn: boolean;
+  readonly options: RuleOptions;
+}
+
+/**
+ * @hime5 vpa-lintframe.fold.folded-rules
+ * @internal
+ */
+export type FoldedRules = Readonly<Record<string, FoldedRule>>;
+
 /** @internal */
 export interface Folded<Rule, Own> {
   readonly own: Own;
   readonly plugins: Readonly<Record<string, Plugin<Rule> | NativePlugin>>;
-  readonly rules: Readonly<Record<string, RuleEntry>>;
+  readonly rules: FoldedRules;
   readonly overrides: readonly Override[];
   readonly ignores: readonly string[];
 }
 
-const optionsOf = (entry: RuleEntry): Option.Option<RuleOptions> =>
-  Match.value(entry).pipe(
-    Match.when(Match.string, () => Option.none()),
-    Match.orElse(([, options]) => Option.some(options)),
-  );
+/** @hime5 vpa-lintframe.fold.no-options */
+const NO_OPTIONS: RuleOptions = {};
 
-const overridden = (lower: RuleEntry, upper: RuleEntry): RuleEntry =>
+/** @hime5 vpa-lintframe.fold.shared-fields */
+const SHARED_FIELDS = ["extends", "plugins", "rules", "overrides", "ignores"];
+
+const foldedOver = (lower: Option.Option<FoldedRule>, upper: RuleEntry): FoldedRule =>
   Match.value(upper).pipe(
-    Match.when("error", (): RuleEntry =>
-      Option.match(optionsOf(lower), {
-        onNone: () => upper,
-        onSome: (options): RuleEntry => ["error", options],
+    Match.when(Match.string, (severity) => ({
+      isOn: severity === "error",
+      options: Option.match(lower, {
+        onNone: () => NO_OPTIONS,
+        onSome: ({ options }) => options,
       }),
-    ),
-    Match.orElse(() => upper),
+    })),
+    Match.orElse(([, options]) => ({ isOn: true, options })),
   );
 
 /** @internal */
-export const foldedRules = (
-  layers: readonly (Readonly<Record<string, RuleEntry>> | undefined)[],
-): Readonly<Record<string, RuleEntry>> => {
-  const folded: Record<string, RuleEntry> = {};
-  for (const [id, upper] of pipe(
-    layers,
-    Arr.flatMap((layer) => Rec.toEntries(layer ?? {})),
-  )) {
-    folded[id] = Option.match(Rec.get(folded, id), {
-      onNone: () => upper,
-      onSome: (lower) => overridden(lower, upper),
-    });
+export const foldRules = (
+  lowest: FoldedRules,
+  layers: readonly Readonly<Record<string, RuleEntry>>[],
+): FoldedRules => {
+  const folded: Record<string, FoldedRule> = { ...lowest };
+  for (const [id, upper] of pipe(layers, Arr.flatMap(Rec.toEntries))) {
+    folded[id] = foldedOver(Rec.get(folded, id), upper);
   }
   return folded;
 };
@@ -76,6 +87,9 @@ const ownOf = <Rule, Own>(
   for (const layer of layers) {
     Object.assign(own, layer);
   }
+  for (const field of SHARED_FIELDS) {
+    Reflect.deleteProperty(own, field);
+  }
   return own;
 };
 
@@ -90,10 +104,11 @@ export const fold = <Rule, Own>(settings: LintSettings<Rule, Own>): Folded<Rule,
         Arr.map((layer) => layer.plugins),
       ),
     ),
-    rules: foldedRules(
+    rules: foldRules(
+      {},
       pipe(
         layers,
-        Arr.map((layer) => layer.rules),
+        Arr.map((layer) => layer.rules ?? {}),
       ),
     ),
     overrides: pipe(

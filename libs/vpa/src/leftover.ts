@@ -1,11 +1,10 @@
 import { readRawPackageJson } from "@r_masseater/kestrion/npm";
 import { Array as Arr, Effect, Path, Record as Rec, pipe } from "effect";
-import type { FileSystem, PlatformError } from "effect";
-import type { ChildProcessSpawner } from "effect/process";
 
 import type { Finding } from "./diagnostic.ts";
+import type { ToolError } from "./errors.ts";
 import { listGitFiles } from "./git.ts";
-import type { RegisteredTool } from "./tool.ts";
+import type { RegisteredTool, ToolServices } from "./tool.ts";
 
 /** @hime5 vpa.leftover.rule */
 const RULE = "config-outside-vite-config";
@@ -42,11 +41,7 @@ const keyFinding =
  * @hime5 vpa.leftover.leftover-effect
  * @stability experimental
  */
-export type LeftoverEffect = Effect.Effect<
-  readonly Finding[],
-  PlatformError.PlatformError,
-  ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path
->;
+export type LeftoverEffect = Effect.Effect<readonly Finding[], ToolError, ToolServices>;
 
 const manifestFindings = (tool: RegisteredTool, root: string): LeftoverEffect =>
   Effect.gen(function* manifests() {

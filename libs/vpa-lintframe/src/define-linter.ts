@@ -2,14 +2,16 @@ import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Predicate, Schema, SchemaIssue, SchemaParser } from "effect";
 import type { SchemaAST } from "effect";
 
-import { activeRules } from "./active.ts";
+import { activeRules, enabledIds } from "./active.ts";
 import type { ActiveRule } from "./active.ts";
 import { checkFiles } from "./check-files.ts";
+import { grouped } from "./group.ts";
 import type { LintGroup } from "./group.ts";
 import type { NativeRule } from "./native-rule.ts";
 import { preparedOf } from "./prepare.ts";
 import { IgnoresSchema, OverridesSchema, RulesSchema, pluginsSchemaOf } from "./settings.ts";
 import type { LintSettings, NativePlugin, Plugin, RuleMeta, Scope } from "./settings.ts";
+import { plannedAmong } from "./targets.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
@@ -61,6 +63,19 @@ export interface ResolveRequest<Settings> {
 }
 
 /** @stability experimental */
+export interface PlanRequest<Settings> {
+  readonly key: string;
+  readonly root: string;
+  readonly settings: Settings;
+  readonly files: readonly string[];
+}
+
+/** @stability experimental */
+export interface Plan<Rule, Own> extends LintCall<Rule, Own> {
+  readonly rules: number;
+}
+
+/** @stability experimental */
 export interface Linter<Rule extends RuleMeta, Own> {
   readonly settings: Schema.Codec<LintSettings<Rule, Own>, unknown>;
   readonly check: ToolRun<LintSettings<Rule, Own>>;
@@ -70,6 +85,9 @@ export interface Linter<Rule extends RuleMeta, Own> {
   readonly resolve: (
     request: ResolveRequest<LintSettings<Rule, Own>>,
   ) => Effect.Effect<readonly ActiveRule<Rule | NativeRule>[], ToolError, ToolServices>;
+  readonly plan: (
+    request: PlanRequest<LintSettings<Rule, Own>>,
+  ) => Effect.Effect<Plan<Rule | NativeRule, Own>, ToolError, ToolServices>;
 }
 
 const basesOf = (input: unknown): readonly unknown[] => {
@@ -138,5 +156,14 @@ export const defineLinter = <Rule extends RuleMeta, Fields extends OwnFields>(
   resolve: ({ settings, file }) =>
     preparedOf({ key: "resolve", scope: definition.scope, settings }).pipe(
       Effect.map((prepared) => activeRules(prepared.folded, prepared.plugins)(file)),
+    ),
+  plan: ({ key, root, settings, files }) =>
+    preparedOf({ key, scope: definition.scope, settings }).pipe(
+      Effect.map((prepared) => ({
+        root,
+        groups: grouped(plannedAmong({ files: definition.files, prepared })(files)),
+        settings: prepared.folded.own,
+        rules: Arr.length(enabledIds(prepared.folded)),
+      })),
     ),
 });

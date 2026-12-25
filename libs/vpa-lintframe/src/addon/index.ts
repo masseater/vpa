@@ -5,4 +5,4 @@ export { aligned, stringWords, wordBytes, fieldsOf, spanText, wordAt, wordsOf } 
 export { traceparent } from "./trace.ts";
 export { isNativeRule, loadNativePlugin } from "./native.ts";
 export { checkNative, encodeInput } from "./native-check.ts";
-export { addonIdentities } from "./identity.ts";
+export { addonFiles } from "./files.ts";

@@ -19,11 +19,16 @@ const ids = new Map<object, number>();
 
 const identityOf = (value: object): number => ids.getOrInsertComputed(value, () => ids.size);
 
+/** @hime5 vpa-lintframe.group.signatures */
+const signatures = new WeakMap<readonly ActiveRule<unknown>[], string>();
+
 const signatureOf = (rules: readonly ActiveRule<unknown>[]): string =>
-  pipe(
-    rules,
-    Arr.map(({ id, options }) => `${id}#${String(identityOf(options))}`),
-    Arr.join("\n"),
+  signatures.getOrInsertComputed(rules, () =>
+    pipe(
+      rules,
+      Arr.map(({ id, options }) => `${id}#${String(identityOf(options))}`),
+      Arr.join("\n"),
+    ),
   );
 
 const groupOf = <Rule>(members: readonly Planned<Rule>[]): LintGroup<Rule> => ({

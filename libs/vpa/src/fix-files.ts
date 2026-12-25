@@ -1,7 +1,10 @@
+import { sha256Of } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
   Effect,
   FileSystem,
+  Formatter,
+  HashMap,
   Option,
   Order,
   Path,
@@ -11,6 +14,9 @@ import {
 } from "effect";
 
 import type { Finding, Fix, Outcome } from "./diagnostic.ts";
+import type { ToolError } from "./errors.ts";
+import { listGitFiles } from "./git.ts";
+import type { ToolServices } from "./tool.ts";
 
 /** @hime5 vpa.fix-files.passes */
 const PASSES = 10;
@@ -23,6 +29,9 @@ const TEXT_START = 0;
 
 /** @hime5 vpa.fix-files.one-pass */
 const ONE_PASS = 1;
+
+/** @hime5 vpa.fix-files.concurrency */
+const CONCURRENCY = 8;
 
 /** @hime5 vpa.fix-files.byte-order-mark */
 const BYTE_ORDER_MARK = "\uFEFF";
@@ -96,15 +105,52 @@ const writtenIn = (bytes: Uint8Array): Option.Option<Written> =>
     ),
   );
 
-const fixFile = Effect.fn(function* fixFile(
+/** @hime5 vpa.fix-files.read */
+interface Read {
+  readonly target: string;
+  readonly bytes: Uint8Array;
+  readonly state: string;
+}
+
+const readIn = (
   root: string,
   file: string,
+): Effect.Effect<Option.Option<Read>, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* read() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = path.join(root, file);
+    const { ino, mtime } = yield* fs.stat(target);
+    const bytes = yield* fs.readFile(target);
+    const digest = yield* sha256Of(bytes);
+    return { target, bytes, state: Formatter.format([digest, ino, mtime]) };
+  }).pipe(Effect.option);
+
+const statesOf = Effect.fn(function* statesOf(root: string, given: readonly string[]) {
+  const files = yield* listGitFiles(root, given);
+  const states = yield* Effect.forEach(
+    files,
+    (file) =>
+      readIn(root, file).pipe(
+        Effect.map(Option.map(({ state }): readonly [string, string] => [file, state])),
+      ),
+    { concurrency: CONCURRENCY },
+  );
+  return HashMap.fromIterable(Arr.getSomes(states));
+});
+
+/** @hime5 vpa.fix-files.fixable-file */
+interface FixableFile {
+  readonly file: string;
+  readonly state: string;
+  readonly fixables: readonly Fixable[];
+}
+
+const writeFixed = Effect.fn(function* writeFixed(
+  { target, bytes }: Read,
   fixables: readonly Fixable[],
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const target = path.join(root, file);
-  const bytes = yield* fs.readFile(target);
   const fixed = pipe(
     writtenIn(bytes),
     Option.map(({ mark, text }) => ({ mark, text, next: fixedText(text, fixables) })),
@@ -117,33 +163,57 @@ const fixFile = Effect.fn(function* fixFile(
   return Option.isSome(fixed);
 });
 
+const fixFile = Effect.fn(function* fixFile(root: string, { file, state, fixables }: FixableFile) {
+  const read = yield* readIn(root, file);
+  return yield* pipe(
+    read,
+    Option.filter((now) => now.state === state),
+    Option.match({
+      onNone: () => Effect.succeed(true),
+      onSome: (unchanged) => writeFixed(unchanged, fixables),
+    }),
+  );
+});
+
+interface Fixing<Failure, Services> {
+  readonly root: string;
+  readonly given: readonly string[];
+  readonly check: Effect.Effect<Outcome, Failure, Services>;
+}
+
 /** @internal */
-export const fixing = <Failure, Services>(
-  root: string,
-  check: Effect.Effect<Outcome, Failure, Services>,
-): Effect.Effect<
+export const fixing = <Failure, Services>({
+  root,
+  given,
+  check,
+}: Fixing<Failure, Services>): Effect.Effect<
   Outcome,
-  Effect.Error<ReturnType<typeof fixFile>> | Failure,
-  FileSystem.FileSystem | Path.Path | Services
+  Failure | ToolError,
+  Services | ToolServices
 > => {
   const pass = (
     left: number,
-  ): Effect.Effect<
-    Outcome,
-    Effect.Error<ReturnType<typeof fixFile>> | Failure,
-    FileSystem.FileSystem | Path.Path | Services
-  > =>
+  ): Effect.Effect<Outcome, Failure | ToolError, Services | ToolServices> =>
     Effect.gen(function* checkAndFix() {
-      const outcome = yield* check;
       if (left === TEXT_START) {
-        return outcome;
+        return yield* check;
       }
-      const files = Arr.groupBy(fixableIn(outcome.findings), ({ file }) => file);
-      const changed = yield* Effect.forEach(
-        Rec.toEntries(files),
-        ([file, fixables]) => fixFile(root, file, fixables),
-        { concurrency: 1 },
+      const states = yield* statesOf(root, given);
+      const outcome = yield* check;
+      const files = pipe(
+        Arr.groupBy(fixableIn(outcome.findings), ({ file }) => file),
+        Rec.toEntries,
+        Arr.map(([file, fixables]) =>
+          pipe(
+            HashMap.get(states, file),
+            Option.map((state): FixableFile => ({ file, state, fixables })),
+          ),
+        ),
+        Arr.getSomes,
       );
+      const changed = yield* Effect.forEach(files, (file) => fixFile(root, file), {
+        concurrency: 1,
+      });
       if (Arr.contains(changed, true)) {
         return yield* pass(left - ONE_PASS);
       }

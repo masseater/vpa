@@ -1,22 +1,36 @@
-import { toolFailed } from "@r_masseater/vpa";
-import type { mergeOutcomes, installAll } from "@r_masseater/vpa";
+import type { mergeOutcomes } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
   FileSystem,
+  Formatter,
   Option,
   Path,
   Schema,
   String as Str,
   pipe,
 } from "effect";
+import type { PlatformError, Scope } from "effect";
 
-import { digestOf } from "./digest.ts";
+import { digestOf, digestOfFile } from "./digest.ts";
 import { FixSchema } from "./fix-schema.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
-type ToolError = Effect.Error<typeof installAll>;
+/** @hime5 vpa-lintframe.cache.files */
+type Files = FileSystem.FileSystem | Path.Path;
+
+/** @hime5 vpa-lintframe.cache.concurrency */
+const CONCURRENCY = 8;
+
+/** @hime5 vpa-lintframe.cache.settling-time */
+const SETTLING_TIME = 2000;
+
+/** @hime5 vpa-lintframe.cache.index-file */
+const INDEX_FILE = "findings.json";
+
+/** @hime5 vpa-lintframe.cache.lockfiles */
+const LOCKFILES = ["node_modules/.pnpm/lock.yaml", "pnpm-lock.yaml"];
 
 /** @hime5 vpa-lintframe.cache.position */
 const PositionSchema = Schema.optional(Schema.Finite);
@@ -32,123 +46,189 @@ const FindingSchema = Schema.Struct({
   fix: Schema.optional(FixSchema),
 });
 
+/** @hime5 vpa-lintframe.cache.entry-schema */
+const EntrySchema = Schema.Struct({
+  key: Schema.String,
+  findings: FindingSchema.pipe(Schema.Array, Schema.OptionFromOptionalKey),
+});
+
+/** @hime5 vpa-lintframe.cache.index-schema */
+const IndexSchema = Schema.fromJsonString(
+  Schema.Struct({
+    fingerprint: Schema.String,
+    entries: Schema.Record(Schema.String, EntrySchema),
+  }),
+);
+
 /** @hime5 vpa-lintframe.cache.entry */
-const EntrySchema = Schema.Struct({ key: Schema.String, findings: Schema.Array(FindingSchema) });
+interface Entry {
+  readonly key: string;
+  readonly findings: Option.Option<readonly Finding[]>;
+}
 
-/** @hime5 vpa-lintframe.cache.entry-json */
-const EntryJsonSchema = Schema.fromJsonString(EntrySchema);
-
-/** @hime5 vpa-lintframe.cache.outside */
-const OUTSIDE = "..";
-
-/** @hime5 vpa-lintframe.cache.dependencies */
-const DEPENDENCIES = "/node_modules/";
+/**
+ * @hime5 vpa-lintframe.cache.entries
+ * @internal
+ */
+export type Entries = Readonly<Record<string, Entry>>;
 
 /**
  * @hime5 vpa-lintframe.cache.cache
  * @internal
  */
 export interface Cache {
-  readonly directory: string;
+  readonly root: string;
+  readonly index: string;
   readonly fingerprint: string;
+  readonly entries: Entries;
 }
 
 /** @hime5 vpa-lintframe.cache.cache-request */
 export interface CacheRequest {
   readonly root: string;
   readonly key: string;
-  readonly parts: readonly string[];
-  readonly configFiles: readonly string[];
+  readonly identity: unknown;
+  readonly sources: readonly string[];
 }
+
+/** @hime5 vpa-lintframe.cache.source */
+type Source = readonly [string, string];
+
+const isWrittenBefore = (time: number, { mtime }: FileSystem.File.Info): boolean =>
+  Option.exists(mtime, (written) => written.getTime() < time);
+
+const directoriesFrom = (path: Path.Path, start: string): readonly string[] =>
+  Arr.unfold(
+    Option.some(start),
+    Option.map((directory) => [
+      directory,
+      pipe(
+        path.dirname(directory),
+        Option.liftPredicate((parent) => parent !== directory),
+      ),
+    ]),
+  );
+
+const lockfileAbove = (
+  root: string,
+): Effect.Effect<Option.Option<string>, PlatformError.PlatformError, Files> =>
+  Effect.gen(function* lockfile() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const candidates = pipe(
+      directoriesFrom(path, root),
+      Arr.flatMap((directory) =>
+        pipe(
+          LOCKFILES,
+          Arr.map((file) => path.join(directory, file)),
+        ),
+      ),
+    );
+    return yield* Effect.findFirst(candidates, (file) => fs.exists(file));
+  });
+
+const settledSource =
+  (root: string) =>
+  (file: string): Effect.Effect<Option.Option<Source>, PlatformError.PlatformError, Files> =>
+    Effect.gen(function* source() {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const digest = yield* digestOfFile(file);
+      const info = yield* fs.stat(file);
+      return pipe(
+        Option.some<Source>([path.relative(root, file), digest]),
+        Option.filter(() => isWrittenBefore(performance.timeOrigin - SETTLING_TIME, info)),
+      );
+    });
+
+const entriesIn = (
+  index: string,
+  fingerprint: string,
+): Effect.Effect<Entries, never, FileSystem.FileSystem> =>
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.readFileString(index)),
+    Effect.flatMap(Schema.decodeEffect(IndexSchema)),
+    Effect.filterOrFail((stored) => stored.fingerprint === fingerprint),
+    Effect.map(({ entries }) => entries),
+    Effect.orElseSucceed(() => ({})),
+  );
 
 /** @internal */
 export const openCache = ({
   root,
   key,
-  parts,
-  configFiles,
-}: CacheRequest): Effect.Effect<Cache, never, FileSystem.FileSystem | Path.Path> =>
+  identity,
+  sources,
+}: CacheRequest): Effect.Effect<Option.Option<Cache>, never, Files> =>
   Effect.gen(function* open() {
+    const path = yield* Path.Path;
+    const lockfile = yield* lockfileAbove(root);
+    const read = yield* Effect.forEach(
+      [...sources, ...Option.toArray(lockfile)],
+      settledSource(root),
+      { concurrency: CONCURRENCY },
+    );
+    const settled = yield* Effect.fromOption(Option.all(read));
+    const sorted = pipe(
+      settled,
+      Arr.sortWith(([file]) => file, Str.Order),
+    );
+    const fingerprint = yield* digestOf(Formatter.format([identity, sorted]));
+    const index = path.join(root, "node_modules", ".cache", key, INDEX_FILE);
+    const entries = yield* entriesIn(index, fingerprint);
+    return { root, index, fingerprint, entries };
+  }).pipe(Effect.option);
+
+/**
+ * @hime5 vpa-lintframe.cache.draft
+ * @internal
+ */
+export interface Draft {
+  readonly file: string;
+  readonly time: number;
+}
+
+/** @internal */
+export const startDraft = ({
+  index,
+}: Cache): Effect.Effect<Option.Option<Draft>, never, Files | Scope.Scope> =>
+  Effect.gen(function* start() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const own = pipe(
-      configFiles,
-      Arr.filter(
-        (file) =>
-          !Str.startsWith(OUTSIDE)(path.relative(root, file)) && !Str.includes(DEPENDENCIES)(file),
-      ),
-    );
-    const contents = yield* Effect.forEach(
-      Arr.prepend(own, path.join(root, "pnpm-lock.yaml")),
-      (file) => fs.readFileString(file).pipe(Effect.orElseSucceed(() => "")),
-      { concurrency: "unbounded" },
-    );
-    const fingerprint = yield* digestOf([...parts, ...own, ...contents]);
-    return { directory: path.join(root, "node_modules", ".cache", key), fingerprint };
-  });
+    const directory = path.dirname(index);
+    yield* fs.makeDirectory(directory, { recursive: true });
+    const file = yield* fs.makeTempFileScoped({ directory });
+    const { mtime } = yield* fs.stat(file);
+    const written = yield* Effect.fromOption(mtime);
+    return { file, time: written.getTime() };
+  }).pipe(Effect.option);
 
-/**
- * @hime5 vpa-lintframe.cache.file-key
- * @internal
- */
-export interface FileKey {
-  readonly path: string;
-  readonly text: string;
-  readonly rules: string;
-}
-
-/** @hime5 vpa-lintframe.cache.located */
-interface Located {
-  readonly entry: string;
-  readonly key: string;
-}
-
-const locate = (cache: Cache, file: FileKey): Effect.Effect<Located, never, Path.Path> =>
-  Effect.gen(function* located() {
+/** @internal */
+export const isSettled = (
+  { time }: Draft,
+  file: string,
+): Effect.Effect<boolean, PlatformError.PlatformError, Files> =>
+  Effect.gen(function* settled() {
+    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const name = yield* digestOf([file.path]);
-    const key = yield* digestOf([cache.fingerprint, file.path, file.rules, file.text]);
-    return { entry: path.join(cache.directory, `${name}.json`), key };
+    const infos = yield* Effect.forEach([file, path.dirname(file)], (seen) => fs.stat(seen), {
+      concurrency: 1,
+    });
+    return pipe(
+      infos,
+      Arr.every((info) => isWrittenBefore(time, info)),
+    );
   });
 
 /** @internal */
-export const recalled =
-  (cache: Cache) =>
-  (
-    file: FileKey,
-  ): Effect.Effect<Option.Option<readonly Finding[]>, never, FileSystem.FileSystem | Path.Path> =>
-    Effect.gen(function* recall() {
-      const fs = yield* FileSystem.FileSystem;
-      const { entry, key } = yield* locate(cache, file);
-      const text = yield* fs.readFileString(entry).pipe(Effect.option);
-      return pipe(
-        text,
-        Option.flatMap(Schema.decodeOption(EntryJsonSchema)),
-        Option.filter((stored) => stored.key === key),
-        Option.map((stored) => stored.findings),
-      );
-    });
-
-/**
- * @hime5 vpa-lintframe.cache.remembered
- * @internal
- */
-export interface Remembered {
-  readonly file: FileKey;
-  readonly findings: readonly Finding[];
-}
-
-/** @internal */
-export const remember =
-  (cache: Cache) =>
-  ({
-    file,
-    findings,
-  }: Remembered): Effect.Effect<void, ToolError, FileSystem.FileSystem | Path.Path> =>
-    Effect.gen(function* store() {
-      const fs = yield* FileSystem.FileSystem;
-      const { entry, key } = yield* locate(cache, file);
-      const text = yield* Schema.encodeEffect(EntryJsonSchema)({ key, findings });
-      yield* fs.makeDirectory(cache.directory, { recursive: true });
-      yield* fs.writeFileString(entry, text);
-    }).pipe(Effect.mapError(toolFailed("cache")));
+export const saveCache = (
+  { index, fingerprint }: Cache,
+  { file }: Draft,
+  entries: Entries,
+): Effect.Effect<void, never, FileSystem.FileSystem> =>
+  Effect.gen(function* save() {
+    const fs = yield* FileSystem.FileSystem;
+    const text = yield* Schema.encodeEffect(IndexSchema)({ fingerprint, entries });
+    yield* fs.writeFileString(file, text);
+    yield* fs.rename(file, index);
+  }).pipe(Effect.ignore);
