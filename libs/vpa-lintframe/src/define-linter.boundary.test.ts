@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url";
 
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
+import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import {
   Array as Arr,
@@ -252,6 +252,14 @@ const filesOf = (outcome: Outcome): readonly string[] =>
 
 const lintedNow = (): readonly string[] => sortedText(linted);
 
+const pathsOf = (entries: Effect.Success<LintCall["listing"]>): readonly string[] =>
+  sortedText(
+    pipe(
+      entries,
+      Arr.map(({ path }) => path),
+    ),
+  );
+
 const idsOf = (active: readonly { readonly id: string }[]): readonly string[] =>
   pipe(
     active,
@@ -308,7 +316,6 @@ const plans = Effect.gen(function* plans() {
     overrides: [{ files: ["docs/**"], rules: { "words/sibling": "error" } }],
   };
   const planned = yield* words.plan({
-    key: "words",
     root,
     settings,
     files: ["docs/d.md", "docs/gone.md", "old/c.md", "a.md", "b.txt"],
@@ -317,9 +324,11 @@ const plans = Effect.gen(function* plans() {
     planned.groups,
     Arr.map(({ files, rules }) => ({ files, rules: idsOf(rules) })),
   );
+  const listed = yield* planned.listing;
   deepStrictEqual(
-    { ...planned, groups },
+    { ...planned, groups, listing: pathsOf(listed) },
     {
+      listing: sortedText(Rec.keys(FILES)),
       root,
       groups: [
         { files: ["docs/d.md", "docs/gone.md"], rules: ["words/sibling", "words/todo"] },
@@ -502,7 +511,7 @@ const nativePanic = Effect.gen(function* nativePanic() {
       rules: { "rs/no-todo": "error", "rs/breaks": "error" },
     },
   }).pipe(Effect.flip);
-  assertTrue(Str.includes("breaks panicked: it cannot read a file")(error.message));
+  strictEqual(error.message, "rs/breaks が a.md で失敗した: it cannot read a file");
 });
 
 /** @hime5 vpa-lintframe.test.define-linter.published-name */

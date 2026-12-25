@@ -23,7 +23,6 @@ export interface Prepared<Rule, Own> {
 }
 
 export interface PrepareRequest<Rule, Own> {
-  readonly key: string;
   readonly scope: Scope;
   readonly settings: LintSettings<Rule, Own>;
 }
@@ -43,11 +42,11 @@ const loaded = <Rule>(
   return Effect.succeed(plugin);
 };
 
-const failure = (key: string, message: string, lines: readonly string[]): ToolError =>
+const failure = (message: string, lines: readonly string[]): ToolError =>
   pipe(
     lines,
     Arr.map((line) => `${INDENT}${line}`),
-    Arr.prepend(`${key}: ${message}`),
+    Arr.prepend(message),
     Arr.join("\n"),
     checksFailed,
   );
@@ -56,11 +55,9 @@ const refuseOverrides = <Rule, Own>(
   request: PrepareRequest<Rule, Own>,
   folded: Folded<Rule, Own>,
 ): Effect.Effect<void, ToolError> => {
-  const refused = failure(
-    request.key,
-    "リポジトリ全体を 1 回で検査するリンターに overrides は書けない",
-    ["vite.config.ts の overrides を消す"],
-  );
+  const refused = failure("リポジトリ全体を 1 回で検査するリンターに overrides は書けない", [
+    "vite.config.ts の overrides を消す",
+  ]);
   return Effect.fail(refused).pipe(
     Effect.when(
       Effect.sync(
@@ -71,17 +68,14 @@ const refuseOverrides = <Rule, Own>(
   );
 };
 
-const refuseUnknown = <Rule, Own>(
-  key: string,
-  prepared: Prepared<Rule, Own>,
-): Effect.Effect<void, ToolError> =>
+const refuseUnknown = <Rule, Own>(prepared: Prepared<Rule, Own>): Effect.Effect<void, ToolError> =>
   pipe(
     writtenIds(prepared.folded),
     Arr.filter((id) => Option.isNone(ruleOf(prepared.plugins)(id))),
     Arr.match({
       onEmpty: () => Effect.void,
       onNonEmpty: (unknown) =>
-        Effect.fail(failure(key, "rules の id が plugins のどのルールにも無い", unknown)),
+        Effect.fail(failure("rules の id が plugins のどのルールにも無い", unknown)),
     }),
   );
 
@@ -98,6 +92,6 @@ export const preparedOf = <Rule, Own>(
       { concurrency: 1 },
     );
     const prepared = { folded, plugins: Rec.fromEntries(plugins) };
-    yield* refuseUnknown(request.key, prepared);
+    yield* refuseUnknown(prepared);
     return prepared;
   });

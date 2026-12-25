@@ -7,8 +7,8 @@ import manifest from "#package.json" with { type: "json" };
 import { addonFiles } from "./addon/index.ts";
 import { openCache, startDraft } from "./cache.ts";
 import type { Cache } from "./cache.ts";
-import type { FileCheck } from "./file-check.ts";
-import { grouped } from "./group.ts";
+import { lintIn } from "./file-check.ts";
+import type { FileCheck, ListedCheck } from "./file-check.ts";
 import type { Planned } from "./group.ts";
 import { keyedFiles, storeLearned } from "./keyed-files.ts";
 import type { NativeRule } from "./native-rule.ts";
@@ -22,16 +22,6 @@ type ToolError = Effect.Error<typeof installAll>;
 type ToolServices = Effect.Services<
   ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
 >;
-
-const lintIn =
-  <Rule, Own>({ context, lint, prepared }: FileCheck<Rule, Own>) =>
-  (
-    planned: readonly Planned<Rule | NativeRule>[],
-  ): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
-    Arr.match(grouped(planned), {
-      onEmpty: () => Effect.succeed<readonly Finding[]>([]),
-      onNonEmpty: (groups) => lint({ root: context.root, groups, settings: prepared.folded.own }),
-    });
 
 const cacheOf = <Rule, Own>({
   context,
@@ -63,7 +53,7 @@ const draftFor = (
 };
 
 const checkWith =
-  <Rule, Own>(check: FileCheck<Rule, Own>, planned: readonly Planned<Rule | NativeRule>[]) =>
+  <Rule, Own>(check: ListedCheck<Rule, Own>, planned: readonly Planned<Rule | NativeRule>[]) =>
   (cache: Cache): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
     Effect.gen(function* remembering() {
       const files = yield* keyedFiles(cache, planned);
@@ -93,7 +83,7 @@ const checkWith =
 
 /** @internal */
 export const checkEachFile = <Rule, Own>(
-  check: FileCheck<Rule, Own>,
+  check: ListedCheck<Rule, Own>,
   planned: readonly Planned<Rule | NativeRule>[],
 ): Effect.Effect<readonly Finding[], ToolError, ToolServices> => {
   const active = pipe(
