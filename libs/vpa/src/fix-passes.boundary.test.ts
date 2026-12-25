@@ -14,9 +14,9 @@ import {
   String as Str,
   pipe,
 } from "effect";
-import type { Scope } from "effect";
+import type { PlatformError, Scope } from "effect";
+import { TestClock } from "effect/testing";
 
-import type { Outcome } from "./diagnostic.ts";
 import { checksFailed } from "./errors.ts";
 import type { ToolError } from "./errors.ts";
 import { listGitFiles } from "./git.ts";
@@ -26,6 +26,8 @@ import type { ToolContext, ToolServices } from "./tool.ts";
 
 /** @hime5 vpa.test.fix-passes.fixture-services */
 type FixtureServices = Scope.Scope | ToolServices;
+
+type Outcome = Effect.Success<ReturnType<typeof fixTool>>;
 
 type Finding = Outcome["findings"][number];
 
@@ -44,11 +46,17 @@ const OTHER_FILE = "other.md";
 /** @hime5 vpa.test.fix-passes.text-start */
 const TEXT_START = 0;
 
-/** @hime5 vpa.test.fix-passes.long-ago */
-const LONG_AGO = 1_700_000_000;
+/** @hime5 vpa.test.fix-passes.now */
+const NOW = 1_700_000_000;
 
-/** @hime5 vpa.test.fix-passes.far-ahead */
-const FAR_AHEAD = 4_000_000_000;
+/** @hime5 vpa.test.fix-passes.long-ago */
+const LONG_AGO = 1_600_000_000;
+
+/** @hime5 vpa.test.fix-passes.a-second-ago */
+const A_SECOND_AGO = 1_699_999_999;
+
+/** @hime5 vpa.test.fix-passes.milliseconds */
+const MILLISECONDS = 1000;
 
 /** @hime5 vpa.test.fix-passes.shorter */
 const SHORTER = { aa: "b", bb: "c" } as const;
@@ -56,14 +64,27 @@ const SHORTER = { aa: "b", bb: "c" } as const;
 /** @hime5 vpa.test.fix-passes.only-the-text */
 const ONLY_THE_TEXT = [":(literal)[text].md"];
 
+/** @hime5 vpa.test.fix-passes.later-passes */
+const LATER_PASSES = 9;
+
+/** @hime5 vpa.test.fix-passes.more-than-the-passes */
+const MORE_THAN_THE_PASSES = 20;
+
 /** @hime5 vpa.test.fix-passes.everything */
 const EVERYTHING: readonly string[] = [];
 
 /** @hime5 vpa.test.fix-passes.asked */
 const asked = Ref.makeUnsafe<readonly (readonly string[])[]>([]);
 
+/** @hime5 vpa.test.fix-passes.edit */
+type Edit = (
+  target: string,
+) => Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem>;
+
+const leaveAlone: Edit = () => Effect.void;
+
 /** @hime5 vpa.test.fix-passes.during-the-check */
-const duringTheCheck = Ref.makeUnsafe<Option.Option<string>>(Option.none());
+const duringTheCheck = Ref.makeUnsafe(leaveAlone);
 
 const shorterIn = (file: string, text: string): readonly Finding[] =>
   pipe(
@@ -96,17 +117,24 @@ const copyIn = ({ [TEXT_FILE]: text = "", [COPY_FILE]: copy = text }: Texts): re
     Arr.filter(() => text !== copy),
   );
 
-const writeAt = (
-  target: string,
-  text: string,
-  time: number,
-): Effect.Effect<void, never, FileSystem.FileSystem> =>
-  FileSystem.FileSystem.pipe(
-    Effect.flatMap((fs) =>
-      fs.writeFileString(target, text).pipe(Effect.andThen(fs.utimes(target, time, time))),
-    ),
-    Effect.orDie,
-  );
+const writeAt =
+  (time: number, text: string): Edit =>
+  (target) =>
+    FileSystem.FileSystem.pipe(
+      Effect.flatMap((fs) =>
+        fs.writeFileString(target, text).pipe(Effect.andThen(fs.utimes(target, time, time))),
+      ),
+    );
+
+const replaceAt =
+  (time: number, text: string): Edit =>
+  (target) =>
+    Effect.gen(function* replace() {
+      const fs = yield* FileSystem.FileSystem;
+      const other = `${target}.new`;
+      yield* writeAt(time, text)(other);
+      yield* fs.rename(other, target);
+    });
 
 const textsIn = (root: string): Effect.Effect<Texts, never, ToolServices> =>
   Effect.gen(function* read() {
@@ -127,12 +155,9 @@ const textsIn = (root: string): Effect.Effect<Texts, never, ToolServices> =>
 const editText = (root: string): Effect.Effect<void, never, ToolServices> =>
   Effect.gen(function* edit() {
     const path = yield* Path.Path;
-    const waiting = yield* Ref.getAndSet(duringTheCheck, Option.none());
-    yield* Option.match(waiting, {
-      onNone: () => Effect.void,
-      onSome: (text) => writeAt(path.join(root, TEXT_FILE), text, FAR_AHEAD),
-    });
-  });
+    const change = yield* Ref.getAndSet(duringTheCheck, leaveAlone);
+    yield* change(path.join(root, TEXT_FILE));
+  }).pipe(Effect.orDie);
 
 const everyText = Arr.match({
   onEmpty: () => ["*.md"],
@@ -207,12 +232,28 @@ const rootWith = (texts: Texts, time: number): Effect.Effect<string, never, Fixt
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-passes-" });
     yield* Effect.forEach(
       Rec.toEntries({ ...texts, "vite.config.ts": "export default {};\n" }),
-      ([file, text]) => writeAt(path.join(root, file), text, time),
+      ([file, text]) => writeAt(time, text)(path.join(root, file)),
       { concurrency: 1, discard: true },
     );
     yield* run("git", ["init", "-q"], { cwd: root });
     return root;
   }).pipe(Effect.orDie);
+
+/** @hime5 vpa.test.fix-passes.named */
+const named = defineTool({
+  ...DEFINITION,
+  key: "named",
+  takes: { name: "words", description: "The words to replace" },
+  check: (context) => checkTexts({ ...context, arguments: [] }),
+});
+
+/** @hime5 vpa.test.fix-passes.request */
+interface Request {
+  readonly tool: Parameters<typeof fixTool>[0];
+  readonly texts: Texts;
+  readonly given?: readonly string[];
+  readonly time?: number;
+}
 
 /** @hime5 vpa.test.fix-passes.fixed */
 interface Fixed {
@@ -221,15 +262,17 @@ interface Fixed {
   readonly left: readonly string[];
 }
 
-const fixedBy = (
-  tool: Parameters<typeof fixTool>[0],
-  texts: Texts,
+const fixedBy = ({
+  tool,
+  texts,
+  given = EVERYTHING,
   time = LONG_AGO,
-): Effect.Effect<Fixed, never, ToolServices> =>
+}: Request): Effect.Effect<Fixed, never, ToolServices> =>
   Effect.gen(function* fixed() {
+    yield* TestClock.setTime(NOW * MILLISECONDS);
     const root = yield* rootWith(texts, time);
     yield* Ref.set(asked, []);
-    const { findings } = yield* fixTool(tool, root);
+    const { findings } = yield* fixTool(tool, root, given);
     return {
       texts: yield* textsIn(root),
       asked: yield* Ref.get(asked),
@@ -242,7 +285,10 @@ const fixedBy = (
 
 /** @hime5 vpa.test.fix-passes.checks-only-changed-files */
 const checksOnlyChangedFiles = Effect.gen(function* checksOnlyChangedFiles() {
-  const fixed = yield* fixedBy(byFile, { [TEXT_FILE]: "aaaa", [OTHER_FILE]: "aa" });
+  const fixed = yield* fixedBy({
+    tool: byFile,
+    texts: { [TEXT_FILE]: "aaaa", [OTHER_FILE]: "aa" },
+  });
   deepStrictEqual(fixed, {
     texts: { [TEXT_FILE]: "c", [OTHER_FILE]: "aa" },
     asked: [EVERYTHING, ONLY_THE_TEXT, ONLY_THE_TEXT, ONLY_THE_TEXT, EVERYTHING],
@@ -254,7 +300,7 @@ const checksOnlyChangedFiles = Effect.gen(function* checksOnlyChangedFiles() {
 const checksEverythingEachTime = Effect.gen(function* checksEverythingEachTime() {
   const fixed = yield* Effect.forEach(
     [asAWhole, withoutArguments],
-    (tool) => fixedBy(tool, { [TEXT_FILE]: "aaaa" }),
+    (tool) => fixedBy({ tool, texts: { [TEXT_FILE]: "aaaa" } }),
     { concurrency: 1 },
   );
   const expected: Fixed = {
@@ -267,7 +313,10 @@ const checksEverythingEachTime = Effect.gen(function* checksEverythingEachTime()
 
 /** @hime5 vpa.test.fix-passes.fixes-what-a-fix-brings */
 const fixesWhatAFixBrings = Effect.gen(function* fixesWhatAFixBrings() {
-  const fixed = yield* fixedBy(byFile, { [TEXT_FILE]: "aa", [COPY_FILE]: "aa" });
+  const fixed = yield* fixedBy({
+    tool: byFile,
+    texts: { [TEXT_FILE]: "aa", [COPY_FILE]: "aa" },
+  });
   deepStrictEqual(fixed, {
     texts: { [TEXT_FILE]: "b", [COPY_FILE]: "b" },
     asked: [EVERYTHING, ONLY_THE_TEXT, EVERYTHING, [":(literal)copy.md"], EVERYTHING],
@@ -277,7 +326,7 @@ const fixesWhatAFixBrings = Effect.gen(function* fixesWhatAFixBrings() {
 
 /** @hime5 vpa.test.fix-passes.checks-everything-after-a-failure */
 const checksEverythingAfterAFailure = Effect.gen(function* checksEverythingAfterAFailure() {
-  const fixed = yield* fixedBy(withoutPaths, { [TEXT_FILE]: "aa" });
+  const fixed = yield* fixedBy({ tool: withoutPaths, texts: { [TEXT_FILE]: "aa" } });
   deepStrictEqual(fixed, {
     texts: { [TEXT_FILE]: "b" },
     asked: [EVERYTHING, ONLY_THE_TEXT, EVERYTHING],
@@ -285,36 +334,92 @@ const checksEverythingAfterAFailure = Effect.gen(function* checksEverythingAfter
   });
 });
 
+/** @hime5 vpa.test.fix-passes.checks-what-was-given */
+const checksWhatWasGiven = Effect.gen(function* checksWhatWasGiven() {
+  const texts = { [TEXT_FILE]: "aa", [COPY_FILE]: "x" };
+  const paths = yield* fixedBy({ tool: byFile, texts, given: [TEXT_FILE] });
+  const words = yield* fixedBy({ tool: named, texts, given: ["aa"] });
+  const endless = yield* fixedBy({
+    tool: byFile,
+    texts: { ...texts, [TEXT_FILE]: Str.repeat(MORE_THAN_THE_PASSES)("aa") },
+    given: [TEXT_FILE],
+  });
+  deepStrictEqual(endless.asked, [
+    [TEXT_FILE],
+    ...Arr.makeBy(LATER_PASSES, () => ONLY_THE_TEXT),
+    [TEXT_FILE],
+  ]);
+  deepStrictEqual(
+    [paths, words],
+    [
+      {
+        texts: { [TEXT_FILE]: "b", [COPY_FILE]: "x" },
+        asked: [[TEXT_FILE], ONLY_THE_TEXT, [TEXT_FILE]],
+        left: [],
+      },
+      {
+        texts: { [TEXT_FILE]: "b", [COPY_FILE]: "b" },
+        asked: [EVERYTHING, EVERYTHING, EVERYTHING],
+        left: [],
+      },
+    ],
+  );
+});
+
+/** @hime5 vpa.test.fix-passes.edits */
+const EDITS: readonly { readonly time: number; readonly edit: Edit }[] = [
+  { time: LONG_AGO, edit: writeAt(A_SECOND_AGO, "long aa end") },
+  { time: LONG_AGO, edit: writeAt(LONG_AGO, "longer aa end") },
+  { time: LONG_AGO, edit: replaceAt(LONG_AGO, "long aa end") },
+  { time: A_SECOND_AGO, edit: writeAt(A_SECOND_AGO, "long aa end") },
+];
+
 /** @hime5 vpa.test.fix-passes.keeps-edits */
 const keepsEdits = Effect.gen(function* keepsEdits() {
   const fixed = yield* Effect.forEach(
-    [LONG_AGO, FAR_AHEAD],
-    (time) =>
-      Ref.set(duringTheCheck, Option.some("long aa end")).pipe(
-        Effect.andThen(fixedBy(byFile, { [TEXT_FILE]: "aa long end" }, time)),
+    EDITS,
+    ({ time, edit }) =>
+      Ref.set(duringTheCheck, edit).pipe(
+        Effect.andThen(fixedBy({ tool: byFile, texts: { [TEXT_FILE]: "aa long end" }, time })),
         Effect.map(({ texts }) => texts[TEXT_FILE]),
       ),
     { concurrency: 1 },
   );
-  deepStrictEqual(fixed, ["long b end", "long b end"]);
+  deepStrictEqual(fixed, ["long b end", "longer b end", "long b end", "long b end"]);
 });
 
-/** @hime5 vpa.test.fix-passes.leaves-others-unread */
-const leavesOthersUnread = Effect.gen(function* leavesOthersUnread() {
+/** @hime5 vpa.test.fix-passes.leaves-others-alone */
+const leavesOthersAlone = Effect.gen(function* leavesOthersAlone() {
   const path = yield* Path.Path;
   const reads = yield* Ref.make<readonly string[]>([]);
-  yield* fixedBy(byFile, { [TEXT_FILE]: "aa", [OTHER_FILE]: "aa" }).pipe(
+  const looks = yield* Ref.make<readonly string[]>([]);
+  const noting = (notes: Ref.Ref<readonly string[]>, file: string): Effect.Effect<void> =>
+    Ref.update(notes, Arr.append(path.basename(file)));
+  const request = { tool: byFile, texts: { [TEXT_FILE]: "aa", [OTHER_FILE]: "aa" } };
+  yield* Effect.all([fixedBy(request), fixedBy({ ...request, given: [TEXT_FILE] })], {
+    concurrency: 1,
+  }).pipe(
     Effect.updateService(FileSystem.FileSystem, (fs) => ({
       ...fs,
       readFile: (file): ReturnType<typeof fs.readFile> =>
-        Ref.update(reads, Arr.append(path.basename(file))).pipe(Effect.andThen(fs.readFile(file))),
+        noting(reads, file).pipe(Effect.andThen(fs.readFile(file))),
+      stat: (file): ReturnType<typeof fs.stat> =>
+        noting(looks, file).pipe(Effect.andThen(fs.stat(file))),
     })),
   );
-  const names = yield* Ref.get(reads);
-  deepStrictEqual(Arr.dedupe(names), [TEXT_FILE]);
+  const read = yield* Ref.get(reads);
+  const looked = yield* Ref.get(looks);
+  deepStrictEqual(Arr.dedupe(read), [TEXT_FILE]);
+  deepStrictEqual(
+    pipe(
+      looked,
+      Arr.filter((file) => file === OTHER_FILE),
+    ),
+    [OTHER_FILE, OTHER_FILE],
+  );
 });
 
-layer(fixtureLayer, { excludeTestServices: true })("passing over the files with fixes", (it) => {
+layer(fixtureLayer)("passing over the files with fixes", (it) => {
   it.effect(
     "checks only the changed files until none changes, then everything once",
     () => checksOnlyChangedFiles,
@@ -332,10 +437,15 @@ layer(fixtureLayer, { excludeTestServices: true })("passing over the files with 
     () => checksEverythingAfterAFailure,
   );
 
+  it.effect("checks what the command line gave first and last", () => checksWhatWasGiven);
+
   it.effect(
-    "does not apply fixes to a file that changed during the check without a new length or time",
+    "does not apply fixes to a file that changed during the check in its time, length, place or text alone",
     () => keepsEdits,
   );
 
-  it.effect("does not read a file that has no fix", () => leavesOthersUnread);
+  it.effect(
+    "reads only the files with a fix, and looks only at those that were given",
+    () => leavesOthersAlone,
+  );
 });
