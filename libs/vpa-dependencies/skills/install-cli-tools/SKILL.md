@@ -1,11 +1,11 @@
 ---
 name: install-cli-tools
-description: Use when a Vite+ repository needs a command-line binary that is not an npm package, such as one published as a GitHub release archive or an SDK tarball on a vendor's download site, pinned by version and checksum and linked into node_modules/.bin so vp run and vp exec find it, with the dependencies key of vite.config.ts and @r_masseater/vpa-dependencies, which also installs the apt packages listed in .github/linux-packages.txt. Use it in place of mise or a manual download step, and when vpa install reports a sha256 mismatch against vpa-lock.json, that vpa-lock.json cannot be read, that a tool needs assets or a base URL, or that an archive has no executable file of the name.
+description: Use when a Vite+ repository needs a command-line binary that is not an npm package, such as one published as a GitHub release archive or an SDK tarball on a vendor's download site, pinned by version and checksum and linked into node_modules/.bin so vp run and vp exec find it, with the dependencies key of vite.config.ts and @r_masseater/vpa-dependencies, which also installs the apt packages listed in .github/linux-packages.txt. Use it in place of mise or a manual download step, and when vpa install reports a sha256 mismatch against vpa-lock.json or vite.config.ts, that a tool has no sha256 for a platform, that vpa-lock.json cannot be read, that a tool needs assets or a base URL, or that an archive has no executable file of the name.
 ---
 
 # install-cli-tools
 
-`dependencies` in `vite.config.ts` names each binary and its version. `vpa install` picks the archive for the current platform, downloads it, checks or records its sha256 in `vpa-lock.json`, unpacks it into `~/.cache/vpa/tools/` and links the executables into `node_modules/.bin`.
+`dependencies` in `vite.config.ts` names each binary and its version. `vpa install` picks the archive for the current platform, downloads it, checks its sha256, unpacks it into `~/.cache/vpa/tools/` and links the executables into `node_modules/.bin`. The first install records the sha256 in `vpa-lock.json`, unless it stands beside the version.
 
 ## Setup
 
@@ -56,6 +56,42 @@ It picks among the archives `tar` unpacks whose name says the operating system, 
 
 Give `assets` for a release where the tool picks the wrong file or finds none (`no asset of <tool> v<version> fits <platform>`). It maps a platform (`linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64`, `win32-x64`) to a file name, and `{version}` in the name becomes `version`. A platform missing from `assets` skips the tool there.
 
+### Write the sha256 yourself
+
+Give `sha256` in settings that many repositories share, so that every repository and every machine compares its download with the same value. It maps a platform to the sha256 of the archive that the tool downloads there.
+
+```ts
+import { defineConfig } from "@r_masseater/vpa";
+import "@r_masseater/vpa-dependencies";
+
+export default defineConfig({
+  dependencies: {
+    "open-telemetry/weaver": {
+      version: "0.30.0",
+      assets: {
+        "linux-x64": "weaver-x86_64-unknown-linux-gnu.tar.xz",
+        "darwin-arm64": "weaver-aarch64-apple-darwin.tar.xz",
+      },
+      sha256: {
+        "linux-x64": "2df1261d2418029ca881d90eb1409a1d187d0f807b0b5f2ca8569c7ff5eb7791",
+        "darwin-arm64": "2b9bd11dcaba8c77ad5d1d03cfdc6ff65ca0c86f2cc8d6ae113d457dae9df8a8",
+      },
+    },
+  },
+});
+```
+
+- The tool is installed only from an archive with the value of the platform. A platform without a value fails with `<tool> has no "sha256" for <platform>`, and nothing is downloaded.
+- `assets` and `sha256` name the same platforms. When a platform stands in only one of them, the install fails on every platform, not only on that one.
+- Write `assets` too when CI installs the tool. Without it, a machine whose cache lacks the archive asks the GitHub API for the file name, and the API allows few requests without a token.
+- `vpa-lock.json` has no part in such a tool. The install removes the entries that the file still holds for its releases, unless a tool without `sha256` reads them too, and it removes the file when no entry is left. Commit that change.
+
+Take the values from the release. This prints the ones GitHub publishes for all files at once; a vendor's download site has them on its page or in a checksum file.
+
+```sh
+gh api repos/open-telemetry/weaver/releases/tags/v0.30.0 --jq '.assets[] | "\(.digest) \(.name)"'
+```
+
 ### A download site that is not a GitHub release
 
 A key without an owner needs both `base`, the URL that holds the files, and `assets`.
@@ -86,7 +122,9 @@ On Linux outside CI, `vpa install` also installs the packages listed one per lin
 
 ### Updating or removing a tool
 
-Change `version` and run `vpa install`; the new URL has no lock entry yet, so the tool records its sha256. The Renovate preset `github>masseater/vpa//libs/vpa-dependencies/renovate` raises `version` of each GitHub key and of `dotnet`. Review the new lock entries in the same change.
+Change `version` and run `vpa install`; the new URL has no lock entry yet, so the tool records its sha256. Review the new lock entries in the same change. In a tool with `sha256`, change `version` and every value together, because the old values fit no archive of the new version.
+
+The Renovate preset `github>masseater/vpa//libs/vpa-dependencies/renovate` raises `version` of each GitHub key and of `dotnet`.
 
 Delete a tool's entry and run `vpa install` to remove its links from `node_modules/.bin`. Keep `dependencies: {}` for that run when it was the last tool.
 
@@ -95,7 +133,8 @@ Delete a tool's entry and run `vpa install` to remove its links from `node_modul
 - **A key without an owner and no `assets`.** The tool cannot list a release for it and fails with `<name> needs "assets", because only a GitHub release lists its assets`. A `base` without `assets` fails the same way.
 - **`bin` as a string.** It is a non-empty list; `bin: "otelcol"` fails with `vite.config.ts の dependencies の形が合わない`. So does any unknown key, such as `url`.
 - **Not committing `vpa-lock.json`, or editing it to silence a mismatch.** Without the file each clone trusts whatever it downloads first. When a download no longer matches its entry, the tool fails with `<url> has sha256 <actual>, but vpa-lock.json pins <pinned>`: the file behind the URL changed, so find out why before deleting the entry. The tool never replaces an entry by itself.
-- **A merge conflict in `vpa-lock.json`.** Nothing is downloaded while the file cannot be read: the install fails with `vpa-lock.json cannot be read, so no download can be checked`. Keep the entries of both sides.
+- **Copying the value from a mismatch.** A download that does not have the value in `sha256` fails with `<url> has sha256 <actual>, but "sha256" of <tool> for <platform> in vite.config "dependencies" pins <expected>`. After a change of `version`, write the values that the release publishes. Under an unchanged version the file behind the URL changed, so find out why.
+- **A merge conflict in `vpa-lock.json`.** While the file cannot be read, only tools with `sha256` are installed, and the install fails with `vpa-lock.json cannot be read, so its pins can be neither checked nor changed`. Keep the entries of both sides.
 - **An asset that is not an archive.** The tool unpacks every asset with `tar` (bsdtar on Windows and macOS, which also reads `.zip`); a bare executable cannot be unpacked.
 - **Running an update command that skips `prepare`.** The package manager may delete the links from `node_modules/.bin`, and the binary is then missing. Run `vpa install` again.
 
@@ -104,7 +143,7 @@ Set `VPA_TOOLS=false` (or `0`, `off`) for a job that needs none of the binaries:
 ## Completion
 
 - `vpa install` prints `Linked <n> tools into node_modules/.bin`, and `vp exec <bin> --version` prints the declared version.
-- `vpa-lock.json` has an entry for each downloaded URL and is committed.
+- `vpa-lock.json` has an entry for each downloaded URL of a tool without `sha256` and is committed. It is gone when every tool has `sha256`.
 
 ## 出典
 

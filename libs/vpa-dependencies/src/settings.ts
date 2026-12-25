@@ -15,6 +15,12 @@ const BinaryName = Schema.String.check(Schema.isPattern(/^[\w][\w.-]*$/u));
 /** @hime5 vpa-dependencies.settings.asset-file */
 const AssetFile = Schema.String.check(Schema.isPattern(/^[\w{}][\w.{}+-]*$/u));
 
+/**
+ * @hime5 vpa-dependencies.settings.sha256
+ * @internal
+ */
+export const Sha256 = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/u));
+
 /** @hime5 vpa-dependencies.settings.binary-names */
 const BinaryNames = Schema.NonEmptyArray(BinaryName);
 
@@ -24,6 +30,7 @@ const ToolSource = Schema.Struct({
   base: Schema.optional(Schema.String),
   bin: Schema.optional(BinaryNames),
   assets: Schema.optional(Schema.Record(Platform, AssetFile)),
+  sha256: Schema.optional(Schema.Record(Platform, Sha256)),
 });
 
 /** @hime5 vpa-dependencies.settings.settings */

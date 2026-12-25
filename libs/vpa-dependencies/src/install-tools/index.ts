@@ -20,7 +20,7 @@ export const installTools = (
         onNone: () => Effect.succeedNone,
         onSome: (planned) =>
           Effect.promise(() => import("./install-tools.ts")).pipe(
-            Effect.flatMap(({ installPlanned }) => installPlanned(root)(planned)),
+            Effect.flatMap(({ installPlanned }) => installPlanned(root, settings)(planned)),
             Effect.asSome,
           ),
       }),

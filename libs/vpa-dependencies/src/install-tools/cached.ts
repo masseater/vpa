@@ -1,12 +1,13 @@
 import { localDirectory } from "@r_masseater/node-repo/local-state";
 import { reasonOf } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
-import { Effect, Path, String as Str } from "effect";
+import { Effect, Path } from "effect";
 import type { HttpClient } from "effect/http";
 
 import type { Archive } from "./download.ts";
 import { unpackArchive } from "./extract.ts";
 import type { ExtractError, ExtractServices } from "./extract.ts";
+import { archiveDirectory } from "./plan.ts";
 import type { Planned } from "./plan.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
@@ -23,27 +24,24 @@ export type InstallServices = ExtractServices | HttpClient.HttpClient;
  */
 export type InstallError = ExtractError | VpaError;
 
-/** @hime5 vpa-dependencies.cached.short-hash */
-const SHORT_HASH = 12;
-
 /** @internal */
 export const unpacked = (
   cache: string,
-  { name, version, platform }: Planned,
+  planned: Planned,
   { sha256, bytes }: Archive,
 ): Effect.Effect<string, InstallError, InstallServices> =>
   Path.Path.pipe(
     Effect.flatMap((path) =>
       localDirectory({
-        in: path.join(cache, name),
-        name: `${version}-${platform}-${Str.takeLeft(SHORT_HASH)(sha256)}`,
+        in: path.join(cache, planned.name, sha256),
+        name: archiveDirectory(planned),
         fill: (into) => bytes.pipe(Effect.flatMap(unpackArchive(into))),
       }),
     ),
     Effect.catchDefect((defect) =>
       Effect.fail(
         checksFailed(
-          `${name}@${version} cannot be kept under ${cache}, check that it is writable: ${reasonOf(defect)}`,
+          `${planned.name}@${planned.version} cannot be kept under ${cache}, check that it is writable: ${reasonOf(defect)}`,
         ),
       ),
     ),

@@ -22,14 +22,27 @@ export interface Planned {
   readonly version: string;
   readonly platform: string;
   readonly url: Option.Option<string>;
+  readonly sha256: Option.Option<string>;
   readonly bins: readonly string[];
 }
+
+/**
+ * @hime5 vpa-dependencies.plan.tool
+ * @internal
+ */
+export type Tool = readonly [string, Settings[string]];
+
+/** @hime5 vpa-dependencies.plan.plan-of-one */
+type PlanOfOne = Effect.Effect<Option.Option<Planned>, VpaError>;
 
 /** @hime5 vpa-dependencies.plan.owner-separator */
 const SEPARATOR = "/";
 
-/** @hime5 vpa-dependencies.plan.version-placeholder */
-const PLACEHOLDER = "{version}";
+/**
+ * @hime5 vpa-dependencies.plan.version-placeholder
+ * @internal
+ */
+export const PLACEHOLDER = "{version}";
 
 /** @hime5 vpa-dependencies.plan.data-first-arity */
 const DATA_FIRST_ARITY = 2;
@@ -43,8 +56,21 @@ const withVersion =
 export const releaseBase = (name: string, version: string): string =>
   `https://github.com/${name}/releases/download/v${version}`;
 
+/** @internal */
+export const archiveDirectory = ({
+  version,
+  platform,
+}: Pick<Planned, "platform" | "version">): string => `${version}-${platform}`;
+
 const defaultBase = (name: string): Option.Option<string> =>
   Option.liftPredicate(releaseBase(name, PLACEHOLDER), () => Str.includes(SEPARATOR)(name));
+
+/** @internal */
+export const baseOf = ([name, { base }]: Tool): Option.Option<string> =>
+  Option.orElse(Option.fromNullishOr(base), () => defaultBase(name));
+
+const refused = (name: string, reason: string): Effect.Effect<never, VpaError> =>
+  Effect.fail(checksFailed(`vite.config "dependencies": ${name} ${reason}`));
 
 const binsOf = (name: string, bin: readonly string[] | undefined): readonly string[] =>
   Option.getOrElse(Option.fromNullishOr(bin), () => [
@@ -55,59 +81,75 @@ const binsOf = (name: string, bin: readonly string[] | undefined): readonly stri
     ),
   ]);
 
-const planListed = (
-  platform: string,
-  name: string,
-  source: Settings[string],
-): Effect.Effect<Option.Option<Planned>, VpaError> => {
-  if (Option.isSome(Option.fromNullishOr(source.base)) || !Str.includes(SEPARATOR)(name)) {
-    return Effect.fail(
-      checksFailed(
-        `vite.config "dependencies": ${name} needs "assets", because only a GitHub release lists its assets`,
-      ),
-    );
-  }
-  return Effect.succeedSome({
-    name,
-    version: source.version,
-    platform,
-    url: Option.none(),
-    bins: binsOf(name, source.bin),
-  });
-};
-
-const planFixed =
-  (platform: string, name: string, source: Settings[string]) =>
-  (file: string): Effect.Effect<Option.Option<Planned>, VpaError> => {
-    const base = Option.orElse(Option.fromNullishOr(source.base), () => defaultBase(name));
-    if (Option.isNone(base)) {
-      return Effect.fail(checksFailed(`vite.config "dependencies": ${name} needs a "base" URL`));
+const planFrom =
+  (platform: string, [name, { version, bin, sha256 }]: Tool) =>
+  (url: Option.Option<string>): PlanOfOne => {
+    const values = Option.fromNullishOr(sha256);
+    const value = pipe(values, Option.flatMap(Rec.get(platform)));
+    if (Option.isSome(values) && Option.isNone(value)) {
+      return refused(
+        name,
+        `has no "sha256" for ${platform}; write it, or leave the platform out with "assets"`,
+      );
     }
-    const render = withVersion(source.version);
     return Effect.succeedSome({
       name,
-      version: source.version,
+      version,
       platform,
-      url: Option.some(`${render(base.value)}/${render(file)}`),
-      bins: binsOf(name, source.bin),
+      url,
+      sha256: value,
+      bins: binsOf(name, bin),
     });
   };
 
+const planListed = (platform: string, tool: Tool): PlanOfOne => {
+  const [name, { base }] = tool;
+  if (Option.isSome(Option.fromNullishOr(base)) || !Str.includes(SEPARATOR)(name)) {
+    return refused(name, 'needs "assets", because only a GitHub release lists its assets');
+  }
+  return planFrom(platform, tool)(Option.none());
+};
+
+const planFixed =
+  (platform: string, tool: Tool) =>
+  (file: string): PlanOfOne => {
+    const [name, { version }] = tool;
+    const base = baseOf(tool);
+    if (Option.isNone(base)) {
+      return refused(name, 'needs a "base" URL');
+    }
+    const url = withVersion(version)(`${base.value}/${file}`);
+    return planFrom(platform, tool)(Option.some(url));
+  };
+
+const platformsNamedOnce = ({ assets, sha256 }: Settings[string]): readonly string[] =>
+  pipe(
+    Option.all([Option.fromNullishOr(assets), Option.fromNullishOr(sha256)]),
+    Option.map(([files, values]) => [Rec.keys(files), Rec.keys(values)] as const),
+    Option.map(([files, values]) => [
+      ...Arr.difference(files, values),
+      ...Arr.difference(values, files),
+    ]),
+    Option.getOrElse(() => []),
+  );
+
 const planOne =
   (platform: string) =>
-  ([name, source]: readonly [string, Settings[string]]): Effect.Effect<
-    Option.Option<Planned>,
-    VpaError
-  > => {
+  (tool: Tool): PlanOfOne => {
+    const [name, source] = tool;
+    const once = platformsNamedOnce(source);
+    if (Arr.isReadonlyArrayNonEmpty(once)) {
+      return refused(name, `names ${Arr.join(once, ", ")} in only one of "assets" and "sha256"`);
+    }
     const assets = Option.fromNullishOr(source.assets);
     if (Option.isNone(assets)) {
-      return planListed(platform, name, source);
+      return planListed(platform, tool);
     }
     const file = Rec.get(assets.value, platform);
-    if (Option.isNone(file)) {
-      return Effect.succeedNone;
-    }
-    return planFixed(platform, name, source)(file.value);
+    return Option.match(file, {
+      onNone: () => Effect.succeedNone,
+      onSome: planFixed(platform, tool),
+    });
   };
 
 const namesOf = ({ name, bins }: Planned): readonly (readonly [string, string])[] =>

@@ -3,12 +3,13 @@ import { Array as Arr, Effect, Option, Record as Rec, pipe } from "effect";
 
 import { unpacked } from "./cached.ts";
 import type { InstallError, InstallServices } from "./cached.ts";
-import { archiveOf } from "./download.ts";
+import { archiveOf, checkedDownload } from "./download.ts";
+import type { Archive } from "./download.ts";
 import { findExecutable } from "./find-executable.ts";
 import type { Executable } from "./find-executable.ts";
 import type { Lock } from "./lock.ts";
 import type { Planned } from "./plan.ts";
-import { knownAsset, releasedAsset } from "./resolve-asset.ts";
+import { knownAsset, releasedAsset, urlWithoutLock } from "./resolve-asset.ts";
 import type { Resolved } from "./resolve-asset.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
@@ -33,23 +34,40 @@ export interface Installed {
   readonly recorded: Lock;
 }
 
-const installFrom =
-  ({ root, cache, lock }: Place, planned: Planned) =>
-  ({ url, listed }: Resolved): Effect.Effect<Installed, InstallError, InstallServices> =>
+const installArchive =
+  ({ root, cache }: Place, planned: Planned, recorded: Lock) =>
+  (archive: Archive): Effect.Effect<Installed, InstallError, InstallServices> =>
     Effect.gen(function* install() {
-      const pin = Rec.get({ ...listed, ...lock }, url);
-      const archive = yield* archiveOf(planned, url, pin);
       const directory = yield* unpacked(cache, planned, archive);
       const found = yield* pipe(
         planned.bins,
         Effect.forEach(findExecutable(root, directory), { concurrency: 1 }),
       );
-      return {
-        directory,
-        executables: Arr.getSomes(found),
-        recorded: { ...listed, [url]: archive.sha256 },
-      };
+      return { directory, executables: Arr.getSomes(found), recorded };
     });
+
+const installFrom =
+  (place: Place, planned: Planned) =>
+  ({ url, listed }: Resolved): Effect.Effect<Installed, InstallError, InstallServices> =>
+    Effect.gen(function* install() {
+      const pin = Rec.get({ ...listed, ...place.lock }, url);
+      const archive = yield* archiveOf(planned, url, pin);
+      const recorded = { ...listed, [url]: archive.sha256 };
+      return yield* installArchive(place, planned, recorded)(archive);
+    });
+
+const originOf = ({ name, platform }: Planned): string =>
+  `"sha256" of ${name} for ${platform} in vite.config "dependencies"`;
+
+const installWith =
+  (place: Place, planned: Planned) =>
+  (sha256: string): Effect.Effect<Installed, InstallError, InstallServices> => {
+    const pin = { sha256, origin: originOf(planned) };
+    const bytes = urlWithoutLock(planned).pipe(
+      Effect.flatMap((url) => checkedDownload(planned, url, pin)),
+    );
+    return installArchive(place, planned, {})({ sha256, bytes });
+  };
 
 const missingFrom = ({ bins }: Planned, { executables }: Installed): readonly string[] =>
   Arr.difference(
@@ -78,22 +96,30 @@ const whole =
         ),
     });
 
+const installLocked = (
+  place: Place,
+  planned: Planned,
+): Effect.Effect<Installed, InstallError, InstallServices> =>
+  Effect.gen(function* locked() {
+    const install = installFrom(place, planned);
+    const known = yield* knownAsset(planned, place.lock).pipe(
+      Option.map(install),
+      Effect.transposeOption,
+    );
+    return yield* known.pipe(
+      Option.filter(isSettled(planned)),
+      Option.match({
+        onNone: () => releasedAsset(planned, place.lock).pipe(Effect.flatMap(install)),
+        onSome: Effect.succeed,
+      }),
+    );
+  });
+
 /** @internal */
 export const installOne =
   (place: Place) =>
   (planned: Planned): Effect.Effect<Installed, InstallError, InstallServices> =>
-    Effect.gen(function* one() {
-      const install = installFrom(place, planned);
-      const known = yield* knownAsset(planned, place.lock).pipe(
-        Option.map(install),
-        Effect.transposeOption,
-      );
-      const installed = yield* known.pipe(
-        Option.filter(isSettled(planned)),
-        Option.match({
-          onNone: () => releasedAsset(planned, place.lock).pipe(Effect.flatMap(install)),
-          onSome: Effect.succeed,
-        }),
-      );
-      return yield* whole(planned)(installed);
-    });
+    Option.match(planned.sha256, {
+      onNone: () => installLocked(place, planned),
+      onSome: installWith(place, planned),
+    }).pipe(Effect.flatMap(whole(planned)));

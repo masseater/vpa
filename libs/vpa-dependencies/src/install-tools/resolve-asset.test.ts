@@ -197,6 +197,7 @@ const outcomeOf = (plan: Plan): Effect.Effect<unknown> =>
       version: plan.version,
       platform: plan.platform,
       url: fixedUrl(plan),
+      sha256: Option.none(),
       bins: ["demo"],
     };
     const fiber = yield* Effect.suspend(() => resolve(planned, lockOf(plan))).pipe(

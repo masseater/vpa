@@ -172,6 +172,23 @@ const pickListed =
       }),
     );
 
+const listedUrl = (planned: Planned): Effect.Effect<string, VpaError, HttpClient.HttpClient> =>
+  listRelease(planned).pipe(
+    Effect.mapError((reason) =>
+      checksFailed(
+        `${reason}; write "assets" beside "sha256" in vite.config.ts, and the install lists no release`,
+      ),
+    ),
+    Effect.flatMap(pickListed(planned)),
+    Effect.map(({ url }) => url),
+  );
+
+/** @internal */
+export const urlWithoutLock = (
+  planned: Planned,
+): Effect.Effect<string, VpaError, HttpClient.HttpClient> =>
+  Option.match(planned.url, { onNone: () => listedUrl(planned), onSome: Effect.succeed });
+
 const pickLike = (planned: Planned, lock: Lock): Option.Option<string> =>
   pipe(
     Rec.toEntries(lockedFiles(planned, lock)),
