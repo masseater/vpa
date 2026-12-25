@@ -5,7 +5,7 @@ import { run } from "@r_masseater/node-repo/process";
 import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str } from "effect";
 import type { Scope } from "effect";
 
-import { listGitFiles } from "./git.ts";
+import { listGitEntries, listGitFiles } from "./git.ts";
 import type { ToolServices } from "./tool.ts";
 
 /** @hime5 vpa.test.git.fixture-services */
@@ -137,22 +137,51 @@ const links = Effect.gen(function* links() {
   deepStrictEqual(files, ["AGENTS.md", "CLAUDE.md", "docs/a.md", "new-link.md"]);
 });
 
+const nest = (root: string, folder: string): Effect.Effect<void, never, ToolServices> =>
+  Effect.gen(function* repositoryInside() {
+    const path = yield* Path.Path;
+    const inner = path.join(root, folder);
+    yield* write(inner, { "inner.md": TEXT });
+    yield* git(inner, ["init", "-q"]);
+    yield* commit(inner);
+  });
+
 /** @hime5 vpa.test.git.nested */
 const nested = Effect.gen(function* nested() {
-  const path = yield* Path.Path;
   const root = yield* committed({ "a.md": TEXT });
-  yield* write(root, { "added/b.md": TEXT, "new/c.md": TEXT });
-  yield* Effect.forEach(
-    ["added", "new"],
-    (name) => {
-      const inner = path.join(root, name);
-      return git(inner, ["init", "-q"]).pipe(Effect.andThen(commit(inner)));
-    },
-    { concurrency: 1, discard: true },
-  );
+  yield* nest(root, "added");
+  yield* nest(root, "new");
   yield* git(root, ["add", "added"]);
   const files = yield* listed(root);
   deepStrictEqual(files, ["a.md"]);
+});
+
+/** @hime5 vpa.test.git.replaced */
+const REPLACED = ["became-file", "became-link", "gone-link", "gone.md"];
+
+/** @hime5 vpa.test.git.kinds */
+const kinds = Effect.gen(function* kinds() {
+  const root = yield* committed({ "became-link": TEXT, "file.md": TEXT, "gone.md": TEXT });
+  yield* link(root, { "became-file": "file.md", "broken-link": "nowhere", "gone-link": "file.md" });
+  yield* nest(root, "module");
+  yield* commit(root);
+  yield* Effect.forEach(REPLACED, (file) => remove(root, file), { concurrency: 1, discard: true });
+  yield* write(root, { "became-file": TEXT });
+  yield* link(root, { "became-link": "file.md", "new-link": "module" });
+  yield* nest(root, "new-module");
+  const entries = yield* listGitEntries(root, []).pipe(Effect.orDie);
+  deepStrictEqual(
+    Rec.fromIterableWith(entries, ({ path, kind }) => [path, kind]),
+    {
+      "became-file": "file",
+      "became-link": "link",
+      "broken-link": "link",
+      "file.md": "file",
+      module: "submodule",
+      "new-link": "link",
+      "new-module": "submodule",
+    },
+  );
 });
 
 /** @hime5 vpa.test.git.conflict */
@@ -187,6 +216,12 @@ const unreadableName = Effect.gen(function* unreadableName() {
   deepStrictEqual(
     { files, named: Str.includes(UNDECODED_NAME)(message) },
     { files: ["a.md"], named: true },
+  );
+});
+
+layer(fixtureLayer)("listGitEntries", (it) => {
+  it.effect("tells files, links and submodules apart as they are in the working tree", () =>
+    Effect.scoped(kinds),
   );
 });
 
