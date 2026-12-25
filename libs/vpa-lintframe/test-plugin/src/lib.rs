@@ -83,6 +83,30 @@ struct Depth {
     most: Option<i32>,
 }
 
+#[derive(Deserialize)]
+struct Ends {
+    low: i32,
+    high: i32,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(try_from = "Ends")]
+struct Range {
+    low: i32,
+    high: i32,
+}
+
+impl TryFrom<Ends> for Range {
+    type Error = &'static str;
+
+    fn try_from(Ends { low, high }: Ends) -> Result<Self, Self::Error> {
+        if low < high {
+            return Ok(Self { low, high });
+        }
+        Err("low is not below high")
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Everything {
@@ -103,6 +127,8 @@ struct Everything {
     table: Option<BTreeMap<String, Depth>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lines: Option<Lines>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    range: Option<Range>,
 }
 
 pub struct SaysOptions;
