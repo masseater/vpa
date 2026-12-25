@@ -1,15 +1,17 @@
 import { layer as nodeLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
-import { toJson } from "@r_masseater/quinvaro";
+import { isInside, toJson } from "@r_masseater/quinvaro";
 import { checkTool } from "@r_masseater/vpa/run";
 import {
   Array as Arr,
   Effect,
   FileSystem,
+  Option,
   Order,
   Path,
   Record as Rec,
+  Ref,
   String as Str,
   pipe,
 } from "effect";
@@ -269,6 +271,63 @@ const tellsWhyPackingFailed = Effect.gen(function* tellsWhyPackingFailed() {
   assertTrue(Str.includes('Cannot resolve workspace protocol of dependency "gone"')(message));
 });
 
+/** @hime5 vpa-attw.test.attw-check.typed-exports */
+const TYPED_EXPORTS: Manifest = { exports: { ".": MODERN } };
+
+/** @hime5 vpa-attw.test.attw-check.nested */
+const NESTED: Files = {
+  ...packageIn("other", TYPED_EXPORTS, TYPED_SCRIPT),
+  ...packageIn("outer", TYPED_EXPORTS, TYPED_SCRIPT),
+  ...packageIn("outer/inner", TYPED_EXPORTS, TYPED_SCRIPT),
+  ...packageIn("outer/inner/deep", TYPED_EXPORTS, TYPED_SCRIPT),
+};
+
+const packsIn = (
+  root: string,
+): Effect.Effect<readonly (readonly string[])[], Failure, FixtureServices> =>
+  Effect.gen(function* packs() {
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const running = yield* Ref.make<readonly string[]>([]);
+    const started = yield* Ref.make<readonly (readonly string[])[]>([]);
+    const entered = (directory: string): Effect.Effect<void, never, Scope.Scope> =>
+      Effect.acquireRelease(
+        Ref.updateAndGet(running, Arr.append(directory)).pipe(
+          Effect.flatMap((together) => Ref.update(started, Arr.append(together))),
+        ),
+        () => Ref.update(running, Arr.difference([directory])),
+      );
+    const recording = ChildProcessSpawner.make((command) =>
+      Option.liftPredicate(command, ChildProcess.isStandardCommand).pipe(
+        Option.filter(({ command: program }) => program === "vp"),
+        Option.map(({ options }) => entered(path.relative(root, options.cwd ?? root))),
+        Effect.transposeOption,
+        Effect.andThen(spawner.spawn(command)),
+      ),
+    );
+    yield* checked(root).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, recording),
+    );
+    return yield* Ref.get(started);
+  });
+
+/** @hime5 vpa-attw.test.attw-check.packs-a-holder-alone */
+const packsAHolderAlone = Effect.gen(function* packsAHolderAlone() {
+  const root = yield* repositoryWith(NESTED);
+  const started = yield* packsIn(root);
+  const disturbed = pipe(
+    started,
+    Arr.flatMap((together) =>
+      pipe(
+        together,
+        Arr.filter((directory) => pipe(together, Arr.some(isInside(directory)))),
+      ),
+    ),
+  );
+  deepStrictEqual(disturbed, []);
+  deepStrictEqual({ packed: pipe(started, Arr.flatten, Arr.dedupe).length }, { packed: 4 });
+});
+
 layer(nodeLayer)("attwCheck", (it) => {
   it.effect(
     "passes the packages whose entry points have types or are no code, and leaves out what npm cannot publish",
@@ -295,6 +354,12 @@ layer(nodeLayer)("attwCheck", (it) => {
   );
 
   it.effect("checks the packages that the arguments list", () => followsArguments, TIMEOUT);
+
+  it.effect(
+    "packs a package that holds another one alone, because packing writes a file for a moment",
+    () => packsAHolderAlone,
+    TIMEOUT,
+  );
 
   it.effect(
     "tells which package could not be packed and why",

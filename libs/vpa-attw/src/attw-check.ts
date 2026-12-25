@@ -1,7 +1,8 @@
 import { readRawPackageJson } from "@r_masseater/kestrion/npm";
+import { isInside, parent } from "@r_masseater/quinvaro";
 import { checksFailed, listGitFiles } from "@r_masseater/vpa";
 import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
-import { Array as Arr, Effect, HashSet, Option, Path, Predicate, pipe } from "effect";
+import { Array as Arr, Effect, HashSet, Option, Path, Predicate, flow, pipe } from "effect";
 
 import { findingsOf } from "./attw-findings.ts";
 import { checkedTarball, tarballOf } from "./packed-package.ts";
@@ -55,6 +56,20 @@ const manifestsIn = (
       ),
   });
 
+const holdsOneOf = (manifests: readonly string[]): ((manifest: string) => boolean) => {
+  const directories = pipe(manifests, Arr.map(parent));
+  return (manifest) => {
+    const isHeld = isInside(parent(manifest));
+    return pipe(directories, Arr.some(isHeld));
+  };
+};
+
+const turnsOf = (manifests: readonly string[]): readonly (readonly string[])[] => {
+  const holders = pipe(manifests, Arr.filter(holdsOneOf(manifests)));
+  const others = pipe(manifests, Arr.difference(holders));
+  return [others, ...pipe(holders, Arr.map(Arr.of))];
+};
+
 const findingsAt =
   (root: string, settings: Settings) =>
   (manifest: string): Effect.Effect<Option.Option<Findings>, ToolError, ToolServices> =>
@@ -91,8 +106,10 @@ export const attwCheck = ({
 }: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* check() {
     const manifests = yield* manifestsIn(root, pathspecs);
-    const inspected = yield* Effect.forEach(manifests, findingsAt(root, settings), {
-      concurrency: CONCURRENCY,
-    }).pipe(Effect.map(Arr.getSomes));
+    const inspected = yield* Effect.forEach(
+      turnsOf(manifests),
+      Effect.forEach(findingsAt(root, settings), { concurrency: CONCURRENCY }),
+      { concurrency: 1 },
+    ).pipe(Effect.map(flow(Arr.flatten, Arr.getSomes)));
     return { files: inspected.length, findings: Arr.flatten(inspected) };
   });
