@@ -45,4 +45,6 @@ vp run verify
 
 ## Skills
 
+The package ships an agent skill in `skills/`. Add `permissions: { "@r_masseater/vpa-textlint": { skills: true } }` to `pnpm-workspace.yaml` and `vp install` links it into the skill directories of your agents.
+
 - [lint-prose](skills/lint-prose/SKILL.md)

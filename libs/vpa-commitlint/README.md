@@ -42,4 +42,6 @@ vp run commitlint
 
 ## Skills
 
+The package ships an agent skill in `skills/`. Add `permissions: { "@r_masseater/vpa-commitlint": { skills: true } }` to `pnpm-workspace.yaml` and `vp install` links it into the skill directories of your agents.
+
 - [lint-commit-messages](skills/lint-commit-messages/SKILL.md)
