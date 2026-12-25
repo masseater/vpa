@@ -194,6 +194,27 @@ const refusesOtherPaths = Effect.gen(function* refusesOtherPaths() {
   ]);
 });
 
+/** @hime5 vpa-textlint.test.text-checks.own-files */
+const OWN_FILES: Files = {
+  ".textlintignore": "",
+  ".textlintrc": "{}\n",
+  "docs/.textlintrc.json": "{}\n",
+  "package.json": toJson({ name: "fixture", textlint: {} }),
+};
+
+/** @hime5 vpa-textlint.test.text-checks.refuses-own-files */
+const refusesOwnFiles = Effect.gen(function* refusesOwnFiles() {
+  const root = yield* projectWith("rules: { one: true }", { ...NOTES, ...OWN_FILES });
+  const { message } = yield* Effect.flip(checked(root));
+  deepStrictEqual(Str.split(message, "\n"), [
+    "vite.config.ts の外に設定がある。必要なものを vite.config.ts の textlint に移して消す",
+    "  .textlintignore",
+    "  .textlintrc",
+    "  docs/.textlintrc.json",
+    "  package.json の textlint",
+  ]);
+});
+
 /** @hime5 vpa-textlint.test.text-checks.first-byte */
 const FIRST_BYTE = 1;
 
@@ -474,6 +495,8 @@ layer(nodeLayer)("textlintCheck", (it) => {
   it.effect("lints the Markdown that the given paths lead to", () => lintsTheGivenFiles);
 
   it.effect("names every given path that leads to no file to lint", () => refusesOtherPaths);
+
+  it.effect("refuses the settings that textlint reads by itself", () => refusesOwnFiles);
 
   it.effect("reports a file that no rule could read", () => reportsUnreadFiles);
 
