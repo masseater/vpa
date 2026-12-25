@@ -1,6 +1,15 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation, Verdict } from "@tanstack/oracles";
-import { Array as Arr, Effect, Exit, Option, String as Str, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Exit,
+  Fiber,
+  Function as Fn,
+  Option,
+  String as Str,
+  pipe,
+} from "effect";
 import { boolean, constantFrom, integer, oneof, record, tuple } from "fast-check";
 
 import type { Settings } from "#/settings.ts";
@@ -28,8 +37,14 @@ const OWNERS: readonly string[] = ["acme", "masseater", "open-telemetry", "tool-
 /** @hime5 vpa-dependencies.test.plan.repos */
 const REPOS: readonly string[] = ["demo", "weaver", "ripgrep", "cli"];
 
+/** @hime5 vpa-dependencies.test.plan.invalid-names */
+const INVALID_NAMES: readonly string[] = [...REPOS, "acme/demo"];
+
 /** @hime5 vpa-dependencies.test.plan.bins */
 const BINS: readonly string[] = ["demo", "rg", "tool", "vpa-bin"];
+
+/** @hime5 vpa-dependencies.test.plan.claimed-bins */
+const CLAIMED_BINS: readonly string[] = ["demo", "Demo", "rg", "constructor"];
 
 /** @hime5 vpa-dependencies.test.plan.max-version-part */
 const MAX_VERSION_PART = 20;
@@ -70,6 +85,13 @@ interface InvalidPlan {
   readonly hasAssets: boolean;
 }
 
+/** @hime5 vpa-dependencies.test.plan.claims */
+interface Claims {
+  readonly first: readonly [string, string];
+  readonly second: readonly [string, string];
+  readonly isSecondHere: boolean;
+}
+
 const observedAt = (observations: readonly Observation[], checkpoint: string): unknown => {
   for (const entry of observations) {
     if (entry.checkpoint === checkpoint) {
@@ -98,6 +120,9 @@ const binsArb = oneof(
   tuple(constantFrom(...BINS)),
   tuple(constantFrom(...BINS), constantFrom(...BINS)),
 );
+
+/** @hime5 vpa-dependencies.test.plan.claimed-bins-arb */
+const claimedBinsArb = tuple(constantFrom(...CLAIMED_BINS), constantFrom(...CLAIMED_BINS));
 
 const otherPlatformOf = (platform: string): string => {
   if (platform === "linux-x64") {
@@ -180,6 +205,58 @@ const sectionForInvalidPlan = (plan: InvalidPlan): Settings => {
   return { [plan.repo]: { version: plan.version } };
 };
 
+const claimedPlatform = (isHere: boolean): string => {
+  if (isHere) {
+    return "linux-x64";
+  }
+  return "darwin-arm64";
+};
+
+const sectionForClaims = ({ first, second, isSecondHere }: Claims): Settings => ({
+  "acme/first": { version: "1.0.0", bin: first },
+  "acme/second": {
+    version: "2.0.0",
+    bin: second,
+    assets: { [claimedPlatform(isSecondHere)]: "second.tar.gz" },
+  },
+});
+
+const sharesName = ({ first, second, isSecondHere }: Claims): boolean => {
+  const claimed = pipe(first, Arr.map(Str.toLowerCase));
+  return (
+    isSecondHere &&
+    pipe(
+      second,
+      Arr.some((bin) => Arr.contains(claimed, Str.toLowerCase(bin))),
+    )
+  );
+};
+
+const plannedIn = (
+  section: Settings,
+  platform: string,
+): Effect.Effect<Exit.Exit<unknown, unknown>> =>
+  Effect.suspend(() => planTools(section, platform)).pipe(
+    Effect.map(
+      Arr.map((entry) => ({
+        name: entry.name,
+        version: entry.version,
+        platform: entry.platform,
+        url: Option.getOrElse(entry.url, () => ""),
+        bins: [...entry.bins],
+      })),
+    ),
+    Effect.forkChild,
+    Effect.flatMap(Fiber.await),
+  );
+
+const isInvalid = ({ repo, hasCustomBase, hasAssets }: InvalidPlan): boolean => {
+  if (Str.includes("/")(repo)) {
+    return hasCustomBase && !hasAssets;
+  }
+  return !(hasCustomBase && hasAssets);
+};
+
 const failureMessageOf = <Error>(exit: Exit.Exit<unknown, Error>): string => {
   if (Exit.isFailure(exit)) {
     return String(exit.cause);
@@ -255,20 +332,10 @@ oracleProperty({
     ];
   },
   driver: (plan, observe) =>
-    planTools(sectionForValidPlan(plan), plan.platform).pipe(
-      Effect.tap((planned) =>
+    plannedIn(sectionForValidPlan(plan), plan.platform).pipe(
+      Effect.tap((exit) =>
         Effect.sync(() => {
-          const observed = pipe(
-            planned,
-            Arr.map((entry) => ({
-              name: entry.name,
-              version: entry.version,
-              platform: entry.platform,
-              url: Option.getOrElse(entry.url, () => ""),
-              bins: [...entry.bins],
-            })),
-          );
-          observe("planned", observed);
+          observe("planned", Exit.match(exit, { onSuccess: Fn.identity, onFailure: String }));
         }),
       ),
       Effect.asVoid,
@@ -294,12 +361,12 @@ oracleProperty({
   },
   histories: {
     arbitrary: record({
-      repo: constantFrom(...REPOS),
+      repo: constantFrom(...INVALID_NAMES),
       version: versionArb,
       platform: platformArb,
       hasCustomBase: boolean(),
       hasAssets: boolean(),
-    }).filter(({ hasCustomBase, hasAssets }) => !(hasCustomBase && hasAssets)),
+    }).filter((plan) => isInvalid(plan)),
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
   },
@@ -308,8 +375,7 @@ oracleProperty({
     expectedPhrase: expectedPhraseOf(plan.hasAssets),
   }),
   driver: (plan, observe) =>
-    planTools(sectionForInvalidPlan(plan), plan.platform).pipe(
-      Effect.exit,
+    plannedIn(sectionForInvalidPlan(plan), plan.platform).pipe(
       Effect.tap((exit) =>
         Effect.sync(() => {
           const message = failureMessageOf(exit);
@@ -328,5 +394,51 @@ oracleProperty({
       checkpoint: "result",
       law: `planTools rejects invalid tool config with ${expected.expectedPhrase}`,
       expected: { failed: expected.failed, hasExpectedPhrase: true },
+    }),
+});
+
+oracleProperty({
+  id: "vpa-dependencies.plan-tools.one-tool-per-binary",
+  owns: ["src/install-tools/plan.ts#planTools"],
+  law: {
+    statement:
+      "node_modules/.bin holds one file for each name, on Windows and macOS without regard to letter case, so planTools fails naming both tools when two tools of this platform link the same name, and plans both otherwise.",
+    authority: AUTHORITY,
+    limits: "Evaluated on two tools with two binaries each.",
+  },
+  histories: {
+    arbitrary: record({
+      first: claimedBinsArb,
+      second: claimedBinsArb,
+      isSecondHere: boolean(),
+    }),
+    runs: RUNS,
+    fixedSeeds: FIXED_SEEDS,
+  },
+  model: (claims) => {
+    const failed = sharesName(claims);
+    return { failed, namesFirst: failed, namesSecond: failed };
+  },
+  driver: (claims, observe) =>
+    plannedIn(sectionForClaims(claims), "linux-x64").pipe(
+      Effect.tap((exit) =>
+        Effect.sync(() => {
+          const message = failureMessageOf(exit);
+          observe("result", {
+            failed: Exit.isFailure(exit),
+            namesFirst: Str.includes("acme/first")(message),
+            namesSecond: Str.includes("acme/second")(message),
+          });
+        }),
+      ),
+      Effect.asVoid,
+      Effect.runPromise,
+    ),
+  check: (_plan, observations, expected) =>
+    checkField({
+      observations,
+      checkpoint: "result",
+      law: "planTools gives each binary name to one tool",
+      expected,
     }),
 });

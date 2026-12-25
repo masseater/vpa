@@ -1,11 +1,7 @@
 import { run } from "@r_masseater/node-repo/process";
-import type { checksFailed } from "@r_masseater/vpa";
-import { placeAtomically } from "@r_masseater/vpa/download";
 import { Config, Effect, FileSystem, Path } from "effect";
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
-
-type VpaError = ReturnType<typeof checksFailed>;
 
 /**
  * @hime5 vpa-dependencies.extract.extract-services
@@ -20,16 +16,13 @@ export type ExtractServices =
  * @hime5 vpa-dependencies.extract.extract-error-type
  * @internal
  */
-export type ExtractError =
-  | Effect.Error<ReturnType<typeof run>>
-  | PlatformError.PlatformError
-  | VpaError;
-
-/** @hime5 vpa-dependencies.extract.archive-suffix */
-const ARCHIVE_SUFFIX = ".archive";
+export type ExtractError = Effect.Error<ReturnType<typeof run>> | PlatformError.PlatformError;
 
 /** @hime5 vpa-dependencies.extract.default-system-root */
 const DEFAULT_SYSTEM_ROOT = String.raw`C:\Windows`;
+
+/** @hime5 vpa-dependencies.extract.owned-by-this-user */
+const OWNED_BY_THIS_USER = ["--no-same-owner", "--no-same-permissions"];
 
 /** @hime5 vpa-dependencies.extract.tar-file */
 const tarFile: Effect.Effect<string, never, Path.Path> = Effect.gen(function* tarFile() {
@@ -43,25 +36,14 @@ const tarFile: Effect.Effect<string, never, Path.Path> = Effect.gen(function* ta
   return path.join(systemRoot, "System32", "tar.exe");
 });
 
-const untar = (
-  archive: string,
-  directory: string,
-): Effect.Effect<void, ExtractError, ExtractServices> =>
-  tarFile.pipe(
-    Effect.flatMap((tar) => run(tar, ["-xf", archive, "-C", directory])),
-    Effect.asVoid,
-  );
-
 /** @internal */
 export const unpackArchive =
-  (target: string) =>
+  (into: string) =>
   (bytes: Uint8Array): Effect.Effect<void, ExtractError, ExtractServices> =>
-    placeAtomically(target, (staging) =>
-      Effect.gen(function* unpack() {
-        const fs = yield* FileSystem.FileSystem;
-        const archive = `${staging}${ARCHIVE_SUFFIX}`;
-        yield* fs.writeFile(archive, bytes);
-        yield* untar(archive, staging);
-        yield* fs.remove(archive);
-      }),
-    );
+    Effect.gen(function* unpack() {
+      const fs = yield* FileSystem.FileSystem;
+      const tar = yield* tarFile;
+      const archive = yield* fs.makeTempFileScoped({ directory: into });
+      yield* fs.writeFile(archive, bytes);
+      yield* run(tar, ["-xf", archive, "-C", into, ...OWNED_BY_THIS_USER]);
+    }).pipe(Effect.scoped);

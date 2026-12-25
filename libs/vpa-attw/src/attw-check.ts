@@ -1,20 +1,16 @@
-import { JSON_EXTENSION, SCRIPT_EXTENSIONS } from "@r_masseater/glossary";
-import { publicEntriesOf } from "@r_masseater/kestrion";
 import { readRawPackageJson } from "@r_masseater/kestrion/npm";
-import { extensionOf } from "@r_masseater/quinvaro";
-import { listGitFiles, toolFailed } from "@r_masseater/vpa";
+import { isInside, parent } from "@r_masseater/quinvaro";
+import { checksFailed, listGitFiles } from "@r_masseater/vpa";
 import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
-import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, Schema, pipe } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Array as Arr, Effect, HashSet, Option, Path, Predicate, flow, pipe } from "effect";
 
-import type { CheckResult, Problem } from "#attw-upstream/index.js";
-
-import { attwModule } from "./attw-module.ts";
+import { findingsOf } from "./attw-findings.ts";
+import { checkedTarball, tarballOf } from "./packed-package.ts";
 import type { Settings } from "./settings.ts";
 
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
 type Outcome = ReturnType<typeof mergeOutcomes>;
+
+type Findings = Outcome["findings"];
 
 type ToolContext = Parameters<
   NonNullable<Parameters<typeof defineTool<string, Settings, unknown>>[0]["check"]>
@@ -29,189 +25,91 @@ type ToolServices = Effect.Services<
 /** @hime5 vpa-attw.attw-check.manifest-glob */
 const MANIFESTS = ":(glob)**/package.json";
 
-/** @hime5 vpa-attw.attw-check.default-ignored-resolutions */
-const DEFAULT_IGNORED_RESOLUTIONS = ["node10", "node16-cjs"];
-
 /** @hime5 vpa-attw.attw-check.concurrency */
-const CONCURRENCY = 1;
+const CONCURRENCY = 8;
 
-/** @hime5 vpa-attw.attw-check.typed-extensions */
-const TYPED_EXTENSIONS: readonly string[] = [...SCRIPT_EXTENSIONS, JSON_EXTENSION];
+const isPublished = ({
+  name,
+  version,
+  private: isPrivate,
+}: Readonly<Record<string, unknown>>): boolean =>
+  isPrivate !== true && Predicate.isString(name) && Predicate.isString(version);
 
-/** @hime5 vpa-attw.attw-check.package */
-interface PublicPackage {
-  readonly directory: string;
-  readonly manifest: string;
-  readonly name: string;
-  readonly untyped: readonly string[];
-}
-
-const isUntyped = (file: string): boolean =>
-  Option.exists(extensionOf(file), (extension) => !Arr.contains(TYPED_EXTENSIONS, extension));
-
-const publishedExportsOf = (raw: Readonly<Record<string, unknown>>): unknown =>
-  pipe(
-    Option.liftPredicate(raw["publishConfig"], Predicate.hasProperty("exports")),
-    Option.match({
-      onNone: () => raw["exports"],
-      onSome: ({ exports: published }) => published,
-    }),
-  );
-
-const untypedEntriesOf = (
-  name: string,
-  raw: Readonly<Record<string, unknown>>,
-): readonly string[] =>
-  pipe(
-    publicEntriesOf({ name, exports: publishedExportsOf(raw) }),
-    Arr.filter(({ targets }) =>
-      pipe(
-        targets,
-        Arr.every(({ file }) => isUntyped(file)),
-      ),
-    ),
-    Arr.map(({ subpath }) => subpath),
-  );
-
-const isPublishable = (raw: Readonly<Record<string, unknown>>): boolean =>
-  raw["private"] !== true && Predicate.isString(raw["version"]);
-
-const publicPackagesOf = (
+const manifestsIn = (
   root: string,
-): Effect.Effect<readonly PublicPackage[], ToolError, ToolServices> =>
-  Effect.gen(function* packages() {
-    const path = yield* Path.Path;
-    const manifests = yield* listGitFiles(root, [MANIFESTS]);
-    const read = yield* Effect.forEach(
-      manifests,
-      (manifest) =>
-        readRawPackageJson(path.dirname(path.join(root, manifest))).pipe(
-          Effect.map((raw) =>
-            pipe(
-              Option.liftPredicate(raw, isPublishable),
-              Option.flatMap((value) => Option.liftPredicate(value["name"], Predicate.isString)),
-              Option.map((name): PublicPackage => ({
-                directory: path.dirname(path.join(root, manifest)),
-                manifest,
-                name,
-                untyped: untypedEntriesOf(name, raw),
-              })),
-            ),
-          ),
-          Effect.orElseSucceed(() => Option.none<PublicPackage>()),
+  pathspecs: readonly string[],
+): Effect.Effect<readonly string[], ToolError, ToolServices> =>
+  Arr.match(pathspecs, {
+    onEmpty: () => listGitFiles(root, [MANIFESTS]),
+    onNonEmpty: (given) =>
+      Effect.zipWith(
+        listGitFiles(root, [MANIFESTS]),
+        listGitFiles(root, given),
+        (manifests, files) => {
+          const selected = HashSet.fromIterable(files);
+          return pipe(
+            manifests,
+            Arr.filter((manifest) => HashSet.has(selected, manifest)),
+          );
+        },
+        { concurrent: true },
+      ),
+  });
+
+const holdsOneOf = (manifests: readonly string[]): ((manifest: string) => boolean) => {
+  const directories = pipe(manifests, Arr.map(parent));
+  return (manifest) => {
+    const isHeld = isInside(parent(manifest));
+    return pipe(directories, Arr.some(isHeld));
+  };
+};
+
+const turnsOf = (manifests: readonly string[]): readonly (readonly string[])[] => {
+  const holders = pipe(manifests, Arr.filter(holdsOneOf(manifests)));
+  const others = pipe(manifests, Arr.difference(holders));
+  return [others, ...pipe(holders, Arr.map(Arr.of))];
+};
+
+const findingsAt =
+  (root: string, settings: Settings) =>
+  (manifest: string): Effect.Effect<Option.Option<Findings>, ToolError, ToolServices> =>
+    Effect.gen(function* inspect() {
+      const path = yield* Path.Path;
+      const directory = path.dirname(path.join(root, manifest));
+      const read = yield* readRawPackageJson(directory).pipe(Effect.result);
+      if (Predicate.isTagged(read, "Failure")) {
+        const { reason } = read.failure;
+        return Option.some([{ rule: "attw/unreadable-manifest", file: manifest, message: reason }]);
+      }
+      if (!isPublished(read.success)) {
+        return Option.none();
+      }
+      const checked = yield* tarballOf(directory).pipe(
+        Effect.flatMap(checkedTarball),
+        Effect.mapError(({ message }) =>
+          checksFailed(`vpa-attw: ${manifest} のパッケージを検査できない\n  ${message}`),
         ),
-      { concurrency: CONCURRENCY },
-    );
-    return Arr.getSomes(read);
-  });
-
-/** @hime5 vpa-attw.attw-check.packed-file */
-const PackedFile = Schema.Struct({ filename: Schema.String });
-
-/** @hime5 vpa-attw.attw-check.pack-output */
-const PackOutput = Schema.Union([PackedFile, Schema.Tuple([PackedFile])]).pipe(
-  Schema.fromJsonString,
-);
-
-/** @hime5 vpa-attw.attw-check.without-scripts */
-const WITHOUT_SCRIPTS = {
-  npm_config_ignore_scripts: "true",
-  pnpm_config_ignore_scripts: "true",
-};
-
-const packedFileIn = (output: typeof PackOutput.Type): typeof PackedFile.Type => {
-  if ("filename" in output) {
-    return output;
-  }
-  return Arr.headNonEmpty(output);
-};
-
-const packed = (
-  directory: string,
-  staging: string,
-): Effect.Effect<Uint8Array, ToolError, ToolServices> =>
-  Effect.gen(function* pack() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const output = yield* spawner.string(
-      ChildProcess.make("vp", ["pm", "pack", "--json", "--pack-destination", staging], {
-        cwd: directory,
-        env: WITHOUT_SCRIPTS,
-        extendEnv: true,
-      }),
-    );
-    const written = yield* Schema.decodeEffect(PackOutput)(output).pipe(
-      Effect.mapError(toolFailed("vp pm pack")),
-    );
-    return yield* fs.readFile(path.resolve(staging, packedFileIn(written).filename));
-  });
-
-const problemsOf = (result: CheckResult): readonly Problem[] => {
-  if ("problems" in result) {
-    return result.problems;
-  }
-  return [];
-};
-
-const fieldOf = (problem: Problem, key: string): Option.Option<string> =>
-  pipe(
-    Option.liftPredicate(problem, Predicate.hasProperty(key)),
-    Option.map((found) => found[key]),
-    Option.filter(Predicate.isString),
-  );
-
-const messageOf = (problem: Problem): string =>
-  Arr.match(Arr.getSomes([fieldOf(problem, "entrypoint"), fieldOf(problem, "resolutionKind")]), {
-    onEmpty: () => problem.kind,
-    onNonEmpty: (detail) => `${problem.kind} (${Arr.join(detail, " ")})`,
-  });
-
-const problemFinding =
-  (manifest: string) =>
-  (problem: Problem): Finding => ({
-    rule: `attw/${problem.kind}`,
-    file: manifest,
-    message: messageOf(problem),
-  });
-
-const wantedIn =
-  (settings: Settings) =>
-  (problem: Problem): boolean =>
-    !Arr.contains(settings.ignoreProblems ?? [], problem.kind) &&
-    !Option.exists(fieldOf(problem, "resolutionKind"), (kind) =>
-      Arr.contains(settings.ignoreResolutions ?? DEFAULT_IGNORED_RESOLUTIONS, kind),
-    );
+      );
+      return Option.some(
+        pipe(
+          findingsOf(checked, settings),
+          Arr.map((finding) => ({ ...finding, file: manifest })),
+        ),
+      );
+    });
 
 /** @internal */
 export const attwCheck = ({
   root,
   settings,
+  arguments: pathspecs,
 }: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* check() {
-    const fs = yield* FileSystem.FileSystem;
-    const staging = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-attw-" });
-    const packages = yield* publicPackagesOf(root);
-    const findings = yield* Effect.forEach(
-      packages,
-      (entry) =>
-        packed(entry.directory, staging).pipe(
-          Effect.flatMap((tarball) =>
-            Effect.tryPromise({
-              try: () =>
-                attwModule.checkPackage(tarball, { excludeEntrypoints: [...entry.untyped] }),
-              catch: toolFailed("attw"),
-            }),
-          ),
-          Effect.map((result) =>
-            pipe(
-              problemsOf(result),
-              Arr.filter(wantedIn(settings)),
-              Arr.map(problemFinding(entry.manifest)),
-            ),
-          ),
-        ),
-      { concurrency: CONCURRENCY },
-    );
-    return { files: packages.length, findings: Arr.flatten(findings) };
-  }).pipe(Effect.scoped);
+    const manifests = yield* manifestsIn(root, pathspecs);
+    const inspected = yield* Effect.forEach(
+      turnsOf(manifests),
+      Effect.forEach(findingsAt(root, settings), { concurrency: CONCURRENCY }),
+      { concurrency: 1 },
+    ).pipe(Effect.map(flow(Arr.flatten, Arr.getSomes)));
+    return { files: inspected.length, findings: Arr.flatten(inspected) };
+  });

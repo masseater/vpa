@@ -1,6 +1,6 @@
 ---
 name: install-cli-tools
-description: Use when a Vite+ repository needs a command-line binary that is not an npm package, such as one published as a GitHub release archive or an SDK tarball on a vendor's download site, pinned by version and checksum and linked into node_modules/.bin so vp run and vp exec find it, with the dependencies key of vite.config.ts and @r_masseater/vpa-dependencies, which also installs the apt packages listed in .github/linux-packages.txt. Use it in place of mise or a manual download step, and when vpa install reports a sha256 mismatch against vpa-lock.json or that a tool needs assets or a base URL.
+description: Use when a Vite+ repository needs a command-line binary that is not an npm package, such as one published as a GitHub release archive or an SDK tarball on a vendor's download site, pinned by version and checksum and linked into node_modules/.bin so vp run and vp exec find it, with the dependencies key of vite.config.ts and @r_masseater/vpa-dependencies, which also installs the apt packages listed in .github/linux-packages.txt. Use it in place of mise or a manual download step, and when vpa install reports a sha256 mismatch against vpa-lock.json, that vpa-lock.json cannot be read, that a tool needs assets or a base URL, or that an archive has no executable file of the name.
 ---
 
 # install-cli-tools
@@ -40,15 +40,17 @@ description: Use when a Vite+ repository needs a command-line binary that is not
    });
    ```
 
-3. Run `vp install`. It prints `Linked <n> tools into node_modules/.bin` and writes `vpa-lock.json` next to `vite.config.ts`. Commit `vpa-lock.json`.
+3. Run `vp install`. It prints `Linked <n> tools into node_modules/.bin` and writes `vpa-lock.json` next to `vite.config.ts`. Commit `vpa-lock.json`. When a tool fails, the others are still linked and pinned, and the install then fails with the message of each failed tool.
 
 ## Core Patterns
 
 ### A GitHub release
 
-The key is `owner/repo`, and the release must be tagged `v<version>`. With no `assets`, the tool lists the release through the GitHub API (with `GITHUB_TOKEN` or `GH_TOKEN` when set) and picks the asset by operating system, architecture, C library (glibc on Linux, MSVC on Windows) and an archive format `tar` unpacks, preferring a name that starts with a binary of `bin` or the repository name. It pins the sha256 GitHub publishes for every platform at once, so later installs on other platforms need no API call.
+The key is `owner/repo`, and the release must be tagged `v<version>`. With no `assets`, the tool takes the asset that `vpa-lock.json` pins for this version. When none is pinned, it lists the release through the GitHub API (with `GITHUB_TOKEN` or `GH_TOKEN` when set) and pins the sha256 GitHub publishes for every platform at once, so later installs on other platforms need no API call. When the API refuses, it follows the file name pinned for the newest other version.
 
-`bin` lists the executables to link and defaults to the repository name. When the archive's binary has another name, as `otelcol` above, set `bin`; otherwise prepare fails with `<name> is not in the archive unpacked at ...`.
+It picks among the archives `tar` unpacks whose name says the operating system, and passes over a name that says only another architecture. A name that says none counts as x64 on Linux and as every architecture on macOS and Windows. It prefers, in this order, a name that starts with a binary of `bin`, then with the repository name; a name that says the architecture; a build that is not for debugging; glibc on Linux and MSVC on Windows; `.tar.gz`, or `.zip` on Windows; and the shorter name.
+
+`bin` lists the executables to link and defaults to the repository name. When the archive's binary has another name, as `otelcol` above, set `bin`; otherwise the install fails with `<tool>@<version> has no executable file <bin> in its archive, unpacked at ...`. Of several executables with the same name, the one that lies highest in the archive is linked. Two tools cannot link the same name: the install fails and names both.
 
 ### Name the asset yourself
 
@@ -80,17 +82,20 @@ The URL is `<base>/<asset>` with `{version}` replaced in both, here `https://bui
 
 ### apt packages
 
-On Linux outside CI, `vpa install` also installs the packages listed one per line in `.github/linux-packages.txt` with apt. CI installs the same file before dependencies, so a job and a local clone get the same packages.
+On Linux outside CI, `vpa install` also installs the packages listed one per line in `.github/linux-packages.txt` with apt, as root or with `sudo -n`. It waits up to two minutes while another apt runs. When it may not act as root, it fails with the `sudo apt-get install` command to run by hand. CI installs the same file before dependencies, so a job and a local clone get the same packages.
 
-### Updating a version
+### Updating or removing a tool
 
 Change `version` and run `vpa install`; the new URL has no lock entry yet, so the tool records its sha256. The Renovate preset `github>masseater/vpa//libs/vpa-dependencies/renovate` raises `version` of each GitHub key and of `dotnet`. Review the new lock entries in the same change.
+
+Delete a tool's entry and run `vpa install` to remove its links from `node_modules/.bin`. Keep `dependencies: {}` for that run when it was the last tool.
 
 ## Common Mistakes
 
 - **A key without an owner and no `assets`.** The tool cannot list a release for it and fails with `<name> needs "assets", because only a GitHub release lists its assets`. A `base` without `assets` fails the same way.
 - **`bin` as a string.** It is a non-empty list; `bin: "otelcol"` fails with `vite.config.ts の dependencies の形が合わない`. So does any unknown key, such as `url`.
-- **Not committing `vpa-lock.json`, or editing it to silence a mismatch.** Without the file each clone trusts whatever it downloads first. When a download no longer matches its entry, the tool fails with `<url> has sha256 <actual>, but vpa-lock.json pins <pinned>`: the file behind the URL changed, so find out why before replacing the entry.
+- **Not committing `vpa-lock.json`, or editing it to silence a mismatch.** Without the file each clone trusts whatever it downloads first. When a download no longer matches its entry, the tool fails with `<url> has sha256 <actual>, but vpa-lock.json pins <pinned>`: the file behind the URL changed, so find out why before deleting the entry. The tool never replaces an entry by itself.
+- **A merge conflict in `vpa-lock.json`.** Nothing is downloaded while the file cannot be read: the install fails with `vpa-lock.json cannot be read, so no download can be checked`. Keep the entries of both sides.
 - **An asset that is not an archive.** The tool unpacks every asset with `tar` (bsdtar on Windows and macOS, which also reads `.zip`); a bare executable cannot be unpacked.
 - **Running an update command that skips `prepare`.** The package manager may delete the links from `node_modules/.bin`, and the binary is then missing. Run `vpa install` again.
 

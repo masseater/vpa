@@ -1,9 +1,10 @@
 import { checksFailed } from "@r_masseater/vpa";
 import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
-import { Array as Arr, Effect, FileSystem } from "effect";
+import { Array as Arr, Effect, Option, pipe } from "effect";
 
 import { lintCommitMessages } from "./commitlint.ts";
-import { listCommitMessages } from "./git-commits.ts";
+import { listCommits } from "./git-commits.ts";
+import { readMessageFile } from "./message-file.ts";
 import { resolveRange } from "./range.ts";
 import type { Settings } from "./settings.ts";
 
@@ -23,9 +24,18 @@ type ToolServices = Effect.Services<
 
 type Outcome = ReturnType<typeof mergeOutcomes>;
 
-const firstArgument = (context: ToolContext, usage: string): Effect.Effect<string, ToolError> =>
-  Effect.fromOption(Arr.head(context.arguments)).pipe(
-    Effect.mapError(() => checksFailed(`vpa-commitlint: ${usage}`)),
+/** @hime5 vpa-commitlint.commands.one */
+const ONE = 1;
+
+const onlyArgument = (
+  { arguments: given }: ToolContext,
+  message: string,
+): Effect.Effect<string, ToolError> =>
+  pipe(
+    Arr.head(given),
+    Option.filter(() => given.length === ONE),
+    Effect.fromOption,
+    Effect.mapError(() => checksFailed(message)),
   );
 
 /** @internal */
@@ -33,31 +43,33 @@ export const commitlintCheck = (
   context: ToolContext,
 ): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* range() {
+    if (Arr.isReadonlyArrayNonEmpty(context.arguments)) {
+      return yield* checksFailed(
+        "引数は取らない。メッセージのファイルは file、メッセージの文は message に渡す",
+      );
+    }
     const revisions = yield* resolveRange(context.root);
-    const messages = yield* listCommitMessages(context.root, revisions);
-    return yield* lintCommitMessages(context.settings, context.root, messages);
+    const commits = yield* listCommits(context.root, revisions);
+    return yield* lintCommitMessages(context.settings, context.root, commits);
   });
 
 const lintFile = (context: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* file() {
-    const messageFile = yield* firstArgument(context, "コミットメッセージのファイルを渡す");
-    const fs = yield* FileSystem.FileSystem;
-    const message = yield* fs.readFileString(messageFile);
-    return yield* lintCommitMessages(context.settings, context.root, [
-      { source: messageFile, message },
-    ]);
+    const source = yield* onlyArgument(context, "コミットメッセージのファイルを 1 つ渡す");
+    const message = yield* readMessageFile(context.root, source);
+    return yield* lintCommitMessages(context.settings, context.root, [{ source, message }]);
   });
 
 const lintText = (context: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* text() {
-    const message = yield* firstArgument(context, "メッセージを渡す");
+    const message = yield* onlyArgument(context, "メッセージを引用符で囲んで 1 つ渡す");
     return yield* lintCommitMessages(context.settings, context.root, [
       { source: "message", message },
     ]);
   });
 
 /** @internal */
-export const COMMANDS: Readonly<Record<string, ToolCommand>> = {
+export const COMMANDS: Readonly<Record<"file" | "message", ToolCommand>> = {
   file: { description: "Lints the commit message in a file (commit-msg)", run: lintFile },
   message: { description: "Lints a message given as an argument", run: lintText },
 };

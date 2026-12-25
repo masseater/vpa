@@ -1,10 +1,12 @@
-import { toJson } from "@r_masseater/quinvaro";
+import { reasonOf, toJson } from "@r_masseater/quinvaro";
+import { checksFailed } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
   FileSystem,
   Order,
   Path,
+  Predicate,
   Record as Rec,
   Schema,
   String as Str,
@@ -12,11 +14,12 @@ import {
 } from "effect";
 import type { PlatformError } from "effect";
 
-/**
- * @hime5 vpa-dependencies.lock.lock-file
- * @internal
- */
-export const LOCK_FILE = "vpa-lock.json";
+import { replaceFile } from "./replace-file.ts";
+
+type VpaError = ReturnType<typeof checksFailed>;
+
+/** @hime5 vpa-dependencies.lock.lock-file */
+const LOCK_FILE = "vpa-lock.json";
 
 /**
  * @hime5 vpa-dependencies.lock.lock
@@ -44,25 +47,45 @@ const render = (lock: Lock): string =>
     (body) => `{\n${body}\n}\n`,
   );
 
+const isMissing = ({ reason }: PlatformError.PlatformError): boolean =>
+  Predicate.isTagged(reason, "NotFound");
+
+const unusable = (cause: unknown): VpaError =>
+  checksFailed(
+    `${LOCK_FILE} cannot be read, so no download can be checked; resolve its conflict or restore it from Git: ${reasonOf(cause)}`,
+  );
+
 /** @internal */
 export const readLock = (
   root: string,
-): Effect.Effect<Lock, never, FileSystem.FileSystem | Path.Path> =>
+): Effect.Effect<Lock, VpaError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* read() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const text = yield* fs.readFileString(path.join(root, LOCK_FILE));
+    const text = yield* fs
+      .readFileString(path.join(root, LOCK_FILE))
+      .pipe(Effect.catchIf(isMissing, () => Effect.succeed("{}")));
     return yield* Schema.decodeEffect(LockFile)(text);
-  }).pipe(Effect.orElseSucceed((): Lock => ({})));
+  }).pipe(Effect.mapError(unusable));
 
 /** @internal */
-export const writeLock =
+export const recordPins =
   (root: string) =>
   (
-    lock: Lock,
-  ): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
-    Effect.gen(function* write() {
-      const fs = yield* FileSystem.FileSystem;
+    pins: Lock,
+  ): Effect.Effect<
+    void,
+    PlatformError.PlatformError | VpaError,
+    FileSystem.FileSystem | Path.Path
+  > =>
+    Effect.gen(function* record() {
+      if (Rec.isEmptyReadonlyRecord(pins)) {
+        return;
+      }
       const path = yield* Path.Path;
-      yield* fs.writeFileString(path.join(root, LOCK_FILE), render(lock));
+      const lock = yield* readLock(root);
+      const merged = { ...pins, ...lock };
+      if (Rec.size(merged) > Rec.size(lock)) {
+        yield* replaceFile(path.join(root, LOCK_FILE), render(merged));
+      }
     });

@@ -1,93 +1,99 @@
-import { Effect, FileSystem, Option, Path, Record as Rec, String as Str } from "effect";
-import type { HttpClient } from "effect/http";
-import type { ChildProcessSpawner } from "effect/process";
+import { checksFailed } from "@r_masseater/vpa";
+import { Array as Arr, Effect, Option, Record as Rec, pipe } from "effect";
 
-import { downloadAsset } from "./download.ts";
-import { unpackArchive } from "./extract.ts";
-import type { ExtractError } from "./extract.ts";
+import { unpacked } from "./cached.ts";
+import type { InstallError, InstallServices } from "./cached.ts";
+import { archiveOf } from "./download.ts";
+import { findExecutable } from "./find-executable.ts";
+import type { Executable } from "./find-executable.ts";
 import type { Lock } from "./lock.ts";
 import type { Planned } from "./plan.ts";
+import { knownAsset, releasedAsset } from "./resolve-asset.ts";
 import type { Resolved } from "./resolve-asset.ts";
 
-/**
- * @hime5 vpa-dependencies.install-one.install-services
- * @internal
- */
-export type InstallServices =
-  | FileSystem.FileSystem
-  | Path.Path
-  | HttpClient.HttpClient
-  | ChildProcessSpawner.ChildProcessSpawner;
+type VpaError = ReturnType<typeof checksFailed>;
 
 /**
- * @hime5 vpa-dependencies.install-one.install-error
+ * @hime5 vpa-dependencies.install-one.place
  * @internal
  */
-export type InstallError = ExtractError;
+export interface Place {
+  readonly root: string;
+  readonly cache: string;
+  readonly lock: Lock;
+}
 
 /**
  * @hime5 vpa-dependencies.install-one.installed
  * @internal
  */
 export interface Installed {
-  readonly planned: Planned;
   readonly directory: string;
+  readonly executables: readonly Executable[];
   readonly recorded: Lock;
 }
 
-/** @hime5 vpa-dependencies.install-one.short-hash */
-const SHORT_HASH = 12;
+const installFrom =
+  ({ root, cache, lock }: Place, planned: Planned) =>
+  ({ url, listed }: Resolved): Effect.Effect<Installed, InstallError, InstallServices> =>
+    Effect.gen(function* install() {
+      const pin = Rec.get({ ...listed, ...lock }, url);
+      const archive = yield* archiveOf(planned, url, pin);
+      const directory = yield* unpacked(cache, planned, archive);
+      const found = yield* pipe(
+        planned.bins,
+        Effect.forEach(findExecutable(root, directory), { concurrency: 1 }),
+      );
+      return {
+        directory,
+        executables: Arr.getSomes(found),
+        recorded: { ...listed, [url]: archive.sha256 },
+      };
+    });
 
-/** @hime5 vpa-dependencies.install-one.start */
-const START = 0;
+const missingFrom = ({ bins }: Planned, { executables }: Installed): readonly string[] =>
+  Arr.difference(
+    bins,
+    pipe(
+      executables,
+      Arr.map(({ name }) => name),
+    ),
+  );
 
-/** @hime5 vpa-dependencies.install-one.separator */
-const SEPARATOR = "/";
+const isSettled =
+  (planned: Planned) =>
+  (installed: Installed): boolean =>
+    Option.isSome(planned.url) || Arr.isReadonlyArrayEmpty(missingFrom(planned, installed));
 
-const directoryFor = (
-  cache: string,
-  { name, version, platform }: Planned,
-  sha256: string,
-): Effect.Effect<string, never, Path.Path> =>
-  Effect.gen(function* directory() {
-    const path = yield* Path.Path;
-    return path.join(
-      cache,
-      ...Str.split(SEPARATOR)(name),
-      `${version}-${platform}-${Str.slice(START, SHORT_HASH)(sha256)}`,
-    );
-  });
-
-const alreadyInstalled = (
-  cache: string,
-  planned: Planned,
-  locked: Option.Option<string>,
-): Effect.Effect<Option.Option<string>, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* lookup() {
-    const fs = yield* FileSystem.FileSystem;
-    if (Option.isNone(locked)) {
-      return Option.none();
-    }
-    const directory = yield* directoryFor(cache, planned, locked.value);
-    const present = yield* fs.exists(directory).pipe(Effect.orElseSucceed(() => false));
-    return Option.liftPredicate(directory, () => present);
-  });
+const whole =
+  (planned: Planned) =>
+  (installed: Installed): Effect.Effect<Installed, VpaError> =>
+    Arr.match(missingFrom(planned, installed), {
+      onEmpty: () => Effect.succeed(installed),
+      onNonEmpty: (missing) =>
+        Effect.fail(
+          checksFailed(
+            `${planned.name}@${planned.version} has no executable file ${Arr.join(missing, ", ")} in its archive, unpacked at ${installed.directory}; name the files to link in "bin"`,
+          ),
+        ),
+    });
 
 /** @internal */
-export const installOne = (
-  cache: string,
-  lock: Lock,
-  { planned, url, listed }: Resolved,
-): Effect.Effect<Installed, InstallError, InstallServices> =>
-  Effect.gen(function* install() {
-    const known = { ...lock, ...listed };
-    const locked = Rec.get(known, url);
-    const cached = yield* alreadyInstalled(cache, planned, locked);
-    if (Option.isSome(cached)) {
-      return { planned, directory: cached.value, recorded: listed };
-    }
-    const { bytes, sha256 } = yield* downloadAsset(locked)(planned, url);
-    const directory = yield* directoryFor(cache, planned, sha256);
-    yield* unpackArchive(directory)(bytes);
-    return { planned, directory, recorded: { ...listed, [url]: sha256 } };
-  });
+export const installOne =
+  (place: Place) =>
+  (planned: Planned): Effect.Effect<Installed, InstallError, InstallServices> =>
+    Effect.gen(function* one() {
+      const install = installFrom(place, planned);
+      const known = yield* knownAsset(planned, place.lock).pipe(
+        Option.map(install),
+        Effect.transposeOption,
+      );
+      const installed = yield* known.pipe(
+        Option.filter(isSettled(planned)),
+        Option.match({
+          onNone: () => releasedAsset(planned, place.lock).pipe(Effect.flatMap(install)),
+          onSome: Effect.succeed,
+        }),
+      );
+      return yield* whole(planned)(installed);
+    });

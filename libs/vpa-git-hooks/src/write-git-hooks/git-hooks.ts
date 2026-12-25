@@ -1,18 +1,21 @@
-import type { checksFailed } from "@r_masseater/vpa";
 import {
   Array as Arr,
+  Boolean as Bool,
+  Duration,
   Effect,
   FileSystem,
   Option,
   Path,
+  Random,
   Record as Rec,
-  String as Str,
   pipe,
 } from "effect";
 import type { PlatformError } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-type VpaError = ReturnType<typeof checksFailed>;
+import { SettingsSchema } from "#/settings.ts";
+
+import { ignoreTextOf, isWritten, scriptsOf, usesLfs } from "./scripts.ts";
+import type { Commands, Script } from "./scripts.ts";
 
 /** @hime5 vpa-git-hooks.git-hooks.hooks-directory */
 const HOOKS_DIRECTORY = ".vite-hooks";
@@ -20,216 +23,142 @@ const HOOKS_DIRECTORY = ".vite-hooks";
 /** @hime5 vpa-git-hooks.git-hooks.attributes */
 const ATTRIBUTES = ".gitattributes";
 
-/** @hime5 vpa-git-hooks.git-hooks.lfs-filter */
-const LFS_FILTER = "filter=lfs";
+/** @hime5 vpa-git-hooks.git-hooks.ignore-file */
+const IGNORE_FILE = ".gitignore";
 
-/** @hime5 vpa-git-hooks.git-hooks.lfs-hooks */
-const LFS_HOOKS: readonly string[] = ["post-checkout", "post-commit", "post-merge", "pre-push"];
-
-/** @hime5 vpa-git-hooks.git-hooks.begin */
-const BEGIN = "# vpa-git-hooks git hooks: begin";
-
-/** @hime5 vpa-git-hooks.git-hooks.end */
-const END = "# vpa-git-hooks git hooks: end";
-
-/** @hime5 vpa-git-hooks.git-hooks.entry */
-const ENTRY = `/${HOOKS_DIRECTORY}/`;
+/** @hime5 vpa-git-hooks.git-hooks.draft-prefix */
+const DRAFT_PREFIX = ".draft-";
 
 /** @hime5 vpa-git-hooks.git-hooks.none */
 const NONE = 0;
 
-/** @hime5 vpa-git-hooks.git-hooks.end-line */
-const END_LINE = 1;
+/** @hime5 vpa-git-hooks.git-hooks.first-pause */
+const FIRST_PAUSE = Duration.fromInputUnsafe("50 millis");
 
-/**
- * @hime5 vpa-git-hooks.git-hooks.services
- * @internal
- */
-export type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem | Path.Path;
+/** @hime5 vpa-git-hooks.git-hooks.pause-growth */
+const PAUSE_GROWTH = 2;
 
-/**
- * @hime5 vpa-git-hooks.git-hooks.hook-error
- * @internal
- */
-export type HookError = PlatformError.PlatformError | VpaError;
+/** @hime5 vpa-git-hooks.git-hooks.hook-names */
+const HOOK_NAMES = Rec.keys(SettingsSchema.fields);
 
-/** @hime5 vpa-git-hooks.git-hooks.commands */
-export type Commands = Readonly<Record<string, readonly string[] | undefined>>;
-
-/** @hime5 vpa-git-hooks.git-hooks.script */
-export interface Script {
-  readonly name: string;
-  readonly text: string;
-}
+/** @hime5 vpa-git-hooks.git-hooks.changed */
+type Changed = Effect.Effect<
+  boolean,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path
+>;
 
 const readIfPresent = (
-  fs: FileSystem.FileSystem,
   file: string,
-): Effect.Effect<Option.Option<string>> =>
-  fs.readFileString(file).pipe(
+): Effect.Effect<Option.Option<string>, PlatformError.PlatformError, FileSystem.FileSystem> =>
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.readFileString(file)),
     Effect.asSome,
-    Effect.orElseSucceed(() => Option.none<string>()),
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
   );
 
-const commandsFor = (commands: Commands, name: string): readonly string[] =>
-  Option.getOrElse(Option.fromNullishOr(commands[name]), () => []);
-
-const scriptOf =
-  (commands: Commands, lfs: readonly string[]) =>
-  (name: string): Script => ({
-    name,
-    text: pipe(
-      Option.liftPredicate(`git lfs ${name} "$@"`, () => Arr.contains(lfs, name)),
-      Option.toArray,
-      Arr.appendAll(commandsFor(commands, name)),
-      Arr.map(Str.concat("\n")),
-      Arr.join(""),
-    ),
-  });
-
-/** @internal */
-export const scriptsOf = (commands: Commands, usesLfs: boolean): readonly Script[] => {
-  const lfs = pipe(
-    LFS_HOOKS,
-    Arr.filter(() => usesLfs),
-  );
-  return pipe(Arr.dedupe([...Rec.keys(commands), ...lfs]), Arr.map(scriptOf(commands, lfs)));
-};
-
-/** @internal */
-export const withoutBlock = (exclude: string): string => {
-  const lines = Str.split(exclude, "\n");
-  const before = pipe(
-    lines,
-    Arr.takeWhile((line) => line !== BEGIN),
-  );
-  const after = pipe(
-    lines,
-    Arr.dropWhile((line) => line !== END),
-    Arr.drop(END_LINE),
-  );
-  return pipe([...before, ...after], Arr.join("\n"));
-};
-
-/** @internal */
-export const generatedNames = (exclude: string): readonly string[] =>
-  pipe(
-    Str.split(exclude, "\n"),
-    Arr.dropWhile((line) => line !== BEGIN),
-    Arr.takeWhile((line) => line !== END),
-    Arr.filter(Str.startsWith(ENTRY)),
-    Arr.map(Str.slice(ENTRY.length)),
-  );
-
-const blockOf = (scripts: readonly Script[]): string =>
-  pipe(
-    scripts,
-    Arr.map(({ name }) => `${ENTRY}${name}`),
-    (entries) => [BEGIN, ...entries, END],
-    Arr.join("\n"),
-  );
-
-const excludeFileOf = (
-  root: string,
-): Effect.Effect<string, PlatformError.PlatformError, Services> =>
-  Effect.gen(function* gitPath() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const path = yield* Path.Path;
-    const relative = yield* spawner.string(
-      ChildProcess.make("git", ["rev-parse", "--git-path", "info/exclude"], { cwd: root }),
-    );
-    return path.resolve(root, Str.trim(relative));
-  });
-
-const writeScript =
-  (fs: FileSystem.FileSystem, directory: string, path: Path.Path) =>
-  (script: Script): Effect.Effect<boolean, PlatformError.PlatformError> =>
-    Effect.gen(function* one() {
-      const file = path.join(directory, script.name);
-      const current = yield* readIfPresent(fs, file);
-      if (Option.contains(current, script.text)) {
-        return false;
-      }
-      yield* fs.writeFileString(file, script.text);
-      return true;
-    });
-
-const sectionOf = (
-  root: string,
-  commands: Commands,
-): Effect.Effect<readonly Script[], HookError, Services> =>
-  Effect.gen(function* section() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const attributes = yield* readIfPresent(fs, path.join(root, ATTRIBUTES));
-    return scriptsOf(commands, Option.exists(attributes, Str.includes(LFS_FILTER)));
-  });
-
-const removeStale = (
-  directory: string,
-  exclude: string,
-  scripts: readonly Script[],
-): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
+const removeIfWritten = (file: string): Changed =>
   Effect.gen(function* remove() {
+    const current = yield* readIfPresent(file);
+    const written = Option.exists(current, isWritten);
+    if (written) {
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.remove(file, { force: true });
+    }
+    return written;
+  });
+
+const takePlace = (
+  draft: string,
+  file: string,
+): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem> =>
+  Effect.gen(function* rename() {
+    const fs = yield* FileSystem.FileSystem;
+    const former = `${draft}-former`;
+    const take = fs.rename(draft, file);
+    const makeWayAndTake = Effect.gen(function* makeWay() {
+      yield* Effect.ignore(fs.rename(file, former));
+      yield* take.pipe(Effect.tapError(() => Effect.ignore(fs.rename(former, file))));
+      yield* Effect.ignore(fs.remove(former, { force: true }));
+    });
+    yield* take.pipe(Effect.catchReason("PlatformError", "PermissionDenied", () => makeWayAndTake));
+  });
+
+const replace = (file: string, text: string): Changed =>
+  Effect.gen(function* replaceOne() {
+    const current = yield* readIfPresent(file);
+    if (Option.contains(current, text)) {
+      return false;
+    }
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const current = pipe(
+    const draft = yield* fs.makeTempFileScoped({
+      directory: path.dirname(file),
+      prefix: DRAFT_PREFIX,
+    });
+    yield* fs.writeFileString(draft, text);
+    yield* takePlace(draft, file);
+    return true;
+  }).pipe(Effect.scoped);
+
+const writeOnce = (directory: string, scripts: readonly Script[]): Changed =>
+  Effect.gen(function* once() {
+    const path = yield* Path.Path;
+    const names = pipe(
       scripts,
       Arr.map(({ name }) => name),
     );
-    const stale = Arr.difference(generatedNames(exclude), current);
-    yield* Effect.forEach(stale, (name) => fs.remove(path.join(directory, name), { force: true }), {
-      concurrency: 1,
-      discard: true,
-    });
-  });
-
-const updateExclude = (
-  excludeFile: string,
-  exclude: string,
-  scripts: readonly Script[],
-): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* update() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* fs.makeDirectory(path.dirname(excludeFile), { recursive: true });
-    yield* fs.writeFileString(
-      excludeFile,
-      `${Str.trimEnd(withoutBlock(exclude))}\n${blockOf(scripts)}\n`,
+    const removed = yield* Effect.forEach(
+      Arr.difference(HOOK_NAMES, names),
+      (name) => removeIfWritten(path.join(directory, name)),
+      { concurrency: 1 },
     );
+    const written = yield* Effect.forEach(
+      [{ name: IGNORE_FILE, text: ignoreTextOf(names) }, ...scripts],
+      ({ name, text }) => replace(path.join(directory, name), text),
+      { concurrency: 1 },
+    );
+    return pipe([...removed, ...written], Arr.some(Boolean));
   });
 
-const syncScripts = (
-  root: string,
+const writeUntilSettled = (
+  directory: string,
   scripts: readonly Script[],
-): Effect.Effect<number, PlatformError.PlatformError, Services> =>
-  Effect.gen(function* sync() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = path.join(root, HOOKS_DIRECTORY);
-    const excludeFile = yield* excludeFileOf(root);
-    const read = yield* readIfPresent(fs, excludeFile);
-    const exclude = Option.getOrElse(read, () => "");
-    yield* removeStale(directory, exclude, scripts);
-    const written = yield* Effect.forEach(scripts, writeScript(fs, directory, path), {
-      concurrency: 1,
-    });
-    yield* updateExclude(excludeFile, exclude, scripts);
-    return pipe(written, Arr.filter(Boolean), Arr.length);
+  longestPause: Duration.Duration,
+): Changed =>
+  Effect.gen(function* settle() {
+    const changed = yield* writeOnce(directory, scripts);
+    if (!changed) {
+      return false;
+    }
+    const disturbed = yield* writeOnce(directory, scripts);
+    if (disturbed) {
+      const part = yield* Random.next;
+      yield* longestPause.pipe(Duration.times(part), Effect.sleep);
+      yield* writeUntilSettled(directory, scripts, Duration.times(longestPause, PAUSE_GROWTH));
+    }
+    return true;
   });
 
 /** @internal */
 export const writeGitHooks = (
   root: string,
   commands: Commands,
-): Effect.Effect<number, HookError, Services> =>
+): Effect.Effect<
+  Option.Option<number>,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path
+> =>
   Effect.gen(function* write() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const present = yield* fs.exists(path.join(root, HOOKS_DIRECTORY));
+    const directory = path.join(root, HOOKS_DIRECTORY);
+    const present = yield* fs.exists(directory);
     if (!present) {
-      return NONE;
+      return Option.none();
     }
-    const scripts = yield* sectionOf(root, commands);
-    return yield* syncScripts(root, scripts);
+    const attributes = yield* readIfPresent(path.join(root, ATTRIBUTES));
+    const scripts = scriptsOf(commands, Option.exists(attributes, usesLfs));
+    const changed = yield* writeUntilSettled(directory, scripts, FIRST_PAUSE);
+    return Option.some(Bool.match(changed, { onFalse: () => NONE, onTrue: () => scripts.length }));
   });

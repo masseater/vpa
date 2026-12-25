@@ -15,6 +15,7 @@ const pointsAtTheInstalledBin = Effect.gen(function* pointsAtTheInstalledBin() {
     path.join(root, "package.json"),
     toJson({ name: "@own/kit", version: "1.0.0", bin: { kit: "./dist/kit.mjs" } }),
   );
+  yield* fs.makeDirectory(path.join(root, "dist"));
   const module = yield* path.toFileUrl(path.join(root, "dist", "index.mjs"));
   const { task } = defineTool({
     key: "kit",

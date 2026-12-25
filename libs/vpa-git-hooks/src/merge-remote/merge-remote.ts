@@ -1,154 +1,189 @@
+import { run } from "@r_masseater/node-repo/process";
 import { checksFailed } from "@r_masseater/vpa";
-import { Array as Arr, Effect, Option, String as Str, pipe } from "effect";
-import type { PlatformError } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Array as Arr, Effect, String as Str, pipe } from "effect";
 
-import type { CommandEffect } from "#/command.ts";
+import type { CommandError, CommandServices } from "#/command.ts";
 
-/** @hime5 vpa-git-hooks.merge-remote.success */
-const SUCCESS = 0;
+import { BRANCHES, linesOf, tipsIn } from "./remote-tips.ts";
+import type { Tip } from "./remote-tips.ts";
+import { workTreeOf } from "./work-tree.ts";
 
 /** @hime5 vpa-git-hooks.merge-remote.remote */
 const REMOTE = "origin";
 
-/** @hime5 vpa-git-hooks.merge-remote.detached */
-const DETACHED = "HEAD";
+/** @hime5 vpa-git-hooks.merge-remote.tracking */
+const TRACKING = `refs/remotes/${REMOTE}/`;
 
-/** @hime5 vpa-git-hooks.merge-remote.fallback-base */
-const FALLBACK_BASE = "main";
+/** @hime5 vpa-git-hooks.merge-remote.no-such-ref */
+const NO_SUCH_REF = 1;
 
-/** @hime5 vpa-git-hooks.merge-remote.head-ref-prefix */
-const HEAD_REF_PREFIX = "ref: refs/heads/";
+/** @hime5 vpa-git-hooks.merge-remote.no-such-remote */
+const NO_SUCH_REMOTE = 2;
 
-/** @hime5 vpa-git-hooks.merge-remote.symref-fields */
-const SYMREF_FIELDS = 2;
+/** @hime5 vpa-git-hooks.merge-remote.shallow */
+const SHALLOW = "true";
 
-type Spawned<Success> = Effect.Effect<
-  Success,
-  PlatformError.PlatformError,
-  ChildProcessSpawner.ChildProcessSpawner
->;
+/** @hime5 vpa-git-hooks.merge-remote.fetch-retries */
+const FETCH_RETRIES = 2;
 
-const succeeded = (root: string, args: readonly string[]): Spawned<boolean> =>
-  ChildProcessSpawner.ChildProcessSpawner.pipe(
-    Effect.flatMap((spawner) =>
-      spawner.exitCode(ChildProcess.make("git", args, { cwd: root, stdout: "ignore" })),
+type Git<Success> = Effect.Effect<Success, CommandError, CommandServices>;
+
+const git = (root: string, args: readonly string[]): ReturnType<typeof run> =>
+  run("git", args, { cwd: root });
+
+const finds = (root: string, args: readonly string[], missing: number): Git<boolean> =>
+  git(root, args).pipe(
+    Effect.as(true),
+    Effect.catchIf(
+      ({ code }) => code === missing,
+      () => Effect.succeed(false),
     ),
-    Effect.map((code) => code === SUCCESS),
   );
 
-const gitText = (
-  root: string,
-  args: readonly string[],
-): Effect.Effect<Option.Option<string>, never, ChildProcessSpawner.ChildProcessSpawner> =>
-  ChildProcessSpawner.ChildProcessSpawner.pipe(
-    Effect.flatMap((spawner) => spawner.string(ChildProcess.make("git", args, { cwd: root }))),
-    Effect.map(Str.trim),
-    Effect.asSome,
-    Effect.orElseSucceed(() => Option.none<string>()),
-  );
+const trackingOf = (branch: string): string => `${TRACKING}${branch}`;
 
-const headBranchOn = (line: string): Option.Option<string> => {
-  if (!Str.startsWith(HEAD_REF_PREFIX)(line)) {
-    return Option.none();
-  }
-  const fields = pipe(
-    Str.slice(HEAD_REF_PREFIX.length)(line),
-    Str.split(/\s+/u),
-    Arr.filter(Str.isNonEmpty),
+const shortOf = ({ branch }: Tip): string => `${REMOTE}/${branch}`;
+
+const remoteTips = (root: string, pushed: readonly string[]): Git<readonly Tip[]> => {
+  const refs = pipe(
+    pushed,
+    Arr.map((branch) => `${BRANCHES}${branch}`),
   );
-  const [branch, target] = fields;
-  return Option.liftPredicate(
-    branch ?? "",
-    (value) => fields.length === SYMREF_FIELDS && Str.isNonEmpty(value) && target === DETACHED,
+  return git(root, ["ls-remote", "--symref", REMOTE, "HEAD", ...refs]).pipe(
+    Effect.catchTag("CommandFailed", (unreadable) =>
+      finds(root, ["remote", "get-url", REMOTE], NO_SUCH_REMOTE).pipe(
+        Effect.filterOrFail(
+          (exists) => !exists,
+          () => unreadable,
+        ),
+        Effect.as(""),
+      ),
+    ),
+    Effect.map((listing) => tipsIn(listing, pushed)),
   );
 };
 
-/** @internal */
-export const defaultBranchOf = (listing: string): string =>
-  pipe(
-    Str.split("\n")(listing),
-    Arr.findFirst(headBranchOn),
-    Option.getOrElse(() => FALLBACK_BASE),
+const trackingTipOf = (line: string): Tip => {
+  const [oid, ref = ""] = Str.split(line, " ");
+  return { branch: Str.slice(TRACKING.length)(ref), oid };
+};
+
+const trackingTips = (
+  root: string,
+  tips: readonly Tip[],
+  options: readonly string[],
+): Git<readonly Tip[]> => {
+  const refs = pipe(
+    tips,
+    Arr.map(({ branch }) => trackingOf(branch)),
   );
+  return git(root, ["for-each-ref", "--format=%(objectname) %(refname)", ...options, ...refs]).pipe(
+    Effect.map((listing) => pipe(linesOf(listing), Arr.map(trackingTipOf))),
+  );
+};
 
-const wasLocalTip = (root: string, branch: string): Spawned<boolean> =>
-  Effect.gen(function* reflog() {
-    const tip = yield* gitText(root, ["rev-parse", `${REMOTE}/${branch}`]);
-    const history = yield* gitText(root, ["reflog", "show", "--format=%H", `refs/heads/${branch}`]);
-    return (
-      Option.isSome(tip) &&
-      Option.exists(history, (lines) => Arr.contains(Str.split(lines, "\n"), tip.value))
+const fetchStale = (root: string, tips: readonly Tip[]): Git<void> =>
+  Effect.gen(function* fetch() {
+    const known = yield* trackingTips(root, tips, []);
+    const refspecs = pipe(
+      Arr.difference(tips, known),
+      Arr.map(({ branch }) => `+${BRANCHES}${branch}:${trackingOf(branch)}`),
     );
-  });
-
-const isBehind =
-  (root: string, current: string) =>
-  (branch: string): Spawned<boolean> =>
-    Effect.gen(function* behind() {
-      const fetched = yield* succeeded(root, [
-        "fetch",
-        "--quiet",
-        REMOTE,
-        `+refs/heads/${branch}:refs/remotes/${REMOTE}/${branch}`,
-      ]);
-      if (!fetched) {
-        return false;
-      }
-      const contained = yield* succeeded(root, [
-        "merge-base",
-        "--is-ancestor",
-        `${REMOTE}/${branch}`,
-        "HEAD",
-      ]);
-      if (contained) {
-        return false;
-      }
-      if (branch !== current) {
-        return true;
-      }
-      const rewritten = yield* wasLocalTip(root, branch);
-      return !rewritten;
-    });
-
-const mergeRefs = (root: string, branch: string, refs: readonly string[]): CommandEffect =>
-  Effect.gen(function* merge() {
-    const named = pipe(refs, Arr.join(" and "));
-    const merged = yield* succeeded(root, ["merge", "--no-edit", ...refs]);
-    if (merged) {
-      return yield* checksFailed(
-        `Merged ${named} into ${branch}. Push again so the merged tree is checked and pushed.`,
+    if (Arr.isReadonlyArrayNonEmpty(refspecs)) {
+      yield* git(root, ["fetch", "--quiet", REMOTE, ...refspecs]).pipe(
+        Effect.retry({ times: FETCH_RETRIES }),
       );
     }
-    yield* succeeded(root, ["merge", "--abort"]);
-    return yield* checksFailed(
-      `${named} has commits that conflict with this branch. Merge it, resolve the conflicts, and push again.`,
+  });
+
+const unmergedTips = (root: string, tips: readonly Tip[]): Git<readonly Tip[]> =>
+  trackingTips(root, tips, ["--no-merged=HEAD"]);
+
+const completeHistory = (root: string): Git<void> =>
+  git(root, ["rev-parse", "--is-shallow-repository"]).pipe(
+    Effect.flatMap((shallow) =>
+      Effect.when(
+        git(root, ["fetch", "--quiet", "--unshallow", REMOTE]),
+        Effect.succeed(shallow === SHALLOW),
+      ),
+    ),
+    Effect.asVoid,
+  );
+
+const ownCommits = (root: string): Git<readonly string[]> =>
+  git(root, ["rev-parse", "--symbolic-full-name", "HEAD"]).pipe(
+    Effect.flatMap((current) => git(root, ["reflog", "show", "--format=%H", current])),
+    Effect.map(linesOf),
+  );
+
+const lackedTips = (
+  root: string,
+  tips: readonly Tip[],
+  pushed: readonly string[],
+): Git<readonly Tip[]> =>
+  Effect.gen(function* lacked() {
+    yield* fetchStale(root, tips);
+    const unseen = yield* unmergedTips(root, tips);
+    if (Arr.isReadonlyArrayEmpty(unseen)) {
+      return unseen;
+    }
+    yield* completeHistory(root);
+    const unmerged = yield* unmergedTips(root, tips);
+    const own = yield* ownCommits(root);
+    return pipe(
+      unmerged,
+      Arr.filter(({ branch, oid }) => !(Arr.contains(pushed, branch) && Arr.contains(own, oid))),
     );
   });
 
-const mergeBehind = (root: string, branch: string): CommandEffect =>
-  Effect.gen(function* behind() {
-    const listing = yield* gitText(root, ["ls-remote", "--symref", REMOTE, "HEAD"]);
-    const base = listing.pipe(
-      Option.getOrElse(() => ""),
-      defaultBranchOf,
+const isMerging = (root: string): Git<boolean> =>
+  finds(root, ["rev-parse", "-q", "--verify", "MERGE_HEAD"], NO_SUCH_REF);
+
+const giveUp = (root: string, name: string, reason: string): Git<never> =>
+  Effect.gen(function* abort() {
+    const started = yield* isMerging(root);
+    if (started) {
+      yield* git(root, ["merge", "--abort"]);
+    }
+    return yield* checksFailed(
+      `This branch lacks commits of ${name}, and they could not be merged. Merge them by hand, then push again.\n${reason}`,
     );
-    const stale = yield* Effect.filter(Arr.dedupe([base, branch]), isBehind(root, branch));
-    const refs = pipe(
-      stale,
-      Arr.map((name) => `${REMOTE}/${name}`),
+  });
+
+const mergeOne =
+  (root: string) =>
+  (tip: Tip): Git<void> =>
+    git(root, ["merge", "--no-edit", trackingOf(tip.branch)]).pipe(
+      Effect.catchTag("CommandFailed", ({ message }) => giveUp(root, shortOf(tip), message)),
+      Effect.asVoid,
     );
-    return yield* Arr.match(refs, {
-      onEmpty: () => Effect.void,
-      onNonEmpty: (named) => mergeRefs(root, branch, named),
-    });
+
+const mergeAll = (root: string, tips: readonly Tip[]): Git<never> =>
+  Effect.gen(function* merge() {
+    const named = pipe(tips, Arr.map(shortOf), Arr.join(" and "));
+    const merging = yield* isMerging(root);
+    if (merging) {
+      return yield* checksFailed(
+        `This branch lacks commits of ${named}, and a merge is in progress. Conclude it, then push again.`,
+      );
+    }
+    const top = yield* workTreeOf(root);
+    yield* Effect.forEach(tips, mergeOne(top), { concurrency: 1, discard: true });
+    return yield* checksFailed(
+      `Merged ${named} into this branch. Push again so the merged tree is checked and pushed.`,
+    );
   });
 
 /** @internal */
-export const mergeRemote = (root: string): CommandEffect =>
-  gitText(root, ["rev-parse", "--abbrev-ref", "HEAD"]).pipe(
-    Effect.map(Option.filter((branch) => branch !== DETACHED)),
-    Effect.flatMap(
-      Option.match({ onNone: () => Effect.void, onSome: (branch) => mergeBehind(root, branch) }),
-    ),
-  );
+export const mergeRemote = (root: string, pushed: readonly string[]): Git<void> =>
+  Effect.gen(function* remote() {
+    const tips = yield* remoteTips(root, pushed);
+    const lacked = yield* Arr.match(tips, {
+      onEmpty: () => Effect.succeed([]),
+      onNonEmpty: (known) => lackedTips(root, known, pushed),
+    });
+    return yield* Arr.match(lacked, {
+      onEmpty: () => Effect.void,
+      onNonEmpty: (behind) => mergeAll(root, behind),
+    });
+  });

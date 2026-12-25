@@ -1,102 +1,60 @@
 import { vpaCacheDirectory } from "@r_masseater/vpa/download";
-import { Array as Arr, Effect, Option, Record as Rec, pipe } from "effect";
-import type { FileSystem, Path } from "effect";
+import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
 
-import type { Settings } from "#/settings.ts";
-
-import { findExecutable } from "./find-executable.ts";
+import type { InstallError, InstallServices } from "./cached.ts";
 import { installOne } from "./install-one.ts";
-import type { InstallError, InstallServices, Installed } from "./install-one.ts";
-import { linkExecutable } from "./link-bin.ts";
-import type { Executable } from "./link-bin.ts";
-import { readLock, writeLock } from "./lock.ts";
+import type { Installed } from "./install-one.ts";
+import { linkExecutables, unlinkOthers } from "./link-bin.ts";
+import { readLock, recordPins } from "./lock.ts";
 import type { Lock } from "./lock.ts";
-import { planTools } from "./plan.ts";
 import type { Planned } from "./plan.ts";
-import { resolveAsset } from "./resolve-asset.ts";
-import { toolsEnabled } from "./section.ts";
+
+/**
+ * @hime5 vpa-dependencies.install-tools.linked
+ * @internal
+ */
+export interface Linked {
+  readonly count: number;
+  readonly failures: readonly InstallError[];
+}
 
 /** @hime5 vpa-dependencies.install-tools.concurrency */
 const CONCURRENCY = 4;
 
-const executablesOf = ({
-  planned,
-  directory,
-}: Installed): Effect.Effect<
-  readonly Executable[],
-  InstallError,
-  FileSystem.FileSystem | Path.Path
-> =>
-  Effect.forEach(
-    planned.bins,
-    (name) =>
-      findExecutable(directory)(name).pipe(Effect.map((target): Executable => ({ name, target }))),
-    { concurrency: 1 },
+const newPins = (installed: readonly Installed[], lock: Lock): Lock =>
+  pipe(
+    installed,
+    Arr.flatMap(({ recorded }) => Rec.toEntries(recorded)),
+    Arr.filter(([url]) => !Rec.has(lock, url)),
+    Rec.fromEntries,
   );
 
-const record =
-  (root: string, lock: Lock) =>
-  (
-    installed: readonly Installed[],
-  ): Effect.Effect<void, InstallError, FileSystem.FileSystem | Path.Path> => {
-    const recorded = pipe(
-      installed,
-      Arr.flatMap(({ recorded: entries }) => Rec.toEntries(entries)),
-      Arr.filter(
-        ([url, sha256]) => !Option.exists(Rec.get(lock, url), (pinned) => pinned === sha256),
-      ),
-    );
-    if (Arr.isReadonlyArrayEmpty(recorded)) {
-      return Effect.void;
-    }
-    return writeLock(root)({ ...lock, ...Rec.fromEntries(recorded) });
-  };
-
 /** @internal */
-export const plannedTools = (
-  settings: Settings,
-): Effect.Effect<Option.Option<readonly Planned[]>, InstallError> =>
-  Effect.gen(function* plan() {
-    const enabled = yield* toolsEnabled;
-    if (!enabled) {
-      return Option.none();
-    }
-    const planned = yield* planTools(settings, `${process.platform}-${process.arch}`);
-    return Option.some(planned);
-  });
-
-const installAll = (
-  root: string,
-  planned: readonly Planned[],
-): Effect.Effect<number, InstallError, InstallServices> =>
-  Effect.gen(function* installPlanned() {
-    const lock = yield* readLock(root);
-    const cache = yield* vpaCacheDirectory("tools");
-    const installed = yield* Effect.forEach(
-      planned,
-      (tool) =>
-        resolveAsset(lock)(tool).pipe(
-          Effect.flatMap((resolved) => installOne(cache, lock, resolved)),
+export const installPlanned =
+  (root: string) =>
+  (planned: readonly Planned[]): Effect.Effect<Linked, InstallError, InstallServices> =>
+    Effect.gen(function* install() {
+      const lock = yield* readLock(root);
+      const cache = yield* vpaCacheDirectory("tools");
+      const [installed, failures] = yield* Effect.partition(
+        planned,
+        installOne({ root, cache, lock }),
+        { concurrency: CONCURRENCY },
+      );
+      const pins = newPins(installed, lock);
+      yield* recordPins(root)(pins);
+      const executables = pipe(
+        installed,
+        Arr.flatMap((tool) => tool.executables),
+      );
+      yield* linkExecutables(root)(executables);
+      yield* unlinkOthers(
+        root,
+        cache,
+        pipe(
+          planned,
+          Arr.flatMap(({ bins }) => bins),
         ),
-      { concurrency: CONCURRENCY },
-    );
-    yield* record(root, lock)(installed);
-    const found = yield* Effect.forEach(installed, executablesOf, { concurrency: CONCURRENCY });
-    const executables = Arr.flatten(found);
-    yield* Effect.forEach(executables, linkExecutable(root), { concurrency: 1, discard: true });
-    return Arr.length(executables);
-  });
-
-/** @internal */
-export const installTools = (
-  root: string,
-  settings: Settings,
-): Effect.Effect<Option.Option<number>, InstallError, InstallServices> =>
-  plannedTools(settings).pipe(
-    Effect.flatMap(
-      Option.match({
-        onNone: () => Effect.succeedNone,
-        onSome: (planned) => installAll(root, planned).pipe(Effect.asSome),
-      }),
-    ),
-  );
+      );
+      return { count: executables.length, failures };
+    });

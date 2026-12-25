@@ -1,74 +1,97 @@
+import { run } from "@r_masseater/node-repo/process";
 import { checksFailed } from "@r_masseater/vpa";
-import { Array as Arr, Effect, Stdio, Stream, String as Str, pipe } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Array as Arr, Effect, Option, Stdio, Stream, String as Str, pipe } from "effect";
 
 import type { CommandError, CommandServices } from "#/command.ts";
 
-/** @hime5 vpa-git-hooks.pushed-refs.deleted */
-const DELETED = /^0+$/u;
+/** @hime5 vpa-git-hooks.pushed-refs.object-name */
+const OBJECT_NAME = /^[0-9a-f]+$/u;
 
-/** @hime5 vpa-git-hooks.pushed-refs.tag-prefix */
-const TAG = "refs/tags/";
+/** @hime5 vpa-git-hooks.pushed-refs.no-commit */
+const NO_COMMIT = /^0+$/u;
+
+/** @hime5 vpa-git-hooks.pushed-refs.branches */
+const BRANCHES = "refs/heads/";
+
+/** @hime5 vpa-git-hooks.pushed-refs.separator */
+const SEPARATOR = " ";
+
+/** @hime5 vpa-git-hooks.pushed-refs.fields-after-the-local-ref */
+const FIELDS_AFTER_LOCAL_REF = 3;
 
 /** @hime5 vpa-git-hooks.pushed-refs.pushed-ref */
-interface PushedRef {
+export interface PushedRef {
   readonly localRef: string;
-  readonly localSha: string;
+  readonly localOid: string;
   readonly remoteRef: string;
 }
 
-const pushedRefOf = (line: string): readonly PushedRef[] =>
-  pipe(
-    Str.split(Str.trim(line), /\s+/u),
-    Arr.match({
-      onEmpty: (): readonly PushedRef[] => [],
-      onNonEmpty: ([localRef, localSha = "", remoteRef = ""]) => [
-        { localRef, localSha, remoteRef },
-      ],
-    }),
+const pushedRefOf = (line: string): Option.Option<PushedRef> => {
+  const fields = Str.split(line, SEPARATOR);
+  const [localOid = "", remoteRef = "", remoteOid = ""] = Arr.takeRight(
+    fields,
+    FIELDS_AFTER_LOCAL_REF,
+  );
+  const localRef = Arr.join(Arr.dropRight(fields, FIELDS_AFTER_LOCAL_REF), SEPARATOR);
+  const written =
+    Str.isNonEmpty(localRef) && OBJECT_NAME.test(localOid) && OBJECT_NAME.test(remoteOid);
+  return Option.liftPredicate({ localRef, localOid, remoteRef }, () => written);
+};
+
+/** @internal */
+export const pushedRefsIn = (stdin: string): Option.Option<readonly PushedRef[]> =>
+  pipe(Str.split(stdin, "\n"), Arr.filter(Str.isNonEmpty), Arr.map(pushedRefOf), (refs) =>
+    Option.all(refs),
   );
 
-const isPushedBranch = ({ localSha, remoteRef }: PushedRef): boolean =>
-  localSha !== "" && !DELETED.test(localSha) && !Str.startsWith(TAG)(remoteRef);
+const updatesBranch = ({ localOid, remoteRef }: PushedRef): boolean =>
+  Str.startsWith(BRANCHES)(remoteRef) && !NO_COMMIT.test(localOid);
 
-const pushedBranchesOf = (stdin: string): readonly PushedRef[] =>
-  pipe(Str.split(stdin, "\n"), Arr.flatMap(pushedRefOf), Arr.filter(isPushedBranch));
-
-const refsOtherThan = (head: string, branches: readonly PushedRef[]): readonly string[] =>
-  pipe(
-    branches,
-    Arr.filter((ref) => ref.localSha !== head),
-    Arr.map(({ localRef, remoteRef }) => `${localRef} -> ${remoteRef}`),
-  );
-
-const messageFor = (refs: readonly string[]): string =>
+const messageFor = (refs: readonly PushedRef[]): string =>
   pipe(
     [
       "pre-push checks only the tree that is checked out, and these refs point at other commits:",
       ...pipe(
         refs,
-        Arr.map((ref) => `  ${ref}`),
+        Arr.map(({ localRef, remoteRef }) => `  ${localRef} -> ${remoteRef}`),
       ),
       "Check out each branch and push it on its own, so its own tree is checked.",
     ],
     Arr.join("\n"),
   );
 
+const refsFromGit: Effect.Effect<readonly PushedRef[], CommandError, CommandServices> = Effect.gen(
+  function* read() {
+    const stdio = yield* Stdio.Stdio;
+    const stdin = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString);
+    return yield* Effect.fromOption(pushedRefsIn(stdin)).pipe(
+      Effect.mapError(() =>
+        checksFailed(`pre-push reads the refs that Git writes, and got something else:\n${stdin}`),
+      ),
+    );
+  },
+);
+
 /** @internal */
 export const checkPushedRefs = (
   root: string,
-): Effect.Effect<boolean, CommandError, CommandServices> =>
+): Effect.Effect<readonly string[], CommandError, CommandServices> =>
   Effect.gen(function* pushedRefs() {
-    const stdio = yield* Stdio.Stdio;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const stdin = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString);
-    const head = yield* spawner.string(
-      ChildProcess.make("git", ["rev-parse", "HEAD"], { cwd: root }),
+    const refs = yield* refsFromGit;
+    const branches = pipe(refs, Arr.filter(updatesBranch));
+    if (Arr.isReadonlyArrayEmpty(branches)) {
+      return [];
+    }
+    const head = yield* run("git", ["rev-parse", "HEAD"], { cwd: root });
+    const others = pipe(
+      branches,
+      Arr.filter(({ localOid }) => localOid !== head),
     );
-    const branches = pushedBranchesOf(stdin);
-    const others = refsOtherThan(Str.trim(head), branches);
     if (Arr.isReadonlyArrayNonEmpty(others)) {
       return yield* checksFailed(messageFor(others));
     }
-    return Arr.isReadonlyArrayNonEmpty(branches);
+    return pipe(
+      branches,
+      Arr.map(({ remoteRef }) => Str.slice(BRANCHES.length)(remoteRef)),
+    );
   });

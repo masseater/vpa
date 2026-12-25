@@ -1,4 +1,4 @@
-import type { TextlintRcConfig } from "@textlint/config-loader";
+import type { TextlintConfigRule, TextlintRcConfig } from "@textlint/config-loader";
 import type {
   TextlintKernelFilterRule,
   TextlintKernelPlugin,
@@ -7,79 +7,147 @@ import type {
 import { normalizeTextlintPresetSubRuleKey } from "@textlint/utils";
 import { Array as Arr, Option, Predicate, Record as Rec, pipe } from "effect";
 
-import type { Settings } from "./settings.ts";
+import { isNames, isSwitch } from "./settings.ts";
+import type { PassSettings, Switches, TextlintRuleOptions } from "./settings.ts";
 
-/** @hime5 vpa-textlint.textlint-presets.no-options */
-const NO_OPTIONS: Readonly<Record<string, unknown>> = {};
+type PluginSettings = NonNullable<PassSettings["plugins"]>;
 
-const isRuleOptions = Predicate.or(Predicate.isBoolean, Predicate.isReadonlyObject);
+type RuleInPreset = Extract<TextlintConfigRule, { readonly type: "RuleInPreset" }>;
 
-/** @internal */
-export const presetRulesOf = (config: Settings): TextlintKernelRule[] => {
-  const settings = config.rules ?? {};
-  return pipe(
-    Rec.toEntries(config.presets ?? {}),
-    Arr.filter(([name]) => Boolean(settings[name])),
-    Arr.flatMap(([name, preset]) => {
-      const userOptions = pipe(
-        Option.liftPredicate(settings[name], Predicate.isReadonlyObject),
-        Option.getOrElse(() => NO_OPTIONS),
-      );
-      return pipe(
-        Rec.toEntries(preset.rules),
-        Arr.map(([key, rule]) => ({
-          ruleId: normalizeTextlintPresetSubRuleKey({ preset: name, rule: key }),
-          rule,
-          options: pipe(
-            Rec.get(userOptions, key),
-            Option.filter((value) => value !== true),
-            Option.filter(isRuleOptions),
-            Option.getOrElse(() => preset.rulesConfig[key] ?? true),
-          ),
-        })),
-        Arr.filter(({ options }) => options !== false),
-      );
-    }),
-  );
-};
-
-/** @hime5 vpa-textlint.textlint-presets.filter-input */
-export interface FilterInput {
-  readonly config: Settings;
-  readonly wrap: (rule: TextlintKernelFilterRule["rule"]) => TextlintKernelFilterRule["rule"];
+/** @hime5 vpa-textlint.textlint-presets.preset-rule */
+interface PresetRule {
+  readonly preset: string;
+  readonly key: string;
+  readonly rule: TextlintKernelRule["rule"];
+  readonly byDefault: TextlintRuleOptions;
 }
 
-/** @hime5 vpa-textlint.textlint-presets.directive-filter */
-const DIRECTIVE_FILTER = "comments";
+const isRuleOptions = (value: unknown): value is TextlintRuleOptions => isSwitch(value);
 
-/** @internal */
-export const filterRulesOf = ({ config, wrap }: FilterInput): TextlintKernelFilterRule[] => {
-  const settings = config.filters ?? {};
-  return pipe(
-    Rec.toEntries(config.filterModules ?? {}),
-    Arr.filter(([name]) => Boolean(settings[name])),
-    Arr.map(([name, rule]) => ({
-      ruleId: name,
-      rule: pipe(
-        Option.liftPredicate(rule, () => name === DIRECTIVE_FILTER),
-        Option.match({ onNone: () => rule, onSome: wrap }),
+const isOn = ({ options }: { readonly options?: TextlintRuleOptions }): boolean =>
+  options !== false;
+
+const isInPreset = (rule: TextlintConfigRule): rule is RuleInPreset => rule.type === "RuleInPreset";
+
+const givenRules = ({ presets = {}, rules = {} }: PassSettings): readonly PresetRule[] =>
+  pipe(
+    Rec.toEntries(presets),
+    Arr.filter(([preset]) => Boolean(rules[preset])),
+    Arr.flatMap(([preset, { rules: inside, rulesConfig }]) =>
+      pipe(
+        Rec.toEntries(inside),
+        Arr.map(([key, rule]) => ({ preset, key, rule, byDefault: rulesConfig[key] ?? true })),
       ),
-      options: pipe(
-        Rec.get(settings, name),
-        Option.filter(isRuleOptions),
-        Option.getOrElse(() => true),
-      ),
+    ),
+  );
+
+const loadedRules = (rules: readonly TextlintConfigRule[]): readonly PresetRule[] =>
+  pipe(
+    rules,
+    Arr.filter(isInPreset),
+    Arr.map(({ inputModuleName: preset, ruleKey: key, rule, options: byDefault = true }) => ({
+      preset,
+      key,
+      rule,
+      byDefault,
     })),
   );
+
+const presetRulesOf = (
+  config: PassSettings,
+  loaded: readonly TextlintConfigRule[],
+): readonly PresetRule[] => [...loadedRules(loaded), ...givenRules(config)];
+
+const ownOptionsOf = (rules: Switches, preset: string): Readonly<Record<string, unknown>> =>
+  pipe(
+    Rec.get(rules, preset),
+    Option.filter(Predicate.isReadonlyObject),
+    Option.getOrElse(() => ({})),
+  );
+
+const turnedOn = (
+  given: TextlintRuleOptions,
+  byDefault: TextlintRuleOptions,
+): TextlintRuleOptions => {
+  if (given === true && byDefault !== false) {
+    return byDefault;
+  }
+  return given;
 };
 
-type PluginSettings = Readonly<NonNullable<Settings["plugins"]>>;
+const configured =
+  (rules: Switches) =>
+  ({ preset, key, rule, byDefault }: PresetRule): TextlintKernelRule => ({
+    ruleId: normalizeTextlintPresetSubRuleKey({ preset, rule: key }),
+    rule,
+    options: pipe(
+      ownOptionsOf(rules, preset),
+      Rec.get(key),
+      Option.filter(isRuleOptions),
+      Option.map((given) => turnedOn(given, byDefault)),
+      Option.getOrElse(() => byDefault),
+    ),
+  });
 
-type PluginRecord = Exclude<PluginSettings, readonly string[]>;
+/** @internal */
+export const rulesOf = (
+  config: PassSettings,
+  loaded: readonly TextlintConfigRule[],
+): readonly TextlintKernelRule[] => {
+  const single = pipe(
+    loaded,
+    Arr.filter((rule) => !isInPreset(rule)),
+  );
+  const inPresets = pipe(presetRulesOf(config, loaded), Arr.map(configured(config.rules ?? {})));
+  return pipe([...single, ...inPresets], Arr.filter(isOn));
+};
 
-const isNames = (plugins: PluginSettings): plugins is readonly string[] => Arr.isArray(plugins);
+/** @internal */
+export const misfitsIn = (
+  config: PassSettings,
+  loaded: readonly TextlintConfigRule[],
+): readonly string[] =>
+  pipe(
+    presetRulesOf(config, loaded),
+    Arr.groupBy(({ preset }) => preset),
+    Rec.toEntries,
+    Arr.flatMap(([preset, inside]) =>
+      pipe(
+        Rec.toEntries(ownOptionsOf(config.rules ?? {}, preset)),
+        Arr.filter(
+          ([key, options]) =>
+            (Predicate.isNotNullish(options) && !isSwitch(options)) ||
+            !pipe(
+              inside,
+              Arr.some((rule) => rule.key === key),
+            ),
+        ),
+        Arr.map(([key]) => `rules.${preset}.${key}`),
+      ),
+    ),
+  );
 
-const pluginSettingsOf = (plugins: PluginSettings): Readonly<Record<string, unknown>> => {
+/** @internal */
+export const filterRulesOf = (
+  { filters = {}, filterModules = {} }: PassSettings,
+  loaded: readonly TextlintKernelFilterRule[],
+): readonly TextlintKernelFilterRule[] =>
+  pipe(
+    Rec.toEntries(filterModules),
+    Arr.map(([ruleId, rule]) => ({
+      ruleId,
+      rule,
+      options: pipe(
+        Rec.get(filters, ruleId),
+        Option.filter(isRuleOptions),
+        Option.getOrElse(() => false),
+      ),
+    })),
+    Arr.prependAll(loaded),
+    Arr.filter(isOn),
+  );
+
+const pluginSettingsOf = (plugins: PluginSettings): Switches => {
   if (isNames(plugins)) {
     return Rec.fromIterableWith(plugins, (name): readonly [string, boolean] => [name, true]);
   }
@@ -87,66 +155,45 @@ const pluginSettingsOf = (plugins: PluginSettings): Readonly<Record<string, unkn
 };
 
 /** @internal */
-export const pluginsOf = (config: Settings): TextlintKernelPlugin[] => {
-  const settings = pluginSettingsOf(config.plugins ?? {});
+export const pluginsOf = ({
+  plugins = {},
+  pluginModules = {},
+}: PassSettings): readonly TextlintKernelPlugin[] => {
+  const settings = pluginSettingsOf(plugins);
   return pipe(
-    Rec.toEntries(config.pluginModules ?? {}),
-    Arr.flatMap(([name, plugin]) =>
-      pipe(
-        Rec.get(settings, name),
-        Option.filter(Boolean),
-        Option.map((setting) => ({
-          pluginId: name,
-          plugin,
-          options: pipe(
-            Option.liftPredicate(setting, Predicate.isReadonlyObject),
-            Option.getOrElse(() => true),
-          ),
-        })),
-        Option.toArray,
+    Rec.toEntries(pluginModules),
+    Arr.map(([pluginId, plugin]) => ({
+      pluginId,
+      plugin,
+      options: pipe(
+        Rec.get(settings, pluginId),
+        Option.filter(isRuleOptions),
+        Option.getOrElse(() => false),
       ),
-    ),
+    })),
+    Arr.filter(isOn),
   );
 };
 
-const withoutModules = (
-  plugins: PluginSettings,
-  modules: NonNullable<Settings["pluginModules"]>,
-): string[] | PluginRecord => {
-  const isModule = (name: string): boolean => Rec.has(modules, name);
-  if (isNames(plugins)) {
-    return pipe(
-      plugins,
-      Arr.filter((name) => !isModule(name)),
-    );
-  }
-  return pipe(
-    plugins,
-    Rec.filter((_setting, name) => !isModule(name)),
+const unregistered = (
+  settings: Switches,
+  modules: Readonly<Record<string, unknown>> = {},
+): Switches =>
+  pipe(
+    settings,
+    Rec.filter((_options, name) => !Rec.has(modules, name)),
   );
-};
 
 /** @internal */
-export const rawConfigOf = (config: Settings): TextlintRcConfig => {
-  const {
-    ignores: _ignores,
-    presets = {},
-    filterModules = {},
-    pluginModules = {},
-    reportUnusedDirectives: _report,
-    sources: _sources,
-    ...rawConfig
-  } = config;
-  return {
-    ...rawConfig,
-    rules: pipe(
-      rawConfig.rules ?? {},
-      Rec.filter((_setting, name) => !Rec.has(presets, name)),
-    ),
-    filters: pipe(
-      rawConfig.filters ?? {},
-      Rec.filter((_setting, name) => !Rec.has(filterModules, name)),
-    ),
-    plugins: withoutModules(rawConfig.plugins ?? {}, pluginModules),
-  };
-};
+export const rawConfigOf = ({
+  rules = {},
+  filters = {},
+  plugins = {},
+  presets,
+  filterModules,
+  pluginModules,
+}: PassSettings): TextlintRcConfig => ({
+  rules: unregistered(rules, presets),
+  filters: unregistered(filters, filterModules),
+  plugins: unregistered(pluginSettingsOf(plugins), pluginModules),
+});

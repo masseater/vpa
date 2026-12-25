@@ -1,46 +1,67 @@
-import { toolFailed } from "@r_masseater/vpa";
-import type { checksFailed } from "@r_masseater/vpa";
+import { reasonOf } from "@r_masseater/quinvaro";
+import { checksFailed, toolFailed } from "@r_masseater/vpa";
 import { attempt } from "@r_masseater/vpa/download";
 import { loadPackagesFromRawConfig } from "@textlint/config-loader";
+import type { TextlintConfigDescriptor } from "@textlint/config-loader";
 import { TextlintKernelDescriptor } from "@textlint/kernel";
-import type { TextlintKernelFilterRule } from "@textlint/kernel";
-import { Effect, Path } from "effect";
+import { Array as Arr, Effect, Path, pipe } from "effect";
 import { loadBuiltinPlugins } from "textlint/lib/src/loader/TextlintrcLoader.js";
 
-import type { Settings } from "./settings.ts";
-import { filterRulesOf, pluginsOf, presetRulesOf, rawConfigOf } from "./textlint-presets.ts";
+import type { PassSettings } from "./settings.ts";
+import { filterRulesOf, misfitsIn, pluginsOf, rawConfigOf, rulesOf } from "./textlint-presets.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
 
-/** @hime5 vpa-textlint.textlint-descriptor.descriptor-input */
-export interface DescriptorInput {
-  readonly root: string;
-  readonly config: Settings;
-  readonly wrap: (rule: TextlintKernelFilterRule["rule"]) => TextlintKernelFilterRule["rule"];
-}
-
-/** @internal */
-export const descriptorOf = ({
-  root,
-  config,
-  wrap,
-}: DescriptorInput): Effect.Effect<TextlintKernelDescriptor, VpaError, Path.Path> =>
-  Effect.gen(function* descriptor() {
+const loadedFrom = (
+  root: string,
+  config: PassSettings,
+): Effect.Effect<TextlintConfigDescriptor, VpaError, Path.Path> =>
+  Effect.gen(function* load() {
     const path = yield* Path.Path;
+    yield* attempt("textlint")(() => import("vite-plus/register"));
     const loaded = yield* attempt("textlint")(() =>
       loadPackagesFromRawConfig({
         rawConfig: rawConfigOf(config),
         node_moduleDir: path.join(root, "node_modules"),
       }),
     );
-    if (!loaded.ok) {
-      return yield* toolFailed("textlint")(loaded.error.message);
+    if (loaded.ok) {
+      return loaded.config;
     }
-    const { rules, filterRules, plugins } = loaded.config;
+    const { message, errors } = loaded.error;
+    const reasons = pipe(errors, Arr.map(reasonOf), Arr.prepend(message), Arr.join("\n"));
+    return yield* toolFailed("textlint")(reasons);
+  });
+
+const refuseMisfits = (misfits: readonly string[]): Effect.Effect<void, VpaError> =>
+  Arr.match(misfits, {
+    onEmpty: () => Effect.void,
+    onNonEmpty: (found) =>
+      Effect.fail(
+        checksFailed(
+          Arr.join(
+            [
+              "vpa-textlint: vite.config.ts の textlint に、プリセットに無いルールか、true・false・オプションのどれでもない値がある",
+              ...found,
+            ],
+            "\n  ",
+          ),
+        ),
+      ),
+  });
+
+/** @internal */
+export const descriptorOf = (
+  root: string,
+  config: PassSettings,
+): Effect.Effect<TextlintKernelDescriptor, VpaError, Path.Path> =>
+  Effect.gen(function* descriptor() {
+    const { rules, filterRules, plugins } = yield* loadedFrom(root, config);
+    yield* refuseMisfits(misfitsIn(config, rules));
     const builtIn = yield* attempt("textlint")(loadBuiltinPlugins);
     return new TextlintKernelDescriptor({
-      rules: [...rules, ...presetRulesOf(config)],
-      filterRules: [...filterRules, ...filterRulesOf({ config, wrap })],
+      rules: [...rulesOf(config, rules)],
+      filterRules: [...filterRulesOf(config, filterRules)],
       plugins: [...pluginsOf(config), ...builtIn.plugin.toKernelPluginsFormat(), ...plugins],
       configBaseDir: root,
     });

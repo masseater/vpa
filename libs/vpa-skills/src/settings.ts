@@ -4,13 +4,15 @@ import { Schema } from "effect";
 const Repository = Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*\/[\w.-]+$/u));
 
 /** @hime5 vpa-skills.settings.local-directory */
-const LocalDirectory = Schema.String.check(Schema.isPattern(/^\.\/[\w.-]+(?:\/[\w.-]+)*$/u));
+const LocalDirectory = Schema.String.check(
+  Schema.isPattern(/^\.(?:\/(?!\.{1,2}(?:\/|$))[\w.-]+)+$/u),
+);
 
 /** @hime5 vpa-skills.settings.commit */
 const Commit = Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/u));
 
 /** @hime5 vpa-skills.settings.skill-name */
-const SkillName = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u));
+export const SkillName = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u));
 
 /** @hime5 vpa-skills.settings.selection */
 const Selection = Schema.Union([Schema.Literal("all"), Schema.NonEmptyArray(SkillName)]);

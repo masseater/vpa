@@ -28,6 +28,7 @@
     "skills"
   ],
   "type": "module",
+  "sideEffects": false,
   "imports": {
     "#/*": "./src/*",
     "#package.json": "./package.json"
@@ -61,8 +62,10 @@
     "@r_masseater/node-repo": "catalog:",
     "@r_masseater/quinvaro": "catalog:",
     "@r_masseater/vpa": "workspace:*",
+    "@tanstack/oracles": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
+    "fast-check": "catalog:",
     "publint": "catalog:",
     "string-width": "catalog:",
     "vite": "catalog:",

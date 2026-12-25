@@ -1,154 +1,157 @@
-import type { checksFailed } from "@r_masseater/vpa";
-import type { readTarGz } from "@r_masseater/vpa/download";
+import { localDirectory, once } from "@r_masseater/node-repo/local-state";
+import { baseName, parent, reasonOf } from "@r_masseater/quinvaro";
+import { checksFailed } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
   FileSystem,
   Option,
   Path,
-  Schema,
+  Schedule,
   String as Str,
   pipe,
 } from "effect";
-import type { PlatformError } from "effect";
-import type { HttpClient } from "effect/http";
-import type { ChildProcessSpawner } from "effect/process";
+import type { PlatformError, Scope } from "effect";
 
-import { SEPARATOR, downloadEntries, labelOf, skillsIn } from "./archive.ts";
-import type { Declared, FoundSkill } from "./archive.ts";
-import { INDEX, extractSkill, writeIndex } from "./extract.ts";
-import { selectSkills } from "./select.ts";
+import type { RemoteSkillSource } from "#/settings.ts";
 
-type VpaError = ReturnType<typeof checksFailed>;
-
-type TarEntry = Effect.Success<ReturnType<typeof readTarGz>>[number];
+import { placeOf, readCached } from "./cached.ts";
+import type { Cached, FileServices } from "./cached.ts";
+import type { DownloadServices, Pin } from "./download.ts";
+import type { FillError } from "./fill.ts";
+import type { Link } from "./link.ts";
+import type { Wanted } from "./select.ts";
 
 /**
- * @hime5 vpa-skills.source.resolved
+ * @hime5 vpa-skills.source.declared
  * @internal
  */
-export interface Resolved {
+export interface Declared {
   readonly repository: string;
-  readonly names: readonly string[];
-  readonly directory: string;
+  readonly source: RemoteSkillSource;
 }
 
-/**
- * @hime5 vpa-skills.source.source-services
- * @internal
- */
-export type SourceServices =
-  | FileSystem.FileSystem
-  | Path.Path
-  | HttpClient.HttpClient
-  | ChildProcessSpawner.ChildProcessSpawner;
+/** @hime5 vpa-skills.source.repair */
+interface Repair {
+  readonly entry: string;
+  readonly wanted: Wanted;
+  readonly fill: (into: string) => Effect.Effect<void, FillError, DownloadServices>;
+}
 
-/**
- * @hime5 vpa-skills.source.source-error
- * @internal
- */
-export type SourceError = VpaError | PlatformError.PlatformError;
+/** @hime5 vpa-skills.source.short-commit */
+const SHORT_COMMIT = 7;
 
-/** @hime5 vpa-skills.source.index */
-const Index = Schema.String.pipe(Schema.Array, Schema.fromJsonString);
+/** @hime5 vpa-skills.source.whole-repository */
+const WHOLE_REPOSITORY: readonly string[] = [""];
 
-const readIndex = (
-  directory: string,
-): Effect.Effect<Option.Option<readonly string[]>, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* readIndexFile() {
+/** @hime5 vpa-skills.source.fresh */
+const FRESH = "fresh";
+
+/** @hime5 vpa-skills.source.until-claimed */
+const UNTIL_CLAIMED = { schedule: Schedule.spaced("200 millis"), until: Option.isSome };
+
+const isWhole = ({ broken }: Cached): boolean => Arr.isReadonlyArrayEmpty(broken);
+
+const wantedFrom = ({ repository, source }: Declared): Wanted => {
+  const { commit, root, skills } = source;
+  const label = `${repository}@${Str.takeLeft(SHORT_COMMIT)(commit)}`;
+  return pipe(
+    Option.fromNullishOr(root),
+    Option.map(Arr.ensure),
+    Option.match({
+      onNone: () => ({ label, roots: WHOLE_REPOSITORY, skills }),
+      onSome: (roots) => ({ label: `${label} under ${Arr.join(roots, ", ")}`, roots, skills }),
+    }),
+  );
+};
+
+const filledFrom =
+  (pin: Pin) =>
+  (into: string): Effect.Effect<void, FillError, DownloadServices> =>
+    Effect.promise(() => import("./fill.ts")).pipe(
+      Effect.flatMap(({ fillFrom }) => fillFrom(pin)(into)),
+    );
+
+const stagingFor = (
+  entry: string,
+): Effect.Effect<string, PlatformError.PlatformError, FileServices | Scope.Scope> =>
+  Effect.gen(function* staging() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const text = yield* fs.readFileString(path.join(directory, INDEX));
-    return yield* Schema.decodeEffect(Index)(text);
-  }).pipe(Effect.option);
+    const directory = `${entry}.repair`;
+    const cleared = fs.remove(directory, { recursive: true, force: true });
+    yield* Effect.acquireRelease(cleared, () => Effect.ignore(cleared));
+    yield* fs.makeDirectory(path.join(directory, FRESH), { recursive: true });
+    return directory;
+  });
 
-const isPresent =
-  (directory: string) =>
-  (name: string): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
-    Effect.gen(function* checkPresent() {
+const swapIn =
+  (staging: string, entry: string) =>
+  (part: string): Effect.Effect<void, PlatformError.PlatformError, FileServices> =>
+    Effect.gen(function* swap() {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      return yield* fs.exists(path.join(directory, name));
-    }).pipe(Effect.orElseSucceed(() => false));
-
-const missingFrom = (
-  directory: string,
-  names: readonly string[],
-): Effect.Effect<readonly string[], never, FileSystem.FileSystem | Path.Path> =>
-  pipe(
-    names,
-    Effect.filter((name) => isPresent(directory)(name).pipe(Effect.map((present) => !present))),
-  );
-
-const cachedNames = (
-  declared: Declared,
-  directory: string,
-): Effect.Effect<Option.Option<readonly string[]>, VpaError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* fromCache() {
-    const index = yield* readIndex(directory);
-    if (Option.isNone(index)) {
-      return Option.none();
-    }
-    const names = yield* selectSkills({ label: labelOf(declared), skills: declared.source.skills })(
-      index.value,
-    );
-    const missing = yield* missingFrom(directory, names);
-    return Option.liftPredicate(names, () => Arr.isReadonlyArrayEmpty(missing));
-  });
-
-const extractMissing =
-  (entries: readonly TarEntry[], directory: string) =>
-  (skill: FoundSkill): Effect.Effect<void, SourceError, FileSystem.FileSystem | Path.Path> =>
-    Effect.gen(function* extractIfMissing() {
-      const path = yield* Path.Path;
-      const present = yield* isPresent(directory)(skill.name);
-      if (!present) {
-        yield* extractSkill({ skill, target: path.join(directory, skill.name) })(entries);
-      }
+      const place = path.join(entry, part);
+      const aside = yield* fs.makeTempDirectory({ directory: staging });
+      yield* fs.makeDirectory(path.dirname(place), { recursive: true });
+      yield* fs.rename(place, path.join(aside, "broken")).pipe(Effect.ignore);
+      yield* fs.rename(path.join(staging, FRESH, part), place);
     });
 
-const fetchNames = (
-  declared: Declared,
-  directory: string,
-): Effect.Effect<readonly string[], SourceError, SourceServices> =>
-  Effect.gen(function* fromArchive() {
-    const entries = yield* downloadEntries(declared);
-    const found = yield* skillsIn(declared)(entries);
-    const available = pipe(
-      found,
-      Arr.map(({ name }) => name),
-    );
-    const selected = yield* selectSkills({
-      label: labelOf(declared),
-      skills: declared.source.skills,
-    })(available);
-    yield* Effect.forEach(
-      pipe(
-        found,
-        Arr.filter(({ name }) => Arr.contains(selected, name)),
-      ),
-      extractMissing(entries, directory),
-      { concurrency: 1, discard: true },
-    );
-    yield* writeIndex(directory)(available);
-    return selected;
-  });
+const repaired = ({
+  entry,
+  wanted,
+  fill,
+}: Repair): Effect.Effect<void, FillError, DownloadServices> =>
+  Effect.gen(function* repair() {
+    const cached = yield* readCached(wanted)(entry);
+    if (isWhole(cached)) {
+      return;
+    }
+    const path = yield* Path.Path;
+    const staging = yield* stagingFor(entry);
+    yield* fill(path.join(staging, FRESH));
+    yield* Effect.forEach(cached.broken, swapIn(staging, entry), { concurrency: 1, discard: true });
+  }).pipe(Effect.scoped);
 
 /** @internal */
-export const resolveSource =
+export const resolveRemote =
   (cache: string) =>
-  (declared: Declared): Effect.Effect<Resolved, SourceError, SourceServices> =>
+  (declared: Declared): Effect.Effect<readonly Link[], FillError, DownloadServices> =>
     Effect.gen(function* resolve() {
       const path = yield* Path.Path;
-      const directory = path.join(
-        cache,
-        ...Str.split(SEPARATOR)(declared.repository),
-        declared.source.commit,
+      const { repository, source } = declared;
+      const place = {
+        in: path.join(cache, parent(repository)),
+        name: `${baseName(repository)}@${source.commit}`,
+      };
+      const wanted = wantedFrom(declared);
+      const fill = filledFrom({ repository, commit: source.commit });
+      const entry = yield* localDirectory({ ...place, fill });
+      const read = readCached(wanted)(entry);
+      const claimed = once(place, repaired({ entry, wanted, fill })).pipe(
+        Effect.repeat(UNTIL_CLAIMED),
       );
-      const cached = yield* cachedNames(declared, directory);
-      const names = yield* Option.match(cached, {
-        onNone: () => fetchNames(declared, directory),
-        onSome: Effect.succeed,
-      });
-      return { repository: declared.repository, names, directory };
-    });
+      const { skills } = yield* read.pipe(
+        Effect.filterOrElse(isWhole, () => claimed.pipe(Effect.andThen(read))),
+        Effect.filterOrFail(isWhole, () =>
+          checksFailed(`files of ${entry} went away during the install; run it again`),
+        ),
+      );
+      return yield* Effect.forEach(
+        skills,
+        (skill) =>
+          placeOf(entry, skill).pipe(
+            Effect.map((target): Link => ({ source: repository, name: skill.name, target })),
+          ),
+        { concurrency: 1 },
+      );
+    }).pipe(
+      Effect.catchDefect((defect) =>
+        Effect.fail(
+          checksFailed(
+            `${declared.repository} cannot be kept under ${cache}, check that it is writable: ${reasonOf(defect)}`,
+          ),
+        ),
+      ),
+    );

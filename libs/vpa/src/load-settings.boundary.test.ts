@@ -64,7 +64,7 @@ const ranBy = (fixture: Fixture): Effect.Effect<readonly string[], never, Fixtur
     const { files } = yield* loadConfig(root).pipe(Effect.orDie);
     return pipe(
       files,
-      Arr.map((file) => path.relative(root, file)),
+      Arr.map((file) => Str.replaceAll(path.sep, "/")(path.relative(root, file))),
       Arr.filter((file) => !Str.startsWith("..")(file)),
       Arr.sortBy(Str.Order),
     );

@@ -1,83 +1,67 @@
-import { Effect, Array as Arr, Option, String as Str, pipe, Function as Fn } from "effect";
-import type { PlatformError } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { run } from "@r_masseater/node-repo/process";
+import { checksFailed } from "@r_masseater/vpa";
+import type { installAll } from "@r_masseater/vpa";
+import { Array as Arr, Effect, pipe } from "effect";
+import type { ChildProcessSpawner } from "effect/process";
 
-/** @hime5 vpa-commitlint.git-commits.data-first-arity */
-const DATA_FIRST_ARITY = 2;
+import { LOG_FORMAT, commitsIn } from "./commit-log.ts";
+import type { Commit } from "./commit-log.ts";
 
-/** @hime5 vpa-commitlint.git-commits.field-separator */
-const FIELD = "\u001F";
+type ToolError = Effect.Error<typeof installAll>;
 
-/** @hime5 vpa-commitlint.git-commits.subject-end */
-const SUBJECT_END = "\n";
+type Git<Success> = Effect.Effect<Success, ToolError, ChildProcessSpawner.ChildProcessSpawner>;
 
-/** @hime5 vpa-commitlint.git-commits.record-start */
-const START = 0;
+/** @hime5 vpa-commitlint.git-commits.no-commit-yet */
+const NO_COMMIT_YET = 1;
 
-/**
- * @hime5 vpa-commitlint.git-commits.commit-text
- * @internal
- */
-export interface CommitText {
-  readonly source: string;
-  readonly message: string;
-}
+const git = (root: string, args: readonly string[]): ReturnType<typeof run> =>
+  run("git", args, { cwd: root });
 
-const commitTextOf = (record: string): Option.Option<CommitText> =>
-  pipe(
-    Str.indexOf(FIELD)(record),
-    Option.map((at) => {
-      const commit = Str.slice(START, at)(record);
-      const message = Str.slice(at + FIELD.length)(record);
-      const lines = Str.split(message, SUBJECT_END);
-      return { source: `${commit} ${Arr.headNonEmpty(lines)}`, message };
-    }),
+const hasNoCommit = (root: string): Git<boolean> =>
+  git(root, ["rev-parse", "-q", "--verify", "HEAD"]).pipe(
+    Effect.as(false),
+    Effect.catchIf(
+      ({ code }) => code === NO_COMMIT_YET,
+      () => Effect.succeed(true),
+    ),
+  );
+
+const logOf = (root: string, range: string): Git<string> =>
+  git(root, ["log", "-z", "--no-show-signature", `--format=${LOG_FORMAT}`, range, "--"]).pipe(
+    Effect.catchTag("CommandFailed", (failure) =>
+      hasNoCommit(root).pipe(
+        Effect.filterOrFail(
+          (none) => none,
+          () => failure,
+        ),
+        Effect.as(""),
+      ),
+    ),
+  );
+
+const refuseCutHistory = (root: string, range: string): Git<void> =>
+  git(root, ["rev-parse", "--is-shallow-repository"]).pipe(
+    Effect.filterOrFail(
+      (shallow) => shallow === "false",
+      () =>
+        checksFailed(
+          `このクローンの履歴は ${range} の途中で切れていて、その先のコミットを調べられない。git fetch --unshallow origin で残りを取ってくる`,
+        ),
+    ),
+    Effect.asVoid,
   );
 
 /** @internal */
-export const listCommitMessages: {
-  (
-    range: string,
-  ): (
-    root: string,
-  ) => Effect.Effect<
-    readonly CommitText[],
-    PlatformError.PlatformError,
-    ChildProcessSpawner.ChildProcessSpawner
-  >;
-  (
-    root: string,
-    range: string,
-  ): Effect.Effect<
-    readonly CommitText[],
-    PlatformError.PlatformError,
-    ChildProcessSpawner.ChildProcessSpawner
-  >;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
-  (
-    root: string,
-    range: string,
-  ): Effect.Effect<
-    readonly CommitText[],
-    PlatformError.PlatformError,
-    ChildProcessSpawner.ChildProcessSpawner
-  > =>
-    Effect.gen(function* messages() {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const output = yield* spawner.string(
-        ChildProcess.make(
-          "git",
-          ["log", "-z", "--first-parent", "--format=%h%x1f%B", range, "--"],
-          {
-            cwd: root,
-          },
-        ),
-      );
-      return pipe(
-        Str.split(output, "\0"),
-        Arr.filter(Str.isNonEmpty),
-        Arr.flatMap((record) => Option.toArray(commitTextOf(record))),
-      );
-    }),
-);
+export const listCommits = (root: string, range: string): Git<readonly Commit[]> =>
+  Effect.gen(function* list() {
+    const log = yield* logOf(root, range);
+    const commits = commitsIn(log);
+    const continues = pipe(
+      commits,
+      Arr.every(({ hasParents }) => hasParents),
+    );
+    if (!continues) {
+      yield* refuseCutHistory(root, range);
+    }
+    return commits;
+  });

@@ -45,7 +45,7 @@ description: Use when a Vite+ repository must lint Markdown or other prose with 
 
 ### Modules, other files and unused directives
 
-Before adding `presets`, `filterModules`, `pluginModules`, `sources` or `reportUnusedDirectives`, read [textlint settings](references/textlint.md): a module given there runs only when it is also turned on by name, and `sources` entries do not inherit `rules`.
+Before adding `presets`, `filterModules`, `pluginModules`, `sources` or `reportUnusedDirectives`, read [textlint settings](references/textlint.md): a module given there must also be turned on by name, and `sources` entries do not inherit `rules`.
 
 ## Common Mistakes
 
@@ -54,7 +54,7 @@ Before adding `presets`, `filterModules`, `pluginModules`, `sources` or `reportU
 
 ## Completion
 
-- `vp run textlint` prints the summary line with the number of files and rules and passes.
+- `vp run textlint` prints the summary line with the number of files and rules and passes. `vp exec vpa-textlint docs` checks only the files under `docs`, with the same rules.
 - A sentence that breaks a rule on purpose is reported with its file, line and rule.
 
 ## 出典

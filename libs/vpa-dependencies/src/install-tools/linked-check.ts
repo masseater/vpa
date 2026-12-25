@@ -1,51 +1,38 @@
-import { Array as Arr, Effect, FileSystem, Option, Path, pipe } from "effect";
+import { toPosix } from "@r_masseater/quinvaro";
+import { Array as Arr, Effect, FileSystem, Option, Path, String as Str } from "effect";
 
 import type { Settings } from "#/settings.ts";
 
-import { plannedTools } from "./install-tools.ts";
+import { binDirectory, entryNameOf, targetOf } from "./bin-entry.ts";
 import type { Planned } from "./plan.ts";
-
-/** @hime5 vpa-dependencies.linked-check.bin-directory */
-const BIN_DIRECTORY = ["node_modules", ".bin"];
-
-/** @hime5 vpa-dependencies.linked-check.windows-launcher */
-const WINDOWS_LAUNCHER = ".cmd";
+import { plannedTools } from "./planned-tools.ts";
 
 /** @hime5 vpa-dependencies.linked-check.concurrency */
 const CONCURRENCY = 4;
 
-const entryOf = (name: string): string => {
-  if (process.platform === "win32") {
-    return `${name}${WINDOWS_LAUNCHER}`;
-  }
-  return name;
-};
-
-const missingIn =
-  (root: string) =>
-  (
-    planned: readonly Planned[],
-  ): Effect.Effect<readonly string[], never, FileSystem.FileSystem | Path.Path> =>
-    Effect.gen(function* missing() {
+const isUnlinked =
+  (root: string, { name, version, platform }: Planned) =>
+  (bin: string): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
+    Effect.gen(function* unlinked() {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const bins = pipe(
-        planned,
-        Arr.flatMap(({ bins: names }) => names),
+      const directory = yield* binDirectory(root);
+      const target = yield* targetOf(path.join(directory, entryNameOf(bin)));
+      const isOfThisVersion = Str.includes(`/${name}/${version}-${platform}-`);
+      const linked = yield* target.pipe(
+        Option.filter((file) => isOfThisVersion(toPosix(file))),
+        Option.match({
+          onNone: () => Effect.succeed(false),
+          onSome: (file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)),
+        }),
       );
-      const isLinked = (name: string): Effect.Effect<boolean> => {
-        const entry = path.join(root, ...BIN_DIRECTORY, entryOf(name));
-        return fs.exists(entry).pipe(Effect.orElseSucceed(() => false));
-      };
-      const linked = yield* Effect.forEach(bins, (name) => isLinked(name), {
-        concurrency: CONCURRENCY,
-      });
-      return pipe(
-        Arr.zip(bins, linked),
-        Arr.filter(([, exists]) => !exists),
-        Arr.map(([name]) => name),
-      );
+      return !linked;
     });
+
+const unlinkedOf =
+  (root: string) =>
+  (planned: Planned): Effect.Effect<readonly string[], never, FileSystem.FileSystem | Path.Path> =>
+    Effect.filter(planned.bins, isUnlinked(root, planned), { concurrency: CONCURRENCY });
 
 /** @stability experimental */
 export const unlinkedTools = (
@@ -53,7 +40,10 @@ export const unlinkedTools = (
   settings: Settings,
 ): Effect.Effect<readonly string[], never, FileSystem.FileSystem | Path.Path> =>
   plannedTools(settings).pipe(
-    Effect.orElseSucceed(() => Option.none<readonly Planned[]>()),
     Effect.map(Option.getOrElse((): readonly Planned[] => [])),
-    Effect.flatMap(missingIn(root)),
+    Effect.orElseSucceed((): readonly Planned[] => []),
+    Effect.flatMap((planned) =>
+      Effect.forEach(planned, unlinkedOf(root), { concurrency: CONCURRENCY }),
+    ),
+    Effect.map(Arr.flatten),
   );

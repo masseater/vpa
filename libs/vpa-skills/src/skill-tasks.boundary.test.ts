@@ -1,6 +1,7 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertFalse, assertTrue, deepStrictEqual } from "@effect/vitest/utils";
+import { toPosix } from "@r_masseater/quinvaro";
 import { installIn } from "@r_masseater/vpa";
 import {
   Array as Arr,
@@ -82,8 +83,9 @@ const grade = (viteConfig: string): Effect.Effect<Grade, never, Services> =>
     const linked = yield* fs
       .readDirectory(directory)
       .pipe(Effect.orElseSucceed((): string[] => []));
+    const home = yield* Effect.orDie(fs.realPath(root));
     const target = yield* fs.realPath(path.join(directory, "release-notes")).pipe(
-      Effect.map((real) => path.relative(root, real)),
+      Effect.map((real) => toPosix(path.relative(home, real))),
       Effect.orElseSucceed(() => ""),
     );
     return {
