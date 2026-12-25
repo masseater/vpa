@@ -1,13 +1,13 @@
 import { library } from "@r_masseater/msch/library";
 import { lockedCache } from "@r_masseater/msch/locked-inputs";
-import { toJson } from "@r_masseater/quinvaro";
+import { toJson, toPosix } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, Function, Option, String as Str, pipe } from "effect";
 import { defineConfig } from "vite-plus";
 
 import type * as AttwModule from "#/attw.ts";
 import type { CheckPackageOptions, CheckResult } from "#attw-upstream/index.js";
 
-const local = (path: string): string => new URL(path, import.meta.url).pathname;
+const local = (path: string): string => toPosix(`${import.meta.dirname}/${path}`);
 
 /** @hime5 vpa-attw.vite-config.attw-lib */
 const ATTW_LIB = local("upstream/attw-core/lib/");
@@ -35,7 +35,7 @@ const isAttwUpstream = (importer: string | undefined): boolean =>
     Option.exists((path) =>
       pipe(
         ATTW_ROOTS,
-        Arr.some((root) => Str.startsWith(root)(path)),
+        Arr.some((root) => Str.startsWith(root)(toPosix(path))),
       ),
     ),
   );
