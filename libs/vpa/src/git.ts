@@ -22,7 +22,7 @@ import type { ToolServices } from "./tool.ts";
  */
 export interface GitEntry {
   readonly path: string;
-  readonly kind: "file" | "link" | "submodule";
+  readonly kind: (typeof KINDS_BY_MODE)[keyof typeof KINDS_BY_MODE];
 }
 
 /** @hime5 vpa.git.entry-listing */
@@ -76,11 +76,11 @@ const UNDECODED = "\uFFFD";
 const MODE_TYPE_LENGTH = 3;
 
 /** @hime5 vpa.git.kinds-by-mode */
-const KINDS_BY_MODE: Readonly<Record<string, GitEntry["kind"]>> = {
+const KINDS_BY_MODE = {
   "100": "file",
   "120": "link",
   "160": "submodule",
-};
+} as const;
 
 /** @hime5 vpa.git.record */
 interface GitRecord {
@@ -99,7 +99,7 @@ const recordOf = (record: string): GitRecord => {
   return {
     file: Arr.join(file, BEFORE_PATH),
     tag,
-    kind: Rec.get(KINDS_BY_MODE, Str.takeLeft(MODE_TYPE_LENGTH)(mode)),
+    kind: Rec.get<string, GitEntry["kind"]>(KINDS_BY_MODE, Str.takeLeft(MODE_TYPE_LENGTH)(mode)),
   };
 };
 
