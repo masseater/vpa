@@ -5,7 +5,8 @@ import manifest from "#package.json" with { type: "json" };
 
 import { addonFiles } from "./addon/index.ts";
 import { openCache } from "./cache.ts";
-import type { Cache, Files } from "./cache.ts";
+import type { Cache } from "./cache.ts";
+import type { Files } from "./digest.ts";
 import type { FileCheck, ListedCheck } from "./file-check.ts";
 import { listedIn } from "./listed.ts";
 import type { Repository } from "./looks.ts";

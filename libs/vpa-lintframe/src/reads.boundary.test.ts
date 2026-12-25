@@ -17,6 +17,7 @@ import {
 import type { PlatformError, Scope } from "effect";
 
 import { defineLinter } from "./index.ts";
+import type { Linted } from "./lint-call.ts";
 
 type ToolError = Effect.Error<typeof installAll>;
 
@@ -33,8 +34,6 @@ type FixtureServices = Scope.Scope | ToolServices;
 const OwnSchema = Schema.Struct({});
 
 type Lint = Parameters<typeof defineLinter<RuleMeta, typeof OwnSchema.fields>>[0]["lint"];
-
-type Linted = Effect.Success<ReturnType<Lint>>;
 
 /** @hime5 vpa-lintframe.test.reads-boundary.tree */
 interface Tree {

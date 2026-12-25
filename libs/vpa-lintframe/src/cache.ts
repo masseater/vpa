@@ -11,19 +11,13 @@ import {
   pipe,
 } from "effect";
 import type { PlatformError, Scope } from "effect";
-import type { Digest } from "effect/crypto";
 
 import { digestOf, digestOfFile } from "./digest.ts";
+import type { Files } from "./digest.ts";
 import { FixSchema } from "./fix-schema.ts";
 import { isWrittenBefore } from "./settled.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-/**
- * @hime5 vpa-lintframe.cache.files
- * @internal
- */
-export type Files = Digest.Digest | FileSystem.FileSystem | Path.Path;
 
 /** @hime5 vpa-lintframe.cache.concurrency */
 const CONCURRENCY = 8;

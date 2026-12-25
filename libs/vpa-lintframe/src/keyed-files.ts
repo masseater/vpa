@@ -1,8 +1,9 @@
 import { Array as Arr, Effect, Formatter, Option, Record as Rec, pipe } from "effect";
 import type { Digest } from "effect/crypto";
 
-import type { Cache, Files } from "./cache.ts";
+import type { Cache } from "./cache.ts";
 import { digestOf } from "./digest.ts";
+import type { Files } from "./digest.ts";
 import type { Planned } from "./group.ts";
 import type { Known } from "./known.ts";
 import { looksBefore } from "./looks.ts";
