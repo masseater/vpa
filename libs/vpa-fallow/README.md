@@ -9,7 +9,7 @@ This is a personal project by masseater. It is unofficial and has no affiliation
 ## Core Concepts
 
 - **`fallow` key**: the fallow config, written in `vite.config.ts`.
-- **Finding**: an unused file, export or dependency, a duplicate or a security candidate.
+- **Finding**: an unused file, export or dependency, a duplicate, a security candidate, or a setting in the key that has no effect.
 
 ## Usage
 

@@ -2,7 +2,9 @@ import { listGitFiles } from "@r_masseater/vpa";
 import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, HashSet, Option, Path, pipe } from "effect";
 
-import { readsOf } from "./fallow-launch.ts";
+import { idleFindings } from "./fallow-idle.ts";
+import { RUNS, readsOf } from "./fallow-launch.ts";
+import type { Launch } from "./fallow-launch.ts";
 import type { Read } from "./fallow-report.ts";
 import type { Settings } from "./settings.ts";
 
@@ -72,7 +74,7 @@ const inspected = (reads: readonly Read[], given: GivenFiles): Outcome["files"] 
     }),
   );
 
-const outcomeOf = (reads: readonly Read[], given: GivenFiles): Outcome => {
+const findingsOf = (reads: readonly Read[], given: GivenFiles): readonly Finding[] => {
   const results = pipe(
     reads,
     Arr.flatMap((read) => read.results),
@@ -82,8 +84,18 @@ const outcomeOf = (reads: readonly Read[], given: GivenFiles): Outcome => {
     reads,
     Arr.flatMap((read) => read.notes),
   );
-  return { findings: Arr.dedupe([...results, ...notes]), files: inspected(reads, given) };
+  return Arr.dedupe([...results, ...notes]);
 };
+
+const outcomeOf = (
+  launch: Launch,
+  given: GivenFiles,
+): Effect.Effect<Outcome, ToolError, ToolServices> =>
+  Effect.gen(function* outcome() {
+    const reads = yield* readsOf(launch, RUNS);
+    const idle = yield* idleFindings(launch, reads);
+    return { findings: [...findingsOf(reads, given), ...idle], files: inspected(reads, given) };
+  });
 
 /** @internal */
 export const fallowCheck = ({
@@ -100,6 +112,5 @@ export const fallowCheck = ({
       return NOT_INSTALLED;
     }
     const given = yield* givenFiles(root, pathspecs);
-    const reads = yield* readsOf({ root, launcher, settings });
-    return outcomeOf(reads, given);
+    return yield* outcomeOf({ root, launcher, settings }, given);
   });

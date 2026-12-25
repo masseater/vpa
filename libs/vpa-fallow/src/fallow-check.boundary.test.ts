@@ -1,108 +1,13 @@
-import { fileURLToPath } from "node:url";
-
 import { layer as nodeLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
-import { toJson } from "@r_masseater/quinvaro";
-import {
-  Array as Arr,
-  Effect,
-  FileSystem,
-  Order,
-  Path,
-  Record as Rec,
-  String as Str,
-  pipe,
-} from "effect";
-import type { Scope } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { TestClock } from "effect/testing";
+import { deepStrictEqual } from "@effect/vitest/utils";
+import { Array as Arr, Effect } from "effect";
 
-import { fallowCheck } from "./fallow-check.ts";
-
-type Outcome = Effect.Success<ReturnType<typeof fallowCheck>>;
-
-type Failure = Effect.Error<ReturnType<typeof fallowCheck>>;
-
-type Settings = Parameters<typeof fallowCheck>[0]["settings"];
-
-/** @hime5 vpa-fallow.test.fallow-check.fixture-services */
-type FixtureServices =
-  | ChildProcessSpawner.ChildProcessSpawner
-  | FileSystem.FileSystem
-  | Path.Path
-  | Scope.Scope;
-
-/** @hime5 vpa-fallow.test.fallow-check.files */
-type Files = Readonly<Record<string, string>>;
-
-/** @hime5 vpa-fallow.test.fallow-check.launcher */
-const LAUNCHER = "node_modules/fallow/bin/fallow";
+import { CLEAN_PROJECT, checked, directoryWith, placesOf } from "./fallow-check.test.fixture.ts";
+import type { Files } from "./fallow-check.test.fixture.ts";
 
 /** @hime5 vpa-fallow.test.fallow-check.no-files */
 const NO_FILES = 0;
-
-/** @hime5 vpa-fallow.test.fallow-check.real-fallow */
-const REAL_FALLOW: Files = {
-  [LAUNCHER]: `require(${toJson(fileURLToPath(new URL(`../${LAUNCHER}`, import.meta.url)))});\n`,
-  ".gitignore": "node_modules\n.fallow\n",
-};
-
-const script = (lines: readonly string[]): string =>
-  Arr.join(['const fs = require("node:fs");', ...lines, ""], "\n");
-
-/** @hime5 vpa-fallow.test.fallow-check.printed */
-interface Printed {
-  readonly code: string;
-  readonly sarif: string;
-  readonly report: string;
-}
-
-const standIn = ({ code, sarif, report }: Printed): Files => ({
-  [LAUNCHER]: script([
-    'fs.copyFileSync(__filename + ".report", process.argv.at(-1));',
-    'process.stdout.write(fs.readFileSync(__filename + ".sarif"));',
-    'console.error("fallow said why");',
-    `process.exitCode = ${code};`,
-  ]),
-  [`${LAUNCHER}.report`]: report,
-  [`${LAUNCHER}.sarif`]: sarif,
-});
-
-const directoryWith = (files: Files): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fallow-test-" });
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, source]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, source)));
-      },
-      { concurrency: 1 },
-    );
-    yield* spawner.exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }));
-    yield* spawner.exitCode(ChildProcess.make("git", ["add", "-A"], { cwd: root }));
-    return root;
-  }).pipe(Effect.orDie);
-
-const checked = (
-  root: string,
-  settings: Settings = {},
-  given: readonly string[] = [],
-): Effect.Effect<Outcome, Failure, FixtureServices> =>
-  fallowCheck({ key: "fallow", root, configFiles: [], settings, arguments: given });
-
-const placesOf = ({ findings }: Outcome): readonly string[] =>
-  pipe(
-    findings,
-    Arr.map(({ rule, file }) => `${rule} ${file}`),
-    Arr.sortWith((text) => text, Order.String),
-  );
 
 const totalOf = (name: string): string =>
   Arr.join(
@@ -122,13 +27,6 @@ const totalOf = (name: string): string =>
     ],
     "\n",
   );
-
-/** @hime5 vpa-fallow.test.fallow-check.clean-project */
-const CLEAN_PROJECT: Files = {
-  ...REAL_FALLOW,
-  "package.json": toJson({ name: "fixture", type: "module", main: "src/index.ts" }),
-  "src/index.ts": "export const used = 1;\n",
-};
 
 /** @hime5 vpa-fallow.test.fallow-check.broken-project */
 const BROKEN_PROJECT: Files = {
@@ -236,97 +134,11 @@ const countsNoFiles = Effect.gen(function* countsNoFiles() {
   deepStrictEqual(files, NO_FILES);
 });
 
-const failureOf = (
-  files: Files,
-  settings: Settings = {},
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* failed() {
-    const root = yield* directoryWith(files);
-    return yield* checked(root, settings).pipe(
-      Effect.match({ onFailure: ({ message }) => message, onSuccess: () => "passed" }),
-    );
-  });
-
-/** @hime5 vpa-fallow.test.fallow-check.tells-why-refused */
-const tellsWhyRefused = Effect.gen(function* tellsWhyRefused() {
-  const message = yield* failureOf(CLEAN_PROJECT, { unusedFiles: true });
-  assertTrue(Str.includes("unknown field `unusedFiles`")(message));
-  assertTrue(Str.includes("the fallow key of vite.config.ts")(message));
-});
-
 /** @hime5 vpa-fallow.test.fallow-check.reports-missing-fallow */
 const reportsMissingFallow = Effect.gen(function* reportsMissingFallow() {
   const root = yield* directoryWith({ "src/index.ts": "export const used = 1;\n" });
   const outcome = yield* checked(root);
   deepStrictEqual(placesOf(outcome), ["not-installed package.json"]);
-});
-
-/** @hime5 vpa-fallow.test.fallow-check.empty-sarif */
-const EMPTY_SARIF = toJson({ runs: [] });
-
-/** @hime5 vpa-fallow.test.fallow-check.empty-report */
-const EMPTY_REPORT = toJson({ gate_outcomes: {} });
-
-/** @hime5 vpa-fallow.test.fallow-check.fails-without-a-report */
-const failsWithoutAReport = Effect.gen(function* failsWithoutAReport() {
-  const messages = yield* Effect.forEach(
-    [
-      standIn({ code: "2", sarif: EMPTY_SARIF, report: EMPTY_REPORT }),
-      standIn({ code: "0", sarif: "", report: EMPTY_REPORT }),
-      standIn({ code: "1", sarif: EMPTY_SARIF, report: "" }),
-    ],
-    (files) => failureOf(files),
-    { concurrency: "unbounded" },
-  );
-  const saysWhy = Str.endsWith("fallow said why");
-  deepStrictEqual(pipe(messages, Arr.filter(saysWhy)), messages);
-});
-
-/** @hime5 vpa-fallow.test.fallow-check.fails-when-killed */
-const failsWhenKilled = Effect.gen(function* failsWhenKilled() {
-  const message = yield* failureOf({
-    [LAUNCHER]: script(['process.kill(process.pid, "SIGKILL");']),
-  });
-  assertTrue(Str.includes("fallow")(message));
-});
-
-/** @hime5 vpa-fallow.test.fallow-check.time-to-answer */
-const TIME_TO_ANSWER = "300 millis";
-
-/** @hime5 vpa-fallow.test.fallow-check.slow-stand-in */
-const SLOW_STAND_IN: Files = {
-  [LAUNCHER]: script([
-    'const isStarted = (name) => name.endsWith(".started");',
-    "const started = () => fs.readdirSync(__dirname).filter(isStarted).length;",
-    'if (process.argv[2] === "security") {',
-    "  setInterval(() => started() === 3 && process.exit(2), 10);",
-    "} else {",
-    '  require("node:child_process").spawn(process.execPath, [__dirname + "/worker"]);',
-    "}",
-  ]),
-  "node_modules/fallow/bin/worker": script([
-    'const say = (word) => fs.writeFileSync(__filename + process.pid + word, "");',
-    'say(".started");',
-    "setTimeout(process.exit, 60000);",
-    'setInterval(() => fs.existsSync(__dirname + "/question") && say(".alive"), 10);',
-  ]),
-};
-
-/** @hime5 vpa-fallow.test.fallow-check.stops-the-others */
-const stopsTheOthers = Effect.gen(function* stopsTheOthers() {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const root = yield* directoryWith(SLOW_STAND_IN);
-  yield* checked(root).pipe(Effect.flip);
-  const directory = path.join(root, path.dirname(LAUNCHER));
-  yield* fs.writeFileString(path.join(directory, "question"), "");
-  yield* TestClock.withLive(Effect.sleep(TIME_TO_ANSWER));
-  const names = yield* fs.readDirectory(directory);
-  const counts = {
-    started: pipe(names, Arr.filter(Str.endsWith(".started")), Arr.length),
-    alive: pipe(names, Arr.filter(Str.endsWith(".alive")), Arr.length),
-  };
-  deepStrictEqual(counts, { started: 3, alive: 0 });
 });
 
 layer(nodeLayer)("fallowCheck", (it) => {
@@ -345,14 +157,6 @@ layer(nodeLayer)("fallowCheck", (it) => {
   it.effect("passes when fallow finds nothing", () => passesWhenClean);
 
   it.effect("counts no files when fallow analyzed no source", () => countsNoFiles);
-
-  it.effect("fails with the words of fallow when it refuses the settings", () => tellsWhyRefused);
-
-  it.effect("fails when a run ends without a readable report", () => failsWithoutAReport);
-
-  it.effect("fails when fallow is killed", () => failsWhenKilled);
-
-  it.effect("leaves no process behind when one run fails", () => stopsTheOthers);
 
   it.effect("reports a missing fallow as a finding", () => reportsMissingFallow);
 });

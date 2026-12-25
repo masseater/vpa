@@ -1,6 +1,6 @@
 ---
 name: find-dead-code
-description: Use when a Vite+ repository must find unused files, exports and dependencies, duplicated code and security candidates with fallow configured in the fallow key of vite.config.ts, through @r_masseater/vpa-fallow, or when moving a .fallowrc.json or fallow.toml into vite.config.ts, or when vpa-fallow reports that fallow is not installed, that it skipped a file or ignored a setting, or that a run failed at a gate.
+description: Use when a Vite+ repository must find unused files, exports and dependencies, duplicated code and security candidates with fallow configured in the fallow key of vite.config.ts, through @r_masseater/vpa-fallow, or when moving a .fallowrc.json or fallow.toml into vite.config.ts, or when vpa-fallow reports that fallow is not installed, that it skipped a file, that a setting has no effect, or that a run failed at a gate.
 ---
 
 # find-dead-code
@@ -43,7 +43,8 @@ description: Use when a Vite+ repository must find unused files, exports and dep
 ### What is reported
 
 - Each result of level `error`, and each result that a failed gate of fallow counts: clones fail `duplication-findings`, security candidates fail `security-advisory` and code without tests fails `health-coverage-gaps` although fallow calls them warnings. Advice that fails nothing, such as `fallow/refactoring-target`, is left out.
-- What fallow did not look at. A finding names the file that it could not parse (`source-parse-degraded`), skipped for its size (`skipped-large-file`, `skipped-minified-file`) or excludes by default (`excluded-by-default-ignore`, for a tracked file under `build/`). A partial type-aware analysis fails when `typeAware.require` is `complete`.
+- What fallow did not look at. A finding names the file that it could not parse (`source-parse-degraded`), skipped for its size (`skipped-large-file`, `skipped-minified-file`) or excludes by default (`excluded-by-default-ignore`, for a tracked file under `build/`). A partial type-aware analysis fails when `typeAware.require` is `complete`. Any other notice of fallow is a finding under its own name.
+- Each setting that fallow calls without effect, at `vite.config.ts`: an `entry` that fallow finds by itself, an ignored dependency, export, finding, file or cycle that is not there, an override for files that do not exist, and limits in `health.thresholdOverrides` that no function needs. A setting that one of the four runs needs has an effect.
 - Each warning of fallow about its config, under the rule `warning`, such as a rule name that it does not know and ignores.
 - A failed run that names no result, under the name of the gate that failed it.
 
@@ -51,10 +52,13 @@ The check itself fails, with the message of fallow, when fallow refuses the conf
 
 ### Some files only
 
-`vpa-fallow 'src/*.ts'` still analyzes the whole repository, because a file is unused only in view of all others. It reports the results in the given files, and everything that fallow did not look at.
+`vpa-fallow 'src/*.ts'` still analyzes the whole repository, because a file is unused only in view of all others. It reports the results in the given files, everything that fallow did not look at and every setting without effect.
 
 ## Common Mistakes
 
+- **Looking for a setting without effect in `vite.config.ts` alone.** The finding names the entry, not a line. A package that writes the `fallow` key for the repository, such as `@r_masseater/msch`, adds entries of its own, and those have to go there.
+- **Naming the output of a build in the `fallow` key.** fallow skips what Git ignores, so an entry for these files has no effect and is reported. `.gitignore` is enough.
+- **Trusting a setting because no finding names it.** fallow says nothing about an `entry` or `dynamicallyLoaded` pattern that matches no file, a plain name in `usedClassMembers` that no class has, and entries without effect in `ignoreBinaries`, `ignoreUnresolvedImports`, `publicPackages` and the `ignoreDependencies` of `workspaces.settings`.
 - **Relying on a fallow installed elsewhere.** The tool starts `node_modules/fallow` beside `vite.config.ts` and no other one, so that every machine runs the same version. Without it the run reports `not-installed`.
 - **Setting `FALLOW_PRODUCTION` or another variable of fallow that stands for a field of its config.** The settings come from the `fallow` key alone, so the tool takes these variables, and `FALLOW_DIFF_FILE`, out of the environment of fallow.
 - **Upgrading fallow without fallow-type-aware.** fallow reads only the same version of its companion. The Renovate preset `github>masseater/vpa//libs/vpa-fallow/renovate` raises the two together.

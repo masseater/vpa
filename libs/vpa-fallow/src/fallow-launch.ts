@@ -3,7 +3,6 @@ import { stripVTControlCharacters } from "node:util";
 import { toolFailed } from "@r_masseater/vpa";
 import type { defineTool, installAll } from "@r_masseater/vpa";
 import {
-  Array as Arr,
   Effect,
   FileSystem,
   Option,
@@ -17,7 +16,7 @@ import {
 import type { PlatformError } from "effect";
 import { ChildProcess } from "effect/process";
 
-import { readRan } from "./fallow-report.ts";
+import { EVERY_FILE, commandOf, readRan } from "./fallow-report.ts";
 import type { Ran, Read } from "./fallow-report.ts";
 import type { Settings } from "./settings.ts";
 
@@ -27,10 +26,13 @@ type ToolServices = Effect.Services<
   ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
 >;
 
-/** @hime5 vpa-fallow.fallow-launch.runs */
-const RUNS: readonly (readonly string[])[] = [
+/**
+ * @hime5 vpa-fallow.fallow-launch.runs
+ * @internal
+ */
+export const RUNS: readonly (readonly string[])[] = [
   ["--skip", "health"],
-  ["dead-code", "--no-production"],
+  ["dead-code", EVERY_FILE],
   ["health", "--complexity", "--coverage-gaps", "--css"],
   ["security"],
 ];
@@ -87,8 +89,8 @@ const textOf = (
 ): Effect.Effect<string, PlatformError.PlatformError> =>
   bytes.pipe(Stream.decodeText, Stream.mkString, Effect.map(stripVTControlCharacters));
 
-const unreadable = ({ command, code, said }: Ran): ToolError =>
-  toolFailed("fallow")(`${command} exited with ${String(code)}.\n${Str.trim(said)}`);
+const unreadable = (ran: Ran): ToolError =>
+  toolFailed("fallow")(`${commandOf(ran)} exited with ${String(ran.code)}.\n${Str.trim(ran.said)}`);
 
 const readBy =
   ({ root, launcher, directory, configFile }: Place) =>
@@ -108,7 +110,7 @@ const readBy =
       );
       const report = yield* fs.readFileString(reportFile).pipe(Effect.orElseSucceed(() => ""));
       const ran = {
-        command: Arr.join(["fallow", ...args], " "),
+        args,
         code: Number(code),
         sarif,
         report,
@@ -118,11 +120,10 @@ const readBy =
     }).pipe(Effect.scoped);
 
 /** @internal */
-export const readsOf = ({
-  root,
-  launcher,
-  settings,
-}: Launch): Effect.Effect<readonly Read[], ToolError, ToolServices> =>
+export const readsOf = (
+  { root, launcher, settings }: Launch,
+  runs: readonly Read["args"][],
+): Effect.Effect<readonly Read[], ToolError, ToolServices> =>
   Effect.gen(function* reads() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -132,7 +133,7 @@ export const readsOf = ({
       settings,
     ).pipe(Effect.orDie);
     yield* fs.writeFileString(configFile, config);
-    return yield* Effect.forEach(RUNS, readBy({ root, launcher, directory, configFile }), {
+    return yield* Effect.forEach(runs, readBy({ root, launcher, directory, configFile }), {
       concurrency: "unbounded",
     });
   }).pipe(Effect.scoped);
