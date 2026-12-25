@@ -10,22 +10,25 @@ import {
   Path,
   Record as Rec,
   Ref,
+  Stream,
   String as Str,
   pipe,
 } from "effect";
 import type { Layer, Scope } from "effect";
+import { Tar } from "effect/encoding";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { TestClock } from "effect/testing";
 
-import { answering, file, symlink } from "#/archive.test.fixture.ts";
-import type { Settings } from "#/settings.ts";
+import { TEXT, TOP } from "#/archive.test.fixture.ts";
 
 import { installSkills } from "./index.ts";
 
 /** @hime5 vpa-skills.test.install-skills.fixture-services */
 type FixtureServices = Layer.Success<typeof fixtureLayer> | Scope.Scope;
+
+type Settings = Parameters<typeof installSkills>[1];
 
 /** @hime5 vpa-skills.test.install-skills.world */
 interface World {
@@ -57,9 +60,6 @@ const NOT_FOUND = 404;
 /** @hime5 vpa-skills.test.install-skills.unavailable */
 const UNAVAILABLE = 503;
 
-/** @hime5 vpa-skills.test.install-skills.text-mode */
-const TEXT = 0o644;
-
 /** @hime5 vpa-skills.test.install-skills.program-mode */
 const PROGRAM = 0o755;
 
@@ -82,6 +82,25 @@ const urlOf = (repository: string, commit: string): string =>
 
 /** @hime5 vpa-skills.test.install-skills.url */
 const URL_OF_SKILLS = urlOf("owner/skills", COMMIT);
+
+const file = (path: string, text: string, mode: number = TEXT): Tar.Entry =>
+  Tar.file(`${TOP}/${path}`, text, { mode });
+
+const symlink = (path: string, target: string): Tar.Entry => Tar.symlink(`${TOP}/${path}`, target);
+
+const zipped = (tar: Uint8Array<ArrayBuffer>): Promise<Uint8Array> => {
+  const stream = new Blob([tar]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Response(stream).bytes();
+};
+
+const answering = (entries: readonly Tar.Entry[]): Effect.Effect<() => Response> =>
+  Stream.fromIterable(entries).pipe(
+    Stream.pipeThroughChannel(Tar.encode()),
+    Stream.mkUint8Array,
+    Effect.orDie,
+    Effect.flatMap((tar) => Effect.promise(() => zipped(tar))),
+    Effect.map((archive) => (): Response => new Response(new Uint8Array(archive))),
+  );
 
 const skill = (name: string, title: string = name): string =>
   `---\nname: ${name}\ndescription: x\n---\n\n# ${title}\n`;

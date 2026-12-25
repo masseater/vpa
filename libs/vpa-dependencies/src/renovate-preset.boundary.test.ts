@@ -1,10 +1,27 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array as Arr, Effect, FileSystem, Path, Schema, String as Str, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Record as Rec,
+  Schema,
+  String as Str,
+  pipe,
+} from "effect";
+
+import { TOOLS } from "./renovate-preset.test.fixture.ts";
+import { SettingsSchema } from "./settings.ts";
+import type { Settings } from "./settings.ts";
 
 /** @hime5 vpa-dependencies.test.renovate-preset.preset */
 const PRESET = new URL("../renovate.json", import.meta.url);
+
+/** @hime5 vpa-dependencies.test.renovate-preset.source-of-the-tools */
+const SOURCE_OF_THE_TOOLS = new URL("./renovate-preset.test.fixture.ts", import.meta.url);
 
 /** @hime5 vpa-dependencies.test.renovate-preset.manager-schema */
 const ManagerSchema = Schema.Struct({
@@ -25,48 +42,6 @@ interface Found {
   readonly values: readonly string[];
 }
 
-/** @hime5 vpa-dependencies.test.renovate-preset.sha256-length */
-const SHA256_LENGTH = 64;
-
-const sha256 = (digit: string): string => Str.repeat(SHA256_LENGTH)(digit);
-
-/** @hime5 vpa-dependencies.test.renovate-preset.settings */
-const SETTINGS = Arr.join(
-  [
-    "export default defineConfig({",
-    "  dependencies: {",
-    '    "acme/demo": {',
-    '      version: "1.2.3",',
-    '      bin: ["demo"],',
-    "      assets: {",
-    '        "linux-x64": "demo-{version}-linux.tar.gz",',
-    '        "darwin-arm64": "demo-{version}-mac.tar.gz",',
-    "      },",
-    "      sha256: {",
-    `        "linux-x64": "${sha256("1")}",`,
-    `        "darwin-arm64": "${sha256("2")}",`,
-    "      },",
-    "    },",
-    '    "acme/plain": { version: "0.1.0", bin: ["plain"] },',
-    '    "acme/tagged": {',
-    '      version: "4.0.0",',
-    '      base: "https://github.com/acme/tagged/releases/download/tagged-{version}",',
-    '      assets: { "linux-x64": "tagged.tar.gz" },',
-    `      sha256: { "linux-x64": "${sha256("3")}" },`,
-    "    },",
-    `    "acme/short": { version: "2.0.0", sha256: { "linux-x64": "${sha256("4")}" } },`,
-    "    dotnet: {",
-    '      version: "11.0.100",',
-    '      base: "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}",',
-    '      assets: { "linux-x64": "dotnet-sdk-{version}-linux-x64.tar.gz" },',
-    "    },",
-    "  },",
-    "});",
-    "",
-  ],
-  "\n",
-);
-
 const matchesOf = (pattern: string, { text, values }: Found): readonly Found[] => {
   const everywhere = Str.matchAll(new RegExp(pattern, "gu"));
   return pipe(
@@ -83,34 +58,58 @@ const foundIn =
       onNonEmpty: (pattern, inner) => pipe(matchesOf(pattern, found), Arr.flatMap(foundIn(inner))),
     });
 
-const raisedBy = ({ matchStrings, datasourceTemplate }: Manager): readonly string[] =>
+const raisedIn =
+  (text: string) =>
+  ({ matchStrings, datasourceTemplate }: Manager): readonly string[] =>
+    pipe(
+      foundIn(matchStrings)({ text, values: [datasourceTemplate] }),
+      Arr.map(({ values }) => Arr.join(values, " ")),
+    );
+
+const valuesOf = (tools: Settings): readonly string[] =>
   pipe(
-    foundIn(matchStrings)({ text: SETTINGS, values: [datasourceTemplate] }),
-    Arr.map(({ values }) => Arr.join(values, " ")),
+    Rec.toEntries(tools),
+    Arr.filter(([, { base }]) => Option.isNone(Option.fromUndefinedOr(base))),
+    Arr.flatMap(([name, { version, sha256 = {} }]) =>
+      pipe(
+        Rec.values(sha256),
+        Arr.map((value) => `github-release-attachments ${name} ${version} ${value}`),
+      ),
+    ),
   );
 
-/** @hime5 vpa-dependencies.test.renovate-preset.raises-values-before-versions */
-const raisesValuesBeforeVersions = Effect.gen(function* raisesValuesBeforeVersions() {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const file = yield* path.fromFileUrl(PRESET);
-  const text = yield* fs.readFileString(file);
-  const { customManagers } = yield* Schema.decodeEffect(PresetSchema)(text);
-  deepStrictEqual(pipe(customManagers, Arr.flatMap(raisedBy)), [
-    `github-release-attachments acme/demo 1.2.3 ${sha256("1")}`,
-    `github-release-attachments acme/demo 1.2.3 ${sha256("2")}`,
-    `github-release-attachments acme/short 2.0.0 ${sha256("4")}`,
-    "github-releases acme/demo 1.2.3",
-    "github-releases acme/plain 0.1.0",
-    "github-releases acme/tagged 4.0.0",
-    "github-releases acme/short 2.0.0",
-    "dotnet-version 11.0.100",
-  ]);
+const versionsOf = ({ dotnet, ...others }: Settings): readonly string[] => [
+  ...pipe(
+    Rec.toEntries(others),
+    Arr.map(([name, { version }]) => `github-releases ${name} ${version}`),
+  ),
+  ...pipe(
+    Arr.fromOption(Option.fromUndefinedOr(dotnet)),
+    Arr.map(({ version }) => `dotnet-version ${version}`),
+  ),
+];
+
+const textAt = (url: URL): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* read() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const file = yield* path.fromFileUrl(url);
+    return yield* fs.readFileString(file);
+  }).pipe(Effect.orDie);
+
+/** @hime5 vpa-dependencies.test.renovate-preset.raises-what-the-settings-hold */
+const raisesWhatTheSettingsHold = Effect.gen(function* raisesWhatTheSettingsHold() {
+  const tools = yield* Schema.decodeUnknownEffect(SettingsSchema)(TOOLS);
+  const source = yield* textAt(SOURCE_OF_THE_TOOLS);
+  const preset = yield* textAt(PRESET);
+  const { customManagers } = yield* Schema.decodeEffect(PresetSchema)(preset);
+  const raised = pipe(customManagers, Arr.flatMap(raisedIn(source)));
+  deepStrictEqual(raised, [...valuesOf(tools), ...versionsOf(tools)]);
 });
 
 layer(fixtureLayer)("the Renovate preset", (it) => {
   it.effect(
-    "finds each sha256 of a GitHub release in a rule before the one for its version",
-    () => raisesValuesBeforeVersions,
+    "finds each sha256 of a GitHub release and then each version, as the settings hold them",
+    () => raisesWhatTheSettingsHold,
   );
 });
