@@ -1,11 +1,11 @@
 ---
 name: find-dead-code
-description: Use when a Vite+ repository must find unused files, exports and dependencies, duplicated code and security candidates with fallow configured in the fallow key of vite.config.ts, through @r_masseater/vpa-fallow, or when moving a .fallowrc.json or fallow.toml into vite.config.ts, or when vpa-fallow reports that fallow is not installed or that a run failed without a finding.
+description: Use when a Vite+ repository must find unused files, exports and dependencies, duplicated code and security candidates with fallow configured in the fallow key of vite.config.ts, through @r_masseater/vpa-fallow, or when moving a .fallowrc.json or fallow.toml into vite.config.ts, or when vpa-fallow reports that fallow is not installed, that it skipped a file or ignored a setting, or that a run failed at a gate.
 ---
 
 # find-dead-code
 
-`vpa-fallow` writes the `fallow` key to a temporary `.fallowrc.json` and runs fallow four times with `--fail-on-issues`: `--skip dupes`, `dead-code --no-production`, `dupes` and `security`. It reports each SARIF result as a finding.
+`vpa-fallow` writes the `fallow` key to a temporary `.fallowrc.json` and runs fallow four times side by side with `--fail-on-issues`: `--skip health`, `dead-code --no-production`, `health --complexity` and `security`. It reports each result that fails a run as a finding, once.
 
 ## 前提
 
@@ -38,9 +38,25 @@ description: Use when a Vite+ repository must find unused files, exports and dep
 
 3. Delete `.fallowrc.json`, `.fallowrc.jsonc`, `fallow.toml` and `.fallow.toml`.
 
+## Core Patterns
+
+### What is reported
+
+- Each result of level `error`, and each result that a failed gate of fallow counts: clones fail `duplication-findings` and security candidates fail `security-advisory` although fallow calls them warnings. Advice that fails nothing, such as `fallow/refactoring-target`, is left out.
+- What fallow did not look at. A finding names the file that it could not parse (`source-parse-degraded`), skipped for its size (`skipped-large-file`, `skipped-minified-file`) or excludes by default (`excluded-by-default-ignore`, for a tracked file under `build/`). A partial type-aware analysis fails when `typeAware.require` is `complete`.
+- Each warning of fallow about its config, under the rule `warning`, such as a rule name that it does not know and ignores.
+- A failed run that names no result, under the name of the gate that failed it.
+
+The check itself fails, with the message of fallow, when fallow refuses the config, prints no readable report or ends with another code than 0 and 1. It fails with 0 files when no run found a source file to analyze.
+
+### Some files only
+
+`vpa-fallow 'src/*.ts'` still analyzes the whole repository, because a file is unused only in view of all others. It reports the results in the given files, and everything that fallow did not look at.
+
 ## Common Mistakes
 
-- **Running the binary outside `vp run`.** fallow is found on `PATH`, and `vp run` puts `node_modules/.bin` there. Without it the run reports `not-installed`.
+- **Relying on a fallow installed elsewhere.** The tool starts `node_modules/fallow` beside `vite.config.ts` and no other one, so that every machine runs the same version. Without it the run reports `not-installed`.
+- **Setting `FALLOW_PRODUCTION` or another variable of fallow that stands for a field of its config.** The settings come from the `fallow` key alone, so the tool takes these variables, and `FALLOW_DIFF_FILE`, out of the environment of fallow.
 - **Upgrading fallow without fallow-type-aware.** fallow reads only the same version of its companion. The Renovate preset `github>masseater/vpa//libs/vpa-fallow/renovate` raises the two together.
 
 ## Completion
