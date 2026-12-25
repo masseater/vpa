@@ -105,15 +105,22 @@ const findingOf =
 const panicOf =
   (checks: Arr.NonEmptyReadonlyArray<NativeCheck>) =>
   ({ call, file, reason }: typeof PanickedSchema.Type): ToolError => {
-    const id = pipe(
+    const ids = pipe(
+      checks,
+      Arr.map(({ id }) => id),
+    );
+    const failed = pipe(
       Option.fromUndefinedOr(call),
-      Option.flatMap((index) => Arr.get(checks, index)),
+      Option.flatMap((index) => Arr.get(ids, index)),
       Option.match({
-        onNone: () => Arr.headNonEmpty(checks).rule.native.file,
-        onSome: (check) => check.id,
+        onNone: () =>
+          ruleFailed({ id: Arr.headNonEmpty(checks).rule.native.file, file }, [
+            `1 つずつなら失敗しないルール: ${Arr.join(ids, ", ")}`,
+          ]),
+        onSome: (id) => ruleFailed({ id, file }),
       }),
     );
-    return ruleFailed({ id, file })(reason);
+    return failed(reason);
   };
 
 const readsOtherFiles = ({ rule }: NativeCheck): boolean => rule.meta.readsOtherFiles;

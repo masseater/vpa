@@ -21,9 +21,9 @@ const failedAt = ({ id, file }: RulePlace): string =>
 
 /** @internal */
 export const ruleFailed =
-  (place: RulePlace) =>
+  (place: RulePlace, details: readonly string[] = []) =>
   (reason: unknown): ToolError =>
-    checksFailed(`${failedAt(place)}: ${String(reason)}`);
+    checksFailed(`${failedAt(place)}: ${String(reason)}`, details);
 
 /** @stability experimental */
 export const runningRule =

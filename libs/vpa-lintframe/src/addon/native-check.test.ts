@@ -161,6 +161,7 @@ const PANICS: Readonly<Record<string, (call: number) => Panicked>> = {
   "panics on a file": (call) => ({ call, file: "0.md", reason: BROKEN }),
   "panics alone": (call) => ({ call, reason: BROKEN }),
   "panics unnamed": () => ({ reason: BROKEN }),
+  "panics unnamed on a file": () => ({ file: "0.md", reason: BROKEN }),
 };
 
 /** @hime5 vpa-lintframe.test.native-check.panicked-at */
@@ -168,7 +169,11 @@ const PANICKED_AT: Readonly<Record<string, (asked: Asked) => string>> = {
   "panics on a file": (asked) => `${idOf(asked)} が 0.md で失敗した`,
   "panics alone": (asked) => `${idOf(asked)} が失敗した`,
   "panics unnamed": ({ addon }) => `${addon}.node が失敗した`,
+  "panics unnamed on a file": ({ addon }) => `${addon}.node が 0.md で失敗した`,
 };
+
+/** @hime5 vpa-lintframe.test.native-check.ran-together */
+const RAN_TOGETHER = "1 つずつなら失敗しないルール: ";
 
 /** @hime5 vpa-lintframe.test.native-check.input-failure */
 const INPUT_FAILURE = "Rust のルールへ渡す入力を JSON にできない: SchemaError(";
@@ -393,6 +398,22 @@ const panicText = (asked: readonly Asked[]): string =>
     Option.getOrElse(() => NO_FAILURE),
   );
 
+const togetherText = (asked: readonly Asked[]): string => {
+  const isUnnamed = pipe(
+    asked,
+    Arr.findFirst(isPanicking),
+    Option.exists(({ word }) => Str.startsWith("panics unnamed")(word)),
+  );
+  return pipe(
+    Option.liftPredicate(asked, () => isUnnamed),
+    Option.map(Arr.map(idOf)),
+    Option.match({
+      onNone: () => "",
+      onSome: (ids) => `\n  ${RAN_TOGETHER}${Arr.join(ids, ", ")}`,
+    }),
+  );
+};
+
 const failureOf = (asked: Arr.NonEmptyReadonlyArray<Asked>): string => {
   const { addon } = Arr.headNonEmpty(asked);
   if (Arr.contains(THROWS)(wordsOf(asked))) {
@@ -401,7 +422,7 @@ const failureOf = (asked: Arr.NonEmptyReadonlyArray<Asked>): string => {
   if (Arr.contains(MUMBLES)(wordsOf(asked))) {
     return `${addon}.node failed: `;
   }
-  return panicText(asked);
+  return `${panicText(asked)}${togetherText(asked)}`;
 };
 
 const groupsOf = ({ asked }: Plan): readonly Arr.NonEmptyReadonlyArray<Asked>[] =>
@@ -548,7 +569,7 @@ oracleProperty({
   owns: ["src/addon/native-check.ts#checkNative"],
   law: {
     statement:
-      "A linter gets the findings that each rule reports on its files, under the rule's id and in the order of the rules it gave, with the place and the fix that the rule set. Rules of one addon that follow each other are asked in one call, and an addon without a rule is not called. When an addon throws or answers something other than findings, the check fails and names the addon's file, and when a rule panics, it names the rule and the file on which it does, as far as the addon knows them. No later addon is called. An input that JSON cannot hold fails the check before any addon is called. A file is named with everything that was read for it, except when an addon with a rule that reads other files does not name it.",
+      "A linter gets the findings that each rule reports on its files, under the rule's id and in the order of the rules it gave, with the place and the fix that the rule set. Rules of one addon that follow each other are asked in one call, and an addon without a rule is not called. When an addon throws or answers something other than findings, the check fails and names the addon's file, and when a rule panics, it names the rule and the file on which it does, as far as the addon knows them, or all rules of the call when none of them panics alone. No later addon is called. An input that JSON cannot hold fails the check before any addon is called. A file is named with everything that was read for it, except when an addon with a rule that reads other files does not name it.",
     authority: "libs/vpa-lintframe/skills/write-linter/SKILL.md, Rules written in Rust",
     limits: "Two addons that answer in this process, two rules each, and at most three files.",
   },
