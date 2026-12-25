@@ -5,7 +5,7 @@ import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, HashSet, Option, Path, Predicate, flow, pipe } from "effect";
 
 import { findingsOf } from "./attw-findings.ts";
-import { checkedTarball, tarballOf } from "./packed-package.ts";
+import { checkedTarball, onDisk, packedDirectoryOf, tarballOf } from "./packed-package.ts";
 import type { Settings } from "./settings.ts";
 
 type Outcome = ReturnType<typeof mergeOutcomes>;
@@ -90,12 +90,16 @@ const findingsAt =
           checksFailed(`${manifest} のパッケージを検査できない\n  ${message}`),
         ),
       );
-      return Option.some(
-        pipe(
-          findingsOf(checked, settings),
-          Arr.map((finding) => ({ ...finding, file: manifest })),
-        ),
-      );
+      return yield* Effect.forEach(
+        findingsOf(checked, settings),
+        onDisk({
+          root,
+          manifest,
+          directory: packedDirectoryOf(read.success),
+          textOf: checked.textOf,
+        }),
+        { concurrency: 1 },
+      ).pipe(Effect.asSome);
     });
 
 /** @internal */

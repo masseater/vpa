@@ -6,8 +6,13 @@ import { Schema } from "effect";
  */
 export const DEFAULT_IGNORED_RESOLUTIONS = ["node10", "node16-cjs"] as const;
 
-/** @hime5 vpa-attw.settings.resolution-kind */
-const ResolutionKind = Schema.Literals([...DEFAULT_IGNORED_RESOLUTIONS, "node16-esm", "bundler"]);
+/**
+ * @hime5 vpa-attw.settings.resolutions
+ * @internal
+ */
+export const RESOLUTIONS = [...DEFAULT_IGNORED_RESOLUTIONS, "node16-esm", "bundler"] as const;
+
+const ResolutionKind = Schema.Literals(RESOLUTIONS);
 
 /** @hime5 vpa-attw.settings.problem-kind */
 const ProblemKind = Schema.Literals([
