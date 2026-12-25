@@ -97,7 +97,7 @@ const notes = defineLinter<RuleMeta, typeof OwnSchema.fields>({
   files: ["**/*.md"],
   scope: "file",
   settings: OwnSchema,
-  lint,
+  lint: (call) => Effect.map(lint(call), (findings) => ({ findings })),
 });
 
 /** @hime5 vpa-lintframe.test.looks.plugin */

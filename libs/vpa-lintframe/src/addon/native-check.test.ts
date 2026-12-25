@@ -20,7 +20,7 @@ type Check = Parameters<ReturnType<typeof checkNative>>[0][number];
 
 type Addon = Check["rule"]["native"]["addon"];
 
-type Finding = Effect.Success<ReturnType<ReturnType<typeof checkNative>>>[number];
+type Finding = Effect.Success<ReturnType<ReturnType<typeof checkNative>>>["findings"][number];
 
 const idOf = ({ addon, name }: Asked): string => `${addon}/${name}`;
 
@@ -29,6 +29,16 @@ interface Asked {
   readonly addon: string;
   readonly name: string;
   readonly word: string;
+  readonly reads: string;
+}
+
+/** @hime5 vpa-lintframe.test.native-check.reads-by-file */
+type ReadsByFile = Readonly<Record<string, readonly string[]>>;
+
+/** @hime5 vpa-lintframe.test.native-check.reading-rule */
+interface ReadingRule {
+  readonly name: string;
+  readonly reads: string;
 }
 
 /** @hime5 vpa-lintframe.test.native-check.plan */
@@ -43,6 +53,7 @@ interface Expected {
   readonly calls: readonly string[];
   readonly failure: string;
   readonly findings: readonly unknown[];
+  readonly reads: ReadsByFile;
 }
 
 /** @hime5 vpa-lintframe.test.native-check.law */
@@ -54,8 +65,17 @@ const CALLS_LAW = "rules of one addon that follow each other share one call";
 /** @hime5 vpa-lintframe.test.native-check.failure-law */
 const FAILURE_LAW = "a rule left without an answer fails the check and names what gave none";
 
+/** @hime5 vpa-lintframe.test.native-check.reads-law */
+const READS_LAW = "a file is named with all that was read when every addon knows it";
+
+/** @hime5 vpa-lintframe.test.native-check.addons */
+const ADDONS = ["left", "right"] as const;
+
 /** @hime5 vpa-lintframe.test.native-check.findings */
 const FINDINGS = "findings";
+
+/** @hime5 vpa-lintframe.test.native-check.read-files */
+const READ_FILES = "read files";
 
 /** @hime5 vpa-lintframe.test.native-check.failure */
 const FAILURE = "failure";
@@ -101,6 +121,21 @@ const PANICKED = "a rule that panics";
 
 /** @hime5 vpa-lintframe.test.native-check.unwritable */
 const UNWRITABLE = "an input that JSON cannot hold";
+
+/** @hime5 vpa-lintframe.test.native-check.named-by-two */
+const NAMED_BY_TWO = "a file that two addons name";
+
+/** @hime5 vpa-lintframe.test.native-check.not-named-by-one */
+const NOT_NAMED_BY_ONE = "a file that one of two addons names";
+
+/** @hime5 vpa-lintframe.test.native-check.reads-nothing */
+const READS_NOTHING = "reads nothing else";
+
+/** @hime5 vpa-lintframe.test.native-check.names-its-reads */
+const NAMES_ITS_READS = "names what it reads";
+
+/** @hime5 vpa-lintframe.test.native-check.hides-its-reads */
+const HIDES_ITS_READS = "hides what it reads";
 
 /** @hime5 vpa-lintframe.test.native-check.throws */
 const THROWS = "throws";
@@ -151,7 +186,7 @@ const InputSchema = Schema.Struct({
 /** @hime5 vpa-lintframe.test.native-check.calls-schema */
 const CallsSchema = Schema.Struct({
   name: Schema.String,
-  options: Schema.Struct({ word: Schema.String }),
+  options: Schema.Struct({ word: Schema.String, reads: Schema.String }),
 }).pipe(Schema.Array, Schema.fromJsonString);
 
 /** @hime5 vpa-lintframe.test.native-check.json */
@@ -162,9 +197,10 @@ type Note = (addon: string) => void;
 
 /** @hime5 vpa-lintframe.addon.native-check-test.asked-arb */
 const askedArb = record({
-  addon: constantFrom("left", "right"),
+  addon: constantFrom(...ADDONS),
   name: constantFrom("one", "two"),
-  word: constantFrom("a", "é", "none", THROWS, MUMBLES, ...Rec.keys(PANICS)),
+  word: constantFrom("a", "é", "none", "none", THROWS, MUMBLES, ...Rec.keys(PANICS)),
+  reads: constantFrom(READS_NOTHING, READS_NOTHING, NAMES_ITS_READS, HIDES_ITS_READS),
 });
 
 /** @hime5 vpa-lintframe.addon.native-check-test.plan-arb */
@@ -215,15 +251,54 @@ const panicIn = (calls: typeof CallsSchema.Type): Option.Option<Panicked> =>
     Arr.head,
   );
 
-const findingsIn = (
+const readBy = (
+  addon: string,
+  files: ReturnType<typeof filesOf>,
+  rules: readonly ReadingRule[],
+): Option.Option<ReadsByFile> => {
+  const reading = pipe(
+    rules,
+    Arr.filter(({ reads }) => reads !== READS_NOTHING),
+  );
+  const read = pipe(
+    reading,
+    Arr.map(({ name }) => `${addon}-${name}.txt`),
+  );
+  const named = pipe(
+    files,
+    Arr.filter(({ text }) => Str.isNonEmpty(text)),
+    Arr.map(({ path }) => [path, read] as const),
+  );
+  return pipe(
+    Option.some(Rec.fromEntries(named)),
+    Option.filter(() => Arr.isReadonlyArrayNonEmpty(reading)),
+    Option.filter(
+      () =>
+        !pipe(
+          rules,
+          Arr.some(({ reads }) => reads === HIDES_ITS_READS),
+        ),
+    ),
+  );
+};
+
+const answerIn = (
   addon: string,
   { files }: typeof InputSchema.Type,
   calls: typeof CallsSchema.Type,
-): readonly unknown[] =>
-  pipe(
+): unknown => {
+  const rules = pipe(
     calls,
-    Arr.map(({ name, options }) => reportedBy({ addon, name, word: options.word }, files)),
+    Arr.map(({ name, options }) => ({ name, reads: options.reads })),
   );
+  return {
+    findings: pipe(
+      calls,
+      Arr.map(({ name, options }) => reportedBy({ addon, name, ...options }, files)),
+    ),
+    ...Rec.getSomes({ reads: readBy(addon, files, rules) }),
+  };
+};
 
 const answerOf = (addon: string, given: string, rules: string): Option.Option<string> =>
   pipe(
@@ -232,7 +307,7 @@ const answerOf = (addon: string, given: string, rules: string): Option.Option<st
     Option.map(([read, calls]) =>
       Option.match(panicIn(calls), {
         onSome: (panicked): unknown => ({ panicked }),
-        onNone: () => ({ findings: findingsIn(addon, read, calls) }),
+        onNone: () => answerIn(addon, read, calls),
       }),
     ),
     Option.flatMap(Schema.encodeUnknownOption(JsonSchema)),
@@ -268,10 +343,10 @@ const checksOf = ({ asked }: Plan, note: Note): readonly Check[] => {
         Option.map((addon) => ({
           id: idOf(one),
           rule: {
-            meta: { description: one.name, readsOtherFiles: false },
+            meta: { description: one.name, readsOtherFiles: one.reads !== READS_NOTHING },
             native: { addon, name: one.name, file: `${one.addon}.node` },
           },
-          options: { word: one.word },
+          options: { word: one.word, reads: one.reads },
         })),
         Option.toArray,
       ),
@@ -346,10 +421,59 @@ const foundBy = (plan: Plan): readonly unknown[] =>
     ),
   );
 
+const readNothing = (files: ReturnType<typeof filesOf>): ReadsByFile => {
+  const named = pipe(
+    files,
+    Arr.map(({ path }) => [path, []] as const),
+  );
+  return Rec.fromEntries(named);
+};
+
+const namedIn =
+  (files: ReturnType<typeof filesOf>) =>
+  (asked: Arr.NonEmptyReadonlyArray<Asked>): Option.Option<ReadsByFile> => {
+    if (
+      pipe(
+        asked,
+        Arr.every(({ reads }) => reads === READS_NOTHING),
+      )
+    ) {
+      return Option.some(readNothing(files));
+    }
+    return readBy(Arr.headNonEmpty(asked).addon, files, asked);
+  };
+
+const namedBy = (plan: Plan): readonly Option.Option<ReadsByFile>[] => {
+  const nameOne = namedIn(filesOf(plan));
+  return pipe(groupsOf(plan), Arr.map(nameOne));
+};
+
+const readsOf = (plan: Plan): ReadsByFile => {
+  const named = namedBy(plan);
+  const readFor = (path: string): Option.Option<readonly string[]> =>
+    pipe(
+      named,
+      Arr.map((reads) =>
+        pipe(
+          reads,
+          Option.flatMap((read) => Rec.get(read, path)),
+        ),
+      ),
+      Option.all,
+      Option.map(Arr.flatten),
+    );
+  return pipe(
+    filesOf(plan),
+    Arr.map(({ path }) => [path, readFor(path)] as const),
+    Rec.fromEntries,
+    Rec.getSomes,
+  );
+};
+
 const expectedOf = (plan: Plan): Expected => {
   const groups = groupsOf(plan);
   if (plan.read === "endless" && Arr.isReadonlyArrayNonEmpty(groups)) {
-    return { calls: [], failure: INPUT_FAILURE, findings: [] };
+    return { calls: [], failure: INPUT_FAILURE, findings: [], reads: {} };
   }
   const answered = pipe(groups, Arr.takeWhile(isAnswered));
   const calls = pipe(
@@ -358,13 +482,38 @@ const expectedOf = (plan: Plan): Expected => {
     Arr.map((group) => Arr.headNonEmpty(group).addon),
   );
   return Option.match(Arr.get(groups, answered.length), {
-    onNone: () => ({ calls, failure: NO_FAILURE, findings: foundBy(plan) }),
-    onSome: (silent) => ({ calls, failure: failureOf(silent), findings: [] }),
+    onNone: () => ({
+      calls,
+      failure: NO_FAILURE,
+      findings: foundBy(plan),
+      reads: readsOf(plan),
+    }),
+    onSome: (silent) => ({ calls, failure: failureOf(silent), findings: [], reads: {} }),
   });
 };
 
+const isNamedByTwo = (plan: Plan): boolean =>
+  pipe(
+    Rec.values(readsOf(plan)),
+    Arr.some((read) =>
+      pipe(
+        ADDONS,
+        Arr.every((addon) => pipe(read, Arr.some(Str.startsWith(addon)))),
+      ),
+    ),
+  );
+
+const isNamedByFirst = (plan: Plan): boolean =>
+  pipe(
+    namedBy(plan),
+    Arr.head,
+    Option.flatten,
+    Option.exists((reads) => Rec.size(reads) > Rec.size(readsOf(plan))),
+  );
+
 const reached = (plan: Plan): readonly string[] => {
   const { calls, failure } = expectedOf(plan);
+  const isAnsweredByTwo = failure === NO_FAILURE && calls.length > ONE;
   const isTogether = pipe(
     groupsOf(plan),
     Arr.take(calls.length),
@@ -378,6 +527,8 @@ const reached = (plan: Plan): readonly string[] => {
       [SILENT, Str.includes(".node failed")(failure)],
       [PANICKED, Str.includes(BROKEN)(failure)],
       [UNWRITABLE, failure === INPUT_FAILURE],
+      [NAMED_BY_TWO, isAnsweredByTwo && isNamedByTwo(plan)],
+      [NOT_NAMED_BY_ONE, isAnsweredByTwo && isNamedByFirst(plan)],
     ] as const,
     Arr.filter(([, isReached]) => isReached),
     Arr.map(([state]) => state),
@@ -397,7 +548,7 @@ oracleProperty({
   owns: ["src/addon/native-check.ts#checkNative"],
   law: {
     statement:
-      "A linter gets the findings that each rule reports on its files, under the rule's id and in the order of the rules it gave, with the place and the fix that the rule set. Rules of one addon that follow each other are asked in one call, and an addon without a rule is not called. When an addon throws or answers something other than findings, the check fails and names the addon's file, and when a rule panics, it names the rule and the file on which it does, as far as the addon knows them. No later addon is called. An input that JSON cannot hold fails the check before any addon is called.",
+      "A linter gets the findings that each rule reports on its files, under the rule's id and in the order of the rules it gave, with the place and the fix that the rule set. Rules of one addon that follow each other are asked in one call, and an addon without a rule is not called. When an addon throws or answers something other than findings, the check fails and names the addon's file, and when a rule panics, it names the rule and the file on which it does, as far as the addon knows them. No later addon is called. An input that JSON cannot hold fails the check before any addon is called. A file is named with everything that was read for it, except when an addon with a rule that reads other files does not name it.",
     authority: "libs/vpa-lintframe/skills/write-linter/SKILL.md, Rules written in Rust",
     limits: "Two addons that answer in this process, two rules each, and at most three files.",
   },
@@ -405,7 +556,16 @@ oracleProperty({
     arbitrary: planArb,
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
-    states: [NO_RULE, IN_TURN, TOGETHER, SILENT, PANICKED, UNWRITABLE],
+    states: [
+      NO_RULE,
+      IN_TURN,
+      TOGETHER,
+      SILENT,
+      PANICKED,
+      UNWRITABLE,
+      NAMED_BY_TWO,
+      NOT_NAMED_BY_ONE,
+    ],
     constructed: [
       {
         name: NO_RULE,
@@ -419,10 +579,35 @@ oracleProperty({
           read: "words",
           texts: ["é a", "a"],
           asked: [
-            { addon: "left", name: "two", word: "a" },
-            { addon: "left", name: "one", word: "é" },
-            { addon: "right", name: "two", word: "é" },
-            { addon: "left", name: "two", word: "none" },
+            { addon: "left", name: "two", word: "a", reads: READS_NOTHING },
+            { addon: "left", name: "one", word: "é", reads: READS_NOTHING },
+            { addon: "right", name: "two", word: "é", reads: READS_NOTHING },
+            { addon: "left", name: "two", word: "none", reads: READS_NOTHING },
+          ],
+        }),
+      },
+      {
+        name: NAMED_BY_TWO,
+        enters: [NAMED_BY_TWO, NOT_NAMED_BY_ONE],
+        build: (): Plan => ({
+          read: "words",
+          texts: ["a", ""],
+          asked: [
+            { addon: "left", name: "two", word: "a", reads: READS_NOTHING },
+            { addon: "right", name: "two", word: "a", reads: NAMES_ITS_READS },
+            { addon: "left", name: "one", word: "a", reads: NAMES_ITS_READS },
+          ],
+        }),
+      },
+      {
+        name: NOT_NAMED_BY_ONE,
+        enters: [NOT_NAMED_BY_ONE],
+        build: (): Plan => ({
+          read: "words",
+          texts: ["a"],
+          asked: [
+            { addon: "left", name: "two", word: "a", reads: NAMES_ITS_READS },
+            { addon: "right", name: "two", word: "a", reads: HIDES_ITS_READS },
           ],
         }),
       },
@@ -433,9 +618,9 @@ oracleProperty({
           ...generated,
           read: "words",
           asked: [
-            { addon: "left", name: "one", word: "a" },
-            { addon: "right", name: "one", word: THROWS },
-            { addon: "left", name: "two", word: "a" },
+            { addon: "left", name: "one", word: "a", reads: READS_NOTHING },
+            { addon: "right", name: "one", word: THROWS, reads: READS_NOTHING },
+            { addon: "left", name: "two", word: "a", reads: READS_NOTHING },
           ],
         }),
       },
@@ -445,7 +630,7 @@ oracleProperty({
         build: (generated: Plan): Plan => ({
           ...generated,
           read: "words",
-          asked: [{ addon: "right", name: "one", word: MUMBLES }],
+          asked: [{ addon: "right", name: "one", word: MUMBLES, reads: READS_NOTHING }],
         }),
       },
       ...pipe(
@@ -457,9 +642,9 @@ oracleProperty({
             ...generated,
             read: "words",
             asked: [
-              { addon: "left", name: "one", word: "a" },
-              { addon: "left", name: "two", word },
-              { addon: "right", name: "one", word: "a" },
+              { addon: "left", name: "one", word: "a", reads: READS_NOTHING },
+              { addon: "left", name: "two", word, reads: READS_NOTHING },
+              { addon: "right", name: "one", word: "a", reads: READS_NOTHING },
             ],
           }),
         })),
@@ -470,7 +655,7 @@ oracleProperty({
         build: (generated: Plan): Plan => ({
           ...generated,
           read: "endless",
-          asked: [{ addon: "left", name: "one", word: "a" }],
+          asked: [{ addon: "left", name: "one", word: "a", reads: READS_NOTHING }],
         }),
       },
     ],
@@ -485,19 +670,26 @@ oracleProperty({
     const read = Rec.get<string, unknown>(READS, plan.read);
     const checking = Effect.suspend(() =>
       checkNative({ root: "/r", files: filesOf(plan), read: Option.getOrThrow(read) })(checks),
+    ).pipe(
+      Effect.map(({ findings, reads }) => ({
+        failure: NO_FAILURE,
+        findings: pipe(findings, Arr.map(written)),
+        reads,
+      })),
     );
     return Effect.promise(() => Effect.runPromiseExit(checking)).pipe(
       Effect.map(
         Exit.match({
-          onFailure: (cause) => ({ failure: messageOf(cause), findings: [] }),
-          onSuccess: (found) => ({ failure: NO_FAILURE, findings: pipe(found, Arr.map(written)) }),
+          onFailure: (cause) => ({ failure: messageOf(cause), findings: [], reads: {} }),
+          onSuccess: (found) => found,
         }),
       ),
-      Effect.flatMap(({ failure, findings }) =>
+      Effect.flatMap(({ failure, findings, reads }) =>
         Effect.sync(() => {
           observe(CALLS, called);
           observe(FAILURE, failure);
           observe(FINDINGS, findings);
+          observe(READ_FILES, reads);
         }),
       ),
       Effect.runPromise,
@@ -516,6 +708,7 @@ oracleProperty({
       differs(FAILURE, FAILURE_LAW, failure, expected.failure) ??
       differs(FINDINGS, LAW, at(FINDINGS), expected.findings) ??
       differs(CALLS, CALLS_LAW, at(CALLS), expected.calls) ??
+      differs(READ_FILES, READS_LAW, at(READ_FILES), expected.reads) ??
       pass
     );
   },
@@ -545,6 +738,21 @@ oracleProperty({
           Arr.map(({ checkpoint, value }) => {
             if (checkpoint === FINDINGS) {
               return { checkpoint, value: [] };
+            }
+            return { checkpoint, value };
+          }),
+        ),
+    },
+    {
+      name: "names no file",
+      law: READS_LAW,
+      history: { constructed: NAMED_BY_TWO },
+      corrupt: (observations): readonly Observation[] =>
+        pipe(
+          observations,
+          Arr.map(({ checkpoint, value }) => {
+            if (checkpoint === READ_FILES) {
+              return { checkpoint, value: {} };
             }
             return { checkpoint, value };
           }),

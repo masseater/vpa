@@ -40,21 +40,23 @@ const LOCKFILES = ["node_modules/.pnpm/lock.yaml", "pnpm-lock.yaml"];
 /** @hime5 vpa-lintframe.cache.position */
 const PositionSchema = Schema.optional(Schema.Finite);
 
-/** @hime5 vpa-lintframe.cache.finding */
-const FindingSchema = Schema.Struct({
+/** @hime5 vpa-lintframe.cache.finding-fields */
+const FINDING_FIELDS = {
   rule: Schema.String,
   file: Schema.String,
   line: PositionSchema,
   column: PositionSchema,
   length: PositionSchema,
+  excerpt: Schema.optional(Schema.String),
   message: Schema.String,
   fix: Schema.optional(FixSchema),
-});
+} satisfies Readonly<Record<keyof Finding, Schema.Top>>;
 
 /** @hime5 vpa-lintframe.cache.entry-schema */
 const EntrySchema = Schema.Struct({
   key: Schema.String,
-  findings: FindingSchema.pipe(Schema.Array, Schema.OptionFromOptionalKey),
+  findings: Schema.Struct(FINDING_FIELDS).pipe(Schema.Array, Schema.OptionFromOptionalKey),
+  reads: Schema.String.pipe(Schema.Array, Schema.OptionFromOptionalKey),
 });
 
 /** @hime5 vpa-lintframe.cache.index-schema */
@@ -69,6 +71,7 @@ const IndexSchema = Schema.fromJsonString(
 interface Entry {
   readonly key: string;
   readonly findings: Option.Option<readonly Finding[]>;
+  readonly reads: Option.Option<readonly string[]>;
 }
 
 /**

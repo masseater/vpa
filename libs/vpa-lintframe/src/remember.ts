@@ -1,6 +1,8 @@
 import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Predicate, pipe } from "effect";
 
+import type { ActiveRule } from "./active.ts";
+import type { Found } from "./file-check.ts";
 import type { Planned } from "./group.ts";
 import type { RuleSet } from "./rule-set.ts";
 
@@ -12,6 +14,7 @@ type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
  */
 export interface Memory {
   readonly findings: Option.Option<readonly Finding[]>;
+  readonly reads: Option.Option<readonly string[]>;
 }
 
 /** @internal */
@@ -23,9 +26,7 @@ export interface Target<Rule> {
 
 interface Checking<Rule, Failure, Services> {
   readonly targets: readonly Target<Rule>[];
-  readonly lint: (
-    planned: readonly Planned<Rule>[],
-  ) => Effect.Effect<readonly Finding[], Failure, Services>;
+  readonly lint: (planned: readonly Planned<Rule>[]) => Effect.Effect<Found, Failure, Services>;
 }
 
 /**
@@ -43,8 +44,16 @@ type Origin = "reading-others" | "new" | "partly-linted" | "unknown";
 /** @hime5 vpa-lintframe.remember.sorted */
 type Sorted = ReadonlyMap<Origin, readonly Finding[]>;
 
+/** @hime5 vpa-lintframe.remember.passes */
+interface Passes {
+  readonly first: Found;
+  readonly second: Found;
+  readonly sorted: Sorted;
+  readonly again: ReadonlySet<string>;
+}
+
 /** @hime5 vpa-lintframe.remember.lint-whole */
-const LINT_WHOLE: Memory = { findings: Option.none() };
+const LINT_WHOLE: Memory = { findings: Option.none(), reads: Option.none() };
 
 const rememberedOf = ({ memory }: Target<unknown>): Option.Option<readonly Finding[]> =>
   pipe(
@@ -52,23 +61,32 @@ const rememberedOf = ({ memory }: Target<unknown>): Option.Option<readonly Findi
     Option.flatMap(({ findings }) => findings),
   );
 
-const readsOthers = ({ ruleSet }: Target<unknown>): boolean =>
-  Arr.isReadonlyArrayNonEmpty(ruleSet.readingOthers);
+const isRemembered = (target: Target<unknown>): boolean => Option.isSome(rememberedOf(target));
+
+const rulesLeft = <Rule>(target: Target<Rule>): readonly ActiveRule<Rule>[] => {
+  const { memory, ruleSet } = target;
+  if (!isRemembered(target)) {
+    return ruleSet.rules;
+  }
+  if (Option.exists(memory, ({ reads }) => Option.isSome(reads))) {
+    return [];
+  }
+  return ruleSet.readingOthers;
+};
 
 /** @internal */
 export const isLeftToLint = (target: Target<unknown>): boolean =>
-  readsOthers(target) || Option.isNone(rememberedOf(target));
+  Arr.isReadonlyArrayNonEmpty(rulesLeft(target));
 
 const wholePlan = <Rule>({ path, ruleSet }: Target<Rule>): Planned<Rule> => ({
   path,
   rules: ruleSet.rules,
 });
 
-const firstPlan = <Rule>(target: Target<Rule>): Planned<Rule> =>
-  Option.match(rememberedOf(target), {
-    onNone: () => wholePlan(target),
-    onSome: () => ({ path: target.path, rules: target.ruleSet.readingOthers }),
-  });
+const firstPlan = <Rule>(target: Target<Rule>): Planned<Rule> => ({
+  path: target.path,
+  rules: rulesLeft(target),
+});
 
 const idsReadingOthers = (targets: readonly Target<unknown>[]): ReadonlySet<string> => {
   const ruleSets = new Set(
@@ -101,10 +119,10 @@ const originIn = (
       return "reading-others";
     }
     const target = Option.fromUndefinedOr(byPath.get(file));
-    if (Option.exists(target, (found) => Option.isNone(rememberedOf(found)))) {
+    if (Option.exists(target, Predicate.not(isRemembered))) {
       return "new";
     }
-    if (Option.exists(target, readsOthers)) {
+    if (Option.exists(target, isLeftToLint)) {
       return "partly-linted";
     }
     return "unknown";
@@ -121,34 +139,69 @@ const pathsOf = (findings: readonly Finding[]): ReadonlySet<string> =>
 
 const foundAs = (sorted: Sorted, origin: Origin): readonly Finding[] => sorted.get(origin) ?? [];
 
-const memoryOf = (target: Target<unknown>, found: readonly Finding[]): Memory => {
-  const isOwn = ({ rule }: Finding): boolean => !target.ruleSet.ids.has(rule);
-  if (readsOthers(target) && pipe(found, Arr.some(isOwn))) {
+const byFile = (findings: readonly Finding[]): ((path: string) => readonly Finding[]) => {
+  const found = Map.groupBy(findings, ({ file }) => file);
+  return (path) => found.get(path) ?? [];
+};
+
+const completeIn = ({ findings, reads }: Found): ((path: string) => Option.Option<Memory>) => {
+  const foundOn = byFile(findings);
+  return (path) =>
+    pipe(
+      Option.fromUndefinedOr(reads.get(path)),
+      Option.map((read) => ({ findings: Option.some(foundOn(path)), reads: Option.some(read) })),
+    );
+};
+
+const incompleteOf = (target: Target<unknown>, found: readonly Finding[]): Memory => {
+  const { ids, readingOthers } = target.ruleSet;
+  const isOwn = ({ rule }: Finding): boolean => !ids.has(rule);
+  if (Arr.isReadonlyArrayNonEmpty(readingOthers) && pipe(found, Arr.some(isOwn))) {
     return LINT_WHOLE;
   }
-  return { findings: Option.some(found) };
+  return { findings: Option.some(found), reads: Option.none() };
 };
 
 const learnedFrom = (
   targets: readonly Target<unknown>[],
-  sorted: Sorted,
+  { first, second, sorted, again }: Passes,
 ): ReadonlyMap<string, Memory> => {
   if (sorted.has("unknown")) {
     return new Map();
   }
-  const again = pathsOf(foundAs(sorted, "partly-linted"));
-  const found = Map.groupBy(foundAs(sorted, "new"), ({ file }) => file);
-  return new Map([
-    ...pipe(
+  const completeAtFirst = completeIn(first);
+  const completeAgain = completeIn(second);
+  const foundNew = byFile(foundAs(sorted, "new"));
+  const memoryOf = (target: Target<unknown>): Option.Option<Memory> => {
+    const { path } = target;
+    if (again.has(path)) {
+      return Option.orElseSome(completeAgain(path), () => LINT_WHOLE);
+    }
+    if (isRemembered(target)) {
+      return Option.none();
+    }
+    return pipe(
+      completeAtFirst(path),
+      Option.orElse(() =>
+        pipe(
+          Option.liftPredicate(target, ({ memory }) => Option.isNone(memory)),
+          Option.map(() => incompleteOf(target, foundNew(path))),
+        ),
+      ),
+    );
+  };
+  return new Map(
+    pipe(
       targets,
-      Arr.filter(({ memory }) => Option.isNone(memory)),
-      Arr.map((target) => [target.path, memoryOf(target, found.get(target.path) ?? [])] as const),
+      Arr.map((target) =>
+        pipe(
+          memoryOf(target),
+          Option.map((memory) => [target.path, memory] as const),
+        ),
+      ),
+      Arr.getSomes,
     ),
-    ...pipe(
-      Arr.fromIterable(again),
-      Arr.map((path) => [path, LINT_WHOLE] as const),
-    ),
-  ]);
+  );
 };
 
 /** @internal */
@@ -159,7 +212,7 @@ export const checkRemembering = <Rule, Failure, Services>({
   Effect.gen(function* remembering() {
     const readingOthers = idsReadingOthers(targets);
     const first = yield* lint(pipe(targets, Arr.map(firstPlan)));
-    const sorted = Map.groupBy(first, originIn(targets, readingOthers));
+    const sorted = Map.groupBy(first.findings, originIn(targets, readingOthers));
     const again = pathsOf(foundAs(sorted, "partly-linted"));
     const isAgain = ({ path }: Target<Rule>): boolean => again.has(path);
     const second = yield* lint(pipe(targets, Arr.filter(isAgain), Arr.map(wholePlan)));
@@ -175,9 +228,9 @@ export const checkRemembering = <Rule, Failure, Services>({
       ...foundAs(sorted, "new"),
       ...foundAs(sorted, "unknown"),
       ...pipe(
-        second,
+        second.findings,
         Arr.filter(({ rule }) => !readingOthers.has(rule)),
       ),
     ];
-    return { findings, learned: learnedFrom(targets, sorted) };
+    return { findings, learned: learnedFrom(targets, { first, second, sorted, again }) };
   });

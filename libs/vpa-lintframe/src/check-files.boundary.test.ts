@@ -31,7 +31,7 @@ type Definition = Parameters<typeof defineLinter>[0];
 type LintCall = Parameters<Definition["lint"]>[0];
 
 /** @hime5 vpa-lintframe.test.check-files.finding */
-type Finding = Effect.Success<ReturnType<Definition["lint"]>>[number];
+type Finding = Effect.Success<ReturnType<Definition["lint"]>>["findings"][number];
 
 /** @hime5 vpa-lintframe.test.check-files.fixture-services */
 type FixtureServices = Scope.Scope | ToolServices;
@@ -134,12 +134,12 @@ const reportingOn = (places: readonly string[]): Linter =>
   linterOf({
     scope: "repository",
     lint: () =>
-      Effect.succeed(
-        pipe(
+      Effect.succeed({
+        findings: pipe(
           places,
           Arr.map((file) => ({ rule: "notes/one", file, message: "it is not welcome" })),
         ),
-      ),
+      }),
   });
 
 const filesOf = (findings: readonly Finding[]): readonly string[] =>
@@ -194,7 +194,7 @@ const orders = Effect.gen(function* orders() {
   const root = yield* repository();
   const linter = linterOf({
     scope: "file",
-    lint: (call) => Effect.sync(() => twoRulesOnALine(call)),
+    lint: (call) => Effect.sync(() => ({ findings: twoRulesOnALine(call) })),
   });
   const first = yield* checked(linter, root);
   yield* fs.writeFileString(path.join(root, "docs/b.md"), "two again\n").pipe(Effect.orDie);
@@ -222,7 +222,7 @@ const askingFor = (times: number, scope: Definition["scope"] = "file"): Linter =
         pipe([listing, listing], Arr.take(times)),
         (ask) => ask.pipe(Effect.flatMap((entries) => Ref.set(listed, entries))),
         { concurrency: 1 },
-      ).pipe(Effect.as([])),
+      ).pipe(Effect.as({ findings: [] })),
   });
 
 /** @hime5 vpa-lintframe.test.check-files.runs-git-once */

@@ -5,9 +5,7 @@ use std::{mem, slice};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::{Call, Finding, Input};
-
-type Found = Result<Vec<Vec<Finding>>, String>;
+use crate::{Call, Found, Input};
 
 #[derive(Serialize)]
 struct Panicked {
@@ -19,10 +17,10 @@ struct Panicked {
 }
 
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(untagged)]
 enum Answer {
-    Findings(Vec<Vec<Finding>>),
-    Panicked(Panicked),
+    Found(Found),
+    Panicked { panicked: Panicked },
 }
 
 fn said_by(panic: &(dyn Any + Send)) -> &str {
@@ -61,7 +59,7 @@ fn left_with_culprit<Read>(
 fn blamed<Read>(
     mut input: Input<Read>,
     calls: &[Call],
-    check: impl Fn(&Input<Read>, &[Call]) -> Found,
+    check: impl Fn(&Input<Read>, &[Call]) -> Result<Found, String>,
     reason: String,
 ) -> Panicked {
     let loud = take_hook();
@@ -91,24 +89,26 @@ fn blamed<Read>(
 pub fn answer<Read: DeserializeOwned>(
     input: &[u8],
     rules: &str,
-    check: impl Fn(&Input<Read>, &[Call]) -> Found,
+    check: impl Fn(&Input<Read>, &[Call]) -> Result<Found, String>,
 ) -> Result<String, String> {
     let input: Input<Read> = serde_json::from_slice(input)
         .map_err(|error| format!("could not read the input: {error}"))?;
     let calls: Vec<Call> = serde_json::from_str(rules)
         .map_err(|error| format!("could not read the rules to run: {error}"))?;
     let answer = match caught(|| check(&input, &calls)) {
-        Err(reason) => Answer::Panicked(blamed(input, &calls, check, reason)),
+        Err(reason) => Answer::Panicked {
+            panicked: blamed(input, &calls, check, reason),
+        },
         Ok(found) => {
             let found = found?;
-            if found.len() != calls.len() {
+            if found.findings.len() != calls.len() {
                 return Err(format!(
                     "the plugin answered {} of {} rules",
-                    found.len(),
+                    found.findings.len(),
                     calls.len()
                 ));
             }
-            Answer::Findings(found)
+            Answer::Found(found)
         }
     };
     serde_json::to_string(&answer).map_err(|error| error.to_string())
@@ -116,10 +116,12 @@ pub fn answer<Read: DeserializeOwned>(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use serde_json::{Value, json};
 
-    use super::{Found, answer};
-    use crate::{Call, Context, Finding, Input, Rule, run};
+    use super::answer;
+    use crate::{Call, Context, Finding, Found, Input, Rule, run};
 
     struct Shout;
 
@@ -198,8 +200,8 @@ mod tests {
             .into_bytes()
     }
 
-    fn check(input: &Input<Value>, calls: &[Call]) -> Found {
-        calls
+    fn check(input: &Input<Value>, calls: &[Call]) -> Result<Found, String> {
+        let findings = calls
             .iter()
             .map(|call| match call.name.as_str() {
                 Shout::NAME => Ok(run(&Shout, input, &call.options)),
@@ -208,7 +210,11 @@ mod tests {
                 NeedsFirst::NAME => Ok(run(&NeedsFirst, input, &call.options)),
                 name => Err(format!("no rule {name}")),
             })
-            .collect()
+            .collect::<Result<_, _>>()?;
+        Ok(Found {
+            findings,
+            ..Found::default()
+        })
     }
 
     fn answered(texts: &[&str], rules: &Value) -> Value {
@@ -282,7 +288,7 @@ mod tests {
         let rules = json!([{ "name": "a", "options": {} }, { "name": "b", "options": {} }]);
         let answered = answer::<Value>(&input(&["a"]), &rules.to_string(), |_, calls| {
             assert!(calls.len() < 2, "two at once");
-            Ok(Vec::new())
+            Ok(Found::default())
         });
         assert_eq!(
             answered.as_deref(),
@@ -293,7 +299,23 @@ mod tests {
     #[test]
     fn a_plugin_that_leaves_a_rule_unanswered_fails() {
         let rules = json!([{ "name": "shout", "options": {} }]).to_string();
-        let failed = answer::<Value>(&input(&["a"]), &rules, |_, _| Ok(Vec::new()));
+        let failed = answer::<Value>(&input(&["a"]), &rules, |_, _| Ok(Found::default()));
         assert_eq!(failed, Err("the plugin answered 0 of 1 rules".to_owned()));
+    }
+
+    #[test]
+    fn a_plugin_names_what_it_read_for_a_file() {
+        let rules = json!([{ "name": "shout", "options": {} }]).to_string();
+        let answered = answer::<Value>(&input(&["a"]), &rules, |input, _| {
+            let read = vec!["parts/one.md".to_owned(), "parts".to_owned()];
+            Ok(Found {
+                findings: vec![Vec::new()],
+                reads: BTreeMap::from([(input.files[0].path.clone(), read)]),
+            })
+        });
+        assert_eq!(
+            answered.as_deref(),
+            Ok(r#"{"findings":[[]],"reads":{"0.md":["parts/one.md","parts"]}}"#)
+        );
     }
 }

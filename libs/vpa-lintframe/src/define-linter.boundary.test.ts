@@ -121,10 +121,10 @@ const lintGroup =
         pipe(group.rules, Arr.filter(isNative)),
       );
       const words = pipe(group.rules, Arr.filter(isWord), Arr.flatMap(wordFindings(files)));
-      return [...native, ...words];
+      return [...native.findings, ...words];
     });
 
-const lint = (call: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
+const lintAll = (call: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
   Effect.forEach(call.groups, lintGroup(call), { concurrency: 1 }).pipe(Effect.map(Arr.flatten));
 
 /**
@@ -134,7 +134,7 @@ const words = defineLinter<WordRule, typeof OwnSchema.fields>({
   files: ["**/*.md"],
   scope: "file",
   settings: OwnSchema,
-  lint,
+  lint: (call) => Effect.map(lintAll(call), (findings) => ({ findings })),
 });
 
 /**
@@ -145,10 +145,11 @@ const whole = defineLinter<WordRule, typeof OwnSchema.fields>({
   scope: "repository",
   settings: OwnSchema,
   lint: (call) =>
-    lint(call).pipe(
+    lintAll(call).pipe(
       Effect.map(
         Arr.append({ rule: "whole", file: "docs/b.txt", message: "no document names it" }),
       ),
+      Effect.map((findings) => ({ findings })),
     ),
 });
 

@@ -161,22 +161,28 @@ const settledWays = (since: Since, looks: Looks): Settled =>
     return yield* settledOn(since, Arr.fromIterable(looks.keys()), wayTo(ground));
   });
 
+/** @hime5 vpa-lintframe.settled.looked */
+interface Looked {
+  readonly looks: Looks;
+  readonly read: ReadonlySet<string>;
+}
+
 /** @internal */
-export const settledAmong = ({ root, time }: Since, looks: Looks): Settled =>
+export const settledAmong = ({ root, time }: Since, { looks, read }: Looked): Settled =>
   Effect.gen(function* settled() {
     const path = yield* Path.Path;
     const since = { root: path.resolve(root), time };
-    const links = new Map(
+    const toFollow = new Map(
       pipe(
         Arr.fromIterable(looks),
-        Arr.filter(([, { target }]) => Option.isSome(target)),
+        Arr.filter(([given, { target }]) => read.has(given) || Option.isSome(target)),
       ),
     );
     const files = pipe(
       Arr.fromIterable(looks.keys()),
-      Arr.filter((given) => !links.has(given)),
+      Arr.filter((given) => !toFollow.has(given)),
     );
-    const settledPaths = yield* settledFiles(since, files);
-    const settledLinks = yield* settledWays(since, links);
-    return settledPaths.union(settledLinks);
+    const settledHere = yield* settledFiles(since, files);
+    const settledElsewhere = yield* settledWays(since, toFollow);
+    return settledHere.union(settledElsewhere);
   });

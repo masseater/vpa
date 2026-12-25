@@ -19,7 +19,7 @@ const failedAt = ({ id, file }: RulePlace): string =>
     }),
   );
 
-/** @stability experimental */
+/** @internal */
 export const ruleFailed =
   (place: RulePlace) =>
   (reason: unknown): ToolError =>

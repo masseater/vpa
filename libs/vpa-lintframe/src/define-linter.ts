@@ -1,5 +1,5 @@
 import { listGitEntries } from "@r_masseater/vpa";
-import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
+import type { defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Predicate, Schema, SchemaIssue, SchemaParser } from "effect";
 import type { SchemaAST } from "effect";
 
@@ -7,14 +7,12 @@ import { activeRules, enabledIds } from "./active.ts";
 import type { ActiveRule } from "./active.ts";
 import { checkFiles } from "./check-files.ts";
 import { grouped } from "./group.ts";
-import type { LintGroup } from "./group.ts";
+import type { Lint, LintCall } from "./lint-call.ts";
 import type { NativeRule } from "./native-rule.ts";
 import { preparedOf } from "./prepare.ts";
 import { IgnoresSchema, OverridesSchema, RulesSchema, pluginsSchemaOf } from "./settings.ts";
 import type { LintSettings, NativePlugin, Plugin, RuleMeta, Scope } from "./settings.ts";
 import { plannedAmong } from "./targets.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
 type ToolContext<Given> = Parameters<
   NonNullable<Parameters<typeof defineTool<string, Given, unknown>>[0]["check"]>
@@ -29,19 +27,6 @@ type ToolRun<Given> = NonNullable<
 type ToolServices = Effect.Services<
   ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
 >;
-
-/** @stability experimental */
-export interface LintCall<Rule, Own> {
-  readonly root: string;
-  readonly groups: readonly LintGroup<Rule>[];
-  readonly settings: Own;
-  readonly listing: ReturnType<typeof listGitEntries>;
-}
-
-/** @stability experimental */
-export type Lint<Rule, Own> = (
-  call: LintCall<Rule | NativeRule, Own>,
-) => Effect.Effect<readonly Finding[], ToolError, ToolServices>;
 
 /**
  * @hime5 vpa-lintframe.define-linter.own-fields

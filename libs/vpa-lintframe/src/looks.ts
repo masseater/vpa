@@ -1,8 +1,18 @@
-import { Array as Arr, Effect, FileSystem, Formatter, Option, Path, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  FileSystem,
+  Formatter,
+  Option,
+  Path,
+  String as Str,
+  pipe,
+} from "effect";
 import type { PlatformError } from "effect";
+import type { Digest } from "effect/crypto";
 
 import type { Files } from "./cache.ts";
-import { digestOfFile } from "./digest.ts";
+import { digestOf, digestOfFile } from "./digest.ts";
 import type { Listed } from "./listed.ts";
 
 /** @hime5 vpa-lintframe.looks.concurrency */
@@ -10,6 +20,9 @@ const CONCURRENCY = 64;
 
 /** @hime5 vpa-lintframe.looks.unlisted */
 const UNLISTED = "unlisted";
+
+/** @hime5 vpa-lintframe.looks.absent */
+const ABSENT = "absent";
 
 /** @hime5 vpa-lintframe.looks.look */
 export interface Look {
@@ -42,27 +55,59 @@ const targetOf = (
     Effect.option,
   );
 
+/** @hime5 vpa-lintframe.looks.seen */
+type Seen = Effect.Effect<string, PlatformError.PlatformError, Files>;
+
+const namesIn = (folder: string): Seen =>
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.readDirectoryEntries(folder)),
+    Effect.map((entries) =>
+      pipe(
+        entries,
+        Arr.map(({ name, type }) => `${name} ${type}`),
+        Arr.sortBy(Str.Order),
+        Arr.join("\0"),
+      ),
+    ),
+    Effect.flatMap(digestOf),
+    Effect.map((names) => `names ${names}`),
+    Effect.catchReason("PlatformError", "BadResource", () => Effect.succeed(ABSENT)),
+  );
+
+const seenAt = (file: string): Seen =>
+  Effect.catchReasons(digestOfFile(file), "PlatformError", {
+    BadResource: () => namesIn(file),
+    NotFound: () => Effect.succeed(ABSENT),
+  });
+
+const listingOf = (listed: Listed, path: string): Effect.Effect<string, never, Digest.Digest> =>
+  Option.match(listed.kindOf(path), {
+    onNone: () =>
+      Option.match(listed.below(path), {
+        onNone: () => Effect.succeed(UNLISTED),
+        onSome: (below) => Effect.map(digestOf(below), (digest) => `below ${digest}`),
+      }),
+    onSome: (kind) => Effect.succeed(kind),
+  });
+
 const lookAt =
   ({ root, listed, mayBeLink }: Looking) =>
   (path: string): Effect.Effect<Look, PlatformError.PlatformError, Files> =>
     Effect.gen(function* look() {
       const paths = yield* Path.Path;
       const file = paths.resolve(root, path);
-      const kind = pipe(
-        listed.kindOf(path),
-        Option.getOrElse(() => UNLISTED),
-      );
+      const listing = yield* listingOf(listed, path);
       const target = yield* targetOf(file).pipe(
         Effect.when(Effect.sync(() => mayBeLink(path))),
         Effect.map(Option.flatten),
       );
-      const seen = yield* digestOfFile(file);
+      const seen = yield* seenAt(file);
       const lead = pipe(
         target,
         Option.map((to) => Formatter.format(to)),
         Option.toArray,
       );
-      return { text: Arr.join([kind, seen, ...lead], " "), target };
+      return { text: Arr.join([listing, seen, ...lead], " "), target };
     });
 
 const looksAt = (looking: Looking, paths: Iterable<string>): Effect.Effect<Looks, never, Files> =>

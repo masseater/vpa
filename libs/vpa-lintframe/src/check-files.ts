@@ -47,9 +47,11 @@ const checkWithin = <Rule, Own>(
   { listed, asked }: RepositoryFiles,
 ): Effect.Effect<readonly Finding[], ToolError, ToolServices> => {
   const isAsked = placesOf(asked);
-  return Effect.map(
-    lintIn(check)(plannedAmong(check)(listed)),
-    Arr.filter(({ file }) => isAsked(file)),
+  return Effect.map(lintIn(check)(plannedAmong(check)(listed)), ({ findings }) =>
+    pipe(
+      findings,
+      Arr.filter(({ file }) => isAsked(file)),
+    ),
   );
 };
 
@@ -70,7 +72,7 @@ export const checkFiles = <Rule, Own>(
         return checkEachFile(check, planned);
       }
       if (Arr.isReadonlyArrayEmpty(context.arguments)) {
-        return lintIn(check)(planned);
+        return Effect.map(lintIn(check)(planned), (found) => found.findings);
       }
       return checkWithin(check, { listed, asked });
     });

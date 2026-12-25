@@ -1,16 +1,14 @@
 import { Array as Arr, Effect, Formatter, Option, Record as Rec, pipe } from "effect";
 import type { Digest } from "effect/crypto";
 
-import { saveCache } from "./cache.ts";
-import type { Cache, Draft, Entries, Files } from "./cache.ts";
+import type { Cache, Files } from "./cache.ts";
 import { digestOf } from "./digest.ts";
 import type { Planned } from "./group.ts";
 import type { Known } from "./known.ts";
-import { looksAfter, looksBefore } from "./looks.ts";
+import { looksBefore } from "./looks.ts";
 import type { Looks } from "./looks.ts";
 import type { Memory, Target } from "./remember.ts";
 import { ruleSetOf } from "./rule-set.ts";
-import { settledAmong } from "./settled.ts";
 
 /** @hime5 vpa-lintframe.keyed-files.concurrency */
 const CONCURRENCY = 64;
@@ -26,21 +24,40 @@ export interface Keyed<Rule> {
   readonly looks: Looks;
 }
 
-const lookOf = (looks: Looks, path: string): Option.Option<string> =>
-  pipe(
-    Option.fromUndefinedOr(looks.get(path)),
-    Option.map(({ text }) => text),
-  );
+/**
+ * @hime5 vpa-lintframe.keyed-files.answer
+ * @internal
+ */
+export interface Answer extends Pick<Memory, "reads"> {
+  readonly path: string;
+  readonly rules: string;
+}
 
-const keyOf = (
-  rules: string,
+/** @internal */
+export const keyOf = (
   looks: Looks,
-  path: string,
-): Effect.Effect<Option.Option<string>, never, Digest.Digest> =>
-  Option.match(lookOf(looks, path), {
+  { path, reads, rules }: Answer,
+): Effect.Effect<Option.Option<string>, never, Digest.Digest> => {
+  const others = pipe(
+    reads,
+    Option.getOrElse((): readonly string[] => []),
+  );
+  const seen = pipe(
+    [path, ...others],
+    Arr.map((place) => Option.fromUndefinedOr(looks.get(place))),
+    Option.all,
+  );
+  return Option.match(seen, {
     onNone: () => Effect.succeedNone,
-    onSome: (look) => Effect.asSome(digestOf(Arr.join([rules, look], "\n"))),
+    onSome: (all) => {
+      const texts = pipe(
+        all,
+        Arr.map(({ text }) => text),
+      );
+      return Effect.asSome(digestOf(Arr.join([rules, ...texts], "\n")));
+    },
   });
+};
 
 const textOf = (rules: Planned<unknown>["rules"]): string =>
   pipe(
@@ -52,13 +69,34 @@ const textOf = (rules: Planned<unknown>["rules"]): string =>
 const keyedFile =
   <Rule>({ entries }: Cache, looks: Looks, alike: Pick<KeyedFile<Rule>, "ruleSet" | "rules">) =>
   ({ path }: Planned<Rule>): Effect.Effect<KeyedFile<Rule>, never, Digest.Digest> =>
-    Effect.map(keyOf(alike.rules, looks, path), (key) => {
-      const memory = pipe(
-        Rec.get(entries, path),
-        Option.filter((entry) => Option.contains(key, entry.key)),
-      );
-      return { ...alike, path, memory };
+    Option.match(Rec.get(entries, path), {
+      onNone: () => Effect.succeed({ ...alike, path, memory: Option.none() }),
+      onSome: (entry) =>
+        Effect.map(keyOf(looks, { path, rules: alike.rules, reads: entry.reads }), (key) => ({
+          ...alike,
+          path,
+          memory: Option.liftPredicate(entry, () => Option.contains(key, entry.key)),
+        })),
     });
+
+const pathsToLookAt = (
+  { entries }: Cache,
+  planned: readonly Planned<unknown>[],
+): readonly string[] => {
+  const paths = pipe(
+    planned,
+    Arr.map(({ path }) => path),
+  );
+  const read = pipe(
+    paths,
+    Arr.map((path) => Rec.get(entries, path)),
+    Arr.getSomes,
+    Arr.map(({ reads }) => reads),
+    Arr.getSomes,
+    Arr.flatten,
+  );
+  return [...paths, ...read];
+};
 
 /** @internal */
 export const keyedFiles = <Rule>(
@@ -66,13 +104,7 @@ export const keyedFiles = <Rule>(
   planned: readonly Planned<Rule>[],
 ): Effect.Effect<Keyed<Rule>, never, Files> =>
   Effect.gen(function* keyed() {
-    const looks = yield* looksBefore(
-      repository,
-      pipe(
-        planned,
-        Arr.map(({ path }) => path),
-      ),
-    );
+    const looks = yield* looksBefore(repository, pathsToLookAt(cache, planned));
     const files = yield* Effect.forEach(
       Map.groupBy(planned, ({ rules }) => rules),
       ([active, alike]) =>
@@ -86,69 +118,4 @@ export const keyedFiles = <Rule>(
       { concurrency: 1 },
     );
     return { files: Arr.flatten(files), looks };
-  });
-
-/** @hime5 vpa-lintframe.keyed-files.storing */
-interface Storing extends Known {
-  readonly draft: Draft;
-  readonly keyed: Keyed<unknown>;
-  readonly learned: ReadonlyMap<string, Memory>;
-  readonly keepsOthers: boolean;
-}
-
-const keptEntries = ({ cache: { entries }, keyed: { files }, keepsOthers }: Storing): Entries => {
-  if (keepsOthers) {
-    return entries;
-  }
-  const paths = new Set(
-    pipe(
-      files,
-      Arr.map(({ path }) => path),
-    ),
-  );
-  return pipe(
-    entries,
-    Rec.filter((_entry, path) => paths.has(path)),
-  );
-};
-
-const entryOf =
-  ({ learned }: Storing, looks: Looks) =>
-  ({
-    path,
-    rules,
-  }: KeyedFile<unknown>): Effect.Effect<
-    Option.Option<readonly [string, Entries[string]]>,
-    never,
-    Digest.Digest
-  > =>
-    Effect.map(keyOf(rules, looks, path), (known) =>
-      Option.gen(function* entry() {
-        const key = yield* known;
-        const { findings } = yield* Option.fromUndefinedOr(learned.get(path));
-        return [path, { key, findings }] as const;
-      }),
-    );
-
-/** @internal */
-export const storeLearned = (storing: Storing): Effect.Effect<void, never, Files> =>
-  Effect.gen(function* store() {
-    const { cache, draft, keyed, learned, repository } = storing;
-    const looks = yield* looksAfter(repository, learned.keys());
-    const settled = yield* settledAmong({ root: cache.root, time: draft.time }, looks);
-    const isUnchanged = ({ path }: KeyedFile<unknown>): boolean =>
-      settled.has(path) &&
-      Option.exists(lookOf(looks, path), (look) =>
-        Option.contains(lookOf(keyed.looks, path), look),
-      );
-    const entries = yield* Effect.forEach(
-      pipe(keyed.files, Arr.filter(isUnchanged)),
-      entryOf(storing, looks),
-      { concurrency: CONCURRENCY },
-    );
-    yield* Arr.match(Arr.getSomes(entries), {
-      onEmpty: () => Effect.void,
-      onNonEmpty: (stored) =>
-        saveCache(cache, draft, { ...keptEntries(storing), ...Rec.fromEntries(stored) }),
-    });
   });
