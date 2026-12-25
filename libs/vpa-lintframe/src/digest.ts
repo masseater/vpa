@@ -3,6 +3,7 @@ import { Context, Effect, FileSystem, Layer } from "effect";
 import type { PlatformError } from "effect";
 import { Digest } from "effect/crypto";
 
+/** @hime5 vpa-lintframe.digest.node-digest */
 const nodeDigest = Layer.build(layerDigest).pipe(
   Effect.map(Context.get(Digest.Digest)),
   Effect.scoped,

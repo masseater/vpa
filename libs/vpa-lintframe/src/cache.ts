@@ -15,6 +15,7 @@ import type { Digest } from "effect/crypto";
 
 import { digestOf, digestOfFile } from "./digest.ts";
 import { FixSchema } from "./fix-schema.ts";
+import { isWrittenBefore } from "./settled.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
@@ -97,9 +98,6 @@ export interface CacheRequest {
 
 /** @hime5 vpa-lintframe.cache.source */
 type Source = readonly [string, string];
-
-const isWrittenBefore = (time: number, { mtime }: FileSystem.File.Info): boolean =>
-  Option.exists(mtime, (written) => written.getTime() < time);
 
 const directoriesFrom = (path: Path.Path, start: string): readonly string[] =>
   Arr.unfold(
@@ -206,23 +204,6 @@ export const startDraft = ({
     const written = yield* Effect.fromOption(mtime);
     return { file, time: written.getTime() };
   }).pipe(Effect.option);
-
-/** @internal */
-export const isSettled = (
-  { time }: Draft,
-  file: string,
-): Effect.Effect<boolean, PlatformError.PlatformError, Files> =>
-  Effect.gen(function* settled() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const infos = yield* Effect.forEach([file, path.dirname(file)], (seen) => fs.stat(seen), {
-      concurrency: 1,
-    });
-    return pipe(
-      infos,
-      Arr.every((info) => isWrittenBefore(time, info)),
-    );
-  });
 
 /** @internal */
 export const saveCache = (
