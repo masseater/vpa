@@ -47,7 +47,7 @@ const OS_PATTERNS: Patterns = [
     /(?<![a-z\d])(?:linux(?:32|64)?|(?:many|musl)linux\d*|(?:ubuntu|debian|fedora|centos|rhel|alpine)\d*)(?![a-z\d])/iu,
   ],
   ["darwin", /(?<![a-z\d])(?:darwin|mac(?:osx?)?|osx|apple)\d*(?![a-z\d])/iu],
-  ["win32", /(?<![a-z\d])(?:mingw(?:32|64)?|win(?:32|64|dows)?)(?![a-z\d])/iu],
+  ["win32", /(?<![a-z\d])(?:mingw(?:32|64)?|win(?:32|64|dows(?:32|64)?)?)(?![a-z\d])/iu],
   [
     OTHER,
     /(?<![a-z\d])(?:android|(?:free|net|open)bsd|dragonfly|illumos|solaris|aix|ios)(?![a-z\d])/iu,
@@ -69,8 +69,14 @@ const ARCH_PATTERNS: Patterns = [
 
 /** @hime5 vpa-dependencies.pick-asset.width-patterns */
 const WIDTH_PATTERNS: Patterns = [
-  ["x64", /(?<![a-z\d])(?:64[_-]?bit|(?:linux|win|mac(?:os)?|osx|mingw)64)(?![a-z\d])/iu],
-  [OTHER, /(?<![a-z\d])(?:32[_-]?bit|linux32)(?![a-z\d])/iu],
+  [
+    "x64",
+    /(?<![a-z\d])(?:64[_-]?bit|(?:linux|win(?:dows)?|mac(?:os)?|osx|mingw)[_-]?64)(?![a-z\d])/iu,
+  ],
+  [
+    OTHER,
+    /(?<![a-z\d])(?:32[_-]?bit|(?:linux|windows)[_-]?32|(?:win|mac(?:os)?|osx)[_-]32)(?![a-z\d])/iu,
+  ],
 ];
 
 /** @hime5 vpa-dependencies.pick-asset.preferred-libc */
@@ -149,13 +155,16 @@ const archsOf = (part: string): readonly string[] =>
     Option.getOrElse(() => []),
   );
 
-const isBuiltFor = ({ os, arch }: Target, part: string): boolean => {
+const runsUnnamedArch = ({ os, arch }: Target): boolean => os !== "linux" || arch === "x64";
+
+const isBuiltFor = (target: Target, part: string): boolean => {
   const oses = kindsOf(OS_PATTERNS, part);
   const archs = archsOf(part);
   return (
-    Arr.contains(oses, os) &&
+    Arr.contains(oses, target.os) &&
     !Arr.contains(oses, OTHER) &&
-    (Arr.isReadonlyArrayEmpty(archs) || Arr.contains(archs, arch))
+    (Arr.contains(archs, target.arch) ||
+      (Arr.isReadonlyArrayEmpty(archs) && runsUnnamedArch(target)))
   );
 };
 
