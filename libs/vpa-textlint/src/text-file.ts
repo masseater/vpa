@@ -1,5 +1,5 @@
+import { attempt } from "@r_masseater/vpa";
 import type { installAll, mergeOutcomes } from "@r_masseater/vpa";
-import { attempt } from "@r_masseater/vpa/download";
 import { TextlintKernel } from "@textlint/kernel";
 import type { TextlintKernelDescriptor, TextlintMessage } from "@textlint/kernel";
 import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, pipe } from "effect";

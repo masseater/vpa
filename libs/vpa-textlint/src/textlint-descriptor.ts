@@ -1,6 +1,5 @@
 import { reasonOf } from "@r_masseater/quinvaro";
-import { checksFailed, toolFailed } from "@r_masseater/vpa";
-import { attempt } from "@r_masseater/vpa/download";
+import { attempt, checksFailed, toolFailed } from "@r_masseater/vpa";
 import { loadPackagesFromRawConfig } from "@textlint/config-loader";
 import type { TextlintConfigDescriptor } from "@textlint/config-loader";
 import { TextlintKernelDescriptor } from "@textlint/kernel";
@@ -41,7 +40,7 @@ const refuseMisfits = (misfits: readonly string[]): Effect.Effect<void, VpaError
         checksFailed(
           Arr.join(
             [
-              "vpa-textlint: vite.config.ts の textlint に、プリセットに無いルールか、true・false・オプションのどれでもない値がある",
+              "vite.config.ts の textlint に、プリセットに無いルールか、true・false・オプションのどれでもない値がある",
               ...found,
             ],
             "\n  ",

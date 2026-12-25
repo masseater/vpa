@@ -17,6 +17,8 @@ const ATTW = defineTool({
   manifest,
   module: import.meta.url,
   settings: SettingsSchema,
+  takes: "pathspecs",
+  fixes: false,
   check: attwCheck,
 });
 

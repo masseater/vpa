@@ -19,6 +19,8 @@ const TEXTLINT = defineTool({
   settings: SettingsSchema,
   ownConfigFiles: ["**/.textlintrc*", "**/.textlintignore"],
   ownManifestKeys: ["textlint"],
+  takes: "pathspecs",
+  fixes: true,
   check: textlintCheck,
 });
 

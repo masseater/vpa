@@ -1,13 +1,9 @@
 import { readRawPackageJson } from "@r_masseater/kestrion/npm";
 import { Array as Arr, Effect, Path, Record as Rec, pipe } from "effect";
 
-import type { Finding } from "./diagnostic.ts";
 import type { ToolError } from "./errors.ts";
 import { listGitFiles } from "./git.ts";
 import type { RegisteredTool, ToolServices } from "./tool.ts";
-
-/** @hime5 vpa.leftover.rule */
-const RULE = "config-outside-vite-config";
 
 /** @hime5 vpa.leftover.manifest */
 const MANIFEST = "package.json";
@@ -21,31 +17,15 @@ const globsOf = (patterns: readonly string[]): readonly string[] =>
     Arr.map((pattern) => `:(glob)${pattern}`),
   );
 
-const fileFinding =
-  (tool: RegisteredTool) =>
-  (file: string): Finding => ({
-    rule: RULE,
-    file,
-    message: `${tool.name}: vite.config.ts の外に設定ファイルがある。必要な設定を vite.config.ts の ${tool.key} に移して消す`,
-  });
-
-const keyFinding =
-  (tool: RegisteredTool, file: string) =>
-  (key: string): Finding => ({
-    rule: RULE,
-    file,
-    message: `${tool.name}: package.json の ${key} に設定がある。必要な設定を vite.config.ts の ${tool.key} に移して消す`,
-  });
-
 /**
- * @hime5 vpa.leftover.leftover-effect
+ * @hime5 vpa.leftover.leftovers
  * @stability experimental
  */
-export type LeftoverEffect = Effect.Effect<readonly Finding[], ToolError, ToolServices>;
+export type Leftovers = Effect.Effect<readonly string[], ToolError, ToolServices>;
 
-const manifestFindings = (tool: RegisteredTool, root: string): LeftoverEffect =>
+const keysInManifests = (ownKeys: readonly string[], root: string): Leftovers =>
   Effect.gen(function* manifests() {
-    if (Arr.isReadonlyArrayEmpty(tool.ownManifestKeys)) {
+    if (Arr.isReadonlyArrayEmpty(ownKeys)) {
       return [];
     }
     const path = yield* Path.Path;
@@ -59,8 +39,8 @@ const manifestFindings = (tool: RegisteredTool, root: string): LeftoverEffect =>
           Effect.map((keys) =>
             pipe(
               keys,
-              Arr.filter((key) => Arr.contains(tool.ownManifestKeys, key)),
-              Arr.map(keyFinding(tool, file)),
+              Arr.intersection(ownKeys),
+              Arr.map((key) => `${file} の ${key}`),
             ),
           ),
         ),
@@ -70,12 +50,15 @@ const manifestFindings = (tool: RegisteredTool, root: string): LeftoverEffect =>
   });
 
 /** @stability experimental */
-export const leftoverFindings = (tool: RegisteredTool, root: string): LeftoverEffect =>
+export const leftoversOf = (
+  { ownConfigFiles, ownManifestKeys }: RegisteredTool,
+  root: string,
+): Leftovers =>
   Effect.gen(function* leftovers() {
-    const files = yield* Arr.match(tool.ownConfigFiles, {
+    const files = yield* Arr.match(ownConfigFiles, {
       onEmpty: () => Effect.succeed<readonly string[]>([]),
       onNonEmpty: (patterns) => listGitFiles(root, globsOf(patterns)),
     });
-    const keys = yield* manifestFindings(tool, root);
-    return [...pipe(files, Arr.map(fileFinding(tool))), ...keys];
+    const keys = yield* keysInManifests(ownManifestKeys, root);
+    return [...files, ...keys];
   });

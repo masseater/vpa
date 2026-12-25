@@ -1,6 +1,5 @@
-import { checksFailed, listGitFiles } from "@r_masseater/vpa";
+import { attempt, checksFailed, listGitFiles } from "@r_masseater/vpa";
 import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
-import { attempt } from "@r_masseater/vpa/download";
 import { Array as Arr, Effect, HashSet, Option, pipe } from "effect";
 
 import type { Settings, TextlintSource } from "./settings.ts";
@@ -44,7 +43,7 @@ const filesOf = (
   listGitFiles(root, [`:(glob)${glob}`]).pipe(
     Effect.filterOrFail(Arr.isReadonlyArrayNonEmpty, () =>
       checksFailed(
-        `vpa-textlint: ${source}.files の ${glob} に合うファイルが 0 件\n  vite.config.ts の textlint を確かめる`,
+        `${source}.files の ${glob} に合うファイルが 0 件\n  vite.config.ts の textlint を確かめる`,
       ),
     ),
   );

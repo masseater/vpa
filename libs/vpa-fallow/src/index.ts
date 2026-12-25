@@ -18,6 +18,8 @@ const FALLOW = defineTool({
   module: import.meta.url,
   settings: SettingsSchema,
   ownConfigFiles: ["**/.fallowrc.json*", "**/fallow.toml", "**/.fallow.toml"],
+  takes: "pathspecs",
+  fixes: false,
   check: fallowCheck,
 });
 

@@ -8,10 +8,14 @@ import {
   Option,
   Predicate,
   Record as Rec,
+  Result,
   Schema,
   String as Str,
   pipe,
 } from "effect";
+
+import { configMissing } from "./errors.ts";
+import type { VpaError } from "./errors.ts";
 
 /** @hime5 vpa.task.task */
 export interface Task {
@@ -29,9 +33,12 @@ export const unscoped = (name: string): string =>
     Option.getOrElse(() => name),
   );
 
+/** @hime5 vpa.task.declared-bin */
+const DeclaredBin = Schema.Union([Schema.String, Schema.Record(Schema.String, Schema.String)]);
+
 const namedBin =
   (name: string) =>
-  (declared: Readonly<Record<string, string>> | string): Option.Option<string> =>
+  (declared: typeof DeclaredBin.Type): Option.Option<string> =>
     Match.value(declared).pipe(
       Match.when(Predicate.isString, (path) => Option.some(path)),
       Match.orElse((paths) => Rec.get(paths, name)),
@@ -40,31 +47,38 @@ const namedBin =
 /** @hime5 vpa.task.installed-manifest */
 const InstalledManifest = Schema.Struct({
   name: Schema.String,
-  bin: Schema.Union([Schema.String, Schema.Record(Schema.String, Schema.String)]),
+  bin: Schema.optional(DeclaredBin),
 });
 
-const binEntry = (file: string): Option.Option<string> =>
+const manifestIn = (file: string): Result.Result<typeof InstalledManifest.Type, VpaError> =>
   pipe(
-    file,
-    Option.liftThrowable((path): unknown => createRequire(path)(path)),
-    Option.flatMap(Schema.decodeUnknownOption(InstalledManifest)),
-    Option.flatMap(({ bin, name }) => namedBin(unscoped(name))(bin)),
+    Result.try((): unknown => createRequire(file)(file)),
+    Result.flatMap(Schema.decodeUnknownResult(InstalledManifest)),
+    Result.mapError((cause) => configMissing(`${file} を読めない: ${String(cause)}`)),
   );
 
-const directoryOf = (module: string): string => fileURLToPath(new URL(".", module));
-
-const binPathOf = (module: string): Option.Option<string> =>
+const commandIn = (file: string): Result.Result<string, VpaError> =>
   pipe(
-    packageJsonAbove(directoryOf(module)),
-    Option.flatMap((file) =>
-      Option.map(binEntry(file), (entry) => fileURLToPath(new URL(entry, pathToFileURL(file)))),
-    ),
+    manifestIn(file),
+    Result.flatMap(({ name, bin = {} }) => {
+      const command = unscoped(name);
+      return Result.fromOption(namedBin(command)(bin), () =>
+        configMissing(
+          `${file} の bin に ${command} が無い。"bin": { "${command}": "<コマンドのファイル>" } を書く`,
+        ),
+      );
+    }),
+    Result.map((entry) => fileURLToPath(new URL(entry, pathToFileURL(file)))),
   );
 
 /** @internal */
-export const taskOf = (module: string): Task =>
-  pipe(
-    binPathOf(module),
-    Option.map((bin): Task => ({ command: `node ${bin}` })),
-    Option.getOrElse((): Task => ({ command: "" })),
+export const taskOf = (module: string): Task => {
+  const directory = fileURLToPath(new URL(".", module));
+  const command = pipe(
+    packageJsonAbove(directory),
+    Result.fromOption(() => configMissing(`${directory} の上に package.json が無い`)),
+    Result.flatMap(commandIn),
+    Result.getOrThrowWith((failure) => failure),
   );
+  return { command: `node ${command}` };
+};

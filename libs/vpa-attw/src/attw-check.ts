@@ -87,7 +87,7 @@ const findingsAt =
       const checked = yield* tarballOf(directory).pipe(
         Effect.flatMap(checkedTarball),
         Effect.mapError(({ message }) =>
-          checksFailed(`vpa-attw: ${manifest} のパッケージを検査できない\n  ${message}`),
+          checksFailed(`${manifest} のパッケージを検査できない\n  ${message}`),
         ),
       );
       return Option.some(

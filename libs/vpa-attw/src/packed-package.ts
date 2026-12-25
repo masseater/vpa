@@ -1,7 +1,6 @@
 import { withoutPrefix } from "@r_masseater/quinvaro";
-import { toolFailed } from "@r_masseater/vpa";
+import { attempt, toolFailed } from "@r_masseater/vpa";
 import type { defineTool, installAll } from "@r_masseater/vpa";
-import { attempt } from "@r_masseater/vpa/download";
 import { Array as Arr, Effect, FileSystem, Option, Path, Schema, Stream, pipe } from "effect";
 import { ChildProcess } from "effect/process";
 

@@ -47,9 +47,7 @@ const withoutRules = ({ source }: Pass): Effect.Effect<LintedPass, ToolError> =>
     onNone: () => Effect.succeed({ outcome: { findings: [], rules: NO_RULES }, linted: [] }),
     onSome: (name) =>
       Effect.fail(
-        checksFailed(
-          `vpa-textlint: ${name} の有効なルールが 0 個\n  vite.config.ts の textlint を確かめる`,
-        ),
+        checksFailed(`${name} の有効なルールが 0 個\n  vite.config.ts の textlint を確かめる`),
       ),
   });
 
