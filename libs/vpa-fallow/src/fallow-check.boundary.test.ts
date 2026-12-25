@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { layer as nodeLayer } from "@effect/platform-node/NodeServices";
-import { layer } from "@effect/vitest";
+import { layer, vi } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
 import { toJson } from "@r_masseater/quinvaro";
 import {
@@ -19,8 +19,11 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { TestClock } from "effect/testing";
 
 import { fallowCheck } from "./fallow-check.ts";
+import { analyzedFiles } from "./fallow-files.ts";
 
 type Outcome = Effect.Success<ReturnType<typeof fallowCheck>>;
+
+type Finding = Outcome["findings"][number];
 
 type Failure = Effect.Error<ReturnType<typeof fallowCheck>>;
 
@@ -39,35 +42,21 @@ type Files = Readonly<Record<string, string>>;
 /** @hime5 vpa-fallow.test.fallow-check.launcher */
 const LAUNCHER = "node_modules/fallow/bin/fallow";
 
-/** @hime5 vpa-fallow.test.fallow-check.no-files */
-const NO_FILES = 0;
-
 /** @hime5 vpa-fallow.test.fallow-check.real-fallow */
 const REAL_FALLOW: Files = {
   [LAUNCHER]: `require(${toJson(fileURLToPath(new URL(`../${LAUNCHER}`, import.meta.url)))});\n`,
   ".gitignore": "node_modules\n.fallow\n",
 };
 
-const script = (lines: readonly string[]): string =>
-  Arr.join(['const fs = require("node:fs");', ...lines, ""], "\n");
+/** @hime5 vpa-fallow.test.fallow-check.manifest */
+const MANIFEST = { name: "fixture", type: "module", main: "src/index.ts" };
 
-/** @hime5 vpa-fallow.test.fallow-check.printed */
-interface Printed {
-  readonly code: string;
-  readonly sarif: string;
-  readonly report: string;
-}
-
-const standIn = ({ code, sarif, report }: Printed): Files => ({
-  [LAUNCHER]: script([
-    'fs.copyFileSync(__filename + ".report", process.argv.at(-1));',
-    'process.stdout.write(fs.readFileSync(__filename + ".sarif"));',
-    'console.error("fallow said why");',
-    `process.exitCode = ${code};`,
-  ]),
-  [`${LAUNCHER}.report`]: report,
-  [`${LAUNCHER}.sarif`]: sarif,
-});
+/** @hime5 vpa-fallow.test.fallow-check.clean-project */
+const CLEAN_PROJECT: Files = {
+  ...REAL_FALLOW,
+  "package.json": toJson(MANIFEST),
+  "src/index.ts": "export const used = 1;\n",
+};
 
 const directoryWith = (files: Files): Effect.Effect<string, never, FixtureServices> =>
   Effect.gen(function* directory() {
@@ -104,6 +93,9 @@ const placesOf = ({ findings }: Outcome): readonly string[] =>
     Arr.sortWith((text) => text, Order.String),
   );
 
+/** @hime5 vpa-fallow.test.fallow-check.no-files */
+const NO_FILES = 0;
+
 const totalOf = (name: string): string =>
   Arr.join(
     [
@@ -123,13 +115,6 @@ const totalOf = (name: string): string =>
     "\n",
   );
 
-/** @hime5 vpa-fallow.test.fallow-check.clean-project */
-const CLEAN_PROJECT: Files = {
-  ...REAL_FALLOW,
-  "package.json": toJson({ name: "fixture", type: "module", main: "src/index.ts" }),
-  "src/index.ts": "export const used = 1;\n",
-};
-
 /** @hime5 vpa-fallow.test.fallow-check.broken-project */
 const BROKEN_PROJECT: Files = {
   ...CLEAN_PROJECT,
@@ -146,13 +131,6 @@ const BROKEN_PROJECT: Files = {
 
 /** @hime5 vpa-fallow.test.fallow-check.misspelt-rule */
 const MISSPELT_RULE = { rules: { "unused-filez": "error" } };
-
-/** @hime5 vpa-fallow.test.fallow-check.left-out */
-const LEFT_OUT = [
-  "excluded-by-default-ignore src/build",
-  "source-parse-degraded src/cut.ts",
-  "warning .",
-];
 
 /** @hime5 vpa-fallow.test.fallow-check.reports-each-once */
 const reportsEachOnce = Effect.gen(function* reportsEachOnce() {
@@ -174,22 +152,56 @@ const GIVEN = ["src/cart.ts"];
 /** @hime5 vpa-fallow.test.fallow-check.reports-given-files */
 const reportsGivenFiles = Effect.gen(function* reportsGivenFiles() {
   const root = yield* directoryWith(BROKEN_PROJECT);
-  const { cart, none } = yield* Effect.all(
-    {
-      cart: checked(root, MISSPELT_RULE, GIVEN),
-      none: checked(root, MISSPELT_RULE, ["src/none.ts"]),
-    },
-    { concurrency: "unbounded" },
-  );
-  deepStrictEqual(placesOf(cart), [
+  const outcome = yield* checked(root, MISSPELT_RULE, GIVEN);
+  deepStrictEqual(placesOf(outcome), [
     "excluded-by-default-ignore src/build",
     "fallow/code-duplication src/cart.ts",
     "source-parse-degraded src/cut.ts",
     "warning .",
   ]);
-  deepStrictEqual(cart.files, GIVEN.length);
-  deepStrictEqual(placesOf(none), LEFT_OUT);
-  deepStrictEqual(none.files, NO_FILES);
+  deepStrictEqual(outcome.files, GIVEN.length);
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.unused-packages */
+const UNUSED_PACKAGES: Files = {
+  ...CLEAN_PROJECT,
+  "package.json": toJson({ ...MANIFEST, dependencies: { "left-pad": "1.0.0" } }),
+  "pnpm-workspace.yaml": "packages:\n  - apps/*\ncatalog:\n  left-pad: 1.0.0\n",
+  "apps/web/package.json": toJson({ name: "web", dependencies: { "right-pad": "1.0.0" } }),
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.reports-packages */
+const reportsPackages = Effect.gen(function* reportsPackages() {
+  const root = yield* directoryWith(UNUSED_PACKAGES);
+  const settings = { rules: { "unused-catalog-entries": "error" } };
+  const outcomes = yield* Effect.forEach(
+    ["package.json", "apps", "pnpm-workspace.yaml", "."],
+    (given) => checked(root, settings, [given]),
+    { concurrency: "unbounded" },
+  );
+  deepStrictEqual(pipe(outcomes, Arr.map(placesOf)), [
+    ["fallow/unused-dependency package.json"],
+    ["fallow/unused-dependency apps/web/package.json"],
+    ["fallow/unused-catalog-entry pnpm-workspace.yaml"],
+    [
+      "fallow/unused-catalog-entry pnpm-workspace.yaml",
+      "fallow/unused-dependency apps/web/package.json",
+      "fallow/unused-dependency package.json",
+    ],
+  ]);
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.refuses-other-paths */
+const refusesOtherPaths = Effect.gen(function* refusesOtherPaths() {
+  const root = yield* directoryWith(BROKEN_PROJECT);
+  const given = ["src/cart.ts", "src/none.ts", "src/build", ".gitignore"];
+  const { message } = yield* Effect.flip(checked(root, {}, given));
+  deepStrictEqual(Str.split(message, "\n"), [
+    "渡したパスに検査するファイルが無い",
+    "  src/none.ts に当たるファイルが Git の一覧に無い",
+    "  src/build は fallow の対象ではない",
+    "  .gitignore は fallow の対象ではない",
+  ]);
 });
 
 /** @hime5 vpa-fallow.test.fallow-check.unhealthy-project */
@@ -236,6 +248,270 @@ const countsNoFiles = Effect.gen(function* countsNoFiles() {
   deepStrictEqual(files, NO_FILES);
 });
 
+/** @hime5 vpa-fallow.test.fallow-check.reports-missing-fallow */
+const reportsMissingFallow = Effect.gen(function* reportsMissingFallow() {
+  const root = yield* directoryWith({ "src/index.ts": "export const used = 1;\n" });
+  const { findings } = yield* checked(root);
+  deepStrictEqual(findings, [
+    {
+      rule: "not-installed",
+      file: "package.json",
+      message:
+        "fallow is not installed beside vite.config.ts. Add fallow to the devDependencies there and run vp install.",
+    },
+  ]);
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.full-project */
+const FULL_PROJECT: Files = {
+  ...CLEAN_PROJECT,
+  "package.json": toJson({
+    ...MANIFEST,
+    dependencies: { "left-pad": "1.0.0", "@acme/pad": "1.0.0" },
+  }),
+  "src/index.ts": 'import "./one.ts";\n\nexport const used = 1;\n',
+  "src/one.ts": 'import { two } from "./two.ts";\n\nexport const one = (): number => two(1);\n',
+  "src/two.ts": Arr.join(
+    [
+      'import { one } from "./one.ts";',
+      "",
+      "export const two = (value: number): number => (value > 1 ? one() : value);",
+      "export const three = 3;",
+      "",
+    ],
+    "\n",
+  ),
+  "src/alone.ts": "export const alone = 1;\n",
+  "src/orphan.ts": "export const orphan = 1;\n",
+  "src/spare.ts": "export const spare = 1;\n",
+  "old/a.ts": "export const old = 1;\n",
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.busy-settings */
+const BUSY_SETTINGS: Settings = {
+  entry: ["src/alone.ts"],
+  ignoreDependencies: ["left-pad", "@acme/*"],
+  ignorePatterns: ["old/**"],
+  ignoreExports: [{ file: "src/two.ts", exports: ["three"] }],
+  ignoreFindings: ["src/orphan.ts"],
+  circularDependencies: { allow: [["src/one.ts", "src/two.ts"]] },
+  duplicates: { ignore: ["src/two.ts"] },
+  health: {
+    maxCyclomatic: 1,
+    ignore: ["src/one.ts"],
+    thresholdOverrides: [{ files: ["src/two.ts"], maxCyclomatic: 5 }],
+  },
+  overrides: [{ files: ["src/spare.ts"], rules: { "unused-files": "off" } }],
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.idle-settings */
+const IDLE_SETTINGS: Settings = {
+  entry: ["src/index.ts"],
+  ignoreDependencies: ["react", "@none/*"],
+  ignorePatterns: ["gone/**"],
+  ignoreExports: [
+    { file: "gone/*.ts", exports: ["*"] },
+    { file: "src/two.ts", exports: ["four"] },
+  ],
+  ignoreFindings: ["gone/**"],
+  circularDependencies: { allow: [["src/one.ts", "src/alone.ts"]] },
+  duplicates: { ignore: ["gone/**"] },
+  health: {
+    ignore: ["gone/**"],
+    thresholdOverrides: [{ files: ["src/two.ts"], maxCyclomatic: 50 }],
+  },
+  overrides: [
+    { files: ["gone/**"], rules: { "unused-exports": "off" } },
+    { files: ["src/two.ts"], rules: { "coverage-gaps": "error" } },
+  ],
+};
+
+const isAtSettings = ({ file }: Finding): boolean => file === "vite.config.ts";
+
+const saidIn = (
+  files: Files,
+  settings: Settings,
+  given: readonly string[] = [],
+): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* said() {
+    const root = yield* directoryWith(files);
+    const { findings } = yield* checked(root, settings, given);
+    return pipe(
+      findings,
+      Arr.filter((finding) => isAtSettings(finding) || finding.rule === "warning"),
+      Arr.map(({ rule, message }) => `${rule}: ${message}`),
+      Arr.join("\n"),
+    );
+  }).pipe(Effect.orDie);
+
+const namedBy =
+  (names: readonly string[]) =>
+  (said: string): readonly string[] =>
+    pipe(
+      names,
+      Arr.filter((name) => Str.includes(name)(said)),
+    );
+
+/** @hime5 vpa-fallow.test.fallow-check.leaves-busy-settings */
+const leavesBusySettings = Effect.gen(function* leavesBusySettings() {
+  const root = yield* directoryWith(FULL_PROJECT);
+  const outcome = yield* checked(root, BUSY_SETTINGS);
+  deepStrictEqual(placesOf(outcome), []);
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.reports-idle-settings */
+const reportsIdleSettings = Effect.gen(function* reportsIdleSettings() {
+  const root = yield* directoryWith(FULL_PROJECT);
+  const { findings } = yield* checked(root, IDLE_SETTINGS);
+  const idle = pipe(findings, Arr.filter(isAtSettings));
+  deepStrictEqual(placesOf({ findings: idle }), [
+    "circular-dependencies-allow-unmatched vite.config.ts",
+    "duplicates-ignore-unmatched vite.config.ts",
+    "entry-pattern-redundant vite.config.ts",
+    "health-ignore-unmatched vite.config.ts",
+    "ignore-dependencies-entry-redundant vite.config.ts",
+    "ignore-dependencies-glob-unmatched vite.config.ts",
+    "ignore-exports-file-unmatched vite.config.ts",
+    "ignore-exports-name-unmatched vite.config.ts",
+    "ignore-findings-pattern-unmatched vite.config.ts",
+    "ignore-patterns-entry-redundant vite.config.ts",
+    "override-files-unmatched vite.config.ts",
+    "override-rule-ineffective vite.config.ts",
+    "stale-threshold-override vite.config.ts",
+  ]);
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.built-project */
+const BUILT_PROJECT: Files = {
+  ...CLEAN_PROJECT,
+  ".gitignore": "node_modules\n.fallow\ngen\n",
+  "gen/a.ts": "export const made = 1;\n",
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.built-settings */
+const BUILT_SETTINGS: Settings = {
+  ignorePatterns: ["gen/**"],
+  health: { thresholdOverrides: [{ files: ["gen/a.ts"], maxCrap: 90 }] },
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.names-the-entry */
+const namesTheEntry = Effect.gen(function* namesTheEntry() {
+  const said = yield* saidIn(BUILT_PROJECT, BUILT_SETTINGS, ["src/index.ts"]);
+  const wanted = [
+    "ignore-patterns-entry-redundant: ignorePatterns entry 'gen/**'",
+    'stale-threshold-override: health.thresholdOverrides entry {"files":["gen/a.ts"],"maxCrap":90}',
+    "It has to go from where it is written: the fallow key of vite.config.ts, or the package that adds it to this key.",
+    "An entry for files that only a build makes has to go as well",
+  ];
+  deepStrictEqual(namedBy(wanted)(said), wanted);
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.page */
+const PAGE = "apps/web/app/page.tsx";
+
+/** @hime5 vpa-fallow.test.fallow-check.next-project */
+const NEXT_PROJECT: Files = {
+  ...CLEAN_PROJECT,
+  "package.json": toJson({
+    ...MANIFEST,
+    private: true,
+    workspaces: ["apps/*"],
+    devDependencies: { next: "16.0.0" },
+  }),
+  "apps/web/package.json": toJson({ name: "web", private: true, scripts: { dev: "next dev" } }),
+  [PAGE]: 'export default (): string => "page";\n',
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.tested-project */
+const TESTED_PROJECT: Files = {
+  ...CLEAN_PROJECT,
+  "package.json": toJson({ ...MANIFEST, scripts: { test: "node --test test/a.test.ts" } }),
+  "tsconfig.json": toJson({ compilerOptions: { strict: true, experimentalDecorators: true } }),
+  "src/helper.ts": "export const helper = (): number => 1;\n",
+  "test/fake.ts": Arr.join(
+    [
+      "const Inject = (): PropertyDecorator => () => {};",
+      "",
+      "export class Fake {",
+      "  public visitNode(): void {}",
+      "  @Inject() public thing = 1;",
+      "}",
+      "",
+    ],
+    "\n",
+  ),
+  "test/a.test.ts": Arr.join(
+    [
+      'import { helper } from "../src/helper.ts";',
+      'import { Fake } from "./fake.ts";',
+      "",
+      "const fake = new Fake();",
+      "console.log(helper(), fake);",
+      "",
+    ],
+    "\n",
+  ),
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.asks-each-run */
+const asksEachRun = Effect.gen(function* asksEachRun() {
+  const said = yield* Effect.all(
+    [
+      saidIn(NEXT_PROJECT, { production: true, entry: [PAGE, "src/index.ts"] }),
+      saidIn(NEXT_PROJECT, { production: { health: true }, entry: [PAGE, "src/index.ts"] }),
+      saidIn(TESTED_PROJECT, { production: true, ignoreFindings: ["src/helper.ts", "gone.ts"] }),
+    ],
+    { concurrency: "unbounded" },
+  );
+  const named = namedBy([PAGE, "src/index.ts", "src/helper.ts", "gone.ts"]);
+  deepStrictEqual(pipe(said, Arr.map(named)), [["src/index.ts"], ["src/index.ts"], ["gone.ts"]]);
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.class-settings */
+const CLASS_SETTINGS: Settings = {
+  production: true,
+  usedClassMembers: ["visit*", "leave*"],
+  ignoreDecorators: ["Inject", "Gone"],
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.looks-at-every-file */
+const looksAtEveryFile = Effect.gen(function* looksAtEveryFile() {
+  const said = yield* saidIn(TESTED_PROJECT, CLASS_SETTINGS);
+  deepStrictEqual(namedBy(["'visit*'", "'leave*'", "'Inject'", "'Gone'"])(said), [
+    "'leave*'",
+    "'Gone'",
+  ]);
+});
+
+const script = (lines: readonly string[]): string =>
+  Arr.join(['const fs = require("node:fs");', ...lines, ""], "\n");
+
+/** @hime5 vpa-fallow.test.fallow-check.printed */
+interface Printed {
+  readonly code: number;
+  readonly sarif: string;
+  readonly report: string;
+}
+
+/** @hime5 vpa-fallow.test.fallow-check.nothing-found */
+const NOTHING_FOUND: Printed = {
+  code: 0,
+  sarif: toJson({ runs: [] }),
+  report: toJson({ gate_outcomes: {} }),
+};
+
+const standIn = (security: Partial<Printed>): Files => ({
+  [LAUNCHER]: script([
+    `const nothing = ${toJson(NOTHING_FOUND)};`,
+    `const broken = { security: ${toJson(security)} }[process.argv[2]];`,
+    "const { code, sarif, report } = { ...nothing, ...broken };",
+    "fs.writeFileSync(process.argv.at(-1), report);",
+    "process.stdout.write(sarif);",
+    'console.error("fallow said why");',
+    "process.exitCode = code;",
+  ]),
+});
+
 const failureOf = (
   files: Files,
   settings: Settings = {},
@@ -254,32 +530,19 @@ const tellsWhyRefused = Effect.gen(function* tellsWhyRefused() {
   assertTrue(Str.includes("the fallow key of vite.config.ts")(message));
 });
 
-/** @hime5 vpa-fallow.test.fallow-check.reports-missing-fallow */
-const reportsMissingFallow = Effect.gen(function* reportsMissingFallow() {
-  const root = yield* directoryWith({ "src/index.ts": "export const used = 1;\n" });
-  const outcome = yield* checked(root);
-  deepStrictEqual(placesOf(outcome), ["not-installed package.json"]);
-});
-
-/** @hime5 vpa-fallow.test.fallow-check.empty-sarif */
-const EMPTY_SARIF = toJson({ runs: [] });
-
-/** @hime5 vpa-fallow.test.fallow-check.empty-report */
-const EMPTY_REPORT = toJson({ gate_outcomes: {} });
-
 /** @hime5 vpa-fallow.test.fallow-check.fails-without-a-report */
 const failsWithoutAReport = Effect.gen(function* failsWithoutAReport() {
   const messages = yield* Effect.forEach(
-    [
-      standIn({ code: "2", sarif: EMPTY_SARIF, report: EMPTY_REPORT }),
-      standIn({ code: "0", sarif: "", report: EMPTY_REPORT }),
-      standIn({ code: "1", sarif: EMPTY_SARIF, report: "" }),
-    ],
-    (files) => failureOf(files),
+    [{}, { code: 2 }, { sarif: "" }, { code: 1, report: "" }],
+    (security) => failureOf(standIn(security)),
     { concurrency: "unbounded" },
   );
-  const saysWhy = Str.endsWith("fallow said why");
-  deepStrictEqual(pipe(messages, Arr.filter(saysWhy)), messages);
+  deepStrictEqual(messages, [
+    "passed",
+    "fallow failed: fallow security exited with 2.\nfallow said why",
+    "fallow failed: fallow security exited with 0.\nfallow said why",
+    "fallow failed: fallow security exited with 1.\nfallow said why",
+  ]);
 });
 
 /** @hime5 vpa-fallow.test.fallow-check.fails-when-killed */
@@ -289,6 +552,41 @@ const failsWhenKilled = Effect.gen(function* failsWhenKilled() {
   });
   assertTrue(Str.includes("fallow")(message));
 });
+
+/** @hime5 vpa-fallow.test.fallow-check.talking-stand-in */
+const TALKING_STAND_IN: Files = {
+  [LAUNCHER]: script([
+    "fs.readFileSync(0);",
+    'const told = ["FALLOW_PRODUCTION", "VPA_FALLOW_TEST"].filter((name) => name in process.env);',
+    'console.error("loading ".repeat(200000));',
+    'console.error("0.1s WARN given " + told.join(" and "));',
+    "fs.writeFileSync(process.argv.at(-1), JSON.stringify({ gate_outcomes: {} }));",
+    "console.log(JSON.stringify({ runs: [] }));",
+  ]),
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.hands-on-the-environment */
+const handsOnTheEnvironment = Effect.gen(function* handsOnTheEnvironment() {
+  vi.stubEnv("FALLOW_PRODUCTION", "true");
+  vi.stubEnv("VPA_FALLOW_TEST", "true");
+  const root = yield* directoryWith(TALKING_STAND_IN);
+  const { findings } = yield* checked(root);
+  deepStrictEqual(
+    pipe(
+      findings,
+      Arr.map(({ message }) => message),
+    ),
+    ["given VPA_FALLOW_TEST"],
+  );
+}).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
+
+/** @hime5 vpa-fallow.test.fallow-check.hears-a-hidden-log */
+const hearsAHiddenLog = Effect.gen(function* hearsAHiddenLog() {
+  vi.stubEnv("RUST_LOG", "off");
+  const root = yield* directoryWith(CLEAN_PROJECT);
+  const outcome = yield* checked(root, MISSPELT_RULE);
+  deepStrictEqual(placesOf(outcome), ["warning ."]);
+}).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
 
 /** @hime5 vpa-fallow.test.fallow-check.time-to-answer */
 const TIME_TO_ANSWER = "300 millis";
@@ -329,6 +627,65 @@ const stopsTheOthers = Effect.gen(function* stopsTheOthers() {
   deepStrictEqual(counts, { started: 3, alive: 0 });
 });
 
+/** @hime5 vpa-fallow.test.fallow-check.odd-names */
+const ODD_NAMES: Files = {
+  "apps/web/package.json": toJson({ name: "web" }),
+  "docs/guide.md": "# Guide\n",
+  "src/100%.ts": "export const share = 1;\n",
+  "src/[id]/a page.ts": "export const page = 1;\n",
+  "src/build/left-out.ts": "export const built = 1;\n",
+  "src/index.test.ts": "export const tested = 1;\n",
+  "src/look.css": "a { color: red; }\n",
+  "src/日本.ts": "export const place = 1;\n",
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.listed-project */
+const LISTED_PROJECT: Files = {
+  ...CLEAN_PROJECT,
+  "pnpm-workspace.yaml": "packages:\n  - apps/*\n",
+  ...ODD_NAMES,
+};
+
+const analyzedIn = (
+  files: Files,
+  settings: Settings,
+): Effect.Effect<readonly string[], Failure, FixtureServices> =>
+  Effect.gen(function* analyzed() {
+    const path = yield* Path.Path;
+    const root = yield* directoryWith(files);
+    const found = yield* analyzedFiles({ root, launcher: path.join(root, LAUNCHER), settings });
+    return pipe(
+      found,
+      Arr.sortWith((file) => file, Order.String),
+    );
+  });
+
+/** @hime5 vpa-fallow.test.fallow-check.names-as-git-does */
+const namesAsGitDoes = Effect.gen(function* namesAsGitDoes() {
+  const found = yield* analyzedIn(LISTED_PROJECT, {
+    production: true,
+    ignorePatterns: ["src/100%.ts"],
+  });
+  deepStrictEqual(found, [
+    "apps/web/package.json",
+    "package.json",
+    "pnpm-workspace.yaml",
+    "src/[id]/a page.ts",
+    "src/index.test.ts",
+    "src/index.ts",
+    "src/look.css",
+    "src/日本.ts",
+  ]);
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.lists-nothing-when-refused */
+const listsNothingWhenRefused = Effect.gen(function* listsNothingWhenRefused() {
+  const { message } = yield* Effect.flip(analyzedIn(CLEAN_PROJECT, { unusedFiles: true }));
+  assertTrue(Str.includes("list --files --workspaces --no-production exited with 2.")(message));
+  assertTrue(Str.includes("unknown field `unusedFiles`")(message));
+  assertTrue(Str.includes("the fallow key of vite.config.ts")(message));
+});
+
 layer(nodeLayer)("fallowCheck", (it) => {
   it.effect(
     "reports each result, each file and each setting that fallow left out once",
@@ -336,6 +693,10 @@ layer(nodeLayer)("fallowCheck", (it) => {
   );
 
   it.effect("reports the results of the given files only", () => reportsGivenFiles);
+
+  it.effect("reports unused packages at the files that name them", () => reportsPackages);
+
+  it.effect("names every given path that fallow does not analyze", () => refusesOtherPaths);
 
   it.effect(
     "reports complex code, code without tests and broken styles as the settings ask",
@@ -346,6 +707,22 @@ layer(nodeLayer)("fallowCheck", (it) => {
 
   it.effect("counts no files when fallow analyzed no source", () => countsNoFiles);
 
+  it.effect("reports a missing fallow as a finding", () => reportsMissingFallow);
+});
+
+layer(nodeLayer)("a setting of the fallow key", (it) => {
+  it.effect("leaves alone each setting that has an effect", () => leavesBusySettings);
+
+  it.effect("reports each setting without effect at the settings", () => reportsIdleSettings);
+
+  it.effect("names the entry and where it has to go, also with given files", () => namesTheEntry);
+
+  it.effect("leaves alone a setting that only one of the runs needs", () => asksEachRun);
+
+  it.effect("judges settings for class members by the run over every file", () => looksAtEveryFile);
+});
+
+layer(nodeLayer)("a run of fallow", (it) => {
   it.effect("fails with the words of fallow when it refuses the settings", () => tellsWhyRefused);
 
   it.effect("fails when a run ends without a readable report", () => failsWithoutAReport);
@@ -354,5 +731,25 @@ layer(nodeLayer)("fallowCheck", (it) => {
 
   it.effect("leaves no process behind when one run fails", () => stopsTheOthers);
 
-  it.effect("reports a missing fallow as a finding", () => reportsMissingFallow);
+  it.effect(
+    "gives fallow no input, reads a long log and hides the variables that change what it checks",
+    () => handsOnTheEnvironment,
+  );
+
+  it.effect(
+    "reports the warnings of fallow where the environment turns its log off",
+    () => hearsAHiddenLog,
+  );
+});
+
+layer(nodeLayer)("analyzedFiles", (it) => {
+  it.effect(
+    "names each file as Git does, with those that only one of the runs reads",
+    () => namesAsGitDoes,
+  );
+
+  it.effect(
+    "fails with the words of fallow when it refuses the settings",
+    () => listsNothingWhenRefused,
+  );
 });

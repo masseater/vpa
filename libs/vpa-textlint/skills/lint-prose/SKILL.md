@@ -1,6 +1,6 @@
 ---
 name: lint-prose
-description: Use when a Vite+ repository must lint Markdown or other prose with textlint configured in the textlint key of vite.config.ts, through @r_masseater/vpa-textlint, including presets, filters and plugins passed as modules, text files other than Markdown, and reporting textlint-disable comments that hide nothing. Also use when moving a .textlintrc or .textlintignore into vite.config.ts.
+description: Use when a Vite+ repository must lint Markdown with textlint configured in the textlint key of vite.config.ts, through @r_masseater/vpa-textlint, including presets and filters passed as modules, and reporting textlint-disable comments that hide nothing. Also use when moving a .textlintrc or .textlintignore into vite.config.ts.
 ---
 
 # lint-prose
@@ -43,9 +43,9 @@ description: Use when a Vite+ repository must lint Markdown or other prose with 
 
 ## Core Patterns
 
-### Modules, other files and unused directives
+### Modules and unused directives
 
-Before adding `presets`, `filterModules`, `pluginModules`, `sources` or `reportUnusedDirectives`, read [textlint settings](references/textlint.md): a module given there must also be turned on by name, and `sources` entries do not inherit `rules`.
+Before adding `presets`, `filterModules` or `reportUnusedDirectives`, read [textlint settings](references/textlint.md): a module given there must also be turned on by name.
 
 ## Common Mistakes
 
@@ -54,7 +54,7 @@ Before adding `presets`, `filterModules`, `pluginModules`, `sources` or `reportU
 
 ## Completion
 
-- `vp run textlint` prints the summary line with the number of files and rules and passes. `vp exec vpa-textlint docs` checks only the files under `docs`, with the same rules.
+- `vp run textlint` prints the summary line with the number of files and rules and passes. `vp exec vpa-textlint docs` checks only the files under `docs`, with the same rules. A path that leads to no file to lint, such as one that `ignores` leaves out, fails the run and is named.
 - A sentence that breaks a rule on purpose is reported with its file, line and rule.
 
 ## 出典

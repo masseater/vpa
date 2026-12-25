@@ -1,8 +1,8 @@
 import { defineTool } from "@r_masseater/vpa";
+import { Effect } from "effect";
 
 import manifest from "#package.json" with { type: "json" };
 
-import { attwCheck } from "./attw-check.ts";
 import { SettingsSchema } from "./settings.ts";
 
 declare module "vite" {
@@ -17,9 +17,13 @@ const ATTW = defineTool({
   manifest,
   module: import.meta.url,
   settings: SettingsSchema,
+  ownConfigFiles: ["**/.attw.json"],
   takes: "pathspecs",
   fixes: false,
-  check: attwCheck,
+  check: (context) =>
+    Effect.promise(() => import("./attw-check.ts")).pipe(
+      Effect.flatMap(({ attwCheck }) => attwCheck(context)),
+    ),
 });
 
 /** @stability experimental */

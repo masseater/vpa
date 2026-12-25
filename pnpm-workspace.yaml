@@ -17,6 +17,7 @@ catalog:
   "@tanstack/oracles": 0.0.8
   "@textlint/config-loader": 16.2.0
   "@textlint/kernel": 16.2.0
+  "@textlint/textlint-plugin-markdown": 16.2.0
   "@textlint/utils": 16.2.0
   "@types/semver": 7.8.0
   fast-check: 4.11.1
@@ -26,7 +27,6 @@ catalog:
   micromark-extension-frontmatter: 2.0.0
   semver: 7.8.6
   string-width: 9.0.0
-  textlint: 16.2.0
   yaml: 2.9.1
   "@andrewbranch/untar.js": 1.0.4
   "@loaderkit/resolve": 1.0.7

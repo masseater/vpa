@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
 
-Lints Markdown and other prose with [textlint](https://textlint.org), configured in the `textlint` key of `vite.config.ts` instead of `.textlintrc`, as a vpa tool.
+Lints Markdown with [textlint](https://textlint.org), configured in the `textlint` key of `vite.config.ts` instead of `.textlintrc`, as a vpa tool.
 
 This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
 

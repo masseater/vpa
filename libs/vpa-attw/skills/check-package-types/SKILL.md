@@ -36,11 +36,13 @@ description: Use when the published types of the npm packages in a Vite+ reposit
    });
    ```
 
+3. Delete `.attw.json`, the config file of the `attw` command.
+
 ## Core Patterns
 
 ### What is checked
 
-The check reads the packed package, so `publishConfig` counts and a file that `files` leaves out is missing. It covers each `package.json` that Git lists, unless the package is private or has no name or version. Arguments after the command limit it to the packages whose `package.json` they list.
+The check reads the packed package, so `publishConfig` counts and a file that `files` leaves out is missing. It covers each `package.json` that Git lists, unless the package is private or has no name or version. Arguments after the command limit it to the packages whose `package.json` they lead to. A path that leads to none, such as a private package or a folder inside a package, fails the run and is named.
 
 | In the package                                                                     | Result                                                   |
 | ---------------------------------------------------------------------------------- | -------------------------------------------------------- |
@@ -51,7 +53,21 @@ The check reads the packed package, so `publishConfig` counts and a file that `f
 | An entry point whose files are all neither scripts nor JSON, such as a style sheet | Left out                                                 |
 | No entry point, and only a command or no scripts                                   | Nothing to report                                        |
 
-arethetypeswrong [explains the other kinds](https://github.com/arethetypeswrong/arethetypeswrong.github.io/tree/47d16fbb15d26baf209194b0440c363c79360bfa/docs/problems). The message names the entry point and the resolution of a problem, or its files.
+arethetypeswrong [explains the other kinds](https://github.com/arethetypeswrong/arethetypeswrong.github.io/tree/47d16fbb15d26baf209194b0440c363c79360bfa/docs/problems).
+
+### Reading a finding
+
+Each problem is one finding. Its message names where the problem is and the resolutions that show it, and ends with the sentence and the page with which arethetypeswrong explains the kind.
+
+| Kind                                                                         | Where the problem is                                                             |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `NoResolution`, `UntypedResolution`, `CJSResolvesToESM`, `FallbackCondition` | `entry point "./other"`                                                          |
+| `FalseESM`, `FalseCJS`, `FalseExportDefault`, `MissingExportEquals`          | `dist/index.d.cts for dist/index.cjs`, the type file and the script              |
+| `NamedExports`                                                               | `one, two in dist/index.d.cts for dist/index.cjs`, with the exports first        |
+| `InternalResolutionError`                                                    | `"./gone.js" in dist/index.d.mts:2:27`, the import and its file, line and column |
+| `UnexpectedModuleSyntax`, `CJSOnlyExportsDefault`                            | `dist/index.cjs:2:1`                                                             |
+
+The finding points at that file on disk, which Git may ignore. It points at the file without the line when the line is longer than 500 characters, and at `package.json` when the problem is one of an entry point or the file has changed since it was packed.
 
 ### Inside vp pack
 

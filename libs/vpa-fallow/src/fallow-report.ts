@@ -1,6 +1,17 @@
 import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Option, Record as Rec, Schema, String as Str, pipe } from "effect";
 
+import {
+  Diagnostics,
+  NO_SOURCES,
+  ThresholdOverrides,
+  idleSettings,
+  idleThresholds,
+  noteOfDiagnostic,
+  unseenInputs,
+} from "./fallow-notices.ts";
+import type { FallowDiagnostic, FallowThresholdOverride } from "./fallow-notices.ts";
+
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
 /** @hime5 vpa-fallow.fallow-report.region */
@@ -62,21 +73,19 @@ const Sarif = Schema.Struct({ runs: Schema.Array(Run) });
 /** @hime5 vpa-fallow.fallow-report.gate */
 const Gate = Schema.Struct({ status: Schema.String, enforced: Schema.Boolean });
 
-/** @hime5 vpa-fallow.fallow-report.diagnostic */
-const Diagnostic = Schema.Struct({
-  path: Schema.String,
-  kind: Schema.String,
-  message: Schema.String,
-  degrades_analysis: Schema.optionalKey(Schema.Boolean),
-});
+/** @hime5 vpa-fallow.fallow-report.entry-points */
+const EntryPoints = Schema.Struct({ total: Schema.Finite });
 
-/** @hime5 vpa-fallow.fallow-report.diagnostics */
-const Diagnostics = Diagnostic.pipe(Schema.Array, Schema.optionalKey);
+/** @hime5 vpa-fallow.fallow-report.dead-code */
+const DeadCode = Schema.Struct({ entry_points: Schema.optionalKey(EntryPoints) });
 
 /** @hime5 vpa-fallow.fallow-report.report */
 const Report = Schema.Struct({
+  ...DeadCode.fields,
+  check: Schema.optionalKey(DeadCode),
   gate_outcomes: Schema.Record(Schema.String, Gate),
   workspace_diagnostics: Diagnostics,
+  threshold_overrides: ThresholdOverrides,
 });
 
 const decodeSarif = Schema.decodeUnknownOption(Schema.fromJsonString(Sarif));
@@ -87,7 +96,7 @@ type SarifResult = typeof Result.Type;
 
 type SarifNotification = typeof Notification.Type;
 
-type FallowDiagnostic = typeof Diagnostic.Type;
+type FallowReport = typeof Report.Type;
 
 type Physical = typeof PhysicalLocation.Type;
 
@@ -96,11 +105,17 @@ type Physical = typeof PhysicalLocation.Type;
  * @internal
  */
 export interface Ran {
-  readonly command: string;
+  readonly args: readonly string[];
   readonly code: number;
   readonly sarif: string;
   readonly report: string;
   readonly said: string;
+}
+
+/** @hime5 vpa-fallow.fallow-report.answer */
+interface Answer {
+  readonly entryPoints: Option.Option<number>;
+  readonly results: readonly SarifResult[];
 }
 
 /**
@@ -108,8 +123,12 @@ export interface Ran {
  * @internal
  */
 export interface Read {
+  readonly args: readonly string[];
   readonly results: readonly Finding[];
   readonly notes: readonly Finding[];
+  readonly idle: readonly FallowDiagnostic[];
+  readonly idleLimits: readonly FallowThresholdOverride[];
+  readonly answer: Answer;
   readonly hasSources: boolean;
 }
 
@@ -120,6 +139,12 @@ interface Found {
   readonly diagnostics: readonly FallowDiagnostic[];
   readonly gates: readonly string[];
 }
+
+/**
+ * @hime5 vpa-fallow.fallow-report.every-file
+ * @internal
+ */
+export const EVERY_FILE = "--no-production";
 
 /** @hime5 vpa-fallow.fallow-report.passed */
 const PASSED = 0;
@@ -145,20 +170,14 @@ const UNTESTED_RULES: readonly string[] = ["fallow/untested-file", "fallow/untes
 /** @hime5 vpa-fallow.fallow-report.partial-analysis */
 const PARTIAL_ANALYSIS = "partial-analysis";
 
-/** @hime5 vpa-fallow.fallow-report.no-sources */
-const NO_SOURCES = "no-source-files-analyzed";
-
 /** @hime5 vpa-fallow.fallow-report.unparsed */
 const UNPARSED: readonly string[] = ["source-parse-degraded", "source-nesting-too-deep"];
 
-/** @hime5 vpa-fallow.fallow-report.ignored-inputs */
-const IGNORED_INPUTS: readonly string[] = [
-  "excluded-by-default-ignore",
-  "unknown-security-category",
-];
-
 /** @hime5 vpa-fallow.fallow-report.log-prefix */
 const LOG_PREFIX = /^\s*[\d.]+s\s+WARN\s+/u;
+
+/** @hime5 vpa-fallow.fallow-report.about-classes */
+const ABOUT_CLASSES = /^(?:usedClassMembers|ignoreDecorators) /u;
 
 const physicalOf = (result: SarifResult): Physical =>
   pipe(
@@ -204,12 +223,6 @@ const noteOfNotification = ({ message, properties }: SarifNotification): Finding
   );
 };
 
-const noteOfDiagnostic = ({ path, kind, message }: FallowDiagnostic): Finding => ({
-  rule: kind,
-  file: path,
-  message,
-});
-
 const isError = ({ level = "error" }: SarifResult): boolean =>
   !Arr.contains(ADVISORY_LEVELS, level);
 
@@ -244,7 +257,7 @@ const FAILING_NOTES: Readonly<Record<string, (found: Found) => readonly Finding[
 
 const foundIn = (
   { runs }: typeof Sarif.Type,
-  { gate_outcomes, workspace_diagnostics = [] }: typeof Report.Type,
+  { gate_outcomes, workspace_diagnostics = [] }: FallowReport,
 ): Found => ({
   results: pipe(
     runs,
@@ -310,8 +323,12 @@ const saidLines = (said: string): Said => {
   };
 };
 
+/** @internal */
+export const commandOf = ({ args }: Pick<Ran, "args">): string =>
+  Arr.join(["fallow", ...args], " ");
+
 const gateNotes =
-  (found: Found, { command }: Ran, { others }: Said) =>
+  (found: Found, ran: Ran, { others }: Said) =>
   (gate: string): readonly Finding[] => {
     const notes = pipe(
       Rec.get(FAILING_NOTES, gate),
@@ -323,46 +340,55 @@ const gateNotes =
     if (isExplained) {
       return notes;
     }
-    return [noteAs(gate)(Arr.join([`${command} failed at the gate ${gate}.`, ...others], " "))];
+    return [
+      noteAs(gate)(Arr.join([`${commandOf(ran)} failed at the gate ${gate}.`, ...others], " ")),
+    ];
   };
 
-const isUnseen = ({ kind, degrades_analysis = false }: FallowDiagnostic): boolean =>
-  kind !== NO_SOURCES && (degrades_analysis || Arr.contains(IGNORED_INPUTS, kind));
-
-const exitNotes = (
-  { gates }: Found,
-  { command, code }: Ran,
-  { others }: Said,
-): readonly Finding[] => {
-  if (code === PASSED || Arr.isReadonlyArrayNonEmpty(gates)) {
+const exitNotes = ({ gates }: Found, ran: Ran, { others }: Said): readonly Finding[] => {
+  if (ran.code === PASSED || Arr.isReadonlyArrayNonEmpty(gates)) {
     return [];
   }
-  return [noteAs("exit-code")(Arr.join([`${command} failed at no gate.`, ...others], " "))];
+  return [noteAs("exit-code")(Arr.join([`${commandOf(ran)} failed at no gate.`, ...others], " "))];
 };
+
+const holdsAfter =
+  ({ args }: Ran) =>
+  (warning: string): boolean =>
+    Arr.contains(args, EVERY_FILE) || !ABOUT_CLASSES.test(warning);
 
 const notesOf = (found: Found, ran: Ran): readonly Finding[] => {
   const said = saidLines(ran.said);
   return [
     ...pipe(found.gates, Arr.flatMap(gateNotes(found, ran, said))),
     ...exitNotes(found, ran, said),
-    ...pipe(
-      found.diagnostics,
-      Arr.filter(isUnseen),
-      Arr.map((diagnostic) => noteOfDiagnostic(diagnostic)),
-    ),
-    ...pipe(said.warnings, Arr.map(noteAs("warning"))),
+    ...unseenInputs(found.diagnostics),
+    ...pipe(said.warnings, Arr.filter(holdsAfter(ran)), Arr.map(noteAs("warning"))),
   ];
 };
+
+const answerIn = ({ entry_points, check = {} }: FallowReport, { results }: Found): Answer => ({
+  entryPoints: pipe(
+    Option.fromUndefinedOr(entry_points),
+    Option.orElse(() => Option.fromUndefinedOr(check.entry_points)),
+    Option.map(({ total }) => total),
+  ),
+  results,
+});
 
 /** @internal */
 export const readRan = (ran: Ran): Option.Option<Read> =>
   pipe(
     Option.all([decodeSarif(ran.sarif), decodeReport(ran.report)]),
     Option.filter(() => Arr.contains(FINISHED, ran.code)),
-    Option.map(([sarif, report]) => foundIn(sarif, report)),
-    Option.map((found) => ({
+    Option.map(([sarif, report]) => ({ report, found: foundIn(sarif, report) })),
+    Option.map(({ report, found }) => ({
+      args: ran.args,
       results: failingResults(found),
       notes: notesOf(found, ran),
+      idle: idleSettings(found.diagnostics),
+      idleLimits: idleThresholds(report.threshold_overrides),
+      answer: answerIn(report, found),
       hasSources: !pipe(
         found.diagnostics,
         Arr.some(({ kind }) => kind === NO_SOURCES),

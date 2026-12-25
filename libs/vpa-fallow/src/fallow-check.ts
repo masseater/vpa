@@ -1,8 +1,11 @@
-import { listGitFiles } from "@r_masseater/vpa";
+import { givenFiles, listGitFiles } from "@r_masseater/vpa";
 import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, HashSet, Option, Path, pipe } from "effect";
 
-import { readsOf } from "./fallow-launch.ts";
+import { analyzedFiles } from "./fallow-files.ts";
+import { idleFindings } from "./fallow-idle.ts";
+import { RUNS, readsOf } from "./fallow-launch.ts";
+import type { Launch } from "./fallow-launch.ts";
 import type { Read } from "./fallow-report.ts";
 import type { Settings } from "./settings.ts";
 
@@ -20,8 +23,11 @@ type ToolServices = Effect.Services<
   ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
 >;
 
-/** @hime5 vpa-fallow.fallow-check.given-files */
-type GivenFiles = Option.Option<readonly string[]>;
+/** @hime5 vpa-fallow.fallow-check.given */
+interface Given {
+  readonly files: HashSet.HashSet<string>;
+  readonly count: number;
+}
 
 /** @hime5 vpa-fallow.fallow-check.launcher */
 const LAUNCHER = "node_modules/fallow/bin/fallow";
@@ -44,54 +50,77 @@ const NOT_INSTALLED: Outcome = {
   ],
 };
 
-const givenFiles = (
-  root: string,
-  pathspecs: readonly string[],
-): Effect.Effect<GivenFiles, ToolError, ToolServices> =>
-  Arr.match(pathspecs, {
+const givenIn = (
+  context: ToolContext,
+  launch: Launch,
+): Effect.Effect<Option.Option<Given>, ToolError, ToolServices> =>
+  Arr.match(context.arguments, {
     onEmpty: () => Effect.succeedNone,
-    onNonEmpty: (given) => listGitFiles(root, given).pipe(Effect.asSome),
+    onNonEmpty: () =>
+      Effect.gen(function* given() {
+        const [analyzed, listed] = yield* Effect.all(
+          [analyzedFiles(launch), listGitFiles(context.root, [])],
+          { concurrency: "unbounded" },
+        );
+        const targets = HashSet.fromIterable(analyzed);
+        const isTarget = (file: string): boolean => HashSet.has(targets, file);
+        const files = yield* givenFiles({ context, listed, isTarget });
+        const count = pipe(files, Arr.filter(isTarget), Arr.length);
+        return { files: HashSet.fromIterable([ROOT, ...files]), count };
+      }).pipe(Effect.asSome),
   });
 
-const selectedBy = (given: GivenFiles): ((finding: Finding) => boolean) =>
-  Option.match(given, {
-    onNone: () => () => true,
-    onSome: (files) => {
-      const selected = HashSet.fromIterable([ROOT, ...files]);
-      return ({ file }) => HashSet.has(selected, file);
-    },
-  });
+const isAsked =
+  (given: Option.Option<Given>) =>
+  ({ file }: Finding): boolean =>
+    Option.match(given, { onNone: () => true, onSome: ({ files }) => HashSet.has(files, file) });
 
-const inspected = (reads: readonly Read[], given: GivenFiles): Outcome["files"] =>
+const inspected = (reads: readonly Read[], given: Option.Option<Given>): Outcome["files"] =>
   pipe(
     reads,
     Arr.findFirst(({ hasSources }) => hasSources),
     Option.match({
       onNone: () => NO_FILES,
-      onSome: () => pipe(given, Option.map(Arr.length), Option.getOrUndefined),
+      onSome: () =>
+        pipe(
+          given,
+          Option.map(({ count }) => count),
+          Option.getOrUndefined,
+        ),
     }),
   );
 
-const outcomeOf = (reads: readonly Read[], given: GivenFiles): Outcome => {
+const findingsOf = (reads: readonly Read[], given: Option.Option<Given>): readonly Finding[] => {
   const results = pipe(
     reads,
     Arr.flatMap((read) => read.results),
-    Arr.filter(selectedBy(given)),
+    Arr.filter(isAsked(given)),
   );
   const notes = pipe(
     reads,
     Arr.flatMap((read) => read.notes),
   );
-  return { findings: Arr.dedupe([...results, ...notes]), files: inspected(reads, given) };
+  return Arr.dedupe([...results, ...notes]);
 };
 
+const outcomeOf = (
+  context: ToolContext,
+  launch: Launch,
+): Effect.Effect<Outcome, ToolError, ToolServices> =>
+  Effect.gen(function* outcome() {
+    const [reads, given] = yield* Effect.all([readsOf(launch, RUNS), givenIn(context, launch)], {
+      concurrency: "unbounded",
+    });
+    const idle = yield* idleFindings(launch, reads);
+    return { findings: [...findingsOf(reads, given), ...idle], files: inspected(reads, given) };
+  });
+
 /** @internal */
-export const fallowCheck = ({
-  root,
-  settings,
-  arguments: pathspecs,
-}: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> =>
+export const fallowCheck = (
+  context: ToolContext,
+): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* check() {
+    const { root, settings } = context;
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const launcher = path.join(root, LAUNCHER);
@@ -99,7 +128,5 @@ export const fallowCheck = ({
     if (!isInstalled) {
       return NOT_INSTALLED;
     }
-    const given = yield* givenFiles(root, pathspecs);
-    const reads = yield* readsOf({ root, launcher, settings });
-    return outcomeOf(reads, given);
+    return yield* outcomeOf(context, { root, launcher, settings });
   });

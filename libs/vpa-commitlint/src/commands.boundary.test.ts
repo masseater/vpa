@@ -48,7 +48,7 @@ const ran = (
     Effect.map(({ findings }: Outcome) =>
       pipe(
         findings,
-        Arr.map(({ rule }) => rule),
+        Arr.map(({ file, rule }) => `${file}: ${rule}`),
         Arr.join(", "),
       ),
     ),
@@ -61,6 +61,7 @@ const lintsWhatItIsGiven = Effect.gen(function* lints() {
   const root = yield* repositoryWith("# feat: one\n");
   yield* git(root, "commit", "-q", "--allow-empty", "-m", "feat: one");
   yield* git(root, "commit", "-q", "--allow-empty", "-m", "no type");
+  const newest = yield* git(root, "log", "-1", "--format=%h");
   const rules = yield* Effect.all(
     [
       ran(commitlintCheck, root),
@@ -70,7 +71,12 @@ const lintsWhatItIsGiven = Effect.gen(function* lints() {
     ],
     { concurrency: 1 },
   );
-  deepStrictEqual(rules, ["type-empty", "type-empty", "type-empty", ""]);
+  deepStrictEqual(rules, [
+    `${newest} no type: type-empty`,
+    `${root}/message: type-empty`,
+    "message: type-empty",
+    "",
+  ]);
 });
 
 layer(fixtureLayer)("the commands of vpa-commitlint", (it) => {

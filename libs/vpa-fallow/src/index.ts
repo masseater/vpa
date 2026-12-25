@@ -1,8 +1,8 @@
 import { defineTool } from "@r_masseater/vpa";
+import { Effect } from "effect";
 
 import manifest from "#package.json" with { type: "json" };
 
-import { fallowCheck } from "./fallow-check.ts";
 import { SettingsSchema } from "./settings.ts";
 
 declare module "vite" {
@@ -20,7 +20,10 @@ const FALLOW = defineTool({
   ownConfigFiles: ["**/.fallowrc.json*", "**/fallow.toml", "**/.fallow.toml"],
   takes: "pathspecs",
   fixes: false,
-  check: fallowCheck,
+  check: (context) =>
+    Effect.promise(() => import("./fallow-check.ts")).pipe(
+      Effect.flatMap(({ fallowCheck }) => fallowCheck(context)),
+    ),
 });
 
 /** @stability experimental */

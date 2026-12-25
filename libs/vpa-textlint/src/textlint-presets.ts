@@ -1,16 +1,10 @@
 import type { TextlintConfigRule, TextlintRcConfig } from "@textlint/config-loader";
-import type {
-  TextlintKernelFilterRule,
-  TextlintKernelPlugin,
-  TextlintKernelRule,
-} from "@textlint/kernel";
+import type { TextlintKernelFilterRule, TextlintKernelRule } from "@textlint/kernel";
 import { normalizeTextlintPresetSubRuleKey } from "@textlint/utils";
 import { Array as Arr, Option, Predicate, Record as Rec, pipe } from "effect";
 
-import { isNames, isSwitch } from "./settings.ts";
-import type { PassSettings, Switches, TextlintRuleOptions } from "./settings.ts";
-
-type PluginSettings = NonNullable<PassSettings["plugins"]>;
+import { isSwitch } from "./settings.ts";
+import type { Settings, Switches, TextlintRuleOptions } from "./settings.ts";
 
 type RuleInPreset = Extract<TextlintConfigRule, { readonly type: "RuleInPreset" }>;
 
@@ -29,7 +23,7 @@ const isOn = ({ options }: { readonly options?: TextlintRuleOptions }): boolean 
 
 const isInPreset = (rule: TextlintConfigRule): rule is RuleInPreset => rule.type === "RuleInPreset";
 
-const givenRules = ({ presets = {}, rules = {} }: PassSettings): readonly PresetRule[] =>
+const givenRules = ({ presets = {}, rules = {} }: Settings): readonly PresetRule[] =>
   pipe(
     Rec.toEntries(presets),
     Arr.filter(([preset]) => Boolean(rules[preset])),
@@ -54,7 +48,7 @@ const loadedRules = (rules: readonly TextlintConfigRule[]): readonly PresetRule[
   );
 
 const presetRulesOf = (
-  config: PassSettings,
+  config: Settings,
   loaded: readonly TextlintConfigRule[],
 ): readonly PresetRule[] => [...loadedRules(loaded), ...givenRules(config)];
 
@@ -91,7 +85,7 @@ const configured =
 
 /** @internal */
 export const rulesOf = (
-  config: PassSettings,
+  config: Settings,
   loaded: readonly TextlintConfigRule[],
 ): readonly TextlintKernelRule[] => {
   const single = pipe(
@@ -104,7 +98,7 @@ export const rulesOf = (
 
 /** @internal */
 export const misfitsIn = (
-  config: PassSettings,
+  config: Settings,
   loaded: readonly TextlintConfigRule[],
 ): readonly string[] =>
   pipe(
@@ -129,7 +123,7 @@ export const misfitsIn = (
 
 /** @internal */
 export const filterRulesOf = (
-  { filters = {}, filterModules = {} }: PassSettings,
+  { filters = {}, filterModules = {} }: Settings,
   loaded: readonly TextlintKernelFilterRule[],
 ): readonly TextlintKernelFilterRule[] =>
   pipe(
@@ -147,34 +141,6 @@ export const filterRulesOf = (
     Arr.filter(isOn),
   );
 
-const pluginSettingsOf = (plugins: PluginSettings): Switches => {
-  if (isNames(plugins)) {
-    return Rec.fromIterableWith(plugins, (name): readonly [string, boolean] => [name, true]);
-  }
-  return plugins;
-};
-
-/** @internal */
-export const pluginsOf = ({
-  plugins = {},
-  pluginModules = {},
-}: PassSettings): readonly TextlintKernelPlugin[] => {
-  const settings = pluginSettingsOf(plugins);
-  return pipe(
-    Rec.toEntries(pluginModules),
-    Arr.map(([pluginId, plugin]) => ({
-      pluginId,
-      plugin,
-      options: pipe(
-        Rec.get(settings, pluginId),
-        Option.filter(isRuleOptions),
-        Option.getOrElse(() => false),
-      ),
-    })),
-    Arr.filter(isOn),
-  );
-};
-
 const unregistered = (
   settings: Switches,
   modules: Readonly<Record<string, unknown>> = {},
@@ -188,12 +154,9 @@ const unregistered = (
 export const rawConfigOf = ({
   rules = {},
   filters = {},
-  plugins = {},
   presets,
   filterModules,
-  pluginModules,
-}: PassSettings): TextlintRcConfig => ({
+}: Settings): TextlintRcConfig => ({
   rules: unregistered(rules, presets),
   filters: unregistered(filters, filterModules),
-  plugins: unregistered(pluginSettingsOf(plugins), pluginModules),
 });

@@ -12,7 +12,17 @@ import {
   String as Str,
   pipe,
 } from "effect";
-import { array, boolean, constantFrom, record, subarray, uniqueArray } from "fast-check";
+import {
+  array,
+  boolean,
+  constant,
+  constantFrom,
+  nat,
+  oneof,
+  record,
+  subarray,
+  uniqueArray,
+} from "fast-check";
 
 import { readRan } from "./fallow-report.ts";
 import type { Ran, Read } from "./fallow-report.ts";
@@ -34,10 +44,11 @@ interface Gate {
   readonly enforced: boolean;
 }
 
-/** @hime5 vpa-fallow.test.fallow-report.diagnostic */
-interface Diagnostic {
-  readonly kind: string;
-  readonly degrades: string;
+/** @hime5 vpa-fallow.test.fallow-report.limit */
+interface Limit {
+  readonly index: number;
+  readonly dimension: string;
+  readonly status: string;
 }
 
 /** @hime5 vpa-fallow.test.fallow-report.notice */
@@ -51,9 +62,12 @@ interface Notice {
 interface Plan {
   readonly code: number;
   readonly text: string;
+  readonly args: readonly string[];
+  readonly entries: string;
   readonly results: readonly Result[];
   readonly gates: readonly Gate[];
-  readonly diagnostics: readonly Diagnostic[];
+  readonly kinds: readonly string[];
+  readonly limits: readonly Limit[];
   readonly notices: readonly Notice[];
   readonly lines: readonly string[];
 }
@@ -78,7 +92,7 @@ const AUTHORITY = "libs/vpa-fallow/skills/find-dead-code/SKILL.md, What is repor
 
 /** @hime5 vpa-fallow.test.fallow-report.limits */
 const LIMITS =
-  "At most three results, diagnostics, notifications and lines in one run, and the gates, levels and kinds of diagnostics that fallow 3.59 writes.";
+  "At most three results, limits, notifications and lines in one run, and the gates, levels and kinds of notices that fallow 3.59 writes.";
 
 /** @hime5 vpa-fallow.test.fallow-report.passed */
 const PASSED = 0;
@@ -104,8 +118,21 @@ const COLUMN = "line and column";
 /** @hime5 vpa-fallow.test.fallow-report.nothing */
 const NOTHING = "no readable report";
 
-/** @hime5 vpa-fallow.test.fallow-report.command */
-const COMMAND = "fallow dead-code";
+/** @hime5 vpa-fallow.test.fallow-report.part */
+const PART = ["--skip", "health"];
+
+/** @hime5 vpa-fallow.test.fallow-report.every-file */
+const EVERY_FILE = ["dead-code", "--no-production"];
+
+/** @hime5 vpa-fallow.test.fallow-report.entry-points */
+const ENTRY_POINTS = { total: 7 };
+
+/** @hime5 vpa-fallow.test.fallow-report.entries */
+const ENTRIES: Readonly<Record<string, object>> = {
+  "of the run": { entry_points: ENTRY_POINTS },
+  "of its dead-code part": { check: { entry_points: ENTRY_POINTS } },
+  "of no part": { check: {} },
+};
 
 /** @hime5 vpa-fallow.test.fallow-report.whole */
 const WHOLE = "whole";
@@ -125,11 +152,46 @@ const NO_SOURCES = "no-source-files-analyzed";
 /** @hime5 vpa-fallow.test.fallow-report.unparsed */
 const UNPARSED = ["source-parse-degraded", "source-nesting-too-deep"];
 
-/** @hime5 vpa-fallow.test.fallow-report.ignored */
-const IGNORED = ["excluded-by-default-ignore", "unknown-security-category"];
+/** @hime5 vpa-fallow.test.fallow-report.unseen-kinds */
+const UNSEEN_KINDS = [
+  ...UNPARSED,
+  "excluded-by-default-ignore",
+  "skipped-large-file",
+  "unknown-security-category",
+  "a-later-kind",
+];
 
-/** @hime5 vpa-fallow.test.fallow-report.other-kinds */
-const OTHER_KINDS = [NO_SOURCES, "skipped-large-file", "boundaries-not-configured"];
+/** @hime5 vpa-fallow.test.fallow-report.harmless-kinds */
+const HARMLESS_KINDS = [
+  "boundaries-not-configured",
+  "client-server-leak-no-client-roots",
+  "coverage-auto-detected",
+  "nested-project-root",
+  "public-package-candidate",
+  "rule-packs-not-configured",
+];
+
+/** @hime5 vpa-fallow.test.fallow-report.idle-kinds */
+const IDLE_KINDS = [
+  "circular-dependencies-allow-unmatched",
+  "duplicates-ignore-unmatched",
+  "entry-pattern-redundant",
+  "health-ignore-unmatched",
+  "ignore-dependencies-entry-redundant",
+  "ignore-dependencies-glob-unmatched",
+  "ignore-exports-file-unmatched",
+  "ignore-exports-name-unmatched",
+  "ignore-findings-pattern-unmatched",
+  "ignore-patterns-entry-redundant",
+  "override-files-unmatched",
+  "override-rule-ineffective",
+];
+
+/** @hime5 vpa-fallow.test.fallow-report.kinds */
+const KINDS = [NO_SOURCES, ...UNSEEN_KINDS, ...HARMLESS_KINDS, ...IDLE_KINDS];
+
+/** @hime5 vpa-fallow.test.fallow-report.about-classes */
+const ABOUT_CLASSES = ["usedClassMembers", "ignoreDecorators"];
 
 const isErrorLevel = (level: string): boolean => level === "error" || level === ABSENT;
 
@@ -146,6 +208,47 @@ const COUNTED: Readonly<Record<string, (result: Result) => boolean>> = {
 /** @hime5 vpa-fallow.test.fallow-report.gate-names */
 const GATE_NAMES = [...Rec.keys(COUNTED), PARTIAL_TYPES, "parse-error", "a-later-gate"];
 
+/** @hime5 vpa-fallow.test.fallow-report.other-shape */
+interface OtherShape {
+  readonly part: "report" | "sarif";
+  readonly shape: object;
+}
+
+const resultWith = (fields: object): OtherShape => ({
+  part: "sarif",
+  shape: { runs: [{ results: [{ ruleId: CLONE, message: { text: "result" }, ...fields }] }] },
+});
+
+/** @hime5 vpa-fallow.test.fallow-report.other-shapes */
+const OTHER_SHAPES: Readonly<Record<string, OtherShape>> = {
+  "a result file without runs": { part: "sarif", shape: {} },
+  "a result without a text": resultWith({ message: {} }),
+  "a result at a file without a path": resultWith({
+    locations: [{ physicalLocation: { artifactLocation: {} } }],
+  }),
+  "a result at a place of another shape": resultWith({
+    locations: [{ physicalLocation: "src/a.ts" }],
+  }),
+  "notifications of another shape": {
+    part: "sarif",
+    shape: { runs: [{ results: [], invocations: [{ toolExecutionNotifications: "none" }] }] },
+  },
+  "a report without gates": { part: "report", shape: {} },
+  "entry points without a number": {
+    part: "report",
+    shape: { gate_outcomes: {}, entry_points: {} },
+  },
+};
+
+/** @hime5 vpa-fallow.test.fallow-report.broken */
+const BROKEN = ["cut result file", "cut report", "no report", ...Rec.keys(OTHER_SHAPES)];
+
+/** @hime5 vpa-fallow.test.fallow-report.mostly */
+const MOSTLY = 4;
+
+/** @hime5 vpa-fallow.test.fallow-report.seldom */
+const SELDOM = 1;
+
 /** @hime5 vpa-fallow.test.fallow-report.result-arb */
 const resultArb = record({
   rule: constantFrom("fallow/unused-file", CLONE, "fallow/refactoring-target", ...UNTESTED),
@@ -161,10 +264,14 @@ const gateArb = record({
   enforced: boolean(),
 });
 
-/** @hime5 vpa-fallow.test.fallow-report.diagnostic-arb */
-const diagnosticArb = record({
-  kind: constantFrom(...UNPARSED, ...IGNORED, ...OTHER_KINDS),
-  degrades: constantFrom(ABSENT, "yes", "no"),
+/** @hime5 vpa-fallow.test.fallow-report.last-limit */
+const LAST_LIMIT = { max: 1 };
+
+/** @hime5 vpa-fallow.test.fallow-report.limit-arb */
+const limitArb = record({
+  index: nat(LAST_LIMIT),
+  dimension: constantFrom("complexity", "crap"),
+  status: constantFrom("active", "insufficient", "no_match", "stale"),
 });
 
 /** @hime5 vpa-fallow.test.fallow-report.notice-arb */
@@ -177,12 +284,18 @@ const noticeArb = record({
 /** @hime5 vpa-fallow.test.fallow-report.plan-arb */
 const planArb = record({
   code: constantFrom(PASSED, FAILED, REFUSED, CRASHED),
-  text: constantFrom(WHOLE, "cut result file", "cut report", "no report", "other report"),
+  text: oneof(
+    { weight: MOSTLY, arbitrary: constant(WHOLE) },
+    { weight: SELDOM, arbitrary: constantFrom(...BROKEN) },
+  ),
+  args: constantFrom(PART, EVERY_FILE),
+  entries: constantFrom(ABSENT, ...Rec.keys(ENTRIES)),
   results: array(resultArb, MOST),
   gates: uniqueArray(gateArb, { ...MOST, selector: ({ name }) => name }),
-  diagnostics: array(diagnosticArb, MOST),
+  kinds: array(constantFrom(...KINDS), { maxLength: KINDS.length }),
+  limits: array(limitArb, MOST),
   notices: array(noticeArb, MOST),
-  lines: array(constantFrom("warning", "plain", "blank"), MOST),
+  lines: array(constantFrom("warning", ...ABOUT_CLASSES, "plain", "blank"), MOST),
 });
 
 const written = (value: string): Option.Option<string> =>
@@ -248,47 +361,54 @@ const sarifOf = ({ results, notices }: Plan): string =>
     ],
   });
 
-const diagnosticsOf = ({ diagnostics }: Plan): readonly object[] =>
-  pipe(
-    diagnostics,
-    Arr.map(({ kind, degrades }, index) => {
-      const degradesAnalysis = pipe(
-        written(degrades),
-        Option.map((answer) => answer === "yes"),
-      );
-      return {
-        path: "src/c.ts",
-        kind,
-        message: `diagnostic ${String(index)}`,
-        ...Rec.getSomes({ degrades_analysis: degradesAnalysis }),
-      };
-    }),
-  );
+const writtenList = (list: readonly object[]): Option.Option<readonly object[]> =>
+  Option.liftPredicate(list, Arr.isReadonlyArrayNonEmpty);
 
-const reportOf = (plan: Plan): string => {
-  const given = Option.liftPredicate(diagnosticsOf(plan), Arr.isReadonlyArrayNonEmpty);
+const reportOf = ({ gates, kinds, limits, entries }: Plan): string => {
+  const notices = pipe(
+    kinds,
+    Arr.map((kind, index) => ({
+      path: "src/c.ts",
+      kind,
+      message: `notice ${String(index)}`,
+      pattern: `pattern ${String(index)}`,
+    })),
+  );
+  const rows = pipe(
+    limits,
+    Arr.map(({ index, dimension, status }) => ({ override_index: index, dimension, status })),
+  );
   return toJson({
     gate_outcomes: Rec.fromIterableWith(
-      plan.gates,
+      gates,
       ({ name, status, enforced }) => [name, { status, enforced }] as const,
     ),
-    ...Rec.getSomes({ workspace_diagnostics: given }),
+    ...Rec.getSomes({
+      workspace_diagnostics: writtenList(notices),
+      threshold_overrides: writtenList(rows),
+    }),
+    ...ENTRIES[entries],
   });
 };
+
+const isWarning = (line: string): boolean => Arr.contains(["warning", ...ABOUT_CLASSES], line);
 
 const saidBy = ({ lines }: Plan): string =>
   pipe(
     lines,
     Arr.map((kind, index) => {
       const text = `${kind} ${String(index)}`;
-      return { warning: `  0.012s  WARN ${text}`, plain: `  ${text}`, blank: "  " }[kind] ?? text;
+      if (isWarning(kind)) {
+        return `  0.012s  WARN ${text}`;
+      }
+      return { plain: `  ${text}`, blank: "  " }[kind] ?? text;
     }),
     Arr.join("\n"),
   );
 
 const ranBy = (plan: Plan): Ran => {
   const ran = {
-    command: COMMAND,
+    args: plan.args,
     code: plan.code,
     sarif: sarifOf(plan),
     report: reportOf(plan),
@@ -298,9 +418,13 @@ const ranBy = (plan: Plan): Ran => {
     "cut result file": { sarif: `${ran.sarif} {` },
     "cut report": { report: `${ran.report} {` },
     "no report": { report: "" },
-    "other report": { report: "{}" },
   };
-  return { ...ran, ...broken[plan.text] };
+  const reshaped = pipe(
+    Rec.get(OTHER_SHAPES, plan.text),
+    Option.map(({ part, shape }) => ({ [part]: toJson(shape) })),
+    Option.getOrElse(() => ({})),
+  );
+  return { ...ran, ...broken[plan.text], ...reshaped };
 };
 
 const isReadable = ({ code, text }: Plan): boolean =>
@@ -364,30 +488,26 @@ const expectedResults = (plan: Plan): readonly string[] => {
   );
 };
 
-const unseenDiagnostics = ({ diagnostics }: Plan): readonly string[] =>
-  pipe(
-    diagnostics,
-    Arr.map(({ kind, degrades }, index) => ({
-      kind,
-      isUnseen: kind !== NO_SOURCES && (degrades === "yes" || Arr.contains(IGNORED, kind)),
-      isUnparsed: Arr.contains(UNPARSED, kind),
-      message: `diagnostic ${String(index)}`,
-    })),
-    Arr.filter(({ isUnseen }) => isUnseen),
-    Arr.map(({ kind, message }) => noteText(kind, message, "src/c.ts")),
-  );
+/** @hime5 vpa-fallow.test.fallow-report.told */
+interface Told {
+  readonly kind: string;
+  readonly index: string;
+}
 
-const unparsedFiles = (plan: Plan): readonly string[] => {
-  if (!Arr.contains(failedGates(plan), "parse-error")) {
-    return [];
-  }
-  return pipe(
-    plan.diagnostics,
-    Arr.map(({ kind }, index) => ({ kind, message: `diagnostic ${String(index)}` })),
-    Arr.filter(({ kind }) => Arr.contains(UNPARSED, kind)),
-    Arr.map(({ kind, message }) => noteText(kind, message, "src/c.ts")),
+const toldAmong =
+  (wanted: readonly string[]) =>
+  ({ kinds }: Plan): readonly Told[] =>
+    pipe(
+      kinds,
+      Arr.map((kind, index) => ({ kind, index: String(index) })),
+      Arr.filter(({ kind }) => Arr.contains(wanted, kind)),
+    );
+
+const unseenNotices = (plan: Plan): readonly string[] =>
+  pipe(
+    toldAmong(UNSEEN_KINDS)(plan),
+    Arr.map(({ kind, index }) => noteText(kind, `notice ${index}`, "src/c.ts")),
   );
-};
 
 const partialTypes = (plan: Plan): readonly string[] => {
   if (!Arr.contains(failedGates(plan), PARTIAL_TYPES)) {
@@ -411,22 +531,28 @@ const partialTypes = (plan: Plan): readonly string[] => {
 };
 
 const linesOf =
-  (wanted: string) =>
+  (...wanted: readonly string[]) =>
   ({ lines }: Plan): readonly string[] =>
     pipe(
       lines,
       Arr.map((kind, index) => ({ kind, text: `${kind} ${String(index)}` })),
-      Arr.filter(({ kind }) => kind === wanted),
+      Arr.filter(({ kind }) => Arr.contains(wanted, kind)),
       Arr.map(({ text }) => text),
     );
 
+const warnings = (plan: Plan): readonly string[] => {
+  if (plan.args === EVERY_FILE) {
+    return linesOf("warning", ...ABOUT_CLASSES)(plan);
+  }
+  return linesOf("warning")(plan);
+};
+
 const expectedUnseen = (plan: Plan): readonly string[] =>
   sorted([
-    ...unseenDiagnostics(plan),
-    ...unparsedFiles(plan),
+    ...unseenNotices(plan),
     ...partialTypes(plan),
     ...pipe(
-      linesOf("warning")(plan),
+      warnings(plan),
       Arr.map((text) => noteText("warning", text)),
     ),
   ]);
@@ -439,20 +565,21 @@ const hasEvidence =
       Arr.some((result) => countsAt(result)(gate)),
     ) ||
     (gate === PARTIAL_TYPES && Arr.isReadonlyArrayNonEmpty(plan.notices)) ||
-    (gate === "parse-error" && Arr.isReadonlyArrayNonEmpty(unparsedFiles(plan)));
+    (gate === "parse-error" && Arr.isReadonlyArrayNonEmpty(toldAmong(UNPARSED)(plan)));
 
 const expectedNames = (plan: Plan): readonly string[] => {
   const plain = linesOf("plain")(plan);
+  const command = Arr.join(["fallow", ...plan.args], " ");
   const failed = failedGates(plan);
   const isExplained = hasEvidence(plan);
   if (plan.code === FAILED && Arr.isReadonlyArrayEmpty(failed)) {
-    return [noteText("exit-code", Arr.join([`${COMMAND} failed at no gate.`, ...plain], " "))];
+    return [noteText("exit-code", Arr.join([`${command} failed at no gate.`, ...plain], " "))];
   }
   return pipe(
     failed,
     Arr.filter((gate) => !isExplained(gate)),
     Arr.map((gate) =>
-      noteText(gate, Arr.join([`${COMMAND} failed at the gate ${gate}.`, ...plain], " ")),
+      noteText(gate, Arr.join([`${command} failed at the gate ${gate}.`, ...plain], " ")),
     ),
     sorted,
   );
@@ -626,18 +753,16 @@ const UNSEEN_CASES = casesOf({
   "an unparsed file in a passing run": {
     code: PASSED,
     gates: [],
-    diagnostics: [{ kind: "source-parse-degraded", degrades: "yes" }],
+    kinds: ["source-parse-degraded"],
   },
   "an unparsed file at its gate": {
     code: FAILED,
     gates: failing("parse-error"),
-    diagnostics: [{ kind: "source-nesting-too-deep", degrades: ABSENT }],
+    kinds: ["source-nesting-too-deep"],
   },
-  "a file excluded by default": {
-    code: PASSED,
-    diagnostics: [{ kind: "excluded-by-default-ignore", degrades: "no" }],
-  },
-  "a run without sources": { code: PASSED, diagnostics: [{ kind: NO_SOURCES, degrades: "yes" }] },
+  "notices of what fallow did not look at": { code: PASSED, kinds: UNSEEN_KINDS },
+  "notices that say nothing about it": { code: PASSED, kinds: [...HARMLESS_KINDS, ...IDLE_KINDS] },
+  "a run without sources": { code: PASSED, kinds: [NO_SOURCES] },
   "a partial analysis of types": {
     code: FAILED,
     gates: failing(PARTIAL_TYPES),
@@ -647,22 +772,29 @@ const UNSEEN_CASES = casesOf({
     ],
   },
   "a warning of the log": { code: PASSED, lines: ["warning", "plain", "blank"] },
+  "warnings about classes from every file": {
+    code: PASSED,
+    args: EVERY_FILE,
+    lines: ABOUT_CLASSES,
+  },
+  "warnings about classes from a part": { code: PASSED, args: PART, lines: ABOUT_CLASSES },
 });
 
 oracleProperty({
   id: "vpa-fallow.fallow-report.unseen",
   owns: [
     "src/fallow-report.ts#notesOf",
-    "src/fallow-report.ts#isUnseen",
-    "src/fallow-report.ts#noteOfDiagnostic",
+    "src/fallow-report.ts#holdsAfter",
     "src/fallow-report.ts#noteOfNotification",
     "src/fallow-report.ts#noteAs",
     "src/fallow-report.ts#FAILING_NOTES",
     "src/fallow-report.ts#saidLines",
+    "src/fallow-notices.ts#unseenInputs",
+    "src/fallow-notices.ts#noteOfDiagnostic",
   ],
   law: {
     statement:
-      "The notes of a readable run hold each diagnostic that degrades the analysis or names an ignored input, each notification of a failed analysis of types, each file that failed the gate of parse errors and each warning of the log, and no other line of the log.",
+      "The notes of a readable run hold each notice of a kind that the tool does not know as harmless or as a setting without effect, each notification of a failed analysis of types and each warning of the log, and no other line of the log. A warning about class members or decorators counts only from the run over every file.",
     authority: AUTHORITY,
     limits: LIMITS,
   },
@@ -683,6 +815,169 @@ oracleProperty({
       law: UNSEEN_LAW,
       history: { constructed: "an unparsed file in a passing run" },
       corrupt: (): readonly Observation[] => [{ checkpoint: READ, value: [] }],
+    },
+  ],
+});
+
+/** @hime5 vpa-fallow.test.fallow-report.idle-law */
+const IDLE_LAW = "every setting that fallow calls without effect is kept";
+
+/** @hime5 vpa-fallow.test.fallow-report.idle-cases */
+const IDLE_CASES = casesOf({
+  "settings without effect": { code: PASSED, kinds: IDLE_KINDS },
+  "notices about something else": {
+    code: PASSED,
+    kinds: [NO_SOURCES, ...HARMLESS_KINDS, ...UNSEEN_KINDS],
+  },
+  "limits that no unit needs": {
+    code: PASSED,
+    limits: [
+      { index: 0, dimension: "complexity", status: "stale" },
+      { index: 0, dimension: "complexity", status: "no_match" },
+      { index: 1, dimension: "crap", status: "no_match" },
+    ],
+  },
+  "limits that one of two units needs": {
+    code: PASSED,
+    limits: [
+      { index: 0, dimension: "complexity", status: "stale" },
+      { index: 0, dimension: "complexity", status: "active" },
+      { index: 1, dimension: "complexity", status: "insufficient" },
+    ],
+  },
+  "limits of one dimension without effect": {
+    code: PASSED,
+    limits: [
+      { index: 0, dimension: "complexity", status: "active" },
+      { index: 0, dimension: "crap", status: "stale" },
+    ],
+  },
+});
+
+const inOrder = (texts: readonly string[]): readonly string[] =>
+  pipe(
+    texts,
+    Arr.sortWith((text) => text, Order.String),
+  );
+
+const isNeededBy =
+  ({ index, dimension }: Limit) =>
+  (other: Limit): boolean =>
+    other.index === index &&
+    other.dimension === dimension &&
+    !Arr.contains(["no_match", "stale"], other.status);
+
+const expectedIdle = (plan: Plan): unknown => ({
+  settings: pipe(
+    toldAmong(IDLE_KINDS)(plan),
+    Arr.map(({ kind, index }) => `${kind} | notice ${index} | pattern ${index}`),
+    inOrder,
+  ),
+  limits: pipe(
+    plan.limits,
+    Arr.filter((limit) => !pipe(plan.limits, Arr.some(isNeededBy(limit)))),
+    Arr.map(({ index, dimension }) => `${String(index)} ${dimension}`),
+    sorted,
+  ),
+});
+
+const idleIn = ({ idle, idleLimits }: Read): unknown => ({
+  settings: pipe(
+    idle,
+    Arr.map(({ kind, message, pattern }) => `${kind} | ${message} | ${String(pattern)}`),
+    inOrder,
+  ),
+  limits: pipe(
+    idleLimits,
+    Arr.map(({ override_index, dimension }) => `${String(override_index)} ${dimension}`),
+    inOrder,
+  ),
+});
+
+oracleProperty({
+  id: "vpa-fallow.fallow-report.idle",
+  owns: [
+    "src/fallow-report.ts#readRan",
+    "src/fallow-notices.ts#idleSettings",
+    "src/fallow-notices.ts#idleThresholds",
+    "src/fallow-notices.ts#limitsOf",
+  ],
+  law: {
+    statement:
+      "The idle settings of a readable run are its notices of a setting without effect, each once with its text and pattern, and one entry for each dimension in which no unit needs the limits of a threshold override.",
+    authority: AUTHORITY,
+    limits: LIMITS,
+  },
+  histories: historiesOf(IDLE_CASES),
+  reached: reachedAmong(IDLE_CASES),
+  model: owed(expectedIdle),
+  driver: observed(readAs(idleIn)),
+  check: (_plan, observations, expected) =>
+    differs(READ, IDLE_LAW, valueIn(observations), expected) ?? pass,
+  calibrations: [
+    {
+      name: "drops the settings without effect",
+      law: IDLE_LAW,
+      history: { constructed: "settings without effect" },
+      corrupt: (): readonly Observation[] => [
+        { checkpoint: READ, value: { settings: [], limits: [] } },
+      ],
+    },
+  ],
+});
+
+/** @hime5 vpa-fallow.test.fallow-report.answer-law */
+const ANSWER_LAW = "the answer of a run holds everything that a setting can change in it";
+
+/** @hime5 vpa-fallow.test.fallow-report.answer-cases */
+const ANSWER_CASES = casesOf({
+  "advice alone": { code: PASSED, gates: [], results: [clone("note")] },
+  "the entry points of the run": { code: PASSED, entries: "of the run" },
+  "the entry points of a part of the run": { code: PASSED, entries: "of its dead-code part" },
+  "a run without entry points": { code: PASSED, entries: "of no part" },
+});
+
+const expectedAnswer = ({ args, results, entries }: Plan): unknown => ({
+  args,
+  results: pipe(
+    results,
+    Arr.map(({ rule }, index) => `${rule} | result ${String(index)}`),
+  ),
+  hasEntryPoints: Arr.contains(["of the run", "of its dead-code part"], entries),
+});
+
+const answerIn = ({ args, answer }: Read): unknown => ({
+  args,
+  results: pipe(
+    answer.results,
+    Arr.map(({ ruleId, message }) => `${ruleId} | ${message.text}`),
+  ),
+  hasEntryPoints: Option.contains(answer.entryPoints, ENTRY_POINTS.total),
+});
+
+oracleProperty({
+  id: "vpa-fallow.fallow-report.answer",
+  owns: ["src/fallow-report.ts#readRan", "src/fallow-report.ts#answerIn"],
+  law: {
+    statement:
+      "The answer of a readable run goes with the arguments that ask for it again and holds each of its results, also advice that fails nothing, and the number of entry points that the run or its dead-code part tells.",
+    authority: AUTHORITY,
+    limits: LIMITS,
+  },
+  histories: historiesOf(ANSWER_CASES),
+  reached: reachedAmong(ANSWER_CASES),
+  model: owed(expectedAnswer),
+  driver: observed(readAs(answerIn)),
+  check: (_plan, observations, expected) =>
+    differs(READ, ANSWER_LAW, valueIn(observations), expected) ?? pass,
+  calibrations: [
+    {
+      name: "leaves out advice",
+      law: ANSWER_LAW,
+      history: { constructed: "advice alone" },
+      corrupt: (): readonly Observation[] => [
+        { checkpoint: READ, value: { results: [], hasEntryPoints: false } },
+      ],
     },
   ],
 });
@@ -749,8 +1044,11 @@ const READABLE_CASES = casesOf({
   "a cut result file": { code: PASSED, text: "cut result file" },
   "a cut report": { code: PASSED, text: "cut report" },
   "a missing report": { code: FAILED, text: "no report" },
-  "a report of another shape": { code: PASSED, text: "other report" },
-  "nothing to analyze": { code: PASSED, diagnostics: [{ kind: NO_SOURCES, degrades: ABSENT }] },
+  "nothing to analyze": { code: PASSED, kinds: [NO_SOURCES] },
+  ...Rec.fromIterableWith(
+    Rec.keys(OTHER_SHAPES),
+    (name) => [name, { code: PASSED, text: name }] as const,
+  ),
 });
 
 oracleProperty({
@@ -764,13 +1062,7 @@ oracleProperty({
   },
   histories: historiesOf(READABLE_CASES),
   reached: reachedAmong(READABLE_CASES),
-  model: owed(
-    ({ diagnostics }) =>
-      !pipe(
-        diagnostics,
-        Arr.some(({ kind }) => kind === NO_SOURCES),
-      ),
-  ),
+  model: owed(({ kinds }) => !Arr.contains(kinds, NO_SOURCES)),
   driver: observed(readAs(({ hasSources }) => hasSources)),
   check: (_plan, observations, expected) =>
     differs(READ, READABLE_LAW, valueIn(observations), expected) ?? pass,

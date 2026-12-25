@@ -4,7 +4,7 @@ import { Array as Arr, Effect, Equal, Option, Order, Record as Rec, Tuple, pipe 
 import { boolean, constantFrom, record, tuple, uniqueArray } from "fast-check";
 import type { Arbitrary } from "fast-check";
 
-import { filterRulesOf, misfitsIn, pluginsOf, rawConfigOf, rulesOf } from "./textlint-presets.ts";
+import { filterRulesOf, misfitsIn, rawConfigOf, rulesOf } from "./textlint-presets.ts";
 
 type Config = Parameters<typeof rulesOf>[0];
 
@@ -13,10 +13,6 @@ type LoadedRule = Parameters<typeof rulesOf>[1][number];
 type Preset = NonNullable<Config["presets"]>[string];
 
 type Filter = NonNullable<Config["filterModules"]>[string];
-
-type Plugin = NonNullable<Config["pluginModules"]>[string];
-
-type Processing = ReturnType<InstanceType<Plugin["Processor"]>["processor"]>;
 
 type Setting = NonNullable<Config["rules"]>[string];
 
@@ -37,12 +33,6 @@ interface PlannedModule {
 interface PlannedPreset extends PlannedModule {
   readonly hasStranger: boolean;
   readonly rules: readonly PlannedRule[];
-}
-
-/** @hime5 vpa-textlint.test.textlint-presets.planned-modules */
-interface PlannedModules {
-  readonly isList: boolean;
-  readonly modules: readonly PlannedModule[];
 }
 
 /** @hime5 vpa-textlint.test.textlint-presets.presets */
@@ -498,38 +488,6 @@ oracleProperty({
   ],
 });
 
-/** @hime5 vpa-textlint.test.textlint-presets.text-start */
-const TEXT_START = { line: 1, column: 0 };
-
-/** @hime5 vpa-textlint.test.textlint-presets.no-text */
-const NO_TEXT: Processing = {
-  preProcess: () => ({
-    type: "Document",
-    raw: "",
-    range: [TEXT_START.column, TEXT_START.column],
-    loc: { start: TEXT_START, end: TEXT_START },
-    children: [],
-  }),
-  postProcess: (messages) => ({ messages, filePath: "" }),
-};
-
-class Blank {
-  private readonly extensions = [".md"];
-
-  private readonly processing = NO_TEXT;
-
-  public availableExtensions(): string[] {
-    return [...this.extensions];
-  }
-
-  public processor(): Processing {
-    return this.processing;
-  }
-}
-
-/** @hime5 vpa-textlint.test.textlint-presets.blank-plugin */
-const BLANK_PLUGIN: Plugin = { Processor: Blank };
-
 const settingsOf = (modules: readonly PlannedModule[]): Readonly<Record<string, Setting>> =>
   pipe(
     modules,
@@ -547,32 +505,11 @@ const registered = <Module>(
     Rec.fromIterableWith(({ name }) => Tuple.make(name, module)),
   );
 
-const pluginsIn = ({ isList, modules }: PlannedModules): readonly PlannedModule[] => {
-  if (!isList) {
-    return modules;
-  }
-  return pipe(
-    modules,
-    Arr.filter(({ turned }) => turned !== ABSENT),
-    Arr.map(({ name, isModule }) => ({ name, isModule, turned: ON })),
-  );
-};
-
-const pluginsGiven = (plan: PlannedModules): NonNullable<Config["plugins"]> => {
-  const settings = settingsOf(pluginsIn(plan));
-  if (plan.isList) {
-    return Rec.keys(settings);
-  }
-  return settings;
-};
-
-const registering = (plan: PlannedModules): Config => ({
-  rules: settingsOf(plan.modules),
-  presets: registered(plan.modules, { rules: {}, rulesConfig: {} }),
-  filters: settingsOf(plan.modules),
-  filterModules: registered(plan.modules, quietFilter),
-  plugins: pluginsGiven(plan),
-  pluginModules: registered(plan.modules, BLANK_PLUGIN),
+const registering = (modules: readonly PlannedModule[]): Config => ({
+  rules: settingsOf(modules),
+  presets: registered(modules, { rules: {}, rulesConfig: {} }),
+  filters: settingsOf(modules),
+  filterModules: registered(modules, quietFilter),
 });
 
 const packagesIn = (modules: readonly PlannedModule[]): Readonly<Record<string, Setting>> =>
@@ -595,25 +532,15 @@ const running = (modules: readonly PlannedModule[]): readonly Running[] =>
     byName,
   );
 
-const expectedModules = (plan: PlannedModules): unknown => ({
-  filters: running(plan.modules),
-  plugins: running(
-    pipe(
-      pluginsIn(plan),
-      Arr.filter(({ isModule }) => isModule),
-    ),
-  ),
-  left: {
-    rules: packagesIn(plan.modules),
-    filters: packagesIn(plan.modules),
-    plugins: packagesIn(pluginsIn(plan)),
-  },
+const expectedModules = (modules: readonly PlannedModule[]): unknown => ({
+  filters: running(modules),
+  left: { rules: packagesIn(modules), filters: packagesIn(modules) },
 });
 
-const composedModules = (plan: PlannedModules): unknown => {
-  const config = registering(plan);
+const composedModules = (modules: readonly PlannedModule[]): unknown => {
+  const config = registering(modules);
   const loaded = pipe(
-    Rec.toEntries(packagesIn(plan.modules)),
+    Rec.toEntries(packagesIn(modules)),
     Arr.map(([ruleId, options]) => ({ ruleId, rule: quietFilter, options })),
   );
   return {
@@ -623,15 +550,6 @@ const composedModules = (plan: PlannedModules): unknown => {
         name: ruleId,
         options,
         isGivenModule: rule === quietFilter,
-      })),
-      byName,
-    ),
-    plugins: pipe(
-      pluginsOf(config),
-      Arr.map(({ pluginId, plugin, options }) => ({
-        name: pluginId,
-        options,
-        isGivenModule: plugin === BLANK_PLUGIN,
       })),
       byName,
     ),
@@ -647,26 +565,20 @@ const moduleArb = record({
 });
 
 /** @hime5 vpa-textlint.test.textlint-presets.modules-arb */
-const modulesArb = record({
-  isList: boolean(),
-  modules: uniqueArray(moduleArb, { selector: ({ name }) => name, maxLength: 3 }),
-});
+const modulesArb = uniqueArray(moduleArb, { selector: ({ name }) => name, maxLength: 3 });
 
-const moduleTurned = (turned: string, isModule = true, isList = false): PlannedModules => ({
-  isList,
-  modules: [{ name: "alpha", isModule, turned }],
-});
+const moduleTurned = (turned: string, isModule = true): readonly PlannedModule[] => [
+  { name: "alpha", isModule, turned },
+];
 
 /** @hime5 vpa-textlint.test.textlint-presets.module-cases */
-const MODULE_CASES: Readonly<Record<string, PlannedModules>> = {
+const MODULE_CASES: Readonly<Record<string, readonly PlannedModule[]>> = {
   "a module that is only registered": moduleTurned(ABSENT),
   "a module turned on": moduleTurned(ON),
   "a module with options": moduleTurned(OPTIONS),
   "a module turned off": moduleTurned(OFF),
   "a package turned on": moduleTurned(ON, false),
   "a package turned off": moduleTurned(OFF, false),
-  "a module in a list of plugins": moduleTurned(ON, true, true),
-  "a package in a list of plugins": moduleTurned(ON, false, true),
 };
 
 /** @hime5 vpa-textlint.test.textlint-presets.modules-law */
@@ -676,17 +588,14 @@ oracleProperty({
   id: "vpa-textlint.textlint-presets.modules",
   owns: [
     "src/textlint-presets.ts#filterRulesOf",
-    "src/textlint-presets.ts#pluginsOf",
     "src/textlint-presets.ts#rawConfigOf",
     "src/textlint-presets.ts#unregistered",
-    "src/textlint-presets.ts#pluginSettingsOf",
-    "src/settings.ts#isNames",
   ],
   law: {
     statement:
-      "A filter or a plugin given as a module runs exactly when its name is turned on, with the options written there. textlint loads a package for each name without a module, and for no other name.",
+      "A filter given as a module runs exactly when its name is turned on, with the options written there. textlint loads a package for each name without a module, and for no other name.",
     authority: AUTHORITY,
-    limits: "At most three names, each used for a rule, a filter and a plugin.",
+    limits: "At most three names, each used for a rule and a filter.",
   },
   histories: historiesOf(modulesArb, MODULE_CASES),
   reached: reachedAmong(MODULE_CASES),
@@ -704,8 +613,7 @@ oracleProperty({
           checkpoint: COMPOSED,
           value: {
             filters: [{ name: "alpha", options: true, isGivenModule: true }],
-            plugins: [],
-            left: { rules: {}, filters: {}, plugins: {} },
+            left: { rules: {}, filters: {} },
           },
         },
       ],

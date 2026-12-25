@@ -1,9 +1,9 @@
 import { defineTool } from "@r_masseater/vpa";
+import { Effect } from "effect";
 
 import manifest from "#package.json" with { type: "json" };
 
 import { SettingsSchema } from "./settings.ts";
-import { textlintCheck } from "./text-checks.ts";
 
 declare module "vite" {
   interface UserConfig {
@@ -21,7 +21,10 @@ const TEXTLINT = defineTool({
   ownManifestKeys: ["textlint"],
   takes: "pathspecs",
   fixes: true,
-  check: textlintCheck,
+  check: (context) =>
+    Effect.promise(() => import("./text-checks.ts")).pipe(
+      Effect.flatMap(({ textlintCheck }) => textlintCheck(context)),
+    ),
 });
 
 /** @stability experimental */
