@@ -1,5 +1,5 @@
 import type { reportFindings } from "@r_masseater/node-repo/findings";
-import { Array as Arr, Number as Num, Option, pipe } from "effect";
+import { Array as Arr, Function as Fn, Number as Num, Option, pipe } from "effect";
 
 type Inspection = Parameters<typeof reportFindings>[0];
 
@@ -31,28 +31,22 @@ export interface Outcome extends Omit<Inspection, "findings"> {
   readonly readsWholeRepository?: boolean;
 }
 
-const countOf = (values: readonly (number | undefined)[]): Option.Option<readonly number[]> =>
-  pipe(
-    values,
-    Arr.map(Option.fromUndefinedOr),
-    Arr.getSomes,
-    Option.liftPredicate(Arr.isReadonlyArrayNonEmpty),
-  );
+/** @hime5 vpa.diagnostic.count */
+type Count = "commits" | "files" | "packages" | "rules";
 
-const sumOf = (values: readonly (number | undefined)[]): number | undefined =>
-  pipe(countOf(values), Option.map(Num.sumAll), Option.getOrUndefined);
+const together =
+  (combine: (counts: Arr.NonEmptyReadonlyArray<number>) => number) =>
+  (outcomes: readonly Outcome[], count: Count): number | undefined =>
+    pipe(
+      outcomes,
+      Arr.map((outcome) => Option.fromUndefinedOr(outcome[count])),
+      Arr.getSomes,
+      Arr.match({ onEmpty: Fn.constUndefined, onNonEmpty: combine }),
+    );
 
-const maxOf = (values: readonly (number | undefined)[]): number | undefined =>
-  pipe(
-    countOf(values),
-    Option.flatMap(
-      Arr.match({
-        onEmpty: () => Option.none<number>(),
-        onNonEmpty: (all) => Option.some(Arr.max(Num.Order)(all)),
-      }),
-    ),
-    Option.getOrUndefined,
-  );
+const sumOf = together(Num.sumAll);
+
+const mostOf = together(Arr.max(Num.Order));
 
 /** @internal */
 export const mergeOutcomes = (outcomes: readonly Outcome[]): Outcome => ({
@@ -60,22 +54,12 @@ export const mergeOutcomes = (outcomes: readonly Outcome[]): Outcome => ({
     outcomes,
     Arr.flatMap(({ findings }) => findings),
   ),
-  files: sumOf(
-    pipe(
-      outcomes,
-      Arr.map(({ files }) => files),
-    ),
-  ),
-  commits: sumOf(
-    pipe(
-      outcomes,
-      Arr.map(({ commits }) => commits),
-    ),
-  ),
-  rules: maxOf(
-    pipe(
-      outcomes,
-      Arr.map(({ rules }) => rules),
-    ),
+  files: sumOf(outcomes, "files"),
+  commits: sumOf(outcomes, "commits"),
+  packages: sumOf(outcomes, "packages"),
+  rules: mostOf(outcomes, "rules"),
+  readsWholeRepository: pipe(
+    outcomes,
+    Arr.some((outcome) => outcome.readsWholeRepository === true),
   ),
 });

@@ -135,10 +135,35 @@ const rejectsConfigFiles = Effect.gen(function* rejectsConfigFiles() {
   assertTrue(Str.includes(".wordsrc")(message));
 });
 
-/** @hime5 vpa.test.run-tool.rejects-no-files */
-const rejectsNoFiles = Effect.gen(function* rejectsNoFiles() {
-  const message = yield* failureOf({ "vite.config.ts": configOf("{ words: [] }") });
-  assertTrue(Str.includes("0 件")(message));
+/** @hime5 vpa.test.run-tool.counts */
+const COUNTS = ["files", "packages", "rules", "commits"] as const;
+
+/** @hime5 vpa.test.run-tool.idle */
+const idle = defineTool({
+  key: "idle",
+  manifest: { name: "@vpa-test/idle", version: "0.0.0" },
+  module: import.meta.url,
+  settings: Schema.Literals(COUNTS),
+  takes: "nothing",
+  fixes: false,
+  check: ({ settings }) => Effect.succeed({ findings: [], [settings]: 0 }),
+});
+
+const idleWith = (count: string): Effect.Effect<string, never, FixtureServices | ToolServices> =>
+  directoryWith({ "vite.config.ts": `export default { idle: "${count}" };\n` }).pipe(
+    Effect.flatMap((root) => checkTool(idle, root)),
+    Effect.match({ onFailure: ({ message }) => message, onSuccess: () => "passes" }),
+  );
+
+/** @hime5 vpa.test.run-tool.rejects-a-check-of-nothing */
+const rejectsACheckOfNothing = Effect.gen(function* rejectsNothing() {
+  const told = yield* Effect.forEach(COUNTS, idleWith, { concurrency: 1 });
+  deepStrictEqual(told, [
+    "検査するファイルが 0 件\n  vite.config.ts の idle を確かめる",
+    "検査するパッケージが 0 個\n  vite.config.ts の idle を確かめる",
+    "有効なルールが 0 個\n  vite.config.ts の idle を確かめる",
+    "passes",
+  ]);
 });
 
 /** @hime5 vpa.test.run-tool.rejects-missing-config */
@@ -189,7 +214,9 @@ layer(fixtureLayer)("running a tool", (it) => {
     Effect.scoped(rejectsConfigFiles),
   );
 
-  it.effect("fails when the check inspects no file", () => Effect.scoped(rejectsNoFiles));
+  it.effect("fails when the check looked at no file or package, or had no rule", () =>
+    Effect.scoped(rejectsACheckOfNothing),
+  );
 
   it.effect("refuses arguments and fixes that the tool does not declare", () =>
     refusesWhatIsNotDeclared.pipe(Effect.scoped, Effect.orDie),

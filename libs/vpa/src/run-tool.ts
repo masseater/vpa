@@ -12,19 +12,19 @@ import type { RegisteredTool, Runner, Tool, ToolServices } from "./tool.ts";
 /** @hime5 vpa.run-tool.empty */
 const EMPTY = 0;
 
+/** @hime5 vpa.run-tool.empty-reasons */
+const EMPTY_REASONS = [
+  ["files", "検査するファイルが 0 件"],
+  ["packages", "検査するパッケージが 0 個"],
+  ["rules", "有効なルールが 0 個"],
+] as const;
+
 const emptyReason = (outcome: Outcome): Option.Option<string> =>
-  Option.firstSomeOf([
-    pipe(
-      Option.fromUndefinedOr(outcome.files),
-      Option.filter((files) => files === EMPTY),
-      Option.map(() => "検査するファイルが 0 件"),
-    ),
-    pipe(
-      Option.fromUndefinedOr(outcome.rules),
-      Option.filter((rules) => rules === EMPTY),
-      Option.map(() => "有効なルールが 0 個"),
-    ),
-  ]);
+  pipe(
+    EMPTY_REASONS,
+    Arr.findFirst(([count]) => outcome[count] === EMPTY),
+    Option.map(([, reason]) => reason),
+  );
 
 const refuseLeftovers = (
   tool: RegisteredTool,

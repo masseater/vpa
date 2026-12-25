@@ -35,10 +35,10 @@ catalog:
   validate-npm-package-name: 8.0.0
   "@r_masseater/msch": 0.203.0
   "@r_masseater/glossary": 0.2.1
-  "@r_masseater/kestrion": 0.2.1
-  "@r_masseater/node-repo": 0.20.1
+  "@r_masseater/kestrion": 0.2.2
+  "@r_masseater/node-repo": 0.20.3
   "@npmcli/package-json": 8.0.1
-  "@r_masseater/quinvaro": 0.5.1
+  "@r_masseater/quinvaro": 0.5.2
   "@effect/platform-node": 4.2.2
   "@effect/platform-node-shared": 4.2.2
   "@effect/sql-sqlite-node": 4.2.2
