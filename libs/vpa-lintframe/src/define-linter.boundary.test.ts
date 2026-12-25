@@ -581,6 +581,7 @@ const platformPackage = Effect.gen(function* platformPackage() {
       ["no-todo", false, addon],
       ["sees-siblings", true, addon],
       ["breaks", false, addon],
+      ["says-options", false, addon],
     ],
   );
 });

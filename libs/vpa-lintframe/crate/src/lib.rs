@@ -1,3 +1,4 @@
+use std::any::Any;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -8,7 +9,10 @@ use serde::{Deserialize, Serialize};
 use tracing::info_span;
 
 mod answer;
+mod options;
 mod spans;
+
+pub use options::Options;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -19,7 +23,7 @@ pub mod __private {
     pub use napi;
     pub use napi_derive;
 
-    pub use crate::answer::answer;
+    pub use crate::answer::{answer, misfits};
     pub use crate::spans::{record, take};
 }
 
@@ -109,7 +113,7 @@ pub struct Found {
 
 pub struct Context<'input, Read> {
     input: &'input Input<Read>,
-    options: &'input serde_json::Value,
+    options: &'input dyn Any,
     findings: Vec<Finding>,
 }
 
@@ -130,8 +134,10 @@ impl<'input, Read> Context<'input, Read> {
     }
 
     #[must_use]
-    pub const fn options(&self) -> &'input serde_json::Value {
+    pub fn options<Given: 'static>(&self) -> &'input Given {
         self.options
+            .downcast_ref()
+            .expect("the rule reads its options as the type that its OPTIONS declare")
     }
 
     pub fn report(&mut self, finding: Finding) {
@@ -144,16 +150,17 @@ pub trait Rule {
     const NAME: &'static str;
     const DESCRIPTION: &'static str;
     const READS_OTHER_FILES: bool = false;
+    const OPTIONS: Options = Options::NONE;
 
     fn check(&self, context: &mut Context<'_, Self::Read>);
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug)]
 pub struct Meta {
     pub name: Cow<'static, str>,
     pub description: Cow<'static, str>,
     pub reads_other_files: bool,
+    pub options: Options,
 }
 
 impl Meta {
@@ -163,24 +170,57 @@ impl Meta {
             name: Cow::Borrowed(R::NAME),
             description: Cow::Borrowed(R::DESCRIPTION),
             reads_other_files: R::READS_OTHER_FILES,
+            options: R::OPTIONS,
         }
     }
 }
 
-#[doc(hidden)]
-pub fn describe(rules: &[Meta]) -> Result<String, String> {
-    serde_json::to_string(rules).map_err(|error| error.to_string())
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Described<'meta> {
+    name: &'meta str,
+    description: &'meta str,
+    reads_other_files: bool,
+    options: &'static [&'static str],
 }
 
-pub fn run<R: Rule>(rule: &R, input: &Input<R::Read>, options: &serde_json::Value) -> Vec<Finding> {
+fn described(meta: &Meta) -> Result<Described<'_>, String> {
+    let options = meta.options.names().ok_or_else(|| {
+        format!(
+            "{} declares options that are not a struct with a field for each name",
+            meta.name
+        )
+    })?;
+    Ok(Described {
+        name: &meta.name,
+        description: &meta.description,
+        reads_other_files: meta.reads_other_files,
+        options,
+    })
+}
+
+#[doc(hidden)]
+pub fn describe(rules: &[Meta]) -> Result<String, String> {
+    let rules = rules.iter().map(described).collect::<Result<Vec<_>, _>>()?;
+    serde_json::to_string(&rules).map_err(|error| error.to_string())
+}
+
+pub fn run<R: Rule>(
+    rule: &R,
+    input: &Input<R::Read>,
+    options: &serde_json::Value,
+) -> Result<Vec<Finding>, String> {
     let _entered = info_span!("vpa-lintframe.rule", "vpa-lintframe.rule.name" = R::NAME).entered();
+    let options = R::OPTIONS
+        .read(options)
+        .map_err(|misfits| format!("{} does not take these options: {misfits:?}", R::NAME))?;
     let mut context = Context {
         input,
-        options,
+        options: &*options,
         findings: Vec::new(),
     };
     rule.check(&mut context);
-    context.findings
+    Ok(context.findings)
 }
 
 #[macro_export]
@@ -224,6 +264,12 @@ macro_rules! plugin {
             }
 
             #[$crate::__private::napi_derive::napi]
+            pub fn misfits(rule: String, options: String) -> napi::Result<String> {
+                $crate::__private::misfits(&$rules(), &rule, &options)
+                    .map_err(napi::Error::from_reason)
+            }
+
+            #[$crate::__private::napi_derive::napi]
             pub fn check(
                 input: napi::bindgen_prelude::Buffer,
                 rules: String,
@@ -244,8 +290,8 @@ macro_rules! plugin {
             let findings = calls
                 .iter()
                 .map(|call| match call.name.as_str() {
-                    <$first as $crate::Rule>::NAME => Ok($crate::run(&$first, input, &call.options)),
-                    $(<$rule as $crate::Rule>::NAME => Ok($crate::run(&$rule, input, &call.options)),)*
+                    <$first as $crate::Rule>::NAME => $crate::run(&$first, input, &call.options),
+                    $(<$rule as $crate::Rule>::NAME => $crate::run(&$rule, input, &call.options),)*
                     name => Err(::std::format!("no rule {name}")),
                 })
                 .collect::<::std::result::Result<_, _>>()?;
@@ -322,7 +368,9 @@ mod tests {
     fn a_rule_is_described_by_its_constants() {
         assert_eq!(
             super::describe(&[Meta::of::<Quiet>()]).as_deref(),
-            Ok(r#"[{"name":"quiet","description":"Finds nothing","readsOtherFiles":false}]"#)
+            Ok(
+                r#"[{"name":"quiet","description":"Finds nothing","readsOtherFiles":false,"options":[]}]"#
+            )
         );
     }
 }
