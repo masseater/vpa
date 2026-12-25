@@ -83,13 +83,6 @@ const refuseUndeclared = ({ runner, given, fix }: Check): Effect.Effect<void, To
   return Effect.void;
 };
 
-const pathspecsIn = ({ runner, given }: Check): readonly string[] => {
-  if (runner.takes === "pathspecs") {
-    return given;
-  }
-  return [];
-};
-
 /** @stability experimental */
 export const checkIn = (check: Check): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* checkRoot() {
@@ -97,12 +90,13 @@ export const checkIn = (check: Check): Effect.Effect<Outcome, ToolError, ToolSer
     yield* refuseUndeclared(check);
     const config = yield* loadConfig(root, tool.key).pipe(Effect.withSpan("vpa.config"));
     yield* refuseLeftovers(tool, root);
-    const run = runner.run(root, config, given).pipe(Effect.withSpan(`${tool.key}.check`));
+    const run = (asked: readonly string[]): Effect.Effect<Outcome, ToolError, ToolServices> =>
+      runner.run(root, config, asked).pipe(Effect.withSpan(`${tool.key}.check`));
     const outcome = yield* Effect.suspend(() => {
       if (fix) {
-        return fixing({ root, given: pathspecsIn(check), check: run });
+        return fixing({ root, given, takesPathspecs: runner.takes === "pathspecs", check: run });
       }
-      return run;
+      return run(given);
     });
     return yield* refuseEmpty(tool.key, outcome);
   });

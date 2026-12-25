@@ -28,6 +28,7 @@ export interface Finding extends Reported {
  */
 export interface Outcome extends Omit<Inspection, "findings"> {
   readonly findings: readonly Finding[];
+  readonly readsWholeRepository?: boolean;
 }
 
 const countOf = (values: readonly (number | undefined)[]): Option.Option<readonly number[]> =>
