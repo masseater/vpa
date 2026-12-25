@@ -74,11 +74,11 @@ A tool package declares its key's type and calls `defineTool` once. vpa then dec
 
 ### The check
 
-`check` receives the root, the decoded settings and the pathspecs given on the command line, and returns an `Outcome`: the `findings`, plus `files` and `rules` when the tool knows them. vpa fails the run when `files` or `rules` is 0, so report them for a linter; a tool that checks commits reports `commits` instead of `files`. Each finding carries `rule`, `file`, and `line` and `column` when it has a place.
+`check` receives the root, the decoded settings, the pathspecs given on the command line as `arguments`, and the files that `vite.config.ts` was loaded from as `configFiles`. `listGitFiles(root, pathspecs)` returns the files to look at: those that Git tracks or would add, without deleted files, links to a directory or to nothing and nested repositories. A tool that keeps results between runs keeps none while `linked` is true, because the tool then runs from its own repository and changes without a new version. `check` returns an `Outcome`: the `findings`, plus `files` and `rules` when the tool knows them. vpa fails the run when `files` or `rules` is 0, so report them for a linter; a tool that checks commits reports `commits` instead of `files`. Each finding carries `rule`, `file`, and `line` and `column` when it has a place.
 
 ### Fixes
 
-A finding whose correction is certain also carries `fix`, a `range` and the `text` that replaces it, the same shape as a fix of an Oxlint rule. `range` counts UTF-16 units in the text of `file` without its byte order mark. `<tool> --fix`, and `fixTool` in a test, writes the fixes and checks again until none applies, at most 10 times, and prints the findings that are left. When fixes overlap or touch, the first one is written and the others wait for the next check. Without `--fix`, the message of such a finding says that `--fix` corrects it. Leave `fix` out when a person must choose between corrections.
+A finding whose correction is certain also carries `fix`, a `range` and the `text` that replaces it, the same shape as a fix of an Oxlint rule. `range` counts UTF-16 units in the text of `file` without its byte order mark. `<tool> --fix`, and `fixTool` in a test, writes the fixes and checks again until none applies, at most 10 times, and prints the findings that are left. When fixes overlap or touch, the first one is written and the others wait for the next check. A file that changed since the check began is left alone and checked again, and a file that Git does not list is never written. Without `--fix`, the message of such a finding says that `--fix` corrects it. Leave `fix` out when a person must choose between corrections.
 
 ### Commands and installs
 
@@ -101,7 +101,7 @@ Import the tool in the test to register it, write a `vite.config.ts` with plain 
 
 ## 出典
 
-- [tool.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/tool.ts)
-- [run-tool.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/run-tool.ts)
-- [install.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa/src/install.ts)
-- [vpa-fallow index.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-fallow/src/index.ts)
+- [tool.ts](https://github.com/masseater/vpa/blob/bfabd7960ec08778a8a8a974ae0c86e553366091/libs/vpa/src/tool.ts)
+- [run-tool.ts](https://github.com/masseater/vpa/blob/bfabd7960ec08778a8a8a974ae0c86e553366091/libs/vpa/src/run-tool.ts)
+- [install.ts](https://github.com/masseater/vpa/blob/bfabd7960ec08778a8a8a974ae0c86e553366091/libs/vpa/src/install.ts)
+- [vpa-fallow index.ts](https://github.com/masseater/vpa/blob/bfabd7960ec08778a8a8a974ae0c86e553366091/libs/vpa-fallow/src/index.ts)
