@@ -1,21 +1,31 @@
-import { Effect, FileSystem } from "effect";
+import { layerDigest } from "@effect/platform-node-shared/NodeCrypto";
+import { Context, Effect, FileSystem, Layer } from "effect";
 import type { PlatformError } from "effect";
-import { Hex } from "effect/encoding";
+import { Digest } from "effect/crypto";
 
-const sha256 = (bytes: Uint8Array): Effect.Effect<string> =>
-  Effect.promise(() => crypto.subtle.digest("SHA-256", new Uint8Array(bytes))).pipe(
-    Effect.map((buffer) => Hex.encode(new Uint8Array(buffer))),
-  );
+const nodeDigest = Layer.build(layerDigest).pipe(
+  Effect.map(Context.get(Digest.Digest)),
+  Effect.scoped,
+);
 
 /** @internal */
-export const digestOf = (text: string): Effect.Effect<string> =>
-  sha256(new TextEncoder().encode(text));
+export const digesting = <Success, Failure, Services>(
+  work: Effect.Effect<Success, Failure, Services>,
+): Effect.Effect<Success, Failure, Exclude<Services, Digest.Digest>> =>
+  Effect.provideServiceEffect(work, Digest.Digest, nodeDigest);
+
+const digestOfBytes = (bytes: Uint8Array): Effect.Effect<string, never, Digest.Digest> =>
+  Digest.Digest.use((service) => service.digestHex(Digest.sha256, bytes));
+
+/** @internal */
+export const digestOf = (text: string): Effect.Effect<string, never, Digest.Digest> =>
+  digestOfBytes(new TextEncoder().encode(text));
 
 /** @internal */
 export const digestOfFile = (
   file: string,
-): Effect.Effect<string, PlatformError.PlatformError, FileSystem.FileSystem> =>
+): Effect.Effect<string, PlatformError.PlatformError, Digest.Digest | FileSystem.FileSystem> =>
   FileSystem.FileSystem.pipe(
     Effect.flatMap((fs) => fs.readFile(file)),
-    Effect.flatMap(sha256),
+    Effect.flatMap(digestOfBytes),
   );

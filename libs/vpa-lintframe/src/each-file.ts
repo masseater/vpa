@@ -1,14 +1,12 @@
 import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, pipe } from "effect";
-import type { FileSystem, Path } from "effect";
 
-import manifest from "#package.json" with { type: "json" };
-
-import { addonFiles } from "./addon/index.ts";
-import { openCache, startDraft } from "./cache.ts";
-import type { Cache } from "./cache.ts";
+import { cacheOf } from "./cache-of.ts";
+import { startDraft } from "./cache.ts";
+import type { Cache, Files } from "./cache.ts";
+import { digesting } from "./digest.ts";
 import { lintIn } from "./file-check.ts";
-import type { FileCheck, ListedCheck } from "./file-check.ts";
+import type { ListedCheck } from "./file-check.ts";
 import type { Planned } from "./group.ts";
 import { keyedFiles, storeLearned } from "./keyed-files.ts";
 import type { NativeRule } from "./native-rule.ts";
@@ -23,25 +21,6 @@ type ToolServices = Effect.Services<
   ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
 >;
 
-const cacheOf = <Rule, Own>({
-  context,
-  prepared,
-}: FileCheck<Rule, Own>): Effect.Effect<
-  Option.Option<Cache>,
-  never,
-  FileSystem.FileSystem | Path.Path
-> => {
-  if (context.linked === true) {
-    return Effect.succeedNone;
-  }
-  return openCache({
-    root: context.root,
-    key: context.key,
-    identity: [manifest.version, process.versions, prepared.folded.own],
-    sources: [...context.configFiles, ...addonFiles(prepared.plugins)],
-  });
-};
-
 const draftFor = (
   cache: Cache,
   files: readonly Target<unknown>[],
@@ -54,7 +33,7 @@ const draftFor = (
 
 const checkWith =
   <Rule, Own>(check: ListedCheck<Rule, Own>, planned: readonly Planned<Rule | NativeRule>[]) =>
-  (cache: Cache): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
+  (cache: Cache): Effect.Effect<readonly Finding[], ToolError, Files | ToolServices> =>
     Effect.gen(function* remembering() {
       const files = yield* keyedFiles(cache, planned);
       const left = pipe(files, Arr.filter(isLeftToLint));
@@ -92,5 +71,8 @@ export const checkEachFile = <Rule, Own>(
   );
   const lintAll = (): ReturnType<ReturnType<typeof checkWith>> => lintIn(check)(active);
   const lintLeft = checkWith(check, active);
-  return cacheOf(check).pipe(Effect.flatMap(Option.match({ onNone: lintAll, onSome: lintLeft })));
+  return cacheOf(check).pipe(
+    Effect.flatMap(Option.match({ onNone: lintAll, onSome: lintLeft })),
+    digesting,
+  );
 };

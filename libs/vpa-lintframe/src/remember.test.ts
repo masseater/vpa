@@ -309,7 +309,7 @@ const lintIn =
 
 const targetIn =
   (world: World, kept: Kept) =>
-  (file: FileName): Effect.Effect<Target> => {
+  (file: FileName): Target => {
     const rules = pipe(
       rulesOf(world[file]),
       Arr.map((id) => ({ id, options: {}, rule: { meta: { readsOtherFiles: id === AROUND } } })),
@@ -319,7 +319,7 @@ const targetIn =
       Option.filter(([state]) => state === stateOf(world[file])),
       Option.map(([, learned]) => learned),
     );
-    return ruleSetOf(rules).pipe(Effect.map((ruleSet) => ({ path: file, ruleSet, memory })));
+    return { path: file, ruleSet: ruleSetOf(rules), memory };
   };
 
 const keptFrom = (world: World, learned: ReadonlyMap<string, Memory>, keeps: Keeps): Kept =>
@@ -342,7 +342,7 @@ const checkedEach =
       const kept = yield* Ref.make<Kept>(HashMap.empty());
       for (const world of worldsOf(history)) {
         const held = yield* Ref.get(kept);
-        const targets = yield* Effect.forEach(FILES, targetIn(world, held), { concurrency: 1 });
+        const targets = pipe(FILES, Arr.map(targetIn(world, held)));
         const ran = yield* Ref.make<readonly string[]>([]);
         const isLeft = pipe(targets, Arr.some(isLeftToLint));
         const checking = checkRemembering({ targets, lint: lintIn(world, ran) });
