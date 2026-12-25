@@ -1,7 +1,6 @@
 import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, pipe } from "effect";
 
-import { cacheOf } from "./cache-of.ts";
 import { startDraft } from "./cache.ts";
 import type { Cache, Files } from "./cache.ts";
 import { digesting } from "./digest.ts";
@@ -9,9 +8,10 @@ import { lintIn } from "./file-check.ts";
 import type { ListedCheck } from "./file-check.ts";
 import type { Planned } from "./group.ts";
 import { keyedFiles, storeLearned } from "./keyed-files.ts";
+import { knownBefore } from "./known.ts";
+import type { Known } from "./known.ts";
 import type { NativeRule } from "./native-rule.ts";
 import { checkRemembering, isLeftToLint } from "./remember.ts";
-import type { Target } from "./remember.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
@@ -21,38 +21,35 @@ type ToolServices = Effect.Services<
   ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
 >;
 
-const draftFor = (
-  cache: Cache,
-  files: readonly Target<unknown>[],
-): ReturnType<typeof startDraft> => {
-  if (pipe(files, Arr.some(isLeftToLint))) {
-    return startDraft(cache);
+const draftFor = (cache: Cache, left: readonly unknown[]): ReturnType<typeof startDraft> => {
+  if (Arr.isReadonlyArrayEmpty(left)) {
+    return Effect.succeedNone;
   }
-  return Effect.succeedNone;
+  return startDraft(cache);
 };
 
 const checkWith =
   <Rule, Own>(check: ListedCheck<Rule, Own>, planned: readonly Planned<Rule | NativeRule>[]) =>
-  (cache: Cache): Effect.Effect<readonly Finding[], ToolError, Files | ToolServices> =>
+  (known: Known): Effect.Effect<readonly Finding[], ToolError, Files | ToolServices> =>
     Effect.gen(function* remembering() {
-      const files = yield* keyedFiles(cache, planned);
-      const left = pipe(files, Arr.filter(isLeftToLint));
+      const keyed = yield* keyedFiles(known, planned);
+      const left = pipe(keyed.files, Arr.filter(isLeftToLint));
       yield* Effect.annotateCurrentSpan(
         `${check.context.key}.remembered`,
-        Arr.length(files) - Arr.length(left),
+        Arr.length(keyed.files) - Arr.length(left),
       );
-      const draft = yield* draftFor(cache, files);
+      const draft = yield* draftFor(known.cache, left);
       const { findings, learned } = yield* checkRemembering({
-        targets: files,
+        targets: keyed.files,
         lint: lintIn(check),
       });
       yield* Option.match(draft, {
         onNone: () => Effect.void,
         onSome: (started) =>
           storeLearned({
-            cache,
+            ...known,
             draft: started,
-            files,
+            keyed,
             learned,
             keepsOthers: Arr.isReadonlyArrayNonEmpty(check.context.arguments),
           }),
@@ -71,7 +68,7 @@ export const checkEachFile = <Rule, Own>(
   );
   const lintAll = (): ReturnType<ReturnType<typeof checkWith>> => lintIn(check)(active);
   const lintLeft = checkWith(check, active);
-  return cacheOf(check).pipe(
+  return knownBefore(check).pipe(
     Effect.flatMap(Option.match({ onNone: lintAll, onSome: lintLeft })),
     digesting,
   );
