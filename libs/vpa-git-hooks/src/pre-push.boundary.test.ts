@@ -2,7 +2,17 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { run } from "@r_masseater/node-repo/process";
-import { Array as Arr, Effect, FileSystem, Path, Sink, Stdio, Stream } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  FileSystem,
+  Path,
+  Sink,
+  Stdio,
+  Stream,
+  String as Str,
+  pipe,
+} from "effect";
 import type { Scope } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
@@ -106,9 +116,50 @@ const namesOtherCommits = Effect.gen(function* others() {
         "pre-push checks only the tree that is checked out, and these refs point at other commits:",
         "  HEAD~1 -> refs/heads/older",
         "  HEAD@{1 day ago} -> refs/heads/dated",
-        "Check out each branch and push it on its own, so its own tree is checked.",
+        "Check out each branch or tag and push it on its own, so its own tree is checked.",
       ],
       "\n",
+    ),
+  );
+});
+
+/** @hime5 vpa-git-hooks.test.pre-push.tagging */
+const TAGGING = [
+  ["tag", "-a", "-m", "on main", "at-head"],
+  ["tag", "-a", "-m", "on the remote", "released", "HEAD~1"],
+  ["checkout", "-q", "-b", "aside", "HEAD~1"],
+  ["commit", "-q", "--allow-empty", "-m", "aside"],
+  ["tag", "aside-light"],
+  ["tag", "-a", "-m", "aside", "aside-annotated"],
+  ["tag", "tree", "HEAD^{tree}"],
+  ["update-ref", "refs/remotes/upstream/aside", "aside"],
+  ["checkout", "-q", "main"],
+];
+
+/** @hime5 vpa-git-hooks.test.pre-push.seen */
+const SEEN = ["at-head", "released", "v1"];
+
+/** @hime5 vpa-git-hooks.test.pre-push.unseen */
+const UNSEEN = [
+  "refs/tags/aside-light",
+  "refs/tags/aside-annotated",
+  "refs/tags/tree",
+  "refs/notes/commits",
+];
+
+const isIndented = Str.startsWith("  ");
+
+/** @hime5 vpa-git-hooks.test.pre-push.names-unseen-tags */
+const namesUnseenTags = Effect.gen(function* unseen() {
+  const local = yield* repository;
+  yield* Effect.forEach(TAGGING, (args) => git(local, ...args), { concurrency: 1 });
+  const lines = yield* linesOfPush(local, ...SEEN, ...UNSEEN);
+  const message = yield* checked(local, lines);
+  deepStrictEqual(
+    pipe(Str.split(message, "\n"), Arr.filter(isIndented)),
+    pipe(
+      UNSEEN,
+      Arr.map((ref) => `  ${ref} -> ${ref}`),
     ),
   );
 });
@@ -116,7 +167,8 @@ const namesOtherCommits = Effect.gen(function* others() {
 /** @hime5 vpa-git-hooks.test.pre-push.passes-without-branches */
 const passesWithoutBranches = Effect.gen(function* noBranch() {
   const local = yield* repository;
-  const lines = yield* linesOfPush(local, ":gone", "v1", "refs/notes/commits");
+  yield* git(local, "tag", "v2");
+  const lines = yield* linesOfPush(local, ":gone", "v1", "v2");
   yield* git(local, "remote", "set-url", "origin", "../missing.git");
   const outcomes = yield* Effect.forEach([lines, "", "\n"], (text) => checked(local, text), {
     concurrency: 1,
@@ -153,6 +205,11 @@ const refusesOtherText = Effect.gen(function* otherText() {
 
 layer(fixtureLayer)("checking the refs of a push", (it) => {
   it.effect("names the branches that point at other commits", () => namesOtherCommits);
+
+  it.effect(
+    "names the tags and other refs that bring what no check has seen",
+    () => namesUnseenTags,
+  );
 
   it.effect("passes when no branch is updated, without the remote", () => passesWithoutBranches);
 
