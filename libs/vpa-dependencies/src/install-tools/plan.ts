@@ -110,6 +110,38 @@ const planOne =
     return planFixed(platform, name, source)(file.value);
   };
 
+const namesOf = ({ name, bins }: Planned): readonly (readonly [string, string])[] =>
+  pipe(
+    bins,
+    Arr.map(Str.toLowerCase),
+    Arr.dedupe,
+    Arr.map((bin) => [bin, name] as const),
+  );
+
+const withoutClash = (planned: readonly Planned[]): Effect.Effect<readonly Planned[], VpaError> =>
+  pipe(
+    planned,
+    Arr.flatMap(namesOf),
+    Arr.groupBy(([bin]) => bin),
+    Rec.toEntries,
+    Arr.findFirst(([, claims]) => Arr.isReadonlyArrayNonEmpty(Arr.tailNonEmpty(claims))),
+    Option.match({
+      onNone: () => Effect.succeed(planned),
+      onSome: ([bin, claims]) => {
+        const tools = pipe(
+          claims,
+          Arr.map(([, name]) => name),
+          Arr.join(" and "),
+        );
+        return Effect.fail(
+          checksFailed(
+            `vite.config "dependencies": ${tools} both link ${bin} into node_modules/.bin; leave it out of the "bin" of all but one`,
+          ),
+        );
+      },
+    }),
+  );
+
 /** @internal */
 export const planTools: {
   (platform: string): (section: Settings) => Effect.Effect<readonly Planned[], VpaError>;
@@ -121,5 +153,6 @@ export const planTools: {
       Rec.toEntries(section),
       Effect.forEach(planOne(platform), { concurrency: 1 }),
       Effect.map(Arr.getSomes),
+      Effect.flatMap(withoutClash),
     ),
 );

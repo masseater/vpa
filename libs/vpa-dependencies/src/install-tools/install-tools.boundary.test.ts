@@ -1,12 +1,10 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
 import {
   Array as Arr,
-  Boolean as Bool,
   ConfigProvider,
   Effect,
-  Exit,
   FileSystem,
   Option,
   Path,
@@ -16,86 +14,57 @@ import {
   String as Str,
   pipe,
 } from "effect";
-import type { PlatformError, Scope } from "effect";
+import type { Layer, Scope } from "effect";
 import { Tar } from "effect/encoding";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { TestClock } from "effect/testing";
 
 import type { Settings } from "#/settings.ts";
 
+import { targetOf } from "./bin-entry.ts";
 import { installTools } from "./install-tools.ts";
 
 /** @hime5 vpa-dependencies.test.install-tools.fixture-services */
-type FixtureServices =
-  | ChildProcessSpawner.ChildProcessSpawner
-  | FileSystem.FileSystem
-  | Path.Path
-  | Scope.Scope;
+type FixtureServices = Layer.Success<typeof fixtureLayer> | Scope.Scope;
 
-const directoryWith = (
-  files: Readonly<Record<string, string>>,
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const root = yield* fs
-      .makeTempDirectoryScoped({ prefix: "vpa-dependencies-" })
-      .pipe(Effect.orDie);
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, source]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, source)));
-      },
-      { concurrency: 1 },
-    ).pipe(Effect.orDie);
-    yield* spawner
-      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
-      .pipe(Effect.orDie);
-    return root;
-  });
+/** @hime5 vpa-dependencies.test.install-tools.world */
+interface World {
+  readonly root: string;
+  readonly cache: string;
+  readonly requests: Ref.Ref<readonly string[]>;
+}
 
-const tarGzArchive = (files: Readonly<Record<string, string>>): Effect.Effect<Uint8Array> =>
-  Stream.fromIterable(
-    pipe(
-      Rec.toEntries(files),
-      Arr.map(([name, source]) => Tar.file(name, source, { mode: 0o755 })),
-    ),
-  ).pipe(
-    Stream.pipeThroughChannel(Tar.encode()),
-    Stream.mkUint8Array,
-    Effect.flatMap((tar) =>
-      Effect.promise(() =>
-        new Response(new Blob([tar]).stream().pipeThrough(new CompressionStream("gzip"))).bytes(),
-      ),
-    ),
-    Effect.orDie,
-  );
+/** @hime5 vpa-dependencies.test.install-tools.answers */
+type Answers = Readonly<Record<string, () => Response>>;
 
-type InstallExit = Effect.Success<ReturnType<typeof install>>;
+/** @hime5 vpa-dependencies.test.install-tools.attempt */
+interface Attempt {
+  readonly settings: Settings;
+  readonly answers: Answers;
+  readonly environment?: Readonly<Record<string, string>>;
+}
 
-/** @hime5 vpa-dependencies.test.install-tools.none */
-const NONE = 0;
-
-/** @hime5 vpa-dependencies.test.install-tools.one */
-const ONE = 1;
-
-/** @hime5 vpa-dependencies.test.install-tools.hex */
-const HEX = 16;
-
-/** @hime5 vpa-dependencies.test.install-tools.byte-digits */
-const BYTE_DIGITS = 2;
+/** @hime5 vpa-dependencies.test.install-tools.outcome */
+interface Outcome {
+  readonly linked: number;
+  readonly messages: readonly string[];
+}
 
 /** @hime5 vpa-dependencies.test.install-tools.server-error */
 const SERVER_ERROR = 500;
 
 /** @hime5 vpa-dependencies.test.install-tools.expired-signed-url */
 const EXPIRED_SIGNED_URL = 618;
+
+/** @hime5 vpa-dependencies.test.install-tools.not-found */
+const NOT_FOUND = 404;
+
+/** @hime5 vpa-dependencies.test.install-tools.executable-mode */
+const EXECUTABLE = { mode: 0o755 };
+
+/** @hime5 vpa-dependencies.test.install-tools.text-mode */
+const TEXT = { mode: 0o644 };
 
 /** @hime5 vpa-dependencies.test.install-tools.platform */
 const PLATFORM = `${process.platform}-${process.arch}`;
@@ -107,54 +76,276 @@ const OTHER = pipe(
   Option.getOrElse(() => "linux-x64"),
 );
 
+/** @hime5 vpa-dependencies.test.install-tools.words */
+const WORDS = pipe(PLATFORM, Str.replace("win32", "windows"), Str.replace("x64", "amd64"));
+
+/** @hime5 vpa-dependencies.test.install-tools.lock-file */
+const LOCK_FILE = "vpa-lock.json";
+
+/** @hime5 vpa-dependencies.test.install-tools.conflict */
+const CONFLICT = "<<<<<<< ours\n{}\n=======\n{ }\n>>>>>>> theirs\n";
+
+/** @hime5 vpa-dependencies.test.install-tools.all-well */
+const ALL_WELL: Outcome = { linked: 1, messages: [] };
+
+/** @hime5 vpa-dependencies.test.install-tools.nothing-done */
+const NOTHING_DONE: Outcome = { linked: 0, messages: [] };
+
+const urlOf = (name: string, version: string): string =>
+  `https://github.com/owner/${name}/releases/download/v${version}/${name}-${version}.tar.gz`;
+
 /** @hime5 vpa-dependencies.test.install-tools.url-of-demo */
-const URL_OF_DEMO = "https://github.com/owner/demo/releases/download/v1.2.3/demo-1.2.3.tar.gz";
+const URL_OF_DEMO = urlOf("demo", "1.2.3");
 
-/** @hime5 vpa-dependencies.test.install-tools.archive */
-const ARCHIVE = { "demo-1.2.3/bin/demo": "#!/bin/sh\necho demo\n", "demo-1.2.3/README.md": "x\n" };
-
-/** @hime5 vpa-dependencies.test.install-tools.config */
-const config: Settings = {
-  "owner/demo": {
-    version: "1.2.3",
-    assets: { [PLATFORM]: "demo-{version}.tar.gz", [OTHER]: "other.zip" },
+const toolAt = (name: string, version: string): Settings => ({
+  [`owner/${name}`]: {
+    version,
+    assets: { [PLATFORM]: `${name}-{version}.tar.gz`, [OTHER]: "other.zip" },
   },
+});
+
+/** @hime5 vpa-dependencies.test.install-tools.demo */
+const DEMO = toolAt("demo", "1.2.3");
+
+const fileNameOf = (name: string): string => {
+  if (process.platform === "win32") {
+    return `${name}.exe`;
+  }
+  return name;
 };
 
-const hexByte = (byte: number): string => Str.padStart(BYTE_DIGITS, "0")(byte.toString(HEX));
-
-const hexOf = (digest: ArrayBuffer): string => {
-  const bytes = [...new Uint8Array(digest)];
-  return pipe(bytes, Arr.map(hexByte), Arr.join(""));
+const zipped = (tar: Uint8Array<ArrayBuffer>): Promise<Uint8Array> => {
+  const stream = new Blob([tar]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Response(stream).bytes();
 };
 
-const sha256 = (bytes: Uint8Array): Effect.Effect<string> =>
-  Effect.promise(() => crypto.subtle.digest("SHA-256", new Uint8Array(bytes))).pipe(
-    Effect.map(hexOf),
+const answering = (entries: readonly Tar.Entry[]): Effect.Effect<() => Response> =>
+  Stream.fromIterable(entries).pipe(
+    Stream.pipeThroughChannel(Tar.encode()),
+    Stream.mkUint8Array,
+    Effect.orDie,
+    Effect.flatMap((tar) => Effect.promise(() => zipped(tar))),
+    Effect.map((archive) => (): Response => new Response(new Uint8Array(archive))),
   );
 
-/** @hime5 vpa-dependencies.test.install-tools.run */
-interface Run {
-  readonly root: string;
-  readonly settings: Settings;
-  readonly cache: string;
-  readonly requests: Ref.Ref<readonly string[]>;
-  readonly expiring: number;
-}
+const toolArchive = (name: string, version: string): Effect.Effect<() => Response> => {
+  const directory = `${name}-${version}`;
+  const program = `${directory}/bin/${fileNameOf(name)}`;
+  return answering([
+    Tar.file(`${directory}/README.md`, "x\n", TEXT),
+    Tar.file(program, `${name} of version ${version}`, EXECUTABLE),
+  ]);
+};
 
-const prepare = (
-  settings: Settings,
-  files: Readonly<Record<string, string>> = {},
-): Effect.Effect<Run, never, FixtureServices> =>
-  Effect.gen(function* prepareRun() {
+/** @hime5 vpa-dependencies.test.install-tools.releases */
+const releases: Effect.Effect<Answers> = Effect.gen(function* answers() {
+  return {
+    [URL_OF_DEMO]: yield* toolArchive("demo", "1.2.3"),
+    [urlOf("demo", "1.3.0")]: yield* toolArchive("demo", "1.3.0"),
+    [urlOf("other", "1.0.0")]: yield* toolArchive("other", "1.0.0"),
+  };
+});
+
+const urlInRelease = (file: string): string =>
+  `https://github.com/owner/demo/releases/download/v1.2.3/${file}`;
+
+/** @hime5 vpa-dependencies.test.install-tools.release-of-two */
+const releaseOfTwo: Effect.Effect<Answers> = Effect.gen(function* answers() {
+  const demo = `demo-1.2.3-${WORDS}.tar.gz`;
+  const helper = `helper-1.2.3-${WORDS}.tar.gz`;
+  return {
+    "https://api.github.com/repos/owner/demo/releases/tags/v1.2.3": (): Response =>
+      Response.json({ assets: [{ name: demo }, { name: helper }] }),
+    [urlInRelease(demo)]: yield* toolArchive("demo", "1.2.3"),
+    [urlInRelease(helper)]: yield* toolArchive("helper", "1.2.3"),
+  };
+});
+
+/** @hime5 vpa-dependencies.test.install-tools.temporary-directory */
+const temporaryDirectory: Effect.Effect<string, never, FixtureServices> =
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" })),
+    Effect.orDie,
+  );
+
+/** @hime5 vpa-dependencies.test.install-tools.new-world */
+const newWorld: Effect.Effect<World, never, FixtureServices> = Effect.gen(function* world() {
+  const root = yield* temporaryDirectory;
+  const cache = yield* temporaryDirectory;
+  const requests = yield* Ref.make<readonly string[]>([]);
+  return { root, cache, requests };
+});
+
+const notFound = (): Response => new Response("", { status: NOT_FOUND });
+
+const respondWith =
+  ({ requests }: World, answers: Answers) =>
+  (
+    request: HttpClientRequest.HttpClientRequest,
+  ): Effect.Effect<HttpClientResponse.HttpClientResponse> => {
+    const answer = Option.getOrElse(Rec.get(answers, request.url), () => notFound);
+    return Ref.update(requests, Arr.append(request.url)).pipe(
+      Effect.map(() => HttpClientResponse.fromWeb(request, answer())),
+    );
+  };
+
+const install = (
+  world: World,
+  { settings, answers, environment = {} }: Attempt,
+): Effect.Effect<Outcome, never, FixtureServices> => {
+  const client = HttpClient.make(respondWith(world, answers));
+  const variables = { XDG_CACHE_HOME: world.cache, LOCALAPPDATA: world.cache, ...environment };
+  return installTools(world.root, settings).pipe(
+    Effect.provideService(HttpClient.HttpClient, client),
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(variables)),
+    Effect.map(Option.getOrElse(() => ({ count: NOTHING_DONE.linked, failures: [] }))),
+    Effect.match({
+      onFailure: ({ message }) => ({ linked: NOTHING_DONE.linked, messages: [message] }),
+      onSuccess: ({ count, failures }) => ({
+        linked: count,
+        messages: pipe(
+          failures,
+          Arr.map(({ message }) => message),
+        ),
+      }),
+    }),
+  );
+};
+
+const linkedFile = (
+  entry: string,
+): Effect.Effect<readonly [string, string], never, FixtureServices> =>
+  Effect.gen(function* read() {
     const fs = yield* FileSystem.FileSystem;
-    const root = yield* directoryWith(files);
-    const cache = yield* fs
-      .makeTempDirectoryScoped({ prefix: "vpa-tool-cache-" })
-      .pipe(Effect.orDie);
-    const requests = yield* Ref.make<readonly string[]>([]);
-    return { root, settings, cache, requests, expiring: NONE };
+    const path = yield* Path.Path;
+    const target = yield* targetOf(entry);
+    const text = yield* Effect.fromOption(target).pipe(
+      Effect.flatMap((file) => fs.readFileString(file)),
+      Effect.orElseSucceed(() => "nothing"),
+    );
+    return [path.basename(entry, ".cmd"), text];
   });
+
+const linkedIn = ({
+  root,
+}: World): Effect.Effect<Readonly<Record<string, string>>, never, FixtureServices> =>
+  Effect.gen(function* read() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const bin = path.join(root, "node_modules", ".bin");
+    const entries = yield* fs.readDirectory(bin).pipe(Effect.orElseSucceed(() => []));
+    const files = yield* Effect.forEach(entries, (entry) => linkedFile(path.join(bin, entry)), {
+      concurrency: 1,
+    });
+    return Rec.fromEntries(files);
+  });
+
+const lockIn = ({ root }: World): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* read() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    return yield* fs.readFileString(path.join(root, LOCK_FILE)).pipe(Effect.orDie);
+  });
+
+const writeLock = ({ root }: World, text: string): Effect.Effect<void, never, FixtureServices> =>
+  Effect.gen(function* write() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.writeFileString(path.join(root, LOCK_FILE), text).pipe(Effect.orDie);
+  });
+
+/** @hime5 vpa-dependencies.test.install-tools.pinned-world */
+const pinnedWorld: Effect.Effect<World, never, FixtureServices> = Effect.gen(function* world() {
+  const answers = yield* releases;
+  const first = yield* newWorld;
+  yield* install(first, { settings: DEMO, answers });
+  const lock = yield* lockIn(first);
+  const second = yield* newWorld;
+  yield* writeLock(second, lock);
+  return second;
+});
+
+const changeTimes = ({ root }: World): Effect.Effect<readonly unknown[], never, FixtureServices> =>
+  Effect.gen(function* read() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directories = [root, path.join(root, "node_modules", ".bin")];
+    const found = yield* Effect.forEach(directories, (directory) => fs.stat(directory), {
+      concurrency: 1,
+    }).pipe(Effect.orDie);
+    return pipe(
+      found,
+      Arr.map(({ mtime }) => mtime),
+    );
+  });
+
+const fileNamesIn = ({
+  root,
+  cache,
+}: World): Effect.Effect<readonly string[], never, FixtureServices> =>
+  Effect.gen(function* read() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const files = yield* Effect.forEach(
+      [root, cache],
+      (directory) => fs.readDirectory(directory, { recursive: true }),
+      { concurrency: 1 },
+    ).pipe(Effect.orDie);
+    return pipe(
+      Arr.flatten(files),
+      Arr.map((file) => path.basename(file)),
+    );
+  });
+
+const mentions = ({ messages }: Outcome, phrase: string): boolean =>
+  pipe(messages, Arr.some(Str.includes(phrase)));
+
+/** @hime5 vpa-dependencies.test.install-tools.links-the-executable */
+const linksTheExecutable = Effect.gen(function* linksTheExecutable() {
+  const world = yield* newWorld;
+  const archive = yield* answering([
+    Tar.file("demo/README.md", "a directory of the same name", TEXT),
+    Tar.file(`usr/lib/demo/bin/${fileNameOf("demo")}`, "a deeper one", EXECUTABLE),
+    Tar.file(`usr/bin/${fileNameOf("demo")}`, "the program", EXECUTABLE),
+  ]);
+  const answers = { [URL_OF_DEMO]: archive };
+  const outcome = yield* install(world, { settings: DEMO, answers });
+  const linked = yield* linkedIn(world);
+  deepStrictEqual({ outcome, linked }, { outcome: ALL_WELL, linked: { demo: "the program" } });
+});
+
+/** @hime5 vpa-dependencies.test.install-tools.passes-over-text-files */
+const passesOverTextFiles = Effect.gen(function* passesOverTextFiles() {
+  const world = yield* newWorld;
+  const archive = yield* answering([
+    Tar.file("completions/demo", "a script for a shell", TEXT),
+    Tar.file("usr/local/bin/demo", "the program", EXECUTABLE),
+  ]);
+  yield* install(world, { settings: DEMO, answers: { [URL_OF_DEMO]: archive } });
+  const linked = yield* linkedIn(world);
+  deepStrictEqual(linked, { demo: "the program" });
+});
+
+/** @hime5 vpa-dependencies.test.install-tools.keeps-inside */
+const keepsNothingThatReachesOutside = Effect.gen(function* keepsNothingThatReachesOutside() {
+  const world = yield* newWorld;
+  const archive = yield* answering([
+    Tar.file(fileNameOf("program"), "the program", EXECUTABLE),
+    Tar.file("../../../../../escaped", "written outside", TEXT),
+  ]);
+  const settings: Settings = {
+    "owner/demo": {
+      version: "1.2.3",
+      bin: ["program"],
+      assets: { [PLATFORM]: "demo-{version}.tar.gz" },
+    },
+  };
+  const outcome = yield* install(world, { settings, answers: { [URL_OF_DEMO]: archive } });
+  const names = yield* fileNamesIn(world);
+  const left = pipe(names, Arr.intersection([fileNameOf("program"), "escaped"]));
+  assertTrue(mentions(outcome, ".."));
+  deepStrictEqual({ linked: outcome.linked, left }, { linked: NOTHING_DONE.linked, left: [] });
+});
 
 const expiredSignedUrl = (): Response => {
   const response = new Response("jwt:expired", { status: SERVER_ERROR });
@@ -162,173 +353,199 @@ const expiredSignedUrl = (): Response => {
   return response;
 };
 
-const respondWith =
-  ({ requests, expiring }: Run, archive: Uint8Array) =>
-  (
-    request: HttpClientRequest.HttpClientRequest,
-  ): Effect.Effect<HttpClientResponse.HttpClientResponse> =>
-    Ref.getAndUpdate(requests, (urls) => [...urls, request.url]).pipe(
-      Effect.map((earlier) =>
-        Bool.match(earlier.length < expiring, {
-          onTrue: expiredSignedUrl,
-          onFalse: () => new Response(archive),
-        }),
-      ),
-      Effect.map((body) => HttpClientResponse.fromWeb(request, body)),
-    );
-
-const install = (
-  run: Run,
-  archive: Uint8Array,
-  environment: Readonly<Record<string, string>> = {},
-): Effect.Effect<
-  Exit.Exit<Option.Option<number>, Effect.Error<ReturnType<typeof installTools>>>,
-  never,
-  FixtureServices
-> => {
-  const client = HttpClient.make(respondWith(run, archive));
-  const variables = { XDG_CACHE_HOME: run.cache, LOCALAPPDATA: run.cache, ...environment };
-  return installTools(run.root, run.settings).pipe(
-    Effect.provideService(HttpClient.HttpClient, client),
-    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(variables)),
-    Effect.exit,
+/** @hime5 vpa-dependencies.test.install-tools.asks-again-when-expired */
+const asksAgainWhenTheSignedUrlExpired = Effect.gen(function* asksAgainWhenTheSignedUrlExpired() {
+  const world = yield* newWorld;
+  const archive = yield* toolArchive("demo", "1.2.3");
+  const remaining = [expiredSignedUrl, archive].values();
+  const next = (): Response => {
+    const { value: answer = notFound } = remaining.next();
+    return answer();
+  };
+  const outcome = yield* install(world, {
+    settings: DEMO,
+    answers: { [URL_OF_DEMO]: next },
+  }).pipe(TestClock.withLive);
+  const requested = yield* Ref.get(world.requests);
+  deepStrictEqual(
+    { outcome, requested },
+    { outcome: ALL_WELL, requested: [URL_OF_DEMO, URL_OF_DEMO] },
   );
-};
-
-const lockOf = (
-  root: string,
-): Effect.Effect<string, PlatformError.PlatformError, FixtureServices> =>
-  Effect.gen(function* readLock() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    return yield* fs.readFileString(path.join(root, "vpa-lock.json"));
-  });
-
-const messageOf = (exit: InstallExit): Option.Option<string> =>
-  pipe(
-    Exit.findErrorOption(exit),
-    Option.map(({ message }) => message),
-  );
-
-/** @hime5 vpa-dependencies.test.install-tools.links-the-binary */
-const linksTheBinary = Effect.gen(function* linksTheBinary() {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const archive = yield* tarGzArchive(ARCHIVE);
-  const run = yield* prepare(config);
-  const exit = yield* install(run, archive);
-  deepStrictEqual(exit, Exit.succeed(Option.some(ONE)));
-  if (process.platform !== "win32") {
-    const target = yield* fs.readLink(path.join(run.root, "node_modules", ".bin", "demo"));
-    assertTrue(Str.startsWith(run.cache)(target));
-    assertTrue(Str.endsWith(path.join("bin", "demo"))(target));
-  }
 });
 
-/** @hime5 vpa-dependencies.test.install-tools.records-the-checksum */
-const recordsTheChecksum = Effect.gen(function* recordsTheChecksum() {
-  const archive = yield* tarGzArchive(ARCHIVE);
-  const run = yield* prepare(config);
-  yield* install(run, archive);
-  const expected = yield* sha256(archive);
-  const lock = yield* lockOf(run.root);
-  assertTrue(Str.includes(`"${URL_OF_DEMO}": "${expected}"`)(lock));
-  const requested = yield* Ref.get(run.requests);
+/** @hime5 vpa-dependencies.test.install-tools.refuses-a-changed-asset */
+const refusesAChangedAsset = Effect.gen(function* refusesAChangedAsset() {
+  const world = yield* pinnedWorld;
+  const lock = yield* lockIn(world);
+  const changed = yield* answering([Tar.file(fileNameOf("demo"), "changed", EXECUTABLE)]);
+  const outcome = yield* install(world, {
+    settings: DEMO,
+    answers: { [URL_OF_DEMO]: changed },
+  });
+  const linked = yield* linkedIn(world);
+  const kept = yield* lockIn(world);
+  assertTrue(mentions(outcome, "vpa-lock.json pins"));
+  deepStrictEqual({ linked, kept }, { linked: {}, kept: lock });
+});
+
+/** @hime5 vpa-dependencies.test.install-tools.refuses-an-unreadable-lock */
+const refusesAnUnreadableLock = Effect.gen(function* refusesAnUnreadableLock() {
+  const world = yield* newWorld;
+  const answers = yield* releases;
+  yield* writeLock(world, CONFLICT);
+  const outcome = yield* install(world, { settings: DEMO, answers });
+  const requested = yield* Ref.get(world.requests);
+  const kept = yield* lockIn(world);
+  assertTrue(mentions(outcome, "vpa-lock.json cannot be read"));
+  deepStrictEqual({ requested, kept }, { requested: [], kept: CONFLICT });
+});
+
+/** @hime5 vpa-dependencies.test.install-tools.finds-another-asset */
+const findsAnotherAsset = Effect.gen(function* findsAnotherAsset() {
+  const world = yield* newWorld;
+  const answers = yield* releaseOfTwo;
+  const first = yield* install(world, {
+    settings: { "owner/demo": { version: "1.2.3" } },
+    answers,
+  });
+  const second = yield* install(world, {
+    settings: { "owner/demo": { version: "1.2.3", bin: ["helper"] } },
+    answers,
+  });
+  const linked = yield* linkedIn(world);
+  deepStrictEqual([first, second], [ALL_WELL, ALL_WELL]);
+  deepStrictEqual(linked, { helper: "helper of version 1.2.3" });
+});
+
+/** @hime5 vpa-dependencies.test.install-tools.downloads-once */
+const downloadsOnce = Effect.gen(function* downloadsOnce() {
+  const world = yield* pinnedWorld;
+  const { root } = yield* pinnedWorld;
+  const answers = yield* releases;
+  const outcomes = yield* Effect.forEach(
+    [world, { ...world, root }],
+    (each) => install(each, { settings: DEMO, answers }),
+    { concurrency: "unbounded" },
+  ).pipe(TestClock.withLive);
+  const requested = yield* Ref.get(world.requests);
+  deepStrictEqual(outcomes, [ALL_WELL, ALL_WELL]);
   deepStrictEqual(requested, [URL_OF_DEMO]);
 });
 
-/** @hime5 vpa-dependencies.test.install-tools.reuses-the-cache */
-const reusesTheCacheOnceLocked = Effect.gen(function* reusesTheCacheOnceLocked() {
-  const archive = yield* tarGzArchive(ARCHIVE);
-  const run = yield* prepare(config);
-  yield* install(run, archive);
-  yield* install(run, archive);
-  const requested = yield* Ref.get(run.requests);
-  strictEqual(requested.length, ONE);
+/** @hime5 vpa-dependencies.test.install-tools.does-nothing-twice */
+const doesNothingTwice = Effect.gen(function* doesNothingTwice() {
+  const world = yield* newWorld;
+  const answers = yield* releases;
+  yield* install(world, { settings: DEMO, answers });
+  const before = yield* changeTimes(world);
+  const outcome = yield* install(world, { settings: DEMO, answers });
+  const after = yield* changeTimes(world);
+  const requested = yield* Ref.get(world.requests);
+  deepStrictEqual(after, before);
+  deepStrictEqual({ outcome, requested }, { outcome: ALL_WELL, requested: [URL_OF_DEMO] });
 });
 
-/** @hime5 vpa-dependencies.test.install-tools.asks-again-when-expired */
-const asksAgainWhenTheSignedUrlExpired = Effect.gen(function* asksAgainWhenTheSignedUrlExpired() {
-  const archive = yield* tarGzArchive(ARCHIVE);
-  const run = yield* prepare(config);
-  const exit = yield* install({ ...run, expiring: ONE }, archive).pipe(TestClock.withLive);
-  deepStrictEqual(exit, Exit.succeed(Option.some(ONE)));
-  const requested = yield* Ref.get(run.requests);
-  deepStrictEqual(requested, [URL_OF_DEMO, URL_OF_DEMO]);
+/** @hime5 vpa-dependencies.test.install-tools.keeps-the-others */
+const keepsTheOthers = Effect.gen(function* keepsTheOthers() {
+  const world = yield* newWorld;
+  const answers = yield* releases;
+  const settings = { ...toolAt("gone", "1.0.0"), ...DEMO };
+  const outcome = yield* install(world, { settings, answers });
+  const linked = yield* linkedIn(world);
+  const lock = yield* lockIn(world);
+  assertTrue(mentions(outcome, "owner/gone@1.0.0"));
+  assertTrue(Str.includes(URL_OF_DEMO)(lock));
+  deepStrictEqual(linked, { demo: "demo of version 1.2.3" });
 });
 
-/** @hime5 vpa-dependencies.test.install-tools.fails-when-the-asset-changed */
-const failsWhenTheAssetChanged = Effect.gen(function* failsWhenTheAssetChanged() {
-  const archive = yield* tarGzArchive(ARCHIVE);
-  const replaced = yield* tarGzArchive({ "demo-1.2.3/bin/demo": "tampered\n" });
-  const first = yield* prepare(config);
-  yield* install(first, archive);
-  const lock = yield* lockOf(first.root);
-  const second = yield* prepare(config, { "vpa-lock.json": lock });
-  const exit = yield* install(second, replaced);
-  const mentionsPin = messageOf(exit).pipe(Option.exists(Str.includes("vpa-lock.json pins")));
-  assertTrue(mentionsPin);
+/** @hime5 vpa-dependencies.test.install-tools.follows-the-settings */
+const followsTheSettings = Effect.gen(function* followsTheSettings() {
+  const world = yield* newWorld;
+  const elsewhere: World = { ...(yield* newWorld), root: world.root };
+  const answers = yield* releases;
+  yield* install(elsewhere, { settings: toolAt("other", "1.0.0"), answers });
+  yield* install(world, { settings: DEMO, answers });
+  yield* install(world, { settings: toolAt("demo", "1.3.0"), answers });
+  const updated = yield* linkedIn(world);
+  yield* install(world, { settings: {}, answers });
+  const left = yield* linkedIn(world);
+  deepStrictEqual(
+    [updated, left],
+    [
+      { demo: "demo of version 1.3.0", other: "other of version 1.0.0" },
+      { other: "other of version 1.0.0" },
+    ],
+  );
 });
 
-/** @hime5 vpa-dependencies.test.install-tools.skips-when-disabled */
-const skipsWhenDisabled = Effect.gen(function* skipsWhenDisabled() {
-  const archive = yield* tarGzArchive(ARCHIVE);
-  const run = yield* prepare(config);
-  const exit = yield* install(run, archive, { VPA_TOOLS: "false" });
-  deepStrictEqual(exit, Exit.succeed(Option.none()));
-  const requested = yield* Ref.get(run.requests);
-  deepStrictEqual(requested, []);
-});
-
-/** @hime5 vpa-dependencies.test.install-tools.skips-other-platforms */
-const skipsAToolWithoutThisPlatform = Effect.gen(function* skipsAToolWithoutThisPlatform() {
-  const archive = yield* tarGzArchive(ARCHIVE);
-  const run = yield* prepare({
-    "owner/demo": { version: "1.2.3", assets: { [OTHER]: "demo.zip" } },
+const asksNothing = (attempt: Attempt): Effect.Effect<void, never, FixtureServices> =>
+  Effect.gen(function* asks() {
+    const world = yield* newWorld;
+    const outcome = yield* install(world, attempt);
+    const requested = yield* Ref.get(world.requests);
+    deepStrictEqual({ outcome, requested }, { outcome: NOTHING_DONE, requested: [] });
   });
-  const exit = yield* install(run, archive);
-  deepStrictEqual(exit, Exit.succeed(Option.some(NONE)));
-  const requested = yield* Ref.get(run.requests);
-  deepStrictEqual(requested, []);
-});
 
 /** @hime5 vpa-dependencies.test.install-tools.needs-a-base */
 const needsABaseWithoutAnOwner = Effect.gen(function* needsABaseWithoutAnOwner() {
-  const archive = yield* tarGzArchive(ARCHIVE);
-  const run = yield* prepare({
+  const world = yield* newWorld;
+  const settings: Settings = {
     dotnet: { version: "1.0.0", assets: { [PLATFORM]: "dotnet.tar.gz" } },
-  });
-  const exit = yield* install(run, archive);
-  const asksForBase = messageOf(exit).pipe(Option.exists(Str.includes('needs a "base" URL')));
-  assertTrue(asksForBase);
+  };
+  const outcome = yield* install(world, { settings, answers: {} });
+  assertTrue(mentions(outcome, 'needs a "base" URL'));
 });
 
-layer(fixtureLayer)("installTools", (it) => {
-  it.effect("links the binary into node_modules/.bin", () => linksTheBinary);
+layer(fixtureLayer)("the archive of a tool", (it) => {
+  it.effect("gives the executable of the tool's name that lies highest", () => linksTheExecutable);
 
-  it.effect("records the checksum of what it downloaded", () => recordsTheChecksum);
-
-  it.effect(
-    "fetches once and reuses the cache once the checksum is locked",
-    () => reusesTheCacheOnceLocked,
+  it.effect.skipIf(process.platform === "win32")(
+    "gives no file of that name that cannot be run",
+    () => passesOverTextFiles,
   );
 
   it.effect(
-    "asks github.com again when the signed release asset URL has expired",
+    "leaves nothing behind when it reaches outside its directory",
+    () => keepsNothingThatReachesOutside,
+  );
+
+  it.effect(
+    "is asked for again when the signed URL of the release asset has expired",
     () => asksAgainWhenTheSignedUrlExpired,
   );
 
   it.effect(
-    "fails when an asset no longer matches the locked checksum",
-    () => failsWhenTheAssetChanged,
+    "is refused when it no longer matches its pin, which stays",
+    () => refusesAChangedAsset,
   );
 
-  it.effect("does nothing when VPA_TOOLS is false", () => skipsWhenDisabled);
+  it.effect("is not downloaded while the lock holds a conflict", () => refusesAnUnreadableLock);
+
+  it.effect("is looked up in the release again when it lacks the binary", () => findsAnotherAsset);
+
+  it.effect("is downloaded once for two installs at the same time", () => downloadsOnce);
+});
+
+layer(fixtureLayer)("the tools of a repository", (it) => {
+  it.effect("are neither downloaded nor linked again in a second run", () => doesNothingTwice);
+
+  it.effect("are linked and pinned when another one fails", () => keepsTheOthers);
 
   it.effect(
-    "skips a tool that has no asset for this platform",
-    () => skipsAToolWithoutThisPlatform,
+    "follow their version, and leave node_modules/.bin once they left the settings",
+    () => followsTheSettings,
   );
 
-  it.effect("asks for a base URL when the name has no owner", () => needsABaseWithoutAnOwner);
+  it.effect("are left out when VPA_TOOLS is false", () =>
+    asksNothing({ settings: DEMO, answers: {}, environment: { VPA_TOOLS: "false" } }),
+  );
+
+  it.effect("are left out on a platform they name no asset for", () =>
+    asksNothing({
+      settings: { "owner/demo": { version: "1.2.3", assets: { [OTHER]: "demo.zip" } } },
+      answers: {},
+    }),
+  );
+
+  it.effect("need a base URL when their name has no owner", () => needsABaseWithoutAnOwner);
 });

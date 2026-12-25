@@ -1,0 +1,126 @@
+import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
+import { layer } from "@effect/vitest";
+import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { Array as Arr, Effect, FileSystem, Path, String as Str, pipe } from "effect";
+import type { Scope } from "effect";
+
+import { readLock, recordPins } from "./lock.ts";
+
+/** @hime5 vpa-dependencies.test.lock.fixture-services */
+type FixtureServices = FileSystem.FileSystem | Path.Path | Scope.Scope;
+
+/** @hime5 vpa-dependencies.test.lock.lock-file */
+const LOCK_FILE = "vpa-lock.json";
+
+/** @hime5 vpa-dependencies.test.lock.digest-length */
+const DIGEST_LENGTH = 64;
+
+const digestOf = (digit: string): string => Str.repeat(DIGEST_LENGTH)(digit);
+
+const lockOf = (...names: readonly string[]): string => {
+  const lines = pipe(
+    names,
+    Arr.map((name) => `  "https://example.com/${name}": "${digestOf(name)}"`),
+  );
+  return `{\n${Arr.join(lines, ",\n")}\n}\n`;
+};
+
+/** @hime5 vpa-dependencies.test.lock.conflict */
+const CONFLICT = `{
+<<<<<<< ours
+  "https://example.com/b": "${digestOf("b")}"
+=======
+  "https://example.com/c": "${digestOf("c")}"
+>>>>>>> theirs
+}
+`;
+
+const rootWith = (text: string): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* root() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" });
+    yield* fs.writeFileString(path.join(directory, LOCK_FILE), text);
+    return directory;
+  }).pipe(Effect.orDie);
+
+const textIn = (root: string): Effect.Effect<string, never, FixtureServices> =>
+  Effect.gen(function* text() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    return yield* fs.readFileString(path.join(root, LOCK_FILE)).pipe(Effect.orDie);
+  });
+
+const messageFrom = <Value, Services>(
+  effect: Effect.Effect<Value, { readonly message: string }, Services>,
+): Effect.Effect<string, never, Services> =>
+  effect.pipe(Effect.match({ onFailure: ({ message }) => message, onSuccess: () => "" }));
+
+/** @hime5 vpa-dependencies.test.lock.adds-pins */
+const addsPins = Effect.gen(function* addsPins() {
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* rootWith(lockOf("b"));
+  yield* recordPins(root)({
+    "https://example.com/c": digestOf("c"),
+    "https://example.com/b": digestOf("0"),
+    "https://example.com/a": digestOf("a"),
+  });
+  const text = yield* textIn(root);
+  strictEqual(text, lockOf("a", "b", "c"));
+  const files = yield* fs.readDirectory(root);
+  deepStrictEqual(files, [LOCK_FILE]);
+});
+
+/** @hime5 vpa-dependencies.test.lock.starts-a-lock */
+const startsALock = Effect.gen(function* startsALock() {
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" });
+  const empty = yield* readLock(root);
+  deepStrictEqual(empty, {});
+  const pins = { "https://example.com/a": digestOf("a") };
+  yield* recordPins(root)(pins);
+  const lock = yield* readLock(root);
+  deepStrictEqual(lock, pins);
+});
+
+/** @hime5 vpa-dependencies.test.lock.leaves-a-full-lock */
+const leavesAFullLock = Effect.gen(function* leavesAFullLock() {
+  const pins = { "https://example.com/a": digestOf("a") };
+  const written = `{ "https://example.com/a":\n\n"${digestOf("a")}" }`;
+  const root = yield* rootWith(written);
+  yield* recordPins(root)(pins);
+  const text = yield* textIn(root);
+  strictEqual(text, written);
+});
+
+const refuses = (damaged: string): Effect.Effect<void, never, FixtureServices> =>
+  Effect.gen(function* refusesDamaged() {
+    const root = yield* rootWith(damaged);
+    const reading = yield* messageFrom(readLock(root));
+    const record = recordPins(root)({ "https://example.com/a": digestOf("a") });
+    const recording = yield* messageFrom(record);
+    assertTrue(Str.includes("vpa-lock.json cannot be read")(reading));
+    strictEqual(recording, reading);
+    const text = yield* textIn(root);
+    strictEqual(text, damaged);
+  });
+
+layer(fixtureLayer)("vpa-lock.json", (it) => {
+  it.effect("gains new pins in the order of their URLs and keeps the pins it has", () => addsPins);
+
+  it.effect("starts empty and is created with the first pin", () => startsALock);
+
+  it.effect("is not written when it has every pin", () => leavesAFullLock);
+
+  it.effect("is refused and left alone with the marks of a merge conflict", () =>
+    refuses(CONFLICT),
+  );
+
+  it.effect("is refused and left alone when it is cut short", () =>
+    refuses('{\n  "https://example.com/b": "'),
+  );
+
+  it.effect("is refused and left alone when a pin is no sha256", () =>
+    refuses('{ "https://example.com/b": "sha256:00" }'),
+  );
+});

@@ -1,0 +1,34 @@
+import { groupOf } from "@r_masseater/quinvaro";
+import { Effect, FileSystem, Path } from "effect";
+import type { Option } from "effect";
+
+/** @hime5 vpa-dependencies.bin-entry.launcher */
+const LAUNCHER = /^@"(?<target>[^"]+)" %\*\r\n$/u;
+
+/** @internal */
+export const launcherOf = (target: string): string => `@"${target}" %*\r\n`;
+
+/** @internal */
+export const binDirectory = (root: string): Effect.Effect<string, never, Path.Path> =>
+  Path.Path.pipe(Effect.map((path) => path.join(root, "node_modules", ".bin")));
+
+/** @internal */
+export const entryNameOf = (name: string): string => {
+  if (process.platform === "win32") {
+    return `${name}.cmd`;
+  }
+  return name;
+};
+
+/** @internal */
+export const targetOf = (
+  entry: string,
+): Effect.Effect<Option.Option<string>, never, FileSystem.FileSystem> =>
+  Effect.gen(function* target() {
+    const fs = yield* FileSystem.FileSystem;
+    if (process.platform !== "win32") {
+      return yield* fs.readLink(entry).pipe(Effect.option);
+    }
+    const text = yield* fs.readFileString(entry).pipe(Effect.orElseSucceed(() => ""));
+    return groupOf("target")(LAUNCHER.exec(text));
+  });
