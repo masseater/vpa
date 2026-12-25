@@ -15,7 +15,7 @@ This is a personal project by masseater. It is unofficial and has no affiliation
 - [`@r_masseater/vpa-attw`](https://www.npmjs.com/package/@r_masseater/vpa-attw): published package types with [arethetypeswrong](https://arethetypeswrong.github.io)
 - [`@r_masseater/vpa-git-hooks`](https://www.npmjs.com/package/@r_masseater/vpa-git-hooks): Git hooks written on `vpa install`
 - [`@r_masseater/vpa-dependencies`](https://www.npmjs.com/package/@r_masseater/vpa-dependencies): command-line binaries pinned by version and checksum, and apt packages
-- [`@r_masseater/vpa-skills`](https://www.npmjs.com/package/@r_masseater/vpa-skills): agent skills from pinned GitHub commits or local folders
+- [`@r_masseater/vpa-skills`](https://www.npmjs.com/package/@r_masseater/vpa-skills): agent skills from pinned GitHub commits
 - [`@r_masseater/vpa-lintframe`](https://www.npmjs.com/package/@r_masseater/vpa-lintframe): the frame for writing a linter as a tool, with rules in TypeScript or Rust
 
 ## Getting started

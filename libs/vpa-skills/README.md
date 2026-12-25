@@ -2,13 +2,13 @@
 
 <img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
 
-Links agent skills from GitHub repositories at pinned commits, or from folders of the repository, into `.agents/skills` on `vpa install`.
+Links agent skills from GitHub repositories at pinned commits into `.agents/skills` on `vpa install`.
 
 This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
 
 ## Core Concepts
 
-- **Source**: a GitHub repository pinned to a commit, or a folder of your own repository.
+- **Source**: a GitHub repository pinned to a commit.
 - **Link**: `vpa install` links the chosen skills of each source into `.agents/skills`.
 
 ## Usage
@@ -39,7 +39,6 @@ export default defineConfig({
       root: "skills",
       skills: ["cloudflare"],
     },
-    "./docs/skills": { skills: "all" },
   },
 });
 ```

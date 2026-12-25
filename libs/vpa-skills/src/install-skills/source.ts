@@ -1,19 +1,10 @@
 import { localDirectory, once } from "@r_masseater/node-repo/local-state";
 import { baseName, parent, reasonOf } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
-import {
-  Array as Arr,
-  Effect,
-  FileSystem,
-  Option,
-  Path,
-  Schedule,
-  String as Str,
-  pipe,
-} from "effect";
+import { Array as Arr, Effect, FileSystem, Option, Path, Schedule, String as Str } from "effect";
 import type { PlatformError, Scope } from "effect";
 
-import type { RemoteSkillSource } from "#/settings.ts";
+import type { Settings } from "#/settings.ts";
 
 import { placeOf, readCached } from "./cached.ts";
 import type { Cached, FileServices } from "./cached.ts";
@@ -28,7 +19,7 @@ import type { Wanted } from "./select.ts";
  */
 export interface Declared {
   readonly repository: string;
-  readonly source: RemoteSkillSource;
+  readonly source: Settings[string];
 }
 
 /** @hime5 vpa-skills.source.repair */
@@ -42,7 +33,7 @@ interface Repair {
 const SHORT_COMMIT = 7;
 
 /** @hime5 vpa-skills.source.whole-repository */
-const WHOLE_REPOSITORY: readonly string[] = [""];
+const WHOLE_REPOSITORY = "";
 
 /** @hime5 vpa-skills.source.fresh */
 const FRESH = "fresh";
@@ -55,14 +46,10 @@ const isWhole = ({ broken }: Cached): boolean => Arr.isReadonlyArrayEmpty(broken
 const wantedFrom = ({ repository, source }: Declared): Wanted => {
   const { commit, root, skills } = source;
   const label = `${repository}@${Str.takeLeft(SHORT_COMMIT)(commit)}`;
-  return pipe(
-    Option.fromNullishOr(root),
-    Option.map(Arr.ensure),
-    Option.match({
-      onNone: () => ({ label, roots: WHOLE_REPOSITORY, skills }),
-      onSome: (roots) => ({ label: `${label} under ${Arr.join(roots, ", ")}`, roots, skills }),
-    }),
-  );
+  return Option.match(Option.fromNullishOr(root), {
+    onNone: () => ({ label, root: WHOLE_REPOSITORY, skills }),
+    onSome: (folder) => ({ label: `${label} under ${folder}`, root: folder, skills }),
+  });
 };
 
 const filledFrom =
@@ -115,7 +102,7 @@ const repaired = ({
   }).pipe(Effect.scoped);
 
 /** @internal */
-export const resolveRemote =
+export const resolveSource =
   (cache: string) =>
   (declared: Declared): Effect.Effect<readonly Link[], FillError, DownloadServices> =>
     Effect.gen(function* resolve() {
@@ -147,10 +134,10 @@ export const resolveRemote =
         { concurrency: 1 },
       );
     }).pipe(
-      Effect.catchDefect((defect) =>
+      Effect.catchTag("PlatformError", (failure) =>
         Effect.fail(
           checksFailed(
-            `${declared.repository} cannot be kept under ${cache}, check that it is writable: ${reasonOf(defect)}`,
+            `${declared.repository} cannot be kept under ${cache}, check that it is writable and its disk has room: ${reasonOf(failure)}`,
           ),
         ),
       ),

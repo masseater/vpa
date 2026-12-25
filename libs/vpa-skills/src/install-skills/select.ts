@@ -1,8 +1,5 @@
-import { SKILL_FILE } from "@r_masseater/glossary";
-import { isInside, isWithin, join } from "@r_masseater/quinvaro";
+import { isInside, isWithin } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, Record as Rec, Result, pipe } from "effect";
-
-import type { SkillSelection } from "#/settings.ts";
 
 /**
  * @hime5 vpa-skills.select.skill-folder
@@ -28,25 +25,18 @@ export interface FoundSkill {
  */
 export interface Wanted {
   readonly label: string;
-  readonly roots: readonly string[];
-  readonly skills: SkillSelection;
+  readonly root: string;
+  readonly skills: readonly string[];
 }
 
 /** @hime5 vpa-skills.select.single */
 const SINGLE = 1;
 
-const offeredIn = (
-  roots: readonly string[],
-  folders: readonly SkillFolder[],
-): readonly SkillFolder[] => {
+const offeredIn = (root: string, folders: readonly SkillFolder[]): readonly SkillFolder[] => {
+  const isUnderRoot = isWithin(root);
   const under = pipe(
     folders,
-    Arr.filter(({ directory }) =>
-      pipe(
-        roots,
-        Arr.some((root) => isWithin(root)(directory)),
-      ),
-    ),
+    Arr.filter(({ directory }) => isUnderRoot(directory)),
   );
   return pipe(
     under,
@@ -73,23 +63,6 @@ const named = (folders: readonly SkillFolder[]): readonly FoundSkill[] =>
       ),
     ),
   );
-
-const everyName =
-  (label: string) =>
-  (folders: readonly SkillFolder[]): Result.Result<readonly FoundSkill[], string> => {
-    const unnamed = pipe(
-      folders,
-      Arr.filter(({ name }) => Option.isNone(name)),
-      Arr.map(({ directory }) => join(directory)(SKILL_FILE)),
-    );
-    return Arr.match(unnamed, {
-      onEmpty: () => pipe(folders, named, Result.succeed),
-      onNonEmpty: (files) =>
-        Result.fail(
-          `${label}: the frontmatter of ${listed(files)} has no name of lower-case letters, digits and single hyphens, so "all" cannot link it; list the names to take`,
-        ),
-    });
-  };
 
 const namesOf = (found: readonly FoundSkill[]): readonly string[] =>
   pipe(
@@ -141,14 +114,11 @@ const eachOnce =
 
 /** @internal */
 export const selectSkills =
-  ({ label, roots, skills }: Wanted) =>
+  ({ label, root, skills }: Wanted) =>
   (folders: readonly SkillFolder[]): Result.Result<readonly FoundSkill[], string> => {
-    const offered = offeredIn(roots, folders);
+    const offered = offeredIn(root, folders);
     if (Arr.isReadonlyArrayEmpty(offered)) {
       return Result.fail(`${label} has no skill`);
-    }
-    if (skills === "all") {
-      return pipe(offered, everyName(label), Result.flatMap(eachOnce(label)));
     }
     return pipe(offered, chosen(label, skills), Result.flatMap(eachOnce(label)));
   };

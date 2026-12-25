@@ -92,21 +92,18 @@ export const linkInto =
   };
 
 const leadsInto =
-  (directories: readonly string[]) =>
+  (cache: string) =>
   (link: string): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
-    Effect.gen(function* leads() {
-      const fs = yield* FileSystem.FileSystem;
-      const target = yield* fs.readLink(link);
-      return pipe(
-        directories,
-        Arr.some((directory) => isInside(toPosix(directory))(toPosix(target))),
-      );
-    }).pipe(Effect.orElseSucceed(() => false));
+    FileSystem.FileSystem.pipe(
+      Effect.flatMap((fs) => fs.readLink(link)),
+      Effect.map((target) => isInside(toPosix(cache))(toPosix(target))),
+      Effect.orElseSucceed(() => false),
+    );
 
 /** @internal */
 export const unlinkOthers = (
   { directory, entries, pnpm }: SkillLinks,
-  owners: readonly string[],
+  cache: string,
   links: readonly Link[],
 ): Effect.Effect<void, PlatformError.PlatformError, FileServices> =>
   Effect.gen(function* unlink() {
@@ -121,7 +118,7 @@ export const unlinkOthers = (
       Arr.difference([...kept, ...pnpm]),
       Arr.map((name) => path.join(directory, name)),
     );
-    const own = yield* Effect.filter(others, leadsInto(owners), { concurrency: CONCURRENCY });
+    const own = yield* Effect.filter(others, leadsInto(cache), { concurrency: CONCURRENCY });
     yield* Effect.forEach(own, (link) => fs.remove(link, { force: true }), {
       concurrency: 1,
       discard: true,

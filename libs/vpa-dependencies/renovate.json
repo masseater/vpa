@@ -2,6 +2,18 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "customManagers": [
     {
+      "description": "sha256 を書いた道具では、版と一緒にその値も上げる。版だけが上がると、書いた値とアーカイブが食い違って vpa install が落ちる。Renovate は同じ道具の更新を後ろの規則から順に当て、版が新しくなった後でだけ値の更新を受け付けるので、この規則を版の規則より前に置く。base を書いた道具は拾わない。リリースのタグが v<版> でないと Renovate の検索がエラーになり、ジョブが失敗で終わる。",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)vite\\.config\\.ts$/"],
+      "matchStringsStrategy": "recursive",
+      "matchStrings": [
+        "\"(?<depName>[\\w.-]+/[\\w.-]+)\": \\{\\s*version: \"(?<currentValue>[0-9][^\"]*)\",\\s*(?:(?:bin: \\[[^\\]]*\\]|assets: \\{(?:[^{}]|\\{version\\})*\\}),\\s*)*sha256: \\{[^}]*\\}",
+        "\"[\\w-]+\": \"(?<currentDigest>[0-9a-f]{64})\""
+      ],
+      "currentValueTemplate": "v{{{currentValue}}}",
+      "datasourceTemplate": "github-release-attachments"
+    },
+    {
       "customType": "regex",
       "managerFilePatterns": ["/(^|/)vite\\.config\\.ts$/"],
       "matchStrings": [

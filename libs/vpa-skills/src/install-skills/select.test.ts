@@ -1,16 +1,6 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
-import {
-  Array as Arr,
-  Option,
-  Predicate,
-  Record as Rec,
-  Result,
-  String as Str,
-  pipe,
-} from "effect";
-import { option, record, shuffledSubarray } from "fast-check";
-
-import type { SkillSelection } from "#/settings.ts";
+import { Array as Arr, Option, Record as Rec, Result, String as Str, pipe } from "effect";
+import { constantFrom, record, shuffledSubarray } from "fast-check";
 
 import { selectSkills } from "./select.ts";
 import type { FoundSkill } from "./select.ts";
@@ -30,14 +20,11 @@ const DIRECTORIES = ["", "a", "a/b", "a/b/c", "ab", "b", "b/a", "c"];
 /** @hime5 vpa-skills.test.select.roots */
 const ROOTS = ["", ".", "a", "a/", "a/b", "b", "missing"];
 
-/** @hime5 vpa-skills.test.select.most-roots */
-const MOST_ROOTS = 2;
-
 /** @hime5 vpa-skills.test.select.unnamed */
 const UNNAMED = "";
 
 /** @hime5 vpa-skills.test.select.names */
-const NAMES = ["alpha", "beta", "gamma"];
+const NAMES = ["alpha", "beta"];
 
 /** @hime5 vpa-skills.test.select.single */
 const SINGLE = 1;
@@ -45,8 +32,8 @@ const SINGLE = 1;
 /** @hime5 vpa-skills.test.select.plan */
 interface Plan {
   readonly folders: readonly FoundSkill[];
-  readonly roots: readonly string[];
-  readonly skills: SkillSelection;
+  readonly root: string;
+  readonly skills: readonly string[];
 }
 
 /** @hime5 vpa-skills.test.select.every-folder */
@@ -65,19 +52,8 @@ const someFolders = shuffledSubarray([...EVERY_FOLDER], { maxLength: DIRECTORIES
   Arr.dedupeWith((one, other) => one.directory === other.directory),
 );
 
-/** @hime5 vpa-skills.test.select.some-roots */
-const someRoots = shuffledSubarray([...ROOTS], { minLength: SINGLE, maxLength: MOST_ROOTS });
-
 /** @hime5 vpa-skills.test.select.some-names */
 const someNames = shuffledSubarray([...NAMES, "missing"], { minLength: SINGLE });
-
-/** @hime5 vpa-skills.test.select.selection */
-const selection = option(someNames).map((names): SkillSelection => {
-  if (Predicate.isNull(names) || !Arr.isReadonlyArrayNonEmpty(names)) {
-    return "all";
-  }
-  return names;
-});
 
 const stepsOf = (path: string): readonly string[] =>
   pipe(
@@ -94,15 +70,10 @@ const isAtOrUnder =
 
 const listed = (texts: readonly string[]): string => Arr.join(texts, ", ");
 
-const offeredBy = ({ folders, roots }: Plan): readonly FoundSkill[] => {
+const offeredBy = ({ folders, root }: Plan): readonly FoundSkill[] => {
   const under = pipe(
     folders,
-    Arr.filter(({ directory }) =>
-      pipe(
-        roots,
-        Arr.some((root) => isAtOrUnder(root)(directory)),
-      ),
-    ),
+    Arr.filter(({ directory }) => isAtOrUnder(root)(directory)),
   );
   return pipe(
     under,
@@ -143,18 +114,6 @@ const wholeOf = (taken: readonly FoundSkill[]): string => {
   return textOf(taken);
 };
 
-const everyOne = (offered: readonly FoundSkill[]): string => {
-  const unnamed = pipe(
-    offered,
-    Arr.filter(({ name }) => name === UNNAMED),
-    Arr.map(({ directory }) => Arr.join([...stepsOf(directory), "SKILL.md"], "/")),
-  );
-  if (Arr.isReadonlyArrayNonEmpty(unnamed)) {
-    return `${LABEL}: the frontmatter of ${listed(unnamed)} has no name of lower-case letters, digits and single hyphens, so "all" cannot link it; list the names to take`;
-  }
-  return wholeOf(offered);
-};
-
 const those = (offered: readonly FoundSkill[], names: readonly string[]): string => {
   const available = pipe(
     offered,
@@ -178,13 +137,10 @@ const expectedOf = (plan: Plan): string => {
   if (Arr.isReadonlyArrayEmpty(offered)) {
     return `${LABEL} has no skill`;
   }
-  if (plan.skills === "all") {
-    return everyOne(offered);
-  }
   return those(offered, plan.skills);
 };
 
-const selectedBy = ({ folders, roots, skills }: Plan): string => {
+const selectedBy = ({ folders, root, skills }: Plan): string => {
   const read = pipe(
     folders,
     Arr.map(({ directory, name }) => ({
@@ -195,7 +151,7 @@ const selectedBy = ({ folders, roots, skills }: Plan): string => {
   return Result.try(() =>
     pipe(
       read,
-      selectSkills({ label: LABEL, roots, skills }),
+      selectSkills({ label: LABEL, root, skills }),
       Result.match({ onFailure: String, onSuccess: textOf }),
     ),
   ).pipe(Result.getOrElse(String));
@@ -206,12 +162,12 @@ oracleProperty({
   owns: ["src/install-skills/select.ts#selectSkills"],
   law: {
     statement:
-      "Under the given roots the outermost folders with a SKILL.md are offered. A list takes the offered skills with these names and says which name is missing and which there are; all takes every offered skill and says whose frontmatter has no usable name. Either fails when nothing is offered, and when two of the skills that it takes have one name, saying where they are.",
+      "Under the root the outermost folders with a SKILL.md are offered. The offered skills with the asked names are taken. The selection fails when nothing is offered, when an asked name is missing, saying which there are, and when two of the taken skills have one name, saying where they are.",
     authority: "libs/vpa-skills/skills/install-agent-skills/SKILL.md, section A GitHub source",
-    limits: "Evaluated on subsets of eight folders, up to two roots and four names.",
+    limits: "Evaluated on subsets of eight folders, seven roots and three names.",
   },
   histories: {
-    arbitrary: record({ folders: someFolders, roots: someRoots, skills: selection }),
+    arbitrary: record({ folders: someFolders, root: constantFrom(...ROOTS), skills: someNames }),
     runs: RUNS,
     fixedSeeds: [SEED],
   },

@@ -52,7 +52,7 @@ const link = (
       Arr.map((name) => ({ source: commit, name, target: path.join(cache, commit, name) })),
     );
     const [, failures] = yield* Effect.partition(links, linkInto(before), { concurrency: 1 });
-    yield* unlinkOthers(before, [root, cache], links);
+    yield* unlinkOthers(before, cache, links);
     return pipe(
       failures,
       Arr.map(({ message }) => message),
@@ -138,18 +138,32 @@ const written = (at: Fixture, name: string): Effect.Effect<void, never, FixtureS
     yield* fs.writeFileString(path.join(folder, "SKILL.md"), "by hand");
   }).pipe(Effect.orDie);
 
+const linkedByHand = (at: Fixture): Effect.Effect<void, never, FixtureServices> =>
+  Effect.gen(function* byHand() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.symlink("../../docs/skills/ours", path.join(at.skills, "ours"));
+    yield* fs.symlink(path.join(at.root, "docs", "yours"), path.join(at.skills, "yours"));
+  }).pipe(Effect.orDie);
+
 /** @hime5 vpa-skills.test.link.leaves-what-others-made */
 const leavesWhatOthersMade = Effect.gen(function* leavesWhatOthersMade() {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const at = yield* fixture;
   yield* written(at, "mine");
-  yield* fs.symlink("../../docs/skills/ours", path.join(at.skills, "ours"));
+  yield* linkedByHand(at);
   yield* link(at, "new", ["alpha"]);
   const targets = yield* targetsIn(at);
   const text = yield* fs.readFileString(path.join(at.skills, "mine", "SKILL.md"));
-  deepStrictEqual([targets["mine"], text], ["no link", "by hand"]);
-  deepStrictEqual(targets["ours"], "root/docs/skills/ours");
+  deepStrictEqual(text, "by hand");
+  deepStrictEqual(targets, {
+    ".gitkeep": "no link",
+    alpha: "cache/new/alpha",
+    mine: "no link",
+    ours: "root/docs/skills/ours",
+    yours: "root/docs/yours",
+  });
 });
 
 /** @hime5 vpa-skills.test.link.refuses-a-taken-name */
@@ -210,7 +224,7 @@ layer(fixtureLayer)("the links in .agents/skills", (it) => {
 
   it.effect("fail when pnpm already links a wanted name", () => leavesTheNameToPnpm);
 
-  it.effect("leave folders and relative links that others made", () => leavesWhatOthersMade);
+  it.effect("leave folders and links that others made", () => leavesWhatOthersMade);
 
   it.effect("take no name of a folder that somebody wrote", () => refusesATakenName);
 
