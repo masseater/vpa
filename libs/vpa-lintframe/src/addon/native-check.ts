@@ -138,7 +138,7 @@ const foundBy =
     if (pipe(checks, Arr.some(readsOtherFiles))) {
       return Effect.succeed({ findings, reads: answer.reads ?? {} });
     }
-    return Effect.succeed({ findings, reads: nothing.reads });
+    return Effect.succeed({ findings, reads: { ...nothing.reads, ...answer.reads } });
   };
 
 const together = (one: NativeFound, other: NativeFound): NativeFound => ({

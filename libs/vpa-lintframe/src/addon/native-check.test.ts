@@ -128,6 +128,9 @@ const NAMED_BY_TWO = "a file that two addons name";
 /** @hime5 vpa-lintframe.test.native-check.not-named-by-one */
 const NOT_NAMED_BY_ONE = "a file that one of two addons names";
 
+/** @hime5 vpa-lintframe.test.native-check.named-unmarked */
+const NAMED_UNMARKED = "a file that an addon names although no rule is marked";
+
 /** @hime5 vpa-lintframe.test.native-check.reads-nothing */
 const READS_NOTHING = "reads nothing else";
 
@@ -136,6 +139,9 @@ const NAMES_ITS_READS = "names what it reads";
 
 /** @hime5 vpa-lintframe.test.native-check.hides-its-reads */
 const HIDES_ITS_READS = "hides what it reads";
+
+/** @hime5 vpa-lintframe.test.native-check.reads-unmarked */
+const READS_UNMARKED = "names what it reads without the mark";
 
 /** @hime5 vpa-lintframe.test.native-check.throws */
 const THROWS = "throws";
@@ -205,7 +211,13 @@ const askedArb = record({
   addon: constantFrom(...ADDONS),
   name: constantFrom("one", "two"),
   word: constantFrom("a", "é", "none", "none", THROWS, MUMBLES, ...Rec.keys(PANICS)),
-  reads: constantFrom(READS_NOTHING, READS_NOTHING, NAMES_ITS_READS, HIDES_ITS_READS),
+  reads: constantFrom(
+    READS_NOTHING,
+    READS_NOTHING,
+    NAMES_ITS_READS,
+    HIDES_ITS_READS,
+    READS_UNMARKED,
+  ),
 });
 
 /** @hime5 vpa-lintframe.addon.native-check-test.plan-arb */
@@ -255,6 +267,9 @@ const panicIn = (calls: typeof CallsSchema.Type): Option.Option<Panicked> =>
     Arr.getSomes,
     Arr.head,
   );
+
+const isMarked = ({ reads }: ReadingRule): boolean =>
+  Arr.contains([NAMES_ITS_READS, HIDES_ITS_READS], reads);
 
 const readBy = (
   addon: string,
@@ -348,7 +363,7 @@ const checksOf = ({ asked }: Plan, note: Note): readonly Check[] => {
         Option.map((addon) => ({
           id: idOf(one),
           rule: {
-            meta: { description: one.name, readsOtherFiles: one.reads !== READS_NOTHING },
+            meta: { description: one.name, readsOtherFiles: isMarked(one) },
             native: { addon, name: one.name, file: `${one.addon}.node` },
           },
           options: { word: one.word, reads: one.reads },
@@ -453,15 +468,11 @@ const readNothing = (files: ReturnType<typeof filesOf>): ReadsByFile => {
 const namedIn =
   (files: ReturnType<typeof filesOf>) =>
   (asked: Arr.NonEmptyReadonlyArray<Asked>): Option.Option<ReadsByFile> => {
-    if (
-      pipe(
-        asked,
-        Arr.every(({ reads }) => reads === READS_NOTHING),
-      )
-    ) {
-      return Option.some(readNothing(files));
+    const named = readBy(Arr.headNonEmpty(asked).addon, files, asked);
+    if (pipe(asked, Arr.some(isMarked))) {
+      return named;
     }
-    return readBy(Arr.headNonEmpty(asked).addon, files, asked);
+    return Option.some({ ...readNothing(files), ...Option.getOrElse(named, () => ({})) });
   };
 
 const namedBy = (plan: Plan): readonly Option.Option<ReadsByFile>[] => {
@@ -532,6 +543,14 @@ const isNamedByFirst = (plan: Plan): boolean =>
     Option.exists((reads) => Rec.size(reads) > Rec.size(readsOf(plan))),
   );
 
+const isNamedUnmarked = (plan: Plan): boolean =>
+  pipe(
+    groupsOf(plan),
+    Arr.filter((asked) => !pipe(asked, Arr.some(isMarked))),
+    Arr.flatMap((asked) => pipe(asked, namedIn(filesOf(plan)), Option.toArray)),
+    Arr.some((reads) => pipe(Rec.values(reads), Arr.some(Arr.isReadonlyArrayNonEmpty))),
+  );
+
 const reached = (plan: Plan): readonly string[] => {
   const { calls, failure } = expectedOf(plan);
   const isAnsweredByTwo = failure === NO_FAILURE && calls.length > ONE;
@@ -550,6 +569,7 @@ const reached = (plan: Plan): readonly string[] => {
       [UNWRITABLE, failure === INPUT_FAILURE],
       [NAMED_BY_TWO, isAnsweredByTwo && isNamedByTwo(plan)],
       [NOT_NAMED_BY_ONE, isAnsweredByTwo && isNamedByFirst(plan)],
+      [NAMED_UNMARKED, failure === NO_FAILURE && isNamedUnmarked(plan)],
     ] as const,
     Arr.filter(([, isReached]) => isReached),
     Arr.map(([state]) => state),
@@ -569,7 +589,7 @@ oracleProperty({
   owns: ["src/addon/native-check.ts#checkNative"],
   law: {
     statement:
-      "A linter gets the findings that each rule reports on its files, under the rule's id and in the order of the rules it gave, with the place and the fix that the rule set. Rules of one addon that follow each other are asked in one call, and an addon without a rule is not called. When an addon throws or answers something other than findings, the check fails and names the addon's file, and when a rule panics, it names the rule and the file on which it does, as far as the addon knows them, or all rules of the call when none of them panics alone. No later addon is called. An input that JSON cannot hold fails the check before any addon is called. A file is named with everything that was read for it, except when an addon with a rule that reads other files does not name it.",
+      "A linter gets the findings that each rule reports on its files, under the rule's id and in the order of the rules it gave, with the place and the fix that the rule set. Rules of one addon that follow each other are asked in one call, and an addon without a rule is not called. When an addon throws or answers something other than findings, the check fails and names the addon's file, and when a rule panics, it names the rule and the file on which it does, as far as the addon knows them, or all rules of the call when none of them panics alone. No later addon is called. An input that JSON cannot hold fails the check before any addon is called. A file is named with everything that an addon says it read for it, whether a rule is marked for it or not, and is left out when an addon with a marked rule does not name it.",
     authority: "libs/vpa-lintframe/skills/write-linter/SKILL.md, Rules written in Rust",
     limits: "Two addons that answer in this process, two rules each, and at most three files.",
   },
@@ -586,6 +606,7 @@ oracleProperty({
       UNWRITABLE,
       NAMED_BY_TWO,
       NOT_NAMED_BY_ONE,
+      NAMED_UNMARKED,
     ],
     constructed: [
       {
@@ -618,6 +639,15 @@ oracleProperty({
             { addon: "right", name: "two", word: "a", reads: NAMES_ITS_READS },
             { addon: "left", name: "one", word: "a", reads: NAMES_ITS_READS },
           ],
+        }),
+      },
+      {
+        name: NAMED_UNMARKED,
+        enters: [NAMED_UNMARKED],
+        build: (): Plan => ({
+          read: "words",
+          texts: ["a", ""],
+          asked: [{ addon: "left", name: "two", word: "a", reads: READS_UNMARKED }],
         }),
       },
       {
