@@ -1,10 +1,11 @@
-import { run } from "@r_masseater/node-repo/process";
+import { isInside, toPosix } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
-import { Array as Arr, Effect, FileSystem, Path, pipe } from "effect";
+import { placeLink } from "@r_masseater/vpa/download";
+import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, pipe } from "effect";
 import type { PlatformError } from "effect";
-import type { ChildProcessSpawner } from "effect/process";
 
-import { PNPM_IGNORE, pnpmLinkedNames } from "./pnpm-linked.ts";
+import type { FileServices } from "./cached.ts";
+import { pnpmLinkedNames } from "./pnpm-linked.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
 
@@ -13,194 +14,119 @@ type VpaError = ReturnType<typeof checksFailed>;
  * @internal
  */
 export interface Link {
+  readonly source: string;
   readonly name: string;
   readonly target: string;
 }
 
 /**
- * @hime5 vpa-skills.link.link-services
- * @internal
- */
-export type LinkServices =
-  | FileSystem.FileSystem
-  | Path.Path
-  | ChildProcessSpawner.ChildProcessSpawner;
-
-/**
  * @hime5 vpa-skills.link.link-error
  * @internal
  */
-export type LinkError =
-  | Effect.Error<ReturnType<typeof run>>
-  | PlatformError.PlatformError
-  | VpaError;
+export type LinkError = Effect.Error<ReturnType<typeof placeLink>> | VpaError;
 
-/** @hime5 vpa-skills.link.keep-file */
-const KEEP = ".gitkeep";
+/**
+ * @hime5 vpa-skills.link.link-services
+ * @internal
+ */
+export type LinkServices = Effect.Services<ReturnType<typeof placeLink>>;
 
-const junction = (
-  target: string,
-  link: string,
-): Effect.Effect<void, LinkError, ChildProcessSpawner.ChildProcessSpawner> =>
-  run("cmd.exe", ["/d", "/c", "mklink", "/J", link, target]).pipe(Effect.asVoid);
-
-const linkTo =
-  (directory: string) =>
-  ({ name, target }: Link): Effect.Effect<void, LinkError, LinkServices> =>
-    Effect.gen(function* linkOne() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const link = path.join(directory, name);
-      if (process.platform === "win32") {
-        return yield* junction(target, link);
-      }
-      return yield* fs.symlink(target, link);
-    });
-
-const pointsAt =
-  (directory: string) =>
-  ({
-    name,
-    target,
-  }: Link): Effect.Effect<
-    boolean,
-    PlatformError.PlatformError,
-    FileSystem.FileSystem | Path.Path
-  > =>
-    Effect.gen(function* readTarget() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const found = yield* fs.readLink(path.join(directory, name));
-      return path.resolve(directory, found) === path.resolve(target);
-    });
-
-const isCurrent = (
-  directory: string,
-  links: readonly Link[],
-  owned: readonly string[],
-): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* matches() {
-    const fs = yield* FileSystem.FileSystem;
-    const entries = yield* fs.readDirectory(directory);
-    const expected = pipe(
-      links,
-      Arr.map(({ name }) => name),
-      Arr.appendAll([KEEP, PNPM_IGNORE, ...owned]),
-    );
-    const linked = yield* Effect.forEach(links, pointsAt(directory), { concurrency: 1 });
-    const onlyExpected = pipe(
-      entries,
-      Arr.every((entry) => Arr.contains(expected, entry)),
-    );
-    return onlyExpected && pipe(linked, Arr.every(Boolean));
-  }).pipe(Effect.orElseSucceed(() => false));
-
-/** @hime5 vpa-skills.link.plan */
-interface Plan {
-  readonly agents: string;
-  readonly skills: string;
-  readonly links: readonly Link[];
-  readonly owned: readonly string[];
+/**
+ * @hime5 vpa-skills.link.skill-links
+ * @internal
+ */
+export interface SkillLinks {
+  readonly directory: string;
+  readonly entries: readonly string[];
+  readonly pnpm: readonly string[];
 }
 
-const keepOwned =
-  (skills: string, next: string) =>
-  (name: string): Effect.Effect<void, LinkError, LinkServices> =>
-    Effect.gen(function* keepOne() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const found = yield* fs.readLink(path.join(skills, name));
-      if (process.platform === "win32") {
-        return yield* linkTo(next)({ name, target: path.resolve(skills, found) });
-      }
-      return yield* linkTo(next)({ name, target: found });
-    });
+/** @hime5 vpa-skills.link.concurrency */
+const CONCURRENCY = 8;
 
-const keepIgnoreFile = (
-  skills: string,
-  next: string,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* keepFile() {
+/** @internal */
+export const readLinks = (root: string): Effect.Effect<SkillLinks, never, FileServices> =>
+  Effect.gen(function* read() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const text = yield* fs.readFileString(path.join(skills, PNPM_IGNORE));
-    yield* fs.writeFileString(path.join(next, PNPM_IGNORE), text);
-  }).pipe(Effect.ignore);
-
-const buildNext = ({
-  agents,
-  skills,
-  links,
-  owned,
-}: Plan): Effect.Effect<string, LinkError, LinkServices> =>
-  Effect.gen(function* stageLinks() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const next = yield* fs.makeTempDirectory({ directory: agents, prefix: ".skills-next-" });
-    yield* Effect.forEach(links, linkTo(next), { concurrency: 1, discard: true });
-    yield* Effect.forEach(owned, keepOwned(skills, next), { concurrency: 1, discard: true });
-    yield* keepIgnoreFile(skills, next);
-    if (yield* fs.exists(path.join(skills, KEEP))) {
-      yield* fs.writeFileString(path.join(next, KEEP), "");
-    }
-    return next;
+    const directory = path.join(root, ".agents", "skills");
+    const entries = yield* fs.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
+    const pnpm = yield* pnpmLinkedNames(directory);
+    return { directory, entries, pnpm };
   });
 
-const swapIn = (
-  agents: string,
-  skills: string,
-  next: string,
-): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* replaceDirectory() {
+const isMissing = ({ reason }: PlatformError.PlatformError): boolean =>
+  Predicate.isTagged(reason, "NotFound");
+
+const targetOf = (link: string): Effect.Effect<Option.Option<string>, VpaError, FileServices> =>
+  Effect.gen(function* target() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    if (!(yield* fs.exists(skills))) {
-      return yield* fs.rename(next, skills);
-    }
-    const previous = yield* fs.makeTempDirectory({ directory: agents, prefix: ".skills-old-" });
-    yield* fs.rename(skills, path.join(previous, "skills"));
-    yield* fs.rename(next, skills);
-    return yield* fs.remove(previous, { recursive: true });
-  });
-
-const rejectTaken = (
-  links: readonly Link[],
-  owned: readonly string[],
-): Effect.Effect<void, VpaError> => {
-  const taken = pipe(
-    links,
-    Arr.filter(({ name }) => Arr.contains(owned, name)),
-    Arr.map(({ name }) => name),
-  );
-  if (Arr.isReadonlyArrayNonEmpty(taken)) {
-    return Effect.fail(
+    const found = yield* fs.readLink(link);
+    return Option.some(path.resolve(path.dirname(link), found));
+  }).pipe(
+    Effect.catchIf(isMissing, () => Effect.succeedNone),
+    Effect.mapError(() =>
       checksFailed(
-        `pnpm already links ${Arr.join(taken, ", ")} into .agents/skills. Take it from one place.`,
+        `${link} is no link, so "skills" cannot replace it; move it away or take its name out of "skills"`,
       ),
-    );
-  }
-  return Effect.void;
-};
+    ),
+  );
 
-const refresh = (plan: Plan): Effect.Effect<void, LinkError, LinkServices> =>
-  Effect.gen(function* replaceLinks() {
-    const fs = yield* FileSystem.FileSystem;
-    yield* fs.makeDirectory(plan.agents, { recursive: true });
-    const next = yield* buildNext(plan);
-    yield* swapIn(plan.agents, plan.skills, next);
+const bring = (place: string, target: string): Effect.Effect<void, LinkError, LinkServices> =>
+  Effect.gen(function* bringLink() {
+    const path = yield* Path.Path;
+    const found = yield* targetOf(place);
+    if (!Option.contains(found, path.resolve(target))) {
+      yield* placeLink(target, place);
+    }
   });
 
 /** @internal */
-export const linkSkills =
-  (root: string) =>
-  (links: readonly Link[]): Effect.Effect<void, LinkError, LinkServices> =>
-    Effect.gen(function* link() {
-      const path = yield* Path.Path;
-      const agents = path.join(root, ".agents");
-      const skills = path.join(agents, "skills");
-      const owned = yield* pnpmLinkedNames(skills);
-      yield* rejectTaken(links, owned);
-      if (!(yield* isCurrent(skills, links, owned))) {
-        yield* refresh({ agents, skills, links, owned });
-      }
+export const linkInto =
+  ({ directory, pnpm }: SkillLinks) =>
+  ({ name, target }: Link): Effect.Effect<void, LinkError, LinkServices> => {
+    if (Arr.contains(pnpm, name)) {
+      return Effect.fail(
+        checksFailed(`pnpm already links ${name} into .agents/skills. Take it from one place.`),
+      );
+    }
+    return Path.Path.pipe(Effect.flatMap((path) => bring(path.join(directory, name), target)));
+  };
+
+const leadsInto =
+  (directories: readonly string[]) =>
+  (link: string): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
+    Effect.gen(function* leads() {
+      const fs = yield* FileSystem.FileSystem;
+      const target = yield* fs.readLink(link);
+      return pipe(
+        directories,
+        Arr.some((directory) => isInside(toPosix(directory))(toPosix(target))),
+      );
+    }).pipe(Effect.orElseSucceed(() => false));
+
+/** @internal */
+export const unlinkOthers = (
+  { directory, entries, pnpm }: SkillLinks,
+  owners: readonly string[],
+  links: readonly Link[],
+): Effect.Effect<void, PlatformError.PlatformError, FileServices> =>
+  Effect.gen(function* unlink() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const kept = pipe(
+      links,
+      Arr.map(({ name }) => name),
+    );
+    const others = pipe(
+      entries,
+      Arr.difference([...kept, ...pnpm]),
+      Arr.map((name) => path.join(directory, name)),
+    );
+    const own = yield* Effect.filter(others, leadsInto(owners), { concurrency: CONCURRENCY });
+    yield* Effect.forEach(own, (link) => fs.remove(link, { force: true }), {
+      concurrency: 1,
+      discard: true,
     });
+  });

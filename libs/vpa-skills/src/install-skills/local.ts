@@ -1,16 +1,21 @@
+import { SKILL_FILE } from "@r_masseater/glossary";
+import { segments } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
-import { Array as Arr, Effect, FileSystem, Path, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, FileSystem, Option, Path, pipe } from "effect";
 
 import type { SkillSelection } from "#/settings.ts";
 
-import { SEPARATOR } from "./archive.ts";
+import type { FileServices } from "./cached.ts";
+import type { Link } from "./link.ts";
 import { selectSkills } from "./select.ts";
-import type { Resolved } from "./source.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
 
-/** @hime5 vpa-skills.local.skill-file */
-const SKILL_FILE = "SKILL.md";
+/** @hime5 vpa-skills.local.whole-folder */
+const WHOLE_FOLDER: readonly string[] = [""];
+
+/** @hime5 vpa-skills.local.concurrency */
+const CONCURRENCY = 8;
 
 /**
  * @hime5 vpa-skills.local.local-declared
@@ -23,7 +28,7 @@ export interface LocalDeclared {
 
 const hasSkillFile =
   (base: string) =>
-  (name: string): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
+  (name: string): Effect.Effect<boolean, never, FileServices> =>
     Effect.gen(function* checkSkillFile() {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -33,21 +38,26 @@ const hasSkillFile =
 /** @internal */
 export const resolveLocal =
   (root: string) =>
-  ({
-    directory,
-    skills,
-  }: LocalDeclared): Effect.Effect<Resolved, VpaError, FileSystem.FileSystem | Path.Path> =>
+  ({ directory, skills }: LocalDeclared): Effect.Effect<readonly Link[], VpaError, FileServices> =>
     Effect.gen(function* resolveLocalSource() {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const base = path.join(root, ...Str.split(SEPARATOR)(directory));
+      const base = path.join(root, ...segments(directory));
       const entries = yield* fs
         .readDirectory(base)
         .pipe(Effect.mapError(() => checksFailed(`${directory} is not a folder`)));
-      const available = yield* pipe(
-        Arr.sort(entries, Str.Order),
-        Effect.filter(hasSkillFile(base)),
+      const names = yield* Effect.filter(entries, hasSkillFile(base), {
+        concurrency: CONCURRENCY,
+      });
+      const folders = pipe(
+        names,
+        Arr.map((name) => ({ directory: name, name: Option.some(name) })),
       );
-      const names = yield* selectSkills({ label: directory, skills })(available);
-      return { repository: directory, names, directory: base };
+      const found = yield* Effect.fromResult(
+        selectSkills({ label: directory, roots: WHOLE_FOLDER, skills })(folders),
+      ).pipe(Effect.mapError(checksFailed));
+      return pipe(
+        found,
+        Arr.map(({ name }): Link => ({ source: directory, name, target: path.join(base, name) })),
+      );
     });

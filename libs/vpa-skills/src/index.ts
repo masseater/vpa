@@ -1,8 +1,8 @@
 import { defineTool } from "@r_masseater/vpa";
+import { Effect } from "effect";
 
 import manifest from "#package.json" with { type: "json" };
 
-import { install } from "./install.ts";
 import { SettingsSchema } from "./settings.ts";
 
 declare module "vite" {
@@ -17,7 +17,10 @@ const SKILLS = defineTool({
   manifest,
   module: import.meta.url,
   settings: SettingsSchema,
-  install,
+  install: (context) =>
+    Effect.promise(() => import("./install.ts")).pipe(
+      Effect.flatMap(({ install }) => install(context)),
+    ),
 });
 
 /** @stability experimental */
