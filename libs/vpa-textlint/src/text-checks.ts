@@ -1,8 +1,9 @@
-import { attempt, listGitFiles } from "@r_masseater/vpa";
+import { listGitFiles } from "@r_masseater/vpa";
 import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, HashSet, pipe } from "effect";
 
 import type { Settings } from "./settings.ts";
+import { lintFiles } from "./textlint.ts";
 
 type Outcome = ReturnType<typeof mergeOutcomes>;
 
@@ -64,6 +65,5 @@ export const textlintCheck = ({
     if (!Arr.isReadonlyArrayNonEmpty(files)) {
       return NOTHING;
     }
-    const { lintFiles } = yield* attempt("textlint")(() => import("./textlint.ts"));
     return yield* lintFiles({ root, settings, files });
   });
