@@ -53,7 +53,7 @@ const linkedInto = (
     const isInHere = isInside(toPosix(directory));
     return yield* pipe(
       Option.toArray(target),
-      Arr.filter((file) => isInHere(toPosix(file)) && path.basename(file) === fileNameOf(name)),
+      Arr.filter((file) => isInHere(toPosix(file))),
       Effect.findFirst(isExecutable),
     );
   });

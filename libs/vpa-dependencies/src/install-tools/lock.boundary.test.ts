@@ -105,6 +105,16 @@ const refuses = (damaged: string): Effect.Effect<void, never, FixtureServices> =
     strictEqual(text, damaged);
   });
 
+/** @hime5 vpa-dependencies.test.lock.is-no-file */
+const isNoFile = Effect.gen(function* isNoFile() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" });
+  yield* fs.makeDirectory(path.join(root, LOCK_FILE));
+  const reading = yield* messageFrom(readLock(root));
+  assertTrue(Str.includes("vpa-lock.json cannot be read")(reading));
+});
+
 layer(fixtureLayer)("vpa-lock.json", (it) => {
   it.effect("gains new pins in the order of their URLs and keeps the pins it has", () => addsPins);
 
@@ -119,6 +129,8 @@ layer(fixtureLayer)("vpa-lock.json", (it) => {
   it.effect("is refused and left alone when it is cut short", () =>
     refuses('{\n  "https://example.com/b": "'),
   );
+
+  it.effect("is refused when it is there and cannot be read", () => isNoFile);
 
   it.effect("is refused and left alone when a pin is no sha256", () =>
     refuses('{ "https://example.com/b": "sha256:00" }'),

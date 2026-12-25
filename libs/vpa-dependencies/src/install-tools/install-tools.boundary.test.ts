@@ -22,7 +22,7 @@ import { TestClock } from "effect/testing";
 
 import type { Settings } from "#/settings.ts";
 
-import { targetOf } from "./bin-entry.ts";
+import { entryNameOf, targetOf } from "./bin-entry.ts";
 import { installTools } from "./install-tools.ts";
 
 /** @hime5 vpa-dependencies.test.install-tools.fixture-services */
@@ -146,6 +146,11 @@ const releases: Effect.Effect<Answers> = Effect.gen(function* answers() {
   };
 });
 
+/** @hime5 vpa-dependencies.test.install-tools.published-anew */
+const publishedAnew: Effect.Effect<Answers> = answering([
+  Tar.file(fileNameOf("demo"), "published anew", EXECUTABLE),
+]).pipe(Effect.map((archive) => ({ [URL_OF_DEMO]: archive })));
+
 const urlInRelease = (file: string): string =>
   `https://github.com/owner/demo/releases/download/v1.2.3/${file}`;
 
@@ -254,11 +259,13 @@ const writeLock = ({ root }: World, text: string): Effect.Effect<void, never, Fi
     yield* fs.writeFileString(path.join(root, LOCK_FILE), text).pipe(Effect.orDie);
   });
 
+const installedWorld = (answers: Answers): Effect.Effect<World, never, FixtureServices> =>
+  newWorld.pipe(Effect.tap((world) => install(world, { settings: DEMO, answers })));
+
 /** @hime5 vpa-dependencies.test.install-tools.pinned-world */
 const pinnedWorld: Effect.Effect<World, never, FixtureServices> = Effect.gen(function* world() {
   const answers = yield* releases;
-  const first = yield* newWorld;
-  yield* install(first, { settings: DEMO, answers });
+  const first = yield* installedWorld(answers);
   const lock = yield* lockIn(first);
   const second = yield* newWorld;
   yield* writeLock(second, lock);
@@ -305,7 +312,7 @@ const linksTheExecutable = Effect.gen(function* linksTheExecutable() {
   const world = yield* newWorld;
   const archive = yield* answering([
     Tar.file("demo/README.md", "a directory of the same name", TEXT),
-    Tar.file(`usr/lib/demo/bin/${fileNameOf("demo")}`, "a deeper one", EXECUTABLE),
+    Tar.file(`lib/demo/bin/${fileNameOf("demo")}`, "a deeper one", EXECUTABLE),
     Tar.file(`usr/bin/${fileNameOf("demo")}`, "the program", EXECUTABLE),
   ]);
   const answers = { [URL_OF_DEMO]: archive };
@@ -324,6 +331,35 @@ const passesOverTextFiles = Effect.gen(function* passesOverTextFiles() {
   yield* install(world, { settings: DEMO, answers: { [URL_OF_DEMO]: archive } });
   const linked = yield* linkedIn(world);
   deepStrictEqual(linked, { demo: "the program" });
+});
+
+/** @hime5 vpa-dependencies.test.install-tools.names-a-missing-binary */
+const namesAMissingBinary = Effect.gen(function* namesAMissingBinary() {
+  const world = yield* newWorld;
+  const answers = yield* releases;
+  const settings: Settings = {
+    "owner/demo": {
+      version: "1.2.3",
+      bin: ["demo", "absent"],
+      assets: { [PLATFORM]: "demo-{version}.tar.gz" },
+    },
+  };
+  const outcome = yield* install(world, { settings, answers });
+  const linked = yield* linkedIn(world);
+  assertTrue(mentions(outcome, "has no executable file absent in its archive"));
+  deepStrictEqual(linked, {});
+});
+
+/** @hime5 vpa-dependencies.test.install-tools.is-unpacked-alone */
+const isUnpackedAlone = Effect.gen(function* isUnpackedAlone() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const answers = yield* publishedAnew;
+  const { root } = yield* installedWorld(answers);
+  const link = path.join(root, "node_modules", ".bin", entryNameOf("demo"));
+  const program = yield* targetOf(link).pipe(Effect.flatMap(Effect.fromOption));
+  const files = yield* fs.readDirectory(path.dirname(program));
+  deepStrictEqual(files, [fileNameOf("demo")]);
 });
 
 /** @hime5 vpa-dependencies.test.install-tools.keeps-inside */
@@ -377,15 +413,25 @@ const asksAgainWhenTheSignedUrlExpired = Effect.gen(function* asksAgainWhenTheSi
 const refusesAChangedAsset = Effect.gen(function* refusesAChangedAsset() {
   const world = yield* pinnedWorld;
   const lock = yield* lockIn(world);
-  const changed = yield* answering([Tar.file(fileNameOf("demo"), "changed", EXECUTABLE)]);
-  const outcome = yield* install(world, {
-    settings: DEMO,
-    answers: { [URL_OF_DEMO]: changed },
-  });
+  const answers = yield* publishedAnew;
+  const outcome = yield* install(world, { settings: DEMO, answers });
   const linked = yield* linkedIn(world);
   const kept = yield* lockIn(world);
   assertTrue(mentions(outcome, "vpa-lock.json pins"));
   deepStrictEqual({ linked, kept }, { linked: {}, kept: lock });
+});
+
+/** @hime5 vpa-dependencies.test.install-tools.follows-a-new-pin */
+const followsANewPin = Effect.gen(function* followsANewPin() {
+  const first = yield* releases;
+  const answers = yield* publishedAnew;
+  const world = yield* installedWorld(first);
+  const other = yield* installedWorld(answers);
+  const lock = yield* lockIn(other);
+  yield* writeLock(world, lock);
+  yield* install(world, { settings: DEMO, answers });
+  const linked = yield* linkedIn(world);
+  deepStrictEqual(linked, { demo: "published anew" });
 });
 
 /** @hime5 vpa-dependencies.test.install-tools.refuses-an-unreadable-lock */
@@ -504,11 +550,17 @@ layer(fixtureLayer)("the archive of a tool", (it) => {
     () => passesOverTextFiles,
   );
 
+  it.effect("is named with the binary that it does not hold", () => namesAMissingBinary);
+
+  it.effect("leaves only its files in the cache", () => isUnpackedAlone);
+
   it.effect(
     "leaves nothing behind when it reaches outside its directory",
     () => keepsNothingThatReachesOutside,
   );
+});
 
+layer(fixtureLayer)("the download of a tool", (it) => {
   it.effect(
     "is asked for again when the signed URL of the release asset has expired",
     () => asksAgainWhenTheSignedUrlExpired,
@@ -517,6 +569,11 @@ layer(fixtureLayer)("the archive of a tool", (it) => {
   it.effect(
     "is refused when it no longer matches its pin, which stays",
     () => refusesAChangedAsset,
+  );
+
+  it.effect(
+    "is replaced when the lock pins another file for the same version",
+    () => followsANewPin,
   );
 
   it.effect("is not downloaded while the lock holds a conflict", () => refusesAnUnreadableLock);
