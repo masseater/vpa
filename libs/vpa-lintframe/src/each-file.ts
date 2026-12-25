@@ -67,6 +67,11 @@ const checkWith =
   (cache: Cache): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
     Effect.gen(function* remembering() {
       const files = yield* keyedFiles(cache, planned);
+      const left = pipe(files, Arr.filter(isLeftToLint));
+      yield* Effect.annotateCurrentSpan(
+        `${check.context.key}.remembered`,
+        Arr.length(files) - Arr.length(left),
+      );
       const draft = yield* draftFor(cache, files);
       const { findings, learned } = yield* checkRemembering({
         targets: files,

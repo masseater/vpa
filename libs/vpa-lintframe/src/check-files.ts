@@ -52,6 +52,7 @@ export const checkFiles = <Rule, Own>(
   Effect.gen(function* checkAll() {
     const listed = yield* listGitFiles(check.context.root, check.context.arguments);
     const planned = plannedAmong(check)(listed);
+    yield* Effect.annotateCurrentSpan(`${check.context.key}.files`, Arr.length(planned));
     const findings = yield* Effect.suspend(() => {
       if (check.scope === "file") {
         return checkEachFile(check, planned);
