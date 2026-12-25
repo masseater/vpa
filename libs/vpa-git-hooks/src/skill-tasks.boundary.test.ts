@@ -30,8 +30,8 @@ interface Solution {
 /** @hime5 vpa-git-hooks.test.skill-tasks.grade */
 interface Grade {
   readonly prepared: boolean;
-  readonly commitMsg: string;
-  readonly prePush: string;
+  readonly commitMsg: readonly string[];
+  readonly prePush: readonly string[];
   readonly untracked: readonly string[];
 }
 
@@ -112,10 +112,12 @@ const prepareStep =
       return false;
     });
 
-const readOrEmpty = (file: string): Effect.Effect<string, never, FileSystem.FileSystem> =>
+const commandsIn = (file: string): Effect.Effect<readonly string[], never, FileSystem.FileSystem> =>
   FileSystem.FileSystem.pipe(
     Effect.flatMap((fs) => fs.readFileString(file)),
     Effect.orElseSucceed(() => ""),
+    Effect.map(Str.split("\n")),
+    Effect.map(Arr.filter((line) => Str.isNonEmpty(line) && !Str.startsWith("#")(line))),
   );
 
 const grade = (solution: Solution): Effect.Effect<Grade, never, Services | HttpClient.HttpClient> =>
@@ -131,8 +133,8 @@ const grade = (solution: Solution): Effect.Effect<Grade, never, Services | HttpC
     const status = yield* git(root, ["status", "--porcelain", "--untracked-files=all"]);
     return {
       prepared: pipe(steps, Arr.every(Boolean)),
-      commitMsg: yield* readOrEmpty(path.join(root, HOOKS_DIRECTORY, "commit-msg")),
-      prePush: yield* readOrEmpty(path.join(root, HOOKS_DIRECTORY, "pre-push")),
+      commitMsg: yield* commandsIn(path.join(root, HOOKS_DIRECTORY, "commit-msg")),
+      prePush: yield* commandsIn(path.join(root, HOOKS_DIRECTORY, "pre-push")),
       untracked: pipe(Str.split(status, "\n"), Arr.filter(Str.includes(HOOKS_DIRECTORY))),
     };
   });
@@ -142,16 +144,16 @@ const writesHooks = Effect.gen(function* writesHooks() {
   deepStrictEqual(gitHooks().key, "gitHooks");
   const graded = yield* grade(CORRECT);
   assertTrue(graded.prepared);
-  deepStrictEqual(Str.trim(graded.commitMsg), 'vpa-commitlint file "$1"');
-  deepStrictEqual(Str.trim(graded.prePush), "vp run verify");
+  deepStrictEqual(graded.commitMsg, ['vpa-commitlint file "$1"']);
+  deepStrictEqual(graded.prePush, ["vp run verify"]);
   deepStrictEqual(graded.untracked, []);
 });
 
 /** @hime5 vpa-git-hooks.test.skill-tasks.writes-nothing-first */
 const writesNothingFirst = Effect.gen(function* writesNothingFirst() {
   const graded = yield* grade(INSTALL_FIRST);
-  deepStrictEqual(graded.commitMsg, "");
-  deepStrictEqual(graded.prePush, "");
+  deepStrictEqual(graded.commitMsg, []);
+  deepStrictEqual(graded.prePush, []);
 });
 
 layer(FIXTURE)("skill task: wire-git-hooks", (it) => {

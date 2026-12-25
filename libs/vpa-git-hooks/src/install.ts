@@ -1,5 +1,5 @@
 import type { defineTool } from "@r_masseater/vpa";
-import { Console, Effect } from "effect";
+import { Console, Effect, Option } from "effect";
 
 import type { Settings } from "./settings.ts";
 import { writeGitHooks } from "./write-git-hooks/index.ts";
@@ -14,11 +14,16 @@ const NONE = 0;
 /** @internal */
 export const install: InstallRun = ({ root, settings }) =>
   writeGitHooks(root, settings).pipe(
-    Effect.flatMap((count) =>
-      Effect.when(
-        Console.log(`Linked ${String(count)} git hooks into .vite-hooks`),
-        Effect.succeed(count > NONE),
-      ),
+    Effect.flatMap(
+      Option.match({
+        onNone: () =>
+          Console.log("No git hooks written: .vite-hooks does not exist. vp config creates it."),
+        onSome: (count) =>
+          Effect.when(
+            Console.log(`Linked ${String(count)} git hooks into .vite-hooks`),
+            Effect.succeed(count > NONE),
+          ),
+      }),
     ),
     Effect.asVoid,
   );
