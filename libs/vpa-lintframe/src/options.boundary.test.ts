@@ -57,6 +57,11 @@ const DepthSchema = Schema.Struct({
 /** @hime5 vpa-lintframe.test.options-in-both.lines */
 const LinesSchema = Schema.Union([Schema.Finite, Schema.Array(Schema.Finite)]);
 
+/** @hime5 vpa-lintframe.test.options-in-both.range */
+const RangeSchema = Schema.Struct({ low: WholeNumberSchema, high: WholeNumberSchema }).check(
+  Schema.makeFilter(({ low, high }) => low < high),
+);
+
 /** @hime5 vpa-lintframe.test.options-in-both.in-typescript */
 const IN_TYPESCRIPT: RuleMeta = {
   meta: { description: "Takes what the rule in Rust takes" },
@@ -70,6 +75,7 @@ const IN_TYPESCRIPT: RuleMeta = {
     pair: Schema.optionalKey(Schema.Tuple([Schema.String, Schema.Boolean])),
     table: Schema.optionalKey(Schema.Record(Schema.String, DepthSchema)),
     lines: Schema.optionalKey(LinesSchema),
+    range: Schema.optionalKey(RangeSchema),
   }),
 };
 
@@ -84,6 +90,7 @@ const FITTING = {
   pair: ['["x",true]'],
   table: ["{}", '{"one":{"deep":true},"two":{"deep":false,"most":3}}'],
   lines: ["1.5", "[]", "[1,2.5]"],
+  range: ['{"low":1,"high":2}'],
 };
 
 /** @hime5 vpa-lintframe.test.options-in-both.values */
@@ -103,6 +110,9 @@ const VALUES = [
   '{"deep":null,"most":1.5}',
   '{"deep":true,"mots":1}',
   '{"one":{"deep":1},"two":{"deep":true,"mots":1}}',
+  '{"low":2,"high":1}',
+  '{"low":2,"high":1,"mots":1}',
+  '{"low":"x"}',
 ];
 
 const mostlyFitting = (values: readonly string[]): Arbitrary<string> => {

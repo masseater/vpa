@@ -57,21 +57,33 @@ impl Error for Refused {
 
 #[derive(Default)]
 struct Notes {
-    misfits: RefCell<Vec<Misfit>>,
+    unread: RefCell<Vec<(Vec<Step>, Option<Told>)>>,
     names: Cell<Option<Names>>,
 }
 
 impl Notes {
-    fn add(&self, at: Vec<Step>, told: Told) {
-        self.misfits.borrow_mut().push(Misfit { at, told });
+    fn add(&self, at: Vec<Step>, told: Option<Told>) {
+        self.unread.borrow_mut().push((at, told));
     }
 
     fn has(&self, at: &[Step]) -> bool {
-        self.misfits.borrow().iter().any(|misfit| misfit.at == at)
+        self.unread.borrow().iter().any(|(place, _)| place == at)
+    }
+
+    fn has_inside(&self, at: &[Step]) -> bool {
+        let unread = self.unread.borrow();
+        unread.iter().any(|(place, _)| place.starts_with(at))
     }
 
     fn count(&self) -> usize {
-        self.misfits.borrow().len()
+        self.unread.borrow().len()
+    }
+
+    fn misfits(self) -> Vec<Misfit> {
+        let unread = self.unread.into_inner().into_iter();
+        unread
+            .filter_map(|(at, told)| told.map(|told| Misfit { at, told }))
+            .collect()
     }
 }
 
@@ -102,12 +114,17 @@ impl<'given> Reader<'given> {
     }
 
     fn note(&self, refused: Refused) -> Refused {
-        if let (Some(told), Some(_)) = (refused.0, self.written) {
-            let mut at = self.at.clone();
-            if let Told::Missing(field) = told {
+        let mut at = self.at.clone();
+        match refused.0.filter(|_| self.written.is_some()) {
+            Some(Told::Missing(field)) => {
                 at.push(Step::Name(field.to_owned()));
+                self.notes.add(at, Some(Told::Missing(field)));
             }
-            self.notes.add(at, told);
+            Some(told) => {
+                let everything_inside_fits = !self.notes.has_inside(&at);
+                self.notes.add(at, everything_inside_fits.then_some(told));
+            }
+            None => {}
         }
         Refused(None)
     }
@@ -122,7 +139,7 @@ impl<'given> Reader<'given> {
         for name in given.keys().filter(|name| !names.contains(&name.as_str())) {
             let unknown = self.field(name, None);
             if !self.notes.has(&unknown.at) {
-                self.notes.add(unknown.at, Told::Takes(names));
+                self.notes.add(unknown.at, Some(Told::Takes(names)));
             }
         }
     }
@@ -457,8 +474,8 @@ impl<'given> Deserializer<'given> for Reader<'given> {
             }
             Some(value) => return value.deserialize_map(visitor).map_err(Refused::custom),
             None => {
-                let blank = names.iter().map(|&name| (name, self.clone())).collect();
-                Entries::new(blank, true)
+                let blank = names.iter().map(|&name| (name, self.field(name, None)));
+                Entries::new(blank.collect(), true)
             }
         };
         visitor.visit_map(fields)
@@ -488,7 +505,7 @@ fn read<Given: DeserializeOwned>(value: &Value) -> Read<Given> {
         match given {
             Ok(given) if notes.count() == 0 => return Ok(given),
             Err(_) if notes.count() > known => {}
-            _ => return Err(notes.misfits.into_inner()),
+            _ => return Err(notes.misfits()),
         }
     }
 }
@@ -593,6 +610,41 @@ mod tests {
         pair: Option<(String, bool)>,
         table: Option<BTreeMap<String, i32>>,
         lines: Option<Lines>,
+    }
+
+    #[derive(Debug, Deserialize)]
+    struct Ends {
+        low: u32,
+        high: u32,
+    }
+
+    #[derive(Debug, Deserialize)]
+    #[serde(try_from = "Ends")]
+    struct Range;
+
+    impl TryFrom<Ends> for Range {
+        type Error = String;
+
+        fn try_from(Ends { low, high }: Ends) -> Result<Self, String> {
+            if low < high {
+                return Ok(Self);
+            }
+            Err(format!("{low} is not below {high}"))
+        }
+    }
+
+    #[derive(Debug, Deserialize)]
+    struct Ranged {
+        _range: Range,
+        _word: String,
+    }
+
+    #[derive(Deserialize)]
+    struct Nested {
+        _word: String,
+        _inner: Inner,
+        _empty: super::Nothing,
+        _last: bool,
     }
 
     #[derive(Debug, Deserialize)]
@@ -708,6 +760,31 @@ mod tests {
     }
 
     #[test]
+    fn what_a_type_checks_as_a_whole_is_told_once_everything_inside_it_fits() {
+        assert_eq!(
+            told::<Ranged>(&json!({ "_range": { "low": "x" }, "_word": 1 })),
+            json!([
+                {
+                    "at": ["_range", "low"],
+                    "reason": "invalid type: string \"x\", expected u32",
+                },
+                { "at": ["_range", "high"], "missing": "high" },
+            ])
+        );
+        assert_eq!(
+            told::<Ranged>(&json!({ "_range": { "low": 2, "high": 1, "mid": 0 } })),
+            json!([{ "at": ["_range", "mid"], "takes": ["low", "high"] }])
+        );
+        assert_eq!(
+            told::<Ranged>(&json!({ "_range": { "low": 2, "high": 1 } })),
+            json!([{ "at": ["_range"], "reason": "2 is not below 1" }])
+        );
+        assert!(
+            read::<Ranged>(&json!({ "_range": { "low": 1, "high": 2 }, "_word": "a" })).is_ok()
+        );
+    }
+
+    #[test]
     fn a_struct_is_not_read_from_a_list() {
         assert_eq!(
             told::<Wanted>(&json!({ "word": "a", "inner": [true, 1] })),
@@ -733,6 +810,11 @@ mod tests {
     #[test]
     fn the_names_of_a_declared_type_are_known_when_it_is_a_struct() {
         assert_eq!(names::<Inner>(), Some(["isDeep", "most"].as_slice()));
+        assert_eq!(
+            names::<Nested>(),
+            Some(["_word", "_inner", "_empty", "_last"].as_slice())
+        );
+        assert_eq!(names::<Range>(), Some(["low", "high"].as_slice()));
         assert_eq!(Options::NONE.names(), Some([].as_slice()));
         assert_eq!(names::<Hiding>(), None);
         assert_eq!(names::<Lines>(), None);
