@@ -128,7 +128,11 @@ const told = (kind: ProblemKind, what: string): string => {
 
 /** @hime5 vpa-attw.test.attw-check.fine */
 const FINE: Files = {
-  ...packageIn("typed", { exports: { ".": MODERN } }, TYPED_SCRIPT),
+  ...packageIn(
+    "typed",
+    { exports: { ".": MODERN }, scripts: { prepack: "exit 1", prepare: "exit 1" } },
+    TYPED_SCRIPT,
+  ),
   ...packageIn(
     "from-publish-config",
     {
@@ -219,7 +223,15 @@ const reportsUnreadableManifests = Effect.gen(function* reportsUnreadableManifes
   });
   const outcome = yield* checked(root);
   const [first = "", ...others] = saidIn(outcome);
-  deepStrictEqual({ packages: outcome.packages, others }, { packages: 2, others: UNTYPED_SAID });
+  const [unreadable] = pipe(
+    outcome.findings,
+    Arr.filter(({ file }) => file === "unreadable/package.json"),
+    Arr.map(({ rule }) => rule),
+  );
+  deepStrictEqual(
+    { packages: outcome.packages, unreadable, others },
+    { packages: 2, unreadable: "attw/unreadable-manifest", others: UNTYPED_SAID },
+  );
   assertTrue(Str.startsWith("unreadable/package.json: ")(first));
   assertTrue(Str.includes("Invalid package.json")(first));
 });
