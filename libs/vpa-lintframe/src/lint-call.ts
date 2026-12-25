@@ -16,6 +16,7 @@ type ToolServices = Effect.Services<
 export interface LintCall<Rule, Own> {
   readonly root: string;
   readonly groups: readonly LintGroup<Rule>[];
+  readonly asked: readonly string[];
   readonly settings: Own;
   readonly listing: ReturnType<typeof listGitEntries>;
 }

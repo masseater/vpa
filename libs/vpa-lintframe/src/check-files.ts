@@ -64,7 +64,12 @@ export const checkFiles = <Rule, Own>(
     const entries = yield* listGitEntries(context.root, []);
     const listed = yield* filesAmong(context.root, entries);
     const asked = yield* givenFiles({ context, listed, isTarget: isTargetOf(given) });
-    const check = { ...given, listing: Effect.succeed(entries) };
+    const askedFiles = new Set(asked);
+    const check = {
+      ...given,
+      listing: Effect.succeed(entries),
+      isAsked: (file: string): boolean => askedFiles.has(file),
+    };
     const planned = plannedAmong(check)(asked);
     yield* Effect.annotateCurrentSpan(`${context.key}.files`, Arr.length(planned));
     const findings = yield* Effect.suspend(() => {

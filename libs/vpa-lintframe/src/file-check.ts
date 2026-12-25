@@ -1,5 +1,5 @@
 import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
-import { Array as Arr, Effect } from "effect";
+import { Array as Arr, Effect, pipe } from "effect";
 
 import { filesIn, grouped } from "./group.ts";
 import type { Planned } from "./group.ts";
@@ -34,6 +34,7 @@ export interface FileCheck<Rule, Own> {
 /** @internal */
 export interface ListedCheck<Rule, Own> extends FileCheck<Rule, Own> {
   readonly listing: LintCall<Rule, Own>["listing"];
+  readonly isAsked: (file: string) => boolean;
 }
 
 /**
@@ -50,15 +51,16 @@ const NOTHING: Found = { findings: [], reads: new Map() };
 
 /** @internal */
 export const lintIn =
-  <Rule, Own>({ context: { root }, lint, listing, prepared }: ListedCheck<Rule, Own>) =>
+  <Rule, Own>({ context: { root }, lint, listing, isAsked, prepared }: ListedCheck<Rule, Own>) =>
   (planned: readonly Planned<Rule | NativeRule>[]): Effect.Effect<Found, ToolError, ToolServices> =>
     Arr.match(grouped(planned), {
       onEmpty: () => Effect.succeed(NOTHING),
       onNonEmpty: (groups) =>
         Effect.gen(function* linting() {
           const files = filesIn(groups);
+          const asked = pipe(files, Arr.filter(isAsked));
           const settings = prepared.folded.own;
-          const linted = yield* lint({ root, groups, settings, listing });
+          const linted = yield* lint({ root, groups, asked, settings, listing });
           const reads = yield* readsIn({ root, files, linted });
           return { findings: linted.findings, reads };
         }),

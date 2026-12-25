@@ -6,7 +6,7 @@ import type { SchemaAST } from "effect";
 import { activeRules, enabledIds } from "./active.ts";
 import type { ActiveRule } from "./active.ts";
 import { checkFiles } from "./check-files.ts";
-import { grouped } from "./group.ts";
+import { filesIn, grouped } from "./group.ts";
 import type { Lint, LintCall } from "./lint-call.ts";
 import type { NativeRule } from "./native-rule.ts";
 import { preparedOf } from "./prepare.ts";
@@ -153,9 +153,11 @@ export const defineLinter = <Rule extends RuleMeta, Fields extends OwnFields>(
     Effect.gen(function* plan() {
       const prepared = yield* preparedOf({ scope: definition.scope, settings });
       const listing = yield* Effect.cached(listGitEntries(root, []));
+      const groups = grouped(plannedAmong({ files: definition.files, prepared })(files));
       return {
         root,
-        groups: grouped(plannedAmong({ files: definition.files, prepared })(files)),
+        groups,
+        asked: filesIn(groups),
         settings: prepared.folded.own,
         listing,
         rules: Arr.length(enabledIds(prepared.folded)),

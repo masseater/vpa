@@ -319,6 +319,40 @@ const handsTheListing = Effect.gen(function* handsTheListing() {
   );
 });
 
+/** @hime5 vpa-lintframe.test.check-files.asked-files */
+const askedFiles = Ref.makeUnsafe<LintCall["asked"]>([]);
+
+const askedOf = (
+  scope: Definition["scope"],
+  root: string,
+  asked: Asked = {},
+): Effect.Effect<LintCall["asked"], never, ToolServices> =>
+  Effect.gen(function* askingOnce() {
+    yield* Ref.set(askedFiles, []);
+    const linter = linterOf({
+      scope,
+      lint: (call) => Ref.set(askedFiles, call.asked).pipe(Effect.as({ findings: [] })),
+    });
+    yield* checked(linter, root, asked);
+    return yield* Effect.map(Ref.get(askedFiles), Arr.sortBy(Str.Order));
+  });
+
+/** @hime5 vpa-lintframe.test.check-files.tells-the-asked-files */
+const tellsTheAskedFiles = Effect.gen(function* tellsTheAskedFiles() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* repository();
+  const each = yield* askedOf("file", root);
+  yield* fs.writeFileString(path.join(root, "docs/b.md"), "two again\n").pipe(Effect.orDie);
+  const changed = yield* askedOf("file", root);
+  const all = yield* askedOf("repository", root);
+  const some = yield* askedOf("repository", root, { given: ["docs", "a.md"] });
+  deepStrictEqual(
+    [each, changed, all, some],
+    [SELECTED, ["docs/b.md"], SELECTED, ["a.md", "docs/b.md"]],
+  );
+});
+
 layer(fixtureLayer)("checking files", (it) => {
   it.effect("keeps a finding on a folder when an asked file lies in it", () =>
     Effect.scoped(keepsFolders),
@@ -338,6 +372,10 @@ layer(fixtureLayer)("checking files", (it) => {
 
   it.effect("names every given path that leads to no file of the linter", () =>
     Effect.scoped(refusesPaths),
+  );
+
+  it.effect("tells the linter which of its files stay in the report", () =>
+    Effect.scoped(tellsTheAskedFiles),
   );
 
   it.effect("hands every entry that Git lists to the linter, with its kind", () =>

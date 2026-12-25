@@ -337,6 +337,7 @@ const plans = Effect.gen(function* plans() {
         { files: ["docs/d.md", "docs/gone.md"], rules: ["words/sibling", "words/todo"] },
         { files: ["a.md"], rules: ["words/todo"] },
       ],
+      asked: ["docs/d.md", "docs/gone.md", "a.md"],
       settings: { marker: "own" },
       rules: 2,
     },
