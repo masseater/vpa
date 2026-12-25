@@ -4,6 +4,7 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   msch: {
+    oracles: true,
     publish: { installSize: "40 MB" },
   },
   pack: await library({ directory: import.meta.dirname }),
