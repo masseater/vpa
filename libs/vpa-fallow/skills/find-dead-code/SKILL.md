@@ -52,7 +52,9 @@ The check itself fails, with the message of fallow, when fallow refuses the conf
 
 ### Some files only
 
-`vpa-fallow 'src/*.ts'` still analyzes the whole repository, because a file is unused only in view of all others. It reports the results in the given files, everything that fallow did not look at and every setting without effect.
+`vpa-fallow 'src/*.ts'` still analyzes the whole repository, because a file is unused only in view of all others. It reports the results in the files that the given paths lead to, everything that fallow did not look at and every setting without effect. Results about dependencies stand in `package.json` and `pnpm-workspace.yaml`, so give these as well.
+
+A path that leads to no file that fallow analyzes fails the run and is named. It is mistyped, `ignorePatterns` leaves its files out, fallow excludes them by default, or they are no sources.
 
 ## Common Mistakes
 

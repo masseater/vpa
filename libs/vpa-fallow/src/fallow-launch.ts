@@ -11,9 +11,8 @@ import {
   Schema,
   Stream,
   String as Str,
-  pipe,
 } from "effect";
-import type { PlatformError } from "effect";
+import type { PlatformError, Scope } from "effect";
 import { ChildProcess } from "effect/process";
 
 import { EVERY_FILE, commandOf, readRan } from "./fallow-report.ts";
@@ -84,47 +83,29 @@ export interface Launch {
   readonly settings: Settings;
 }
 
+/** @hime5 vpa-fallow.fallow-launch.ended */
+interface Ended {
+  readonly code: number;
+  readonly printed: string;
+  readonly said: string;
+}
+
 const textOf = (
   bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>,
 ): Effect.Effect<string, PlatformError.PlatformError> =>
   bytes.pipe(Stream.decodeText, Stream.mkString, Effect.map(stripVTControlCharacters));
 
-const unreadable = (ran: Ran): ToolError =>
+/** @internal */
+export const unreadable = (ran: Pick<Ran, "args" | "code" | "said">): ToolError =>
   toolFailed("fallow")(`${commandOf(ran)} exited with ${String(ran.code)}.\n${Str.trim(ran.said)}`);
 
-const readBy =
-  ({ root, launcher, directory, configFile }: Place) =>
-  (args: readonly string[], index: number): Effect.Effect<Read, ToolError, ToolServices> =>
-    Effect.gen(function* launch() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const reportFile = path.join(directory, `${String(index)}.json`);
-      const handle = yield* ChildProcess.make(
-        process.execPath,
-        [launcher, ...args, ...REPORTING, "--config", configFile, "--json-file", reportFile],
-        { cwd: root, env: ENVIRONMENT, extendEnv: true, stdin: "ignore" },
-      );
-      const [sarif, said, code] = yield* Effect.all(
-        [textOf(handle.stdout), textOf(handle.stderr), handle.exitCode],
-        { concurrency: "unbounded" },
-      );
-      const report = yield* fs.readFileString(reportFile).pipe(Effect.orElseSucceed(() => ""));
-      const ran = {
-        args,
-        code: Number(code),
-        sarif,
-        report,
-        said: pipe(said, Str.replaceAll(configFile, CONFIG_NAME)),
-      };
-      return yield* Effect.fromOption(readRan(ran)).pipe(Effect.mapError(() => unreadable(ran)));
-    }).pipe(Effect.scoped);
-
 /** @internal */
-export const readsOf = (
-  { root, launcher, settings }: Launch,
-  runs: readonly Read["args"][],
-): Effect.Effect<readonly Read[], ToolError, ToolServices> =>
-  Effect.gen(function* reads() {
+export const placeFor = ({
+  root,
+  launcher,
+  settings,
+}: Launch): Effect.Effect<Place, ToolError, Scope.Scope | ToolServices> =>
+  Effect.gen(function* place() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fallow-" });
@@ -133,7 +114,49 @@ export const readsOf = (
       settings,
     ).pipe(Effect.orDie);
     yield* fs.writeFileString(configFile, config);
-    return yield* Effect.forEach(runs, readBy({ root, launcher, directory, configFile }), {
-      concurrency: "unbounded",
+    return { root, launcher, directory, configFile };
+  });
+
+/** @internal */
+export const launched = (
+  { root, launcher, configFile }: Place,
+  args: readonly string[],
+): Effect.Effect<Ended, ToolError, ToolServices> =>
+  Effect.gen(function* launch() {
+    const handle = yield* ChildProcess.make(process.execPath, [launcher, ...args], {
+      cwd: root,
+      env: ENVIRONMENT,
+      extendEnv: true,
+      stdin: "ignore",
     });
+    const [printed, said, code] = yield* Effect.all(
+      [textOf(handle.stdout), textOf(handle.stderr), handle.exitCode],
+      { concurrency: "unbounded" },
+    );
+    const withoutPlace = Str.replaceAll(configFile, CONFIG_NAME);
+    return { code: Number(code), printed: withoutPlace(printed), said: withoutPlace(said) };
   }).pipe(Effect.scoped);
+
+const readBy =
+  (place: Place) =>
+  (args: readonly string[], index: number): Effect.Effect<Read, ToolError, ToolServices> =>
+    Effect.gen(function* read() {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const reportFile = path.join(place.directory, `${String(index)}.json`);
+      const files = ["--config", place.configFile, "--json-file", reportFile];
+      const { code, printed, said } = yield* launched(place, [...args, ...REPORTING, ...files]);
+      const report = yield* fs.readFileString(reportFile).pipe(Effect.orElseSucceed(() => ""));
+      const ran = { args, code, sarif: printed, report, said };
+      return yield* Effect.fromOption(readRan(ran)).pipe(Effect.mapError(() => unreadable(ran)));
+    });
+
+/** @internal */
+export const readsOf = (
+  launch: Launch,
+  runs: readonly Read["args"][],
+): Effect.Effect<readonly Read[], ToolError, ToolServices> =>
+  placeFor(launch).pipe(
+    Effect.flatMap((place) => Effect.forEach(runs, readBy(place), { concurrency: "unbounded" })),
+    Effect.scoped,
+  );

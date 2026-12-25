@@ -1,7 +1,8 @@
 import { layer as nodeLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array as Arr, Effect } from "effect";
+import { toJson } from "@r_masseater/quinvaro";
+import { Array as Arr, Effect, String as Str, pipe } from "effect";
 
 import { CLEAN_PROJECT, checked, directoryWith, placesOf } from "./fallow-check.test.fixture.ts";
 import type { Files } from "./fallow-check.test.fixture.ts";
@@ -45,13 +46,6 @@ const BROKEN_PROJECT: Files = {
 /** @hime5 vpa-fallow.test.fallow-check.misspelt-rule */
 const MISSPELT_RULE = { rules: { "unused-filez": "error" } };
 
-/** @hime5 vpa-fallow.test.fallow-check.left-out */
-const LEFT_OUT = [
-  "excluded-by-default-ignore src/build",
-  "source-parse-degraded src/cut.ts",
-  "warning .",
-];
-
 /** @hime5 vpa-fallow.test.fallow-check.reports-each-once */
 const reportsEachOnce = Effect.gen(function* reportsEachOnce() {
   const root = yield* directoryWith(BROKEN_PROJECT);
@@ -72,22 +66,61 @@ const GIVEN = ["src/cart.ts"];
 /** @hime5 vpa-fallow.test.fallow-check.reports-given-files */
 const reportsGivenFiles = Effect.gen(function* reportsGivenFiles() {
   const root = yield* directoryWith(BROKEN_PROJECT);
-  const { cart, none } = yield* Effect.all(
-    {
-      cart: checked(root, MISSPELT_RULE, GIVEN),
-      none: checked(root, MISSPELT_RULE, ["src/none.ts"]),
-    },
-    { concurrency: "unbounded" },
-  );
-  deepStrictEqual(placesOf(cart), [
+  const outcome = yield* checked(root, MISSPELT_RULE, GIVEN);
+  deepStrictEqual(placesOf(outcome), [
     "excluded-by-default-ignore src/build",
     "fallow/code-duplication src/cart.ts",
     "source-parse-degraded src/cut.ts",
     "warning .",
   ]);
-  deepStrictEqual(cart.files, GIVEN.length);
-  deepStrictEqual(placesOf(none), LEFT_OUT);
-  deepStrictEqual(none.files, NO_FILES);
+  deepStrictEqual(outcome.files, GIVEN.length);
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.unused-packages */
+const UNUSED_PACKAGES: Files = {
+  ...CLEAN_PROJECT,
+  "package.json": toJson({
+    name: "fixture",
+    type: "module",
+    main: "src/index.ts",
+    dependencies: { "left-pad": "1.0.0" },
+  }),
+  "pnpm-workspace.yaml": "packages:\n  - apps/*\ncatalog:\n  left-pad: 1.0.0\n",
+  "apps/web/package.json": toJson({ name: "web", dependencies: { "right-pad": "1.0.0" } }),
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.reports-packages */
+const reportsPackages = Effect.gen(function* reportsPackages() {
+  const root = yield* directoryWith(UNUSED_PACKAGES);
+  const settings = { rules: { "unused-catalog-entries": "error" } };
+  const outcomes = yield* Effect.forEach(
+    ["package.json", "apps", "pnpm-workspace.yaml", "."],
+    (given) => checked(root, settings, [given]),
+    { concurrency: "unbounded" },
+  );
+  deepStrictEqual(pipe(outcomes, Arr.map(placesOf)), [
+    ["fallow/unused-dependency package.json"],
+    ["fallow/unused-dependency apps/web/package.json"],
+    ["fallow/unused-catalog-entry pnpm-workspace.yaml"],
+    [
+      "fallow/unused-catalog-entry pnpm-workspace.yaml",
+      "fallow/unused-dependency apps/web/package.json",
+      "fallow/unused-dependency package.json",
+    ],
+  ]);
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.refuses-other-paths */
+const refusesOtherPaths = Effect.gen(function* refusesOtherPaths() {
+  const root = yield* directoryWith(BROKEN_PROJECT);
+  const given = ["src/cart.ts", "src/none.ts", "src/build", ".gitignore"];
+  const { message } = yield* Effect.flip(checked(root, {}, given));
+  deepStrictEqual(Str.split(message, "\n"), [
+    "渡したパスに検査するファイルが無い",
+    "  src/none.ts に当たるファイルが Git の一覧に無い",
+    "  src/build は fallow の対象ではない",
+    "  .gitignore は fallow の対象ではない",
+  ]);
 });
 
 /** @hime5 vpa-fallow.test.fallow-check.unhealthy-project */
@@ -148,6 +181,10 @@ layer(nodeLayer)("fallowCheck", (it) => {
   );
 
   it.effect("reports the results of the given files only", () => reportsGivenFiles);
+
+  it.effect("reports unused packages at the files that name them", () => reportsPackages);
+
+  it.effect("names every given path that fallow does not analyze", () => refusesOtherPaths);
 
   it.effect(
     "reports complex code, code without tests and broken styles as the settings ask",
