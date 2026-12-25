@@ -28,7 +28,7 @@ type Target = Checking["targets"][number];
 type Memory = Option.Option.Value<Target["memory"]>;
 
 /** @hime5 vpa-lintframe.test.remember.finding */
-type Finding = Effect.Success<ReturnType<Checking["lint"]>>[number];
+type Finding = Effect.Success<ReturnType<Checking["lint"]>>["findings"][number];
 
 /** @hime5 vpa-lintframe.test.remember.files */
 const FILES = ["here", "there"] as const;
@@ -39,6 +39,7 @@ type FileName = (typeof FILES)[number];
 interface Written {
   readonly content: string;
   readonly rules: string;
+  readonly naming: string;
 }
 
 /** @hime5 vpa-lintframe.test.remember.world */
@@ -64,7 +65,7 @@ interface Reading {
 }
 
 /** @hime5 vpa-lintframe.test.remember.kept */
-type Kept = HashMap.HashMap<string, readonly [state: string, memory: Memory]>;
+type Kept = HashMap.HashMap<string, readonly [key: string, memory: Memory]>;
 
 /** @hime5 vpa-lintframe.test.remember.keeps */
 type Keeps = (memory: Memory) => Memory;
@@ -74,6 +75,9 @@ type Observe = (checkpoint: string, value: unknown) => void;
 
 /** @hime5 vpa-lintframe.test.remember.runs */
 const RUNS = 100;
+
+/** @hime5 vpa-lintframe.test.remember.none */
+const NONE = 0;
 
 /** @hime5 vpa-lintframe.test.remember.one */
 const ONE = 1;
@@ -89,7 +93,7 @@ const AUTHORITY = "libs/vpa-lintframe/AGENTS.md: keep the cache without a switch
 
 /** @hime5 vpa-lintframe.test.remember.limits */
 const LIMITS =
-  "Two files, a rule that depends on its own file only, a rule that reads the other file and may report on it, and a linter that reports files it cannot read, directives without use and a file it was not given.";
+  "Two files, a rule that depends on its own file only, a rule that reads the other file and may report on it, and a linter that reports files it cannot read, directives without use and a file it was not given. The linter may name what it read for a file when the check of this file reports on nothing else and no other check reports on it.";
 
 /** @hime5 vpa-lintframe.test.remember.same-findings */
 const SAME_FINDINGS = "remembering changes no finding";
@@ -134,6 +138,21 @@ const CONTENTS = [
 /** @hime5 vpa-lintframe.test.remember.rule-sets */
 const RULE_SETS = [ALONE, AROUND, `${ALONE} ${AROUND}`];
 
+/** @hime5 vpa-lintframe.test.remember.names-its-reads */
+const NAMES_ITS_READS = "names its reads";
+
+/** @hime5 vpa-lintframe.test.remember.hides-its-reads */
+const HIDES_ITS_READS = "hides its reads";
+
+/** @hime5 vpa-lintframe.test.remember.namings */
+const NAMINGS = [HIDES_ITS_READS, NAMES_ITS_READS];
+
+/** @hime5 vpa-lintframe.test.remember.changes-under-a-named-one */
+const CHANGES_UNDER_A_NAMED_ONE = "a file changes that a named one read";
+
+/** @hime5 vpa-lintframe.test.remember.named-after-a-part */
+const NAMED_AFTER_A_PART = "names its reads after a part of its check";
+
 /** @hime5 vpa-lintframe.test.remember.nothing */
 const NOTHING = "nothing";
 
@@ -149,16 +168,21 @@ const Checked = Schema.Struct({
 
 const stateOf = ({ content, rules }: Written): string => `${content} under ${rules}`;
 
+const heldAs = (written: Written): string => `${stateOf(written)}, ${written.naming}`;
+
 /** @hime5 vpa-lintframe.test.remember.states */
-const STATES: readonly Written[] = Arr.cartesianWith(CONTENTS, RULE_SETS, (content, rules) => ({
-  content,
-  rules,
-}));
+const STATES: readonly Written[] = pipe(
+  NAMINGS,
+  Arr.flatMap((naming) =>
+    Arr.cartesianWith(CONTENTS, RULE_SETS, (content, rules) => ({ content, rules, naming })),
+  ),
+);
 
 /** @hime5 vpa-lintframe.test.remember.written-arb */
 const writtenArb = record({
   content: constantFrom(...CONTENTS),
   rules: constantFrom(...RULE_SETS),
+  naming: constantFrom(...NAMINGS),
 });
 
 /** @hime5 vpa-lintframe.test.remember.world-arb */
@@ -167,7 +191,7 @@ const worldArb = record({ here: writtenArb, there: writtenArb });
 /** @hime5 vpa-lintframe.test.remember.step-arb */
 const stepArb = record({
   file: constantFrom(...FILES),
-  change: constantFrom(NOTHING, ...CONTENTS, ...RULE_SETS),
+  change: constantFrom(NOTHING, ...CONTENTS, ...RULE_SETS, ...NAMINGS),
 });
 
 /** @hime5 vpa-lintframe.test.remember.history-arb */
@@ -183,6 +207,9 @@ const changed = (world: World, { file, change }: Step): World => {
   if (Arr.contains(RULE_SETS, change)) {
     return { ...world, [file]: { ...world[file], rules: change } };
   }
+  if (Arr.contains(NAMINGS, change)) {
+    return { ...world, [file]: { ...world[file], naming: change } };
+  }
   return world;
 };
 
@@ -196,11 +223,10 @@ const heldStates = (history: History): readonly string[] => {
     Arr.flatMap(([before, after]) =>
       pipe(
         FILES,
-        Arr.filter((file) => stateOf(before[file]) === stateOf(after[file])),
-        Arr.map((file) => stateOf(after[file])),
+        Arr.filter((file) => heldAs(before[file]) === heldAs(after[file])),
+        Arr.map((file) => heldAs(after[file])),
       ),
     ),
-    Arr.dedupe,
   );
 };
 
@@ -264,6 +290,36 @@ const textsOf = (findings: readonly Finding[]): readonly string[] =>
     Arr.sortWith((text) => text, Order.String),
   );
 
+const placesOn = (world: World, file: FileName): readonly string[] =>
+  pipe(
+    lintOne({ world, file, ran: rulesOf(world[file]) }),
+    Arr.map((found) => found.file),
+  );
+
+const isNamed = (world: World, file: FileName): boolean =>
+  world[file].naming === NAMES_ITS_READS &&
+  pipe(
+    placesOn(world, file),
+    Arr.every((place) => place === file),
+  ) &&
+  !Arr.contains(placesOn(world, besideOf(file)), file);
+
+const readsAround = (ran: readonly string[], file: FileName): readonly string[] =>
+  pipe(
+    Option.liftPredicate(besideOf(file), () => Arr.contains(ran, AROUND)),
+    Option.toArray,
+  );
+
+const readsNamed = ({
+  world,
+  file,
+  ran,
+}: Reading): Option.Option<readonly [string, readonly string[]]> =>
+  pipe(
+    Option.some([file, readsAround(ran, file)] as const),
+    Option.filter(() => Arr.isReadonlyArrayNonEmpty(ran) && isNamed(world, file)),
+  );
+
 const lintedWhole = (world: World): readonly string[] =>
   pipe(
     FILES,
@@ -303,9 +359,19 @@ const lintIn =
   (planned) => {
     const readings = readingsOf(world)(planned);
     const ran = pipe(readings, Arr.flatMap(ranTexts));
-    const found = pipe(readings, Arr.flatMap(lintOne));
-    return Ref.update(ranSoFar, Arr.appendAll(ran)).pipe(Effect.as(found));
+    const findings = pipe(readings, Arr.flatMap(lintOne));
+    const reads = new Map(pipe(readings, Arr.map(readsNamed), Arr.getSomes));
+    return Ref.update(ranSoFar, Arr.appendAll(ran)).pipe(Effect.as({ findings, reads }));
   };
+
+const keyIn = (world: World, file: FileName, { reads }: Memory): string =>
+  pipe(
+    FILES,
+    Arr.filter((other) => Option.exists(reads, Arr.contains<string>(other))),
+    Arr.map((other) => world[other].content),
+    Arr.prepend(stateOf(world[file])),
+    Arr.join("\n"),
+  );
 
 const targetIn =
   (world: World, kept: Kept) =>
@@ -316,7 +382,7 @@ const targetIn =
     );
     const memory = pipe(
       HashMap.get(kept, file),
-      Option.filter(([state]) => state === stateOf(world[file])),
+      Option.filter(([key, learned]) => key === keyIn(world, file, learned)),
       Option.map(([, learned]) => learned),
     );
     return { path: file, ruleSet: ruleSetOf(rules), memory };
@@ -328,7 +394,8 @@ const keptFrom = (world: World, learned: ReadonlyMap<string, Memory>, keeps: Kee
     Arr.map((file) =>
       pipe(
         Option.fromUndefinedOr(learned.get(file)),
-        Option.map((memory) => [file, [stateOf(world[file]), keeps(memory)]] as const),
+        Option.map(keeps),
+        Option.map((memory) => [file, [keyIn(world, file, memory), memory]] as const),
       ),
     ),
     Arr.getSomes,
@@ -366,9 +433,66 @@ const checksIn = (observations: readonly Observation[]): readonly (typeof Checke
     Arr.filter(Schema.is(Checked)),
   );
 
-const withoutLinterFindings: Keeps = ({ findings }) => ({
+const withoutLinterFindings: Keeps = ({ findings, reads }) => ({
   findings: pipe(findings, Option.map(Arr.filter(isOfARule))),
+  reads,
 });
+
+const withoutReadFiles: Keeps = ({ findings, reads }) => ({
+  findings,
+  reads: pipe(reads, Option.map(Arr.take(NONE))),
+});
+
+const isPartlyLinted = (world: World, file: FileName): boolean =>
+  world[file].naming === HIDES_ITS_READS && rulesOf(world[file]).length > ONE;
+
+const isNamedAfterAPart = (worlds: readonly World[]): boolean =>
+  pipe(
+    Arr.zip(worlds, Arr.drop(worlds, ONE)),
+    Arr.zip(Arr.drop(worlds, ONE + ONE)),
+    Arr.some(([[before, between], after]) =>
+      pipe(
+        FILES,
+        Arr.some(
+          (file) =>
+            isPartlyLinted(before, file) &&
+            isNamed(between, file) &&
+            stateOf(before[file]) === stateOf(between[file]) &&
+            heldAs(between[file]) === heldAs(after[file]),
+        ),
+      ),
+    ),
+  );
+
+const isChangedUnderANamedOne = (worlds: readonly World[]): boolean =>
+  pipe(
+    Arr.zip(worlds, Arr.drop(worlds, ONE)),
+    Arr.some(([before, after]) =>
+      pipe(
+        FILES,
+        Arr.some(
+          (file) =>
+            isNamed(before, file) &&
+            Arr.contains(rulesOf(before[file]), AROUND) &&
+            stateOf(before[file]) === stateOf(after[file]) &&
+            before[besideOf(file)].content !== after[besideOf(file)].content,
+        ),
+      ),
+    ),
+  );
+
+const reachedIn = (history: History): readonly string[] => {
+  const worlds = worldsOf(history);
+  const others = pipe(
+    [
+      [CHANGES_UNDER_A_NAMED_ONE, isChangedUnderANamedOne(worlds)],
+      [NAMED_AFTER_A_PART, isNamedAfterAPart(worlds)],
+    ] as const,
+    Arr.filter(([, isReached]) => isReached),
+    Arr.map(([state]) => state),
+  );
+  return Arr.dedupe([...heldStates(history), ...others]);
+};
 
 oracleProperty({
   id: "vpa-lintframe.remember.same-findings",
@@ -383,20 +507,47 @@ oracleProperty({
     arbitrary: historyArb,
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
-    states: pipe(STATES, Arr.map(stateOf)),
-    constructed: pipe(
-      STATES,
-      Arr.map((state) => ({
-        name: `keeps ${stateOf(state)}`,
-        enters: [stateOf(state)],
-        build: ({ start, steps }: History): History => ({
-          start: { ...start, here: state },
-          steps: [NO_EDIT, ...Arr.take(steps, LONGEST - ONE)],
+    states: [...pipe(STATES, Arr.map(heldAs)), CHANGES_UNDER_A_NAMED_ONE, NAMED_AFTER_A_PART],
+    constructed: [
+      ...pipe(
+        STATES,
+        Arr.map((state) => ({
+          name: `keeps ${heldAs(state)}`,
+          enters: [heldAs(state)],
+          build: ({ start, steps }: History): History => ({
+            start: { ...start, here: state },
+            steps: [NO_EDIT, ...Arr.take(steps, LONGEST - ONE)],
+          }),
+        })),
+      ),
+      {
+        name: CHANGES_UNDER_A_NAMED_ONE,
+        enters: [CHANGES_UNDER_A_NAMED_ONE],
+        build: (): History => ({
+          start: {
+            here: { content: "clean", rules: AROUND, naming: NAMES_ITS_READS },
+            there: { content: "clean", rules: ALONE, naming: HIDES_ITS_READS },
+          },
+          steps: [{ file: "there", change: BREAKS_ALONE }],
         }),
-      })),
-    ),
+      },
+      ...pipe(
+        [BREAKS_ALONE, DISABLES_ALONE],
+        Arr.map((content) => ({
+          name: `${NAMED_AFTER_A_PART}, ${content}`,
+          enters: [NAMED_AFTER_A_PART],
+          build: (): History => ({
+            start: {
+              here: { content, rules: `${ALONE} ${AROUND}`, naming: HIDES_ITS_READS },
+              there: { content: "clean", rules: ALONE, naming: HIDES_ITS_READS },
+            },
+            steps: [{ file: "here", change: NAMES_ITS_READS }, NO_EDIT],
+          }),
+        })),
+      ),
+    ],
   },
-  reached: heldStates,
+  reached: reachedIn,
   model: (history) => pipe(worldsOf(history), Arr.map(lintedWhole)),
   driver: checkedEach((memory) => memory),
   check: (_history, observations, expected) => {
@@ -410,14 +561,17 @@ oracleProperty({
     {
       name: "forgets what the linter reports of its own",
       law: SAME_FINDINGS,
-      history: { constructed: `keeps ${UNREADABLE} under ${ALONE}` },
+      history: { constructed: `keeps ${UNREADABLE} under ${ALONE}, ${HIDES_ITS_READS}` },
       driver: checkedEach(withoutLinterFindings),
+    },
+    {
+      name: "forgets what was read for a file",
+      law: SAME_FINDINGS,
+      history: { constructed: CHANGES_UNDER_A_NAMED_ONE },
+      driver: checkedEach(withoutReadFiles),
     },
   ],
 });
-
-const runsAlone = (world: World, file: FileName): boolean =>
-  Arr.contains(rulesOf(world[file]), ALONE);
 
 const reportsOfItsOwn = (world: World, file: FileName): boolean =>
   pipe(
@@ -426,48 +580,64 @@ const reportsOfItsOwn = (world: World, file: FileName): boolean =>
     Arr.some(Predicate.not(isOfARule)),
   );
 
-const ranAgain = (world: World): readonly string[] => {
-  const isStranger = pipe(
-    FILES,
-    Arr.some((file) => world[file].content === NAMES_A_STRANGER),
-  );
-  const isMixed = (file: FileName): boolean => Arr.contains(rulesOf(world[file]), AROUND);
+const rulesAgain = (world: World, file: FileName): readonly string[] => {
+  const rules = rulesOf(world[file]);
+  if (
+    pipe(
+      FILES,
+      Arr.some((one) => world[one].content === NAMES_A_STRANGER),
+    )
+  ) {
+    return rules;
+  }
+  if (isNamed(world, file)) {
+    return [];
+  }
   return pipe(
-    FILES,
-    Arr.filter((file) => runsAlone(world, file)),
-    Arr.filter((file) => isStranger || (isMixed(file) && reportsOfItsOwn(world, file))),
-    Arr.map((file) => `${file} ${ALONE}`),
+    rules,
+    Arr.filter((rule) => rule === AROUND || reportsOfItsOwn(world, file)),
+    Arr.filter(() => Arr.contains(rules, AROUND)),
   );
 };
+
+const ranAgain = (world: World): readonly string[] =>
+  pipe(
+    FILES,
+    Arr.flatMap((file) => ranTexts({ world, file, ran: rulesAgain(world, file) })),
+    Arr.sortWith((text) => text, Order.String),
+  );
 
 oracleProperty({
   id: "vpa-lintframe.remember.little-work",
   owns: ["src/remember.ts#checkRemembering"],
   law: {
     statement:
-      "A check repeated without an edit runs a rule that reads only its own file only on the files where the linter reports something of its own beside a rule that reads other files, or on every file when the linter reports a file it was not given.",
+      "A check repeated without an edit runs no rule on a file for which the linter named what it read. On the other files it runs the rules that read other files, and beside them the rules that read their own file only where the linter reports something of its own. It runs every rule on every file when the linter reports a file it was not given. From the next check on, no rule runs twice on a file.",
     authority: AUTHORITY,
     limits: LIMITS,
   },
   histories: { arbitrary: worldArb, runs: RUNS, fixedSeeds: FIXED_SEEDS },
-  resolve: (start): History => ({ start, steps: [NO_EDIT] }),
-  model: ({ start }) => ranAgain(start),
+  resolve: (start): History => ({ start, steps: [NO_EDIT, NO_EDIT] }),
+  model: ({ start }) => ({ second: ranAgain(start), third: ranAgain(start) }),
   driver: checkedEach((memory) => memory),
   check: (_history, observations, expected) => {
-    const ran = pipe(
-      Arr.last(checksIn(observations)),
-      Option.map((checked) => checked.ran),
-      Option.getOrElse((): readonly string[] => []),
-      Arr.filter(Str.endsWith(ALONE)),
-      Arr.sortWith((text) => text, Order.String),
+    const [, second = [], third = []] = pipe(
+      checksIn(observations),
+      Arr.map(({ ran }) =>
+        pipe(
+          ran,
+          Arr.sortWith((text) => text, Order.String),
+        ),
+      ),
     );
-    return differs(CHECK, LITTLE_WORK, ran, expected) ?? pass;
+    const again = { second: Arr.dedupe(second), third };
+    return differs(CHECK, LITTLE_WORK, again, expected) ?? pass;
   },
   calibrations: [
     {
       name: "remembers nothing",
       law: LITTLE_WORK,
-      driver: checkedEach(() => ({ findings: Option.none() })),
+      driver: checkedEach(() => ({ findings: Option.none(), reads: Option.none() })),
     },
   ],
 });

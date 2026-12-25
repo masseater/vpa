@@ -118,7 +118,7 @@ const linter = defineLinter({
   files: ["**/*.md"],
   scope: "file",
   settings: Schema.Struct({ marker: Schema.optionalKey(Schema.String) }),
-  lint: () => Effect.succeed([]),
+  lint: () => Effect.succeed({ findings: [] }),
 });
 
 const mistakeOf = ({ mistake }: Plan): Option.Option<Mistake> => Rec.get(MISTAKES, mistake);

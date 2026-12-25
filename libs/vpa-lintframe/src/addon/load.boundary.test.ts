@@ -122,15 +122,38 @@ const showsTheBrokenFile = Effect.gen(function* showsTheBrokenFile() {
   deepStrictEqual(Str.startsWith(`${IN_PACKAGE} を読み込めない: Error: `)(firstLine(broken)), true);
 });
 
+/** @hime5 vpa-lintframe.test.load.tells-why-it-is-not-found */
+const tellsWhyItIsNotFound = Effect.gen(function* tellsWhyItIsNotFound() {
+  const missing = yield* outcomeOf({});
+  const hidden = yield* outcomeOf({
+    [`${PACKAGE}/package.json`]: '{ "exports": { ".": "./index.js" } }\n',
+    [IN_PACKAGE]: NO_ADDON,
+    [`${PLATFORM_PACKAGE}/package.json`]: "{ broken",
+  });
+  deepStrictEqual(
+    [Str.split(missing, "\n"), Str.split(hidden, "\n")],
+    [
+      [
+        "アドオンが無い。探した所",
+        `  ${IN_PACKAGE}: Cannot find module '${IN_PACKAGE}'`,
+        `  ${PLATFORM_PACKAGE}: Cannot find module '${PLATFORM_PACKAGE}'`,
+      ],
+      [
+        "アドオンが無い。探した所",
+        `  ${IN_PACKAGE}: Package subpath './native/${addonFileOf("counter")}' is not defined by "exports" in ${PACKAGE}/package.json`,
+        `  ${PLATFORM_PACKAGE}: Invalid package config ${PLATFORM_PACKAGE}/package.json.`,
+      ],
+    ],
+  );
+});
+
 /** @hime5 vpa-lintframe.test.load.tells-what-is-wrong */
 const tellsWhatIsWrong = Effect.gen(function* tellsWhatIsWrong() {
-  const missing = yield* outcomeOf({});
   const old = yield* outcomeOf(platformPackage(sourceOf("0.0.1")));
   const other = yield* outcomeOf(platformPackage("module.exports = { count: () => 0 };\n"));
   deepStrictEqual(
-    [missing, old, other],
+    [old, other],
     [
-      `アドオンが無い。探した所: ${IN_PACKAGE}, ${PLATFORM_PACKAGE}`,
       `${PLATFORM_PACKAGE}/counter.cjs は vpa-lintframe 0.0.1 で作ってあり、${manifest.version} と合わない。作り直す`,
       `${PLATFORM_PACKAGE}/counter.cjs は counter のアドオンではない: count`,
     ],
@@ -146,7 +169,11 @@ layer(fixtureLayer)("the addon of a linter", (it) => {
     Effect.scoped(showsTheBrokenFile),
   );
 
-  it.effect("tells where it looked, the version that made it or what it exports instead", () =>
+  it.effect("tells where it looked, and why it found nothing there", () =>
+    Effect.scoped(tellsWhyItIsNotFound),
+  );
+
+  it.effect("tells the version that made it or what it exports instead", () =>
     Effect.scoped(tellsWhatIsWrong),
   );
 });

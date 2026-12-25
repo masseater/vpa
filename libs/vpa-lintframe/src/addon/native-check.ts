@@ -1,6 +1,6 @@
 import { checksFailed, toolFailed } from "@r_masseater/vpa";
 import type { mergeOutcomes, installAll } from "@r_masseater/vpa";
-import { Array as Arr, Effect, Option, Schema, pipe } from "effect";
+import { Array as Arr, Effect, Option, Record as Rec, Schema, pipe } from "effect";
 
 import { FixSchema } from "#/fix-schema.ts";
 import { ruleFailed } from "#/running-rule.ts";
@@ -32,9 +32,15 @@ const PanickedSchema = Schema.Struct({
   reason: Schema.String,
 });
 
+/** @hime5 vpa-lintframe.addon.native-check.reads-schema */
+const ReadsSchema = Schema.Record(Schema.String, Schema.Array(Schema.String));
+
 /** @hime5 vpa-lintframe.addon.native-check.answer */
 const AnswerSchema = Schema.Union([
-  Schema.Struct({ findings: ReportedFindingSchema.pipe(Schema.Array, Schema.Array) }),
+  Schema.Struct({
+    findings: ReportedFindingSchema.pipe(Schema.Array, Schema.Array),
+    reads: Schema.optionalKey(ReadsSchema),
+  }),
   Schema.Struct({ panicked: PanickedSchema }),
 ]).pipe(Schema.fromJsonString);
 
@@ -64,6 +70,21 @@ export interface NativeCheck {
   readonly options: Readonly<Record<string, unknown>>;
 }
 
+/**
+ * @hime5 vpa-lintframe.addon.native-check.found
+ * @stability experimental
+ */
+export interface NativeFound {
+  readonly findings: readonly Finding[];
+  readonly reads: Readonly<Record<string, readonly string[]>>;
+}
+
+/** @hime5 vpa-lintframe.addon.native-check.encoded */
+interface Encoded {
+  readonly bytes: Uint8Array;
+  readonly nothing: NativeFound;
+}
+
 const written = Schema.encodeUnknownEffect(JsonSchema);
 
 const sameAddon = (one: NativeCheck, other: NativeCheck): boolean =>
@@ -84,36 +105,50 @@ const findingOf =
 const panicOf =
   (checks: Arr.NonEmptyReadonlyArray<NativeCheck>) =>
   ({ call, file, reason }: typeof PanickedSchema.Type): ToolError => {
-    const id = pipe(
+    const ids = pipe(
+      checks,
+      Arr.map(({ id }) => id),
+    );
+    const failed = pipe(
       Option.fromUndefinedOr(call),
-      Option.flatMap((index) => Arr.get(checks, index)),
+      Option.flatMap((index) => Arr.get(ids, index)),
       Option.match({
-        onNone: () => Arr.headNonEmpty(checks).rule.native.file,
-        onSome: (check) => check.id,
+        onNone: () =>
+          ruleFailed({ id: Arr.headNonEmpty(checks).rule.native.file, file }, [
+            `1 つずつなら失敗しないルール: ${Arr.join(ids, ", ")}`,
+          ]),
+        onSome: (id) => ruleFailed({ id, file }),
       }),
     );
-    return ruleFailed({ id, file })(reason);
+    return failed(reason);
   };
 
-const findingsOf =
-  (checks: Arr.NonEmptyReadonlyArray<NativeCheck>) =>
-  (answer: typeof AnswerSchema.Type): Effect.Effect<readonly Finding[], ToolError> => {
+const readsOtherFiles = ({ rule }: NativeCheck): boolean => rule.meta.readsOtherFiles;
+
+const foundBy =
+  (checks: Arr.NonEmptyReadonlyArray<NativeCheck>, nothing: NativeFound) =>
+  (answer: typeof AnswerSchema.Type): Effect.Effect<NativeFound, ToolError> => {
     if ("panicked" in answer) {
       return Effect.fail(panicOf(checks)(answer.panicked));
     }
-    return Effect.succeed(
-      pipe(
-        Arr.zip(checks, answer.findings),
-        Arr.flatMap(([{ id }, found]) => pipe(found, Arr.map(findingOf(id)))),
-      ),
+    const findings = pipe(
+      Arr.zip(checks, answer.findings),
+      Arr.flatMap(([{ id }, found]) => pipe(found, Arr.map(findingOf(id)))),
     );
+    if (pipe(checks, Arr.some(readsOtherFiles))) {
+      return Effect.succeed({ findings, reads: answer.reads ?? {} });
+    }
+    return Effect.succeed({ findings, reads: { ...nothing.reads, ...answer.reads } });
   };
 
+const together = (one: NativeFound, other: NativeFound): NativeFound => ({
+  findings: [...one.findings, ...other.findings],
+  reads: Rec.intersection(one.reads, other.reads, (left, right) => [...left, ...right]),
+});
+
 const checkIn =
-  (input: Uint8Array) =>
-  (
-    checks: Arr.NonEmptyReadonlyArray<NativeCheck>,
-  ): Effect.Effect<readonly Finding[], ToolError> => {
+  ({ bytes, nothing }: Encoded) =>
+  (checks: Arr.NonEmptyReadonlyArray<NativeCheck>): Effect.Effect<NativeFound, ToolError> => {
     const { addon, file } = Arr.headNonEmpty(checks).rule.native;
     const calls = pipe(
       checks,
@@ -121,11 +156,11 @@ const checkIn =
     );
     return written(calls).pipe(
       Effect.flatMap((rules) =>
-        calling({ addon, call: () => addon.check(input, rules), failure: String }),
+        calling({ addon, call: () => addon.check(bytes, rules), failure: String }),
       ),
       Effect.flatMap(Schema.decodeEffect(AnswerSchema)),
       Effect.mapError(toolFailed(file)),
-      Effect.flatMap(findingsOf(checks)),
+      Effect.flatMap(foundBy(checks, nothing)),
       Effect.withSpan("vpa-lintframe.native", { attributes: { "vpa-lintframe.addon": file } }),
     );
   };
@@ -133,19 +168,25 @@ const checkIn =
 /** @stability experimental */
 export const checkNative =
   <Read>(input: NativeInput<Read>) =>
-  (checks: readonly NativeCheck[]): Effect.Effect<readonly Finding[], ToolError> =>
-    Arr.match(checks, {
-      onEmpty: () => Effect.succeed<readonly Finding[]>([]),
+  (checks: readonly NativeCheck[]): Effect.Effect<NativeFound, ToolError> => {
+    const readNothing = pipe(
+      input.files,
+      Arr.map(({ path }): readonly [string, readonly string[]] => [path, []]),
+    );
+    const nothing = { findings: [], reads: Rec.fromEntries(readNothing) };
+    return Arr.match(checks, {
+      onEmpty: () => Effect.succeed(nothing),
       onNonEmpty: (all) =>
         written(input).pipe(
           Effect.mapBoth({
             onFailure: (cause) =>
               checksFailed(`Rust のルールへ渡す入力を JSON にできない: ${String(cause)}`),
-            onSuccess: (text) => new TextEncoder().encode(text),
+            onSuccess: (text) => ({ bytes: new TextEncoder().encode(text), nothing }),
           }),
           Effect.flatMap((encoded) =>
             Effect.forEach(Arr.groupWith(all, sameAddon), checkIn(encoded), { concurrency: 1 }),
           ),
-          Effect.map(Arr.flatten),
+          Effect.map((found) => Arr.reduce(found, nothing, together)),
         ),
     });
+  };

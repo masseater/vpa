@@ -47,9 +47,11 @@ const checkWithin = <Rule, Own>(
   { listed, asked }: RepositoryFiles,
 ): Effect.Effect<readonly Finding[], ToolError, ToolServices> => {
   const isAsked = placesOf(asked);
-  return Effect.map(
-    lintIn(check)(plannedAmong(check)(listed)),
-    Arr.filter(({ file }) => isAsked(file)),
+  return Effect.map(lintIn(check)(plannedAmong(check)(listed)), ({ findings }) =>
+    pipe(
+      findings,
+      Arr.filter(({ file }) => isAsked(file)),
+    ),
   );
 };
 
@@ -62,7 +64,12 @@ export const checkFiles = <Rule, Own>(
     const entries = yield* listGitEntries(context.root, []);
     const listed = yield* filesAmong(context.root, entries);
     const asked = yield* givenFiles({ context, listed, isTarget: isTargetOf(given) });
-    const check = { ...given, listing: Effect.succeed(entries) };
+    const askedFiles = new Set(asked);
+    const check = {
+      ...given,
+      listing: Effect.succeed(entries),
+      isAsked: (file: string): boolean => askedFiles.has(file),
+    };
     const planned = plannedAmong(check)(asked);
     yield* Effect.annotateCurrentSpan(`${context.key}.files`, Arr.length(planned));
     const findings = yield* Effect.suspend(() => {
@@ -70,7 +77,7 @@ export const checkFiles = <Rule, Own>(
         return checkEachFile(check, planned);
       }
       if (Arr.isReadonlyArrayEmpty(context.arguments)) {
-        return lintIn(check)(planned);
+        return Effect.map(lintIn(check)(planned), (found) => found.findings);
       }
       return checkWithin(check, { listed, asked });
     });

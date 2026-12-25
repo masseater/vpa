@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::OnceLock;
 
@@ -97,6 +98,13 @@ pub struct Finding {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fix: Option<Fix>,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct Found {
+    pub findings: Vec<Vec<Finding>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub reads: BTreeMap<String, Vec<String>>,
 }
 
 pub struct Context<'input, Read> {
@@ -232,15 +240,19 @@ macro_rules! plugin {
         fn __vpa_lintframe_check(
             input: &$crate::Input<<$first as $crate::Rule>::Read>,
             calls: &[$crate::Call],
-        ) -> ::std::result::Result<::std::vec::Vec<::std::vec::Vec<$crate::Finding>>, ::std::string::String> {
-            calls
+        ) -> ::std::result::Result<$crate::Found, ::std::string::String> {
+            let findings = calls
                 .iter()
                 .map(|call| match call.name.as_str() {
                     <$first as $crate::Rule>::NAME => Ok($crate::run(&$first, input, &call.options)),
                     $(<$rule as $crate::Rule>::NAME => Ok($crate::run(&$rule, input, &call.options)),)*
                     name => Err(::std::format!("no rule {name}")),
                 })
-                .collect()
+                .collect::<::std::result::Result<_, _>>()?;
+            Ok($crate::Found {
+                findings,
+                ..::std::default::Default::default()
+            })
         }
 
         $crate::plugin!(rules: __vpa_lintframe_rules, check: __vpa_lintframe_check);

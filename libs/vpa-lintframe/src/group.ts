@@ -40,6 +40,13 @@ const groupOf = <Rule>(members: readonly Planned<Rule>[]): LintGroup<Rule> => ({
 });
 
 /** @internal */
+export const filesIn = (groups: readonly LintGroup<unknown>[]): readonly string[] =>
+  pipe(
+    groups,
+    Arr.flatMap(({ files }) => files),
+  );
+
+/** @internal */
 export const grouped = <Rule>(planned: readonly Planned<Rule>[]): readonly LintGroup<Rule>[] =>
   pipe(
     planned,
