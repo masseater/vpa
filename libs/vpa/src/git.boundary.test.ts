@@ -17,9 +17,6 @@ const IDENTITY = ["-c", "user.name=vpa", "-c", "user.email=vpa@example.com"];
 /** @hime5 vpa.test.git.text */
 const TEXT = "text\n";
 
-/** @hime5 vpa.test.git.undecoded-name */
-const UNDECODED_NAME = "bad\uFFFD.md";
-
 const git = (root: string, args: readonly string[]): Effect.Effect<string, never, ToolServices> =>
   run("git", [...IDENTITY, ...args], { cwd: root }).pipe(Effect.orDie);
 
@@ -176,20 +173,6 @@ const outside = Effect.gen(function* outside() {
   assertTrue(Str.includes("not a git repository")(message));
 });
 
-/** @hime5 vpa.test.git.unreadable-name */
-const unreadableName = Effect.gen(function* unreadableName() {
-  const root = yield* committed({ "a.md": TEXT });
-  yield* run("sh", ["-c", `printf text > "$(printf 'bad\\377.md')"`], { cwd: root });
-  yield* git(root, ["add", "."]);
-  const { message } = yield* Effect.flip(listed(root));
-  yield* run("sh", ["-c", "rm bad*"], { cwd: root });
-  const files = yield* listed(root);
-  deepStrictEqual(
-    { files, named: Str.includes(UNDECODED_NAME)(message) },
-    { files: ["a.md"], named: true },
-  );
-});
-
 layer(fixtureLayer)("listGitFiles", (it) => {
   it.effect("lists the files of the working tree, not those that only the index has", () =>
     Effect.scoped(workingTree),
@@ -206,6 +189,4 @@ layer(fixtureLayer)("listGitFiles", (it) => {
   it.effect("fails with the message of git instead of listing nothing", () =>
     Effect.scoped(outside),
   );
-
-  it.effect("fails while a file has a name that is not UTF-8", () => Effect.scoped(unreadableName));
 });

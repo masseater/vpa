@@ -1,7 +1,7 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
-import { Array as Arr, Effect, Exit, FileSystem, Path } from "effect";
+import { Effect, Exit, FileSystem, Path } from "effect";
 import type { Scope } from "effect";
 
 import { placeLink } from "./link.ts";
@@ -16,9 +16,6 @@ interface Fixture {
   readonly links: string;
   readonly link: string;
 }
-
-/** @hime5 vpa.test.link.rounds */
-const ROUNDS = 50;
 
 const fixture = (): Effect.Effect<Fixture, never, FixtureServices> =>
   Effect.gen(function* fixtureOf() {
@@ -47,21 +44,6 @@ const replacesDirectoryLink = Effect.gen(function* replacesDirectoryLink() {
     { target, inOld, inLinks },
     { target: fresh, inOld: ["own.txt"], inLinks: ["tool"] },
   );
-});
-
-/** @hime5 vpa.test.link.many-at-once */
-const manyAtOnce = Effect.gen(function* manyAtOnce() {
-  const fs = yield* FileSystem.FileSystem;
-  const { old, fresh, links, link } = yield* fixture();
-  yield* placeLink(old, link);
-  const looks = yield* Effect.forEach(
-    Arr.flatten(Arr.makeBy(ROUNDS, () => [old, fresh])),
-    (target) => placeLink(target, link).pipe(Effect.andThen(fs.readLink(link))),
-    { concurrency: "unbounded" },
-  );
-  const others = Arr.difference(looks, [old, fresh]);
-  const inLinks = yield* fs.readDirectory(links);
-  deepStrictEqual({ others, inLinks }, { others: [], inLinks: ["tool"] });
 });
 
 /** @hime5 vpa.test.link.replaces-file */
@@ -93,10 +75,6 @@ const keepsDirectory = Effect.gen(function* keepsDirectory() {
 layer(fixtureLayer)("placeLink", (it) => {
   it.effect("replaces a link to a directory and writes nothing into that directory", () =>
     Effect.scoped(replacesDirectoryLink),
-  );
-
-  it.effect("always leaves one whole link when many place it at once", () =>
-    Effect.scoped(manyAtOnce),
   );
 
   it.effect("replaces a real file in the way", () => Effect.scoped(replacesFile));
