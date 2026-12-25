@@ -35,7 +35,7 @@ const distinctRules = (planned: readonly Planned<unknown>[]): number => {
   );
 };
 
-const checkRepository = <Rule, Own>(
+const checkTogether = <Rule, Own>(
   check: FileCheck<Rule, Own>,
   planned: readonly Planned<Rule | NativeRule>[],
 ): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
@@ -45,19 +45,34 @@ const checkRepository = <Rule, Own>(
       check.lint({ root: check.context.root, groups, settings: check.prepared.folded.own }),
   });
 
+const checkWithin = <Rule, Own>(
+  check: FileCheck<Rule, Own>,
+  asked: readonly string[],
+): Effect.Effect<readonly Finding[], ToolError, ToolServices> => {
+  const places = new Set(asked);
+  return listGitFiles(check.context.root, []).pipe(
+    Effect.flatMap((listed) => checkTogether(check, plannedAmong(check)(listed))),
+    Effect.map(Arr.filter(({ file }) => places.has(file))),
+  );
+};
+
 /** @internal */
 export const checkFiles = <Rule, Own>(
   check: FileCheck<Rule, Own>,
 ): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* checkAll() {
-    const listed = yield* listGitFiles(check.context.root, check.context.arguments);
+    const { root, key, arguments: given } = check.context;
+    const listed = yield* listGitFiles(root, given);
     const planned = plannedAmong(check)(listed);
-    yield* Effect.annotateCurrentSpan(`${check.context.key}.files`, Arr.length(planned));
+    yield* Effect.annotateCurrentSpan(`${key}.files`, Arr.length(planned));
     const findings = yield* Effect.suspend(() => {
       if (check.scope === "file") {
         return checkEachFile(check, planned);
       }
-      return checkRepository(check, planned);
+      if (Arr.isReadonlyArrayEmpty(given) || Arr.isReadonlyArrayEmpty(planned)) {
+        return checkTogether(check, planned);
+      }
+      return checkWithin(check, listed);
     });
     return { findings, files: Arr.length(planned), rules: distinctRules(planned) };
   });
