@@ -104,11 +104,23 @@ const FOLDER_LINK = "a link to a folder on the way";
 /** @hime5 vpa-lintframe.test.way.step-up */
 const STEP_UP = "a step up on the way";
 
+/** @hime5 vpa-lintframe.test.way.step-to-the-top */
+const STEP_TO_THE_TOP = "a step up to the top";
+
 /** @hime5 vpa-lintframe.test.way.leaves-the-root */
 const LEAVES_THE_ROOT = "a place outside the root";
 
 /** @hime5 vpa-lintframe.test.way.states */
-const STATES = [LINK, FOLDER_LINK, STEP_UP, LEAVES_THE_ROOT, NOTHING, BELOW_A_FILE, LOOP];
+const STATES = [
+  LINK,
+  FOLDER_LINK,
+  STEP_UP,
+  STEP_TO_THE_TOP,
+  LEAVES_THE_ROOT,
+  NOTHING,
+  BELOW_A_FILE,
+  LOOP,
+];
 
 /** @hime5 vpa-lintframe.test.way.names */
 const NAMES = ["a", "b", "d"];
@@ -215,9 +227,17 @@ const along = ({ at, steps, left }: Walk, target: string): Entered => {
   return { seen, next: Option.some(next) };
 };
 
+const steppedTo = (above: string): string => {
+  if (above === TOP) {
+    return STEP_TO_THE_TOP;
+  }
+  return STEP_UP;
+};
+
 const entered = (nodes: Nodes, { at, steps, left }: Walk, step: string): Entered => {
   if (step === ABOVE) {
-    return { seen: STEP_UP, next: Option.some({ at: folderOf(at), steps, left }) };
+    const above = folderOf(at);
+    return { seen: steppedTo(above), next: Option.some({ at: above, steps, left }) };
   }
   const place = within(at, step);
   const node = nodes.get(place) ?? NOTHING;
@@ -302,10 +322,16 @@ const neededIn = ({ asked, tree }: Plan): readonly string[] => {
     );
   const isNeeded = ([place, node]: readonly [string, string]): boolean =>
     isRead(end)(place) || (node === FOLDER && pipe(entriesIn(place), Arr.some(matters)));
+  const steppedOnto = pipe(
+    passedTo(nodes, asked),
+    Arr.filter((state) => state === STEP_TO_THE_TOP),
+    Arr.map(() => TOP),
+  );
   return pipe(
     Arr.fromIterable(nodes),
     Arr.filter(isNeeded),
     Arr.flatMap(([place]) => upFrom(place)),
+    Arr.appendAll(steppedOnto),
     Arr.dedupe,
     Arr.sortBy(Str.Order),
   );
@@ -383,7 +409,7 @@ oracleProperty({
       "The way of a path holds the file that the path leads to, each folder in which adding, removing or replacing one entry changes what the path leads to or which names lie there, and all folders above these, up to the root of the repository or, outside of it, up to the top. When the path leads to something, no other place that exists is on the way.",
     authority: "libs/vpa-lintframe/skills/write-linter/SKILL.md, Cache",
     limits:
-      "Eight places in two trees of two levels, inside and outside the root, each of them a file, a folder, absent or one of nineteen links. Changes above the root are not looked at.",
+      "Eight places in two trees of two levels, inside and outside the root, each of them a file, a folder, absent or one of nineteen links. The root itself is not replaced: the folder above it is owed when a step up leads there.",
   },
   histories: {
     arbitrary: planArb,
@@ -397,6 +423,11 @@ oracleProperty({
         "/in/a": "d/../../in/b",
         "/in/d": "../out/d",
         "/out/d/a": FILE,
+        "/in/b": FILE,
+      }),
+      constructed(STEP_TO_THE_TOP, "/in/a", {
+        "/in/a": "d/../../in/b",
+        "/in/d": "/in",
         "/in/b": FILE,
       }),
       constructed(LEAVES_THE_ROOT, "/in/a", { "/in/a": "/out/a", "/out/a": FILE }),

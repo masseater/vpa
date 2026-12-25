@@ -92,6 +92,8 @@ const CHECK_TYPES = [
   "tsc",
   "--ignoreConfig",
   "--noEmit",
+  "--pretty",
+  "false",
   "--strict",
   "--skipLibCheck",
   "--allowImportingTsExtensions",
