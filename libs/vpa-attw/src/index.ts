@@ -17,6 +17,7 @@ const ATTW = defineTool({
   manifest,
   module: import.meta.url,
   settings: SettingsSchema,
+  ownConfigFiles: ["**/.attw.json"],
   takes: "pathspecs",
   fixes: false,
   check: (context) =>

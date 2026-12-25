@@ -2,7 +2,7 @@ import { layer as nodeLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
 import { isInside, toJson } from "@r_masseater/quinvaro";
-import { checkTool } from "@r_masseater/vpa/run";
+import { checkTool, fixTool } from "@r_masseater/vpa/run";
 import {
   Array as Arr,
   Effect,
@@ -435,6 +435,23 @@ const refusesOtherPaths = Effect.gen(function* refusesOtherPaths() {
   ]);
 });
 
+/** @hime5 vpa-attw.test.attw-check.refuses-own-file */
+const refusesOwnFile = Effect.gen(function* refusesOwnFile() {
+  const root = yield* repositoryWith({ ...FINE, "typed/.attw.json": "{}\n" });
+  const { message } = yield* Effect.flip(checked(root));
+  deepStrictEqual(Str.split(message, "\n"), [
+    "vite.config.ts の外に設定がある。必要なものを vite.config.ts の attw に移して消す",
+    "  typed/.attw.json",
+  ]);
+});
+
+/** @hime5 vpa-attw.test.attw-check.refuses-to-fix */
+const refusesToFix = Effect.gen(function* refusesToFix() {
+  const root = yield* repositoryWith(FINE);
+  const { message } = yield* Effect.flip(fixTool(attw(), root));
+  deepStrictEqual(message, "指摘を直す機能は無い");
+});
+
 /** @hime5 vpa-attw.test.attw-check.tells-why-packing-failed */
 const tellsWhyPackingFailed = Effect.gen(function* tellsWhyPackingFailed() {
   const root = yield* repositoryWith(
@@ -619,6 +636,10 @@ layer(nodeLayer)("attwCheck", (it) => {
   it.effect("checks the packages that the given paths lead to", () => followsArguments, TIMEOUT);
 
   it.effect("names every given path that leads to no package to check", () => refusesOtherPaths);
+
+  it.effect("refuses the config file that the attw command reads", () => refusesOwnFile);
+
+  it.effect("refuses to fix", () => refusesToFix);
 
   it.effect(
     "packs a package that holds another one alone, because packing writes a file for a moment",

@@ -36,6 +36,8 @@ description: Use when the published types of the npm packages in a Vite+ reposit
    });
    ```
 
+3. Delete `.attw.json`, the config file of the `attw` command.
+
 ## Core Patterns
 
 ### What is checked
