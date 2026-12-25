@@ -1,35 +1,26 @@
 import { selects } from "@r_masseater/quinvaro/glob";
-import { listGitFiles, toolFailed } from "@r_masseater/vpa";
-import type { checksFailed } from "@r_masseater/vpa";
-import { Array as Arr, Effect, Predicate, pipe } from "effect";
-import type { ChildProcessSpawner } from "effect/process";
+import { Array as Arr, pipe } from "effect";
 
-type VpaError = ReturnType<typeof checksFailed>;
+import { activeRules } from "./active.ts";
+import type { Planned } from "./group.ts";
+import type { NativeRule } from "./native-rule.ts";
+import type { Prepared } from "./prepare.ts";
 
-/** @hime5 vpa-lintframe.targets.target-request */
-export interface TargetRequest {
-  readonly root: string;
+export interface Selection<Rule, Own> {
   readonly files: readonly string[];
-  readonly ignores: readonly string[];
-  readonly given: readonly string[];
+  readonly prepared: Prepared<Rule, Own>;
 }
 
 /** @internal */
-export const targetFiles = ({
-  root,
-  files,
-  ignores,
-  given,
-}: TargetRequest): Effect.Effect<
-  readonly string[],
-  VpaError,
-  ChildProcessSpawner.ChildProcessSpawner
-> => {
-  const ignored = Predicate.not(selects(ignores));
-  return listGitFiles(root, given).pipe(
-    Effect.mapBoth({
-      onFailure: toolFailed("git"),
-      onSuccess: (listed) => pipe(listed, Arr.filter(selects(files)), Arr.filter(ignored)),
-    }),
-  );
-};
+export const plannedAmong =
+  <Rule, Own>({ files, prepared: { folded, plugins } }: Selection<Rule, Own>) =>
+  (listed: readonly string[]): readonly Planned<Rule | NativeRule>[] => {
+    const isSelected = selects(files);
+    const isIgnored = selects(folded.ignores);
+    const rulesFor = activeRules(folded, plugins);
+    return pipe(
+      listed,
+      Arr.filter((path) => isSelected(path) && !isIgnored(path)),
+      Arr.map((path) => ({ path, rules: rulesFor(path) })),
+    );
+  };

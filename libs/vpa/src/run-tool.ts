@@ -111,12 +111,12 @@ const checkIn = ({
   fix,
 }: Check): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* check() {
-    const config = yield* loadConfig(root);
+    const config = yield* loadConfig(root).pipe(Effect.withSpan("vpa.config"));
     yield* refuseLeftovers(tool, root);
-    const run = runner.run(root, config, given);
+    const run = runner.run(root, config, given).pipe(Effect.withSpan(`${tool.key}.check`));
     const outcome = yield* Effect.suspend(() => {
       if (fix) {
-        return fixing(root, run);
+        return fixing({ root, given, check: run });
       }
       return run;
     });

@@ -10,7 +10,7 @@ This is a personal project by masseater. It is unofficial and has no affiliation
 
 - **Linter key**: the `extends`, `plugins`, `rules`, `overrides` and `ignores` that every linter built on the frame accepts.
 - **Reader and rule shape**: the two parts a linter supplies, how it reads a file and what a rule receives.
-- **Cache**: findings are remembered per file, so unchanged files are not read again.
+- **Cache**: findings are remembered per file, so a file that did not change is not linted again.
 - **Native rule**: a rule written in Rust and loaded beside the TypeScript ones.
 
 ## Usage

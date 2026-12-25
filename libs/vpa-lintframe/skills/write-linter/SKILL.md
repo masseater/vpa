@@ -5,7 +5,7 @@ description: Use when writing a linter that is a vpa tool with @r_masseater/vpa-
 
 # write-linter
 
-`defineLinter` takes how the linter reads its files and returns the settings schema, the `check` for `defineTool`, and the functions that define rules and plugins. The frame folds the settings, picks the files, groups them by the rules that apply, skips the files whose findings it remembers and calls `lint` once per group.
+`defineLinter` takes how the linter reads its files and returns the settings schema, the `check` for `defineTool`, and the functions that define rules and plugins. The frame folds the settings, picks the files, leaves out those whose findings it remembers, groups the rest by the rules that apply and hands the groups to `lint`.
 
 ## 前提
 
@@ -57,21 +57,30 @@ description: Use when writing a linter that is a vpa tool with @r_masseater/vpa-
 
 The key takes the linter's own fields and five more.
 
-- `extends`: settings below this one. A rule in the upper layer wins, and `"error"` without options keeps the options of the layer below. `overrides` and `ignores` add up.
+- `extends`: settings below this one. A rule in the upper layer wins, and `"error"` without options keeps the options written last below it, also when a layer between them says `"off"`. `overrides` and `ignores` add up.
 - `plugins`: a name for each plugin. A rule's id is `<plugin>/<rule>`.
 - `rules`: `"off"`, `"error"` or `["error", options]`. `"warn"` fails the decoding.
 - `overrides`: rules for the files that match `files`, applied in order after `rules`.
 - `ignores`: globs of files not to check.
 
-An id that no plugin has fails before any file is read. `resolve` returns the rules that apply to one file, which is how a test checks the folding.
+An id that no plugin has fails before any file is read. `resolve` returns the rules that apply to one file, which is how a test checks the folding. `plan` returns the groups for a list of paths that the caller gives, without asking Git or the disk, together with the number of rules that the settings switch on. It serves input that is no file of the repository, such as a commit message or the text in an editor.
 
 ### Files and scope
 
-The files are those `git ls-files -co --exclude-standard` lists that match `files` and no `ignores`, narrowed to the arguments of the command. With `scope: "file"`, `lint` receives groups of files that share the same rules and options. With `scope: "repository"`, it receives every file in one group, and `overrides` fail because the rules cannot differ by file.
+The files are those that `listGitFiles` of `@r_masseater/vpa` returns, narrowed to the arguments of the command, that match `files` and no `ignores`. They are the files that Git tracks or would add. Deleted files, links to a directory or to nothing and nested repositories are left out, and a file in a merge conflict comes once. With `scope: "file"`, `lint` receives groups of files that share the same rules and options. With `scope: "repository"`, it receives every file in one group, and `overrides` fail because the rules cannot differ by file.
 
 ### Cache
 
-A file-scope linter keeps each file's findings in `node_modules/.cache/<key>/`. An entry is used only while the file, the rules and options that apply to it, the linter's settings, the repository's config files, `pnpm-lock.yaml`, the addons and the frame's version are unchanged. A rule that reads files other than the one it reports on sets `meta.readsOtherFiles: true`, or `const READS_OTHER_FILES: bool = true;` in Rust, and runs on every check.
+A file-scope linter keeps the findings of each file in `node_modules/.cache/<key>/findings.json`, those that no rule reports included, such as a syntax error. They are used while the bytes of the file, the rules and options that apply to it, the linter's own settings, the config files that were loaded, the lockfile, the addons and the versions of the frame and Node.js are the same.
+
+Nothing is kept about a file that was written during the check. Nothing at all is kept while a config file, an addon or the lockfile may be newer than the process that loaded it, or while the linter runs from its own repository instead of `node_modules`, because its code then changes without a new version.
+
+The frame knows only these inputs, so the linter keeps to the following.
+
+- A rule that looks at anything other than the file it reports on, such as another file, the network or the clock, sets `meta.readsOtherFiles: true`, or `const READS_OTHER_FILES: bool = true;` in Rust. It runs on every check.
+- Such a rule reads the other files from `root`. `groups` holds only the files that are left to lint.
+- What the linter reports by itself, under an id that is no rule, is about the file being linted and follows from that file and its rules alone.
+- On a file whose findings are kept, only the rules that read other files run. When the linter then reports something by itself, the frame lints that file again with all of its rules. With fewer rules it may report too much, such as a directive that looks unused, but it must not leave out what those rules cause.
 
 ### Rules written in Rust
 
@@ -125,19 +134,20 @@ Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.met
 
 - **`"warn"` in `rules`.** A finding either fails the check or is not a rule. Use `"error"` or `"off"`.
 - **A rule that reads other files without `readsOtherFiles`.** The cache keeps its old findings after the other file changes.
+- **A rule that takes `groups` for the whole repository.** From the second check on it sees only the files that changed. Read the others from `root`, or use `scope: "repository"`.
 - **An addon built for another version.** The check fails with `vpa-lintframe <version> で作ってあり、<version> と合わない`. Move the tag in `Cargo.toml` to the installed npm version.
 - **`unsafe_code = "forbid"`.** `plugin!` cannot allow it inside the crate, and the build fails.
 
 ## Completion
 
 - `resolve` returns the expected rules for a file after `extends` and `overrides`.
-- A second `check` without changes lints no file, and changing one file lints only that file.
+- With the linter installed from npm, a second `check` without changes lints no file, and changing one file lints only that file.
 - A Rust rule's id appears in the findings next to the TypeScript rules.
 
 ## 出典
 
-- [define-linter.ts](https://github.com/masseater/vpa/blob/102b21c40313e8c7513da44a7e9efe0a7bc7ada4/libs/vpa-lintframe/src/define-linter.ts)
-- [fold.ts](https://github.com/masseater/vpa/blob/102b21c40313e8c7513da44a7e9efe0a7bc7ada4/libs/vpa-lintframe/src/fold.ts)
-- [cache.ts](https://github.com/masseater/vpa/blob/102b21c40313e8c7513da44a7e9efe0a7bc7ada4/libs/vpa-lintframe/src/cache.ts)
-- [native.ts](https://github.com/masseater/vpa/blob/102b21c40313e8c7513da44a7e9efe0a7bc7ada4/libs/vpa-lintframe/src/addon/native.ts)
-- [lib.rs](https://github.com/masseater/vpa/blob/102b21c40313e8c7513da44a7e9efe0a7bc7ada4/libs/vpa-lintframe/crate/src/lib.rs)
+- [define-linter.ts](https://github.com/masseater/vpa/blob/bfabd7960ec08778a8a8a974ae0c86e553366091/libs/vpa-lintframe/src/define-linter.ts)
+- [fold.ts](https://github.com/masseater/vpa/blob/bfabd7960ec08778a8a8a974ae0c86e553366091/libs/vpa-lintframe/src/fold.ts)
+- [cache.ts](https://github.com/masseater/vpa/blob/bfabd7960ec08778a8a8a974ae0c86e553366091/libs/vpa-lintframe/src/cache.ts)
+- [native.ts](https://github.com/masseater/vpa/blob/bfabd7960ec08778a8a8a974ae0c86e553366091/libs/vpa-lintframe/src/addon/native.ts)
+- [lib.rs](https://github.com/masseater/vpa/blob/bfabd7960ec08778a8a8a974ae0c86e553366091/libs/vpa-lintframe/crate/src/lib.rs)

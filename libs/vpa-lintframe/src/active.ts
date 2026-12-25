@@ -1,9 +1,9 @@
 import { selects } from "@r_masseater/quinvaro/glob";
-import { Array as Arr, Match, Option, Order, Record as Rec, String as Str, pipe } from "effect";
+import { Array as Arr, Option, Record as Rec, String as Str, pipe } from "effect";
 
-import { foldedRules } from "./fold.ts";
+import { foldRules } from "./fold.ts";
 import type { Folded } from "./fold.ts";
-import type { Plugin, RuleEntry, RuleOptions } from "./settings.ts";
+import type { Plugin, RuleOptions } from "./settings.ts";
 
 /** @stability experimental */
 export interface ActiveRule<Rule> {
@@ -17,9 +17,6 @@ export type Plugins<Rule> = Readonly<Record<string, Plugin<Rule>>>;
 
 /** @hime5 vpa-lintframe.active.separator */
 const SEPARATOR = "/";
-
-/** @hime5 vpa-lintframe.active.no-options */
-const NO_OPTIONS: RuleOptions = {};
 
 /** @hime5 vpa-lintframe.active.start */
 const START = 0;
@@ -45,41 +42,61 @@ export const ruleOf =
 export const writtenIds = <Rule, Own>(folded: Folded<Rule, Own>): readonly string[] =>
   pipe(
     folded.overrides,
-    Arr.map((override) => override.rules),
-    Arr.prepend(folded.rules),
-    Arr.flatMap(Rec.keys),
+    Arr.flatMap(({ rules }) => Rec.keys(rules)),
+    Arr.prependAll(Rec.keys(folded.rules)),
     Arr.dedupe,
   );
 
-const optionsOf = (entry: RuleEntry): Option.Option<RuleOptions> =>
-  Match.value(entry).pipe(
-    Match.when("off", () => Option.none()),
-    Match.when("error", () => Option.some(NO_OPTIONS)),
-    Match.orElse(([, options]) => Option.some(options)),
+/** @internal */
+export const enabledIds = <Rule, Own>(folded: Folded<Rule, Own>): readonly string[] => {
+  const overridden = pipe(
+    folded.overrides,
+    Arr.flatMap(({ rules }) => Rec.toEntries(rules)),
+    Arr.filter(([, entry]) => entry !== "off"),
+    Arr.map(([id]) => id),
   );
-
-const byId: Order.Order<ActiveRule<unknown>> = Order.mapInput(
-  Order.String,
-  ({ id }: ActiveRule<unknown>) => id,
-);
+  return pipe(
+    folded.rules,
+    Rec.filter(({ isOn }) => isOn),
+    Rec.keys,
+    Arr.appendAll(overridden),
+    Arr.dedupe,
+  );
+};
 
 /** @internal */
-export const activeRules =
-  <Rule, Own>(folded: Folded<Rule, Own>, plugins: Plugins<Rule>) =>
-  (path: string): readonly ActiveRule<Rule>[] =>
+export const activeRules = <Rule, Own>(
+  folded: Folded<Rule, Own>,
+  plugins: Plugins<Rule>,
+): ((path: string) => readonly ActiveRule<Rule>[]) => {
+  const ruleIn = ruleOf(plugins);
+  const overrides = pipe(
+    folded.overrides,
+    Arr.map(({ files, rules }) => ({ covers: selects(files), rules })),
+  );
+  const rulesUnder = (covering: readonly boolean[]): readonly ActiveRule<Rule>[] =>
     pipe(
-      folded.overrides,
-      Arr.filter((override) => selects(override.files)(path)),
-      Arr.map((override) => override.rules),
-      Arr.prepend(folded.rules),
-      foldedRules,
+      overrides,
+      Arr.filter((_override, index) => covering[index] === true),
+      Arr.map(({ rules }) => rules),
+      (layers) => foldRules(folded.rules, layers),
+      Rec.filter(({ isOn }) => isOn),
       Rec.toEntries,
-      Arr.map(([id, entry]) =>
+      Arr.map(([id, { options }]) =>
         pipe(
-          Option.all({ rule: ruleOf(plugins)(id), options: optionsOf(entry) }),
-          Option.map(({ rule, options }): ActiveRule<Rule> => ({ id, rule, options })),
+          ruleIn(id),
+          Option.map((rule): ActiveRule<Rule> => ({ id, rule, options })),
         ),
       ),
       Arr.getSomes,
-      (rules) => Arr.sort(rules, byId),
+      Arr.sortWith(({ id }) => id, Str.Order),
     );
+  const known = new Map<string, readonly ActiveRule<Rule>[]>();
+  return (path) => {
+    const covering = pipe(
+      overrides,
+      Arr.map(({ covers }) => covers(path)),
+    );
+    return known.getOrInsertComputed(String(covering), () => rulesUnder(covering));
+  };
+};

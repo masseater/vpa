@@ -82,12 +82,12 @@ impl<Read> Context<'_, Read> {
     }
 
     #[must_use]
-    pub fn read(&self) -> &Read {
+    pub const fn read(&self) -> &Read {
         &self.input.read
     }
 
     #[must_use]
-    pub fn options(&self) -> &serde_json::Value {
+    pub const fn options(&self) -> &serde_json::Value {
         self.options
     }
 
@@ -115,7 +115,7 @@ pub struct Meta {
 
 impl Meta {
     #[must_use]
-    pub fn of<R: Rule>() -> Self {
+    pub const fn of<R: Rule>() -> Self {
         Self {
             name: R::NAME,
             description: R::DESCRIPTION,

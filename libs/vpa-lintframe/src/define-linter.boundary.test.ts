@@ -196,6 +196,9 @@ const NATIVE = new URL("../test-plugin/Cargo.toml", import.meta.url).href;
 /** @hime5 vpa-lintframe.test.define-linter.native-timeout */
 const NATIVE_TIMEOUT = 600_000;
 
+/** @hime5 vpa-lintframe.test.define-linter.long-ago */
+const LONG_AGO = 1_577_836_800;
+
 const repository = (): Effect.Effect<string, never, FixtureServices> =>
   Effect.gen(function* directory() {
     const fs = yield* FileSystem.FileSystem;
@@ -215,6 +218,12 @@ const repository = (): Effect.Effect<string, never, FixtureServices> =>
     yield* spawner
       .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
       .pipe(Effect.orDie);
+    yield* fs.makeDirectory(path.join(root, "node_modules")).pipe(Effect.orDie);
+    yield* Effect.forEach(
+      [...Rec.keys(FILES), "docs", "."],
+      (file) => fs.utimes(path.join(root, file), LONG_AGO, LONG_AGO),
+      { concurrency: 1 },
+    ).pipe(Effect.orDie);
     return root;
   });
 
@@ -292,6 +301,38 @@ const overrides = Effect.gen(function* overrides() {
   const docs = yield* words.resolve({ root, file: "docs/d.md", settings });
   const top = yield* words.resolve({ root, file: "a.md", settings });
   deepStrictEqual([idsOf(docs), idsOf(top)], [[], ["words/todo"]]);
+});
+
+/** @hime5 vpa-lintframe.test.define-linter.plans */
+const plans = Effect.gen(function* plans() {
+  const root = yield* repository();
+  const settings: Settings = {
+    ...TODO,
+    marker: "own",
+    overrides: [{ files: ["docs/**"], rules: { "words/sibling": "error" } }],
+  };
+  const planned = yield* words.plan({
+    key: "words",
+    root,
+    settings,
+    files: ["docs/d.md", "docs/gone.md", "old/c.md", "a.md", "b.txt"],
+  });
+  const groups = pipe(
+    planned.groups,
+    Arr.map(({ files, rules }) => ({ files, rules: idsOf(rules) })),
+  );
+  deepStrictEqual(
+    { ...planned, groups },
+    {
+      root,
+      groups: [
+        { files: ["docs/d.md", "docs/gone.md"], rules: ["words/sibling", "words/todo"] },
+        { files: ["a.md"], rules: ["words/todo"] },
+      ],
+      settings: { marker: "own" },
+      rules: 2,
+    },
+  );
 });
 
 /** @hime5 vpa-lintframe.test.define-linter.warn */
@@ -525,4 +566,8 @@ layer(fixtureLayer)("the fix of a rule", (it) => {
   it.effect("keeps the fix of a Rust rule, counted in the text of the file", () => nativeFix, {
     timeout: NATIVE_TIMEOUT,
   });
+});
+
+layer(fixtureLayer)("a plan", (it) => {
+  it.effect("groups the files that it is given without looking for them", () => plans);
 });

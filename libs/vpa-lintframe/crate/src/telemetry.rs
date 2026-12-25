@@ -138,10 +138,7 @@ impl Switching {
 }
 
 impl SpanExporter for Switching {
-    fn export(
-        &self,
-        batch: Vec<SpanData>,
-    ) -> impl std::future::Future<Output = OTelSdkResult> + Send {
+    fn export(&self, batch: Vec<SpanData>) -> impl Future<Output = OTelSdkResult> + Send {
         let exporter = self.current().exporter.clone();
         async move {
             match exporter {

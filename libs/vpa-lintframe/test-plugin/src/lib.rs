@@ -1,5 +1,8 @@
 use vpa_lintframe::{Context, Finding, Fix, Rule, plugin};
 
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 pub struct NoTodo;
 
 impl Rule for NoTodo {
