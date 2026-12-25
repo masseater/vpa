@@ -4,10 +4,7 @@ import type { readTarGz } from "@r_masseater/vpa/download";
 import { Array as Arr, Option, Predicate, Record as Rec, String as Str, pipe } from "effect";
 import type { Effect } from "effect";
 
-/**
- * @hime5 vpa-skills.skill-files.tar-entry
- * @internal
- */
+/** @internal */
 export type TarEntry = Effect.Success<ReturnType<typeof readTarGz>>[number];
 
 /**

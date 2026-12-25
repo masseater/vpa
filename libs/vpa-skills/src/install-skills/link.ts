@@ -25,10 +25,7 @@ export interface Link {
  */
 export type LinkError = Effect.Error<ReturnType<typeof placeLink>> | VpaError;
 
-/**
- * @hime5 vpa-skills.link.link-services
- * @internal
- */
+/** @internal */
 export type LinkServices = Effect.Services<ReturnType<typeof placeLink>>;
 
 /**

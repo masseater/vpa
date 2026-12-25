@@ -11,6 +11,7 @@ type InstallRun = NonNullable<
   Parameters<typeof defineTool<string, Settings, unknown>>[0]["install"]
 >;
 
+/** @hime5 vpa-dependencies.install.part */
 type Part = Effect.Effect<void, InstallError, InstallServices>;
 
 const unlessAnyFailed = (failures: readonly InstallError[]): Part =>

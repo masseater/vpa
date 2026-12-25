@@ -9,6 +9,7 @@ import type { Planned } from "./plan.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
 
+/** @hime5 vpa-dependencies.download.download */
 type Download = Effect.Effect<Uint8Array, VpaError, HttpClient.HttpClient>;
 
 /**

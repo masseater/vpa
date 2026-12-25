@@ -41,7 +41,6 @@ export interface Linked {
 /** @hime5 vpa-skills.install-skills.entry */
 type Entry = readonly [string, Settings[string]];
 
-/** @hime5 vpa-skills.install-skills.cache-directory */
 type CacheDirectory = ReturnType<typeof vpaCacheDirectory>;
 
 const isRemote = Schema.is(RemoteSkillSourceSchema);
