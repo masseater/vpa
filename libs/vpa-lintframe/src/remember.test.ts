@@ -10,6 +10,7 @@ import {
   Ref,
   Schema,
   String as Str,
+  Struct,
   pipe,
 } from "effect";
 import { array, constantFrom, record } from "fast-check";
@@ -23,6 +24,8 @@ type Rule = Readonly<{ meta: Readonly<{ readsOtherFiles: boolean }> }>;
 type Checking = Parameters<typeof checkRemembering<Rule, never, never>>[0];
 
 type Target = Checking["targets"][number];
+
+type Active = Target["ruleSet"]["whole"]["rules"][number];
 
 /** @hime5 vpa-lintframe.test.remember.memory */
 type Memory = Option.Option.Value<Target["memory"]>;
@@ -373,19 +376,29 @@ const keyIn = (world: World, file: FileName, { reads }: Memory): string =>
     Arr.join("\n"),
   );
 
+const areUnread = (options: object): options is never => Struct.keys(options).length === NONE;
+
+const activeAs = (id: string): Option.Option<Active> =>
+  pipe(
+    Option.liftPredicate({}, areUnread),
+    Option.map((options) => ({
+      id,
+      options,
+      rule: { meta: { readsOtherFiles: id === AROUND } },
+    })),
+  );
+
 const targetIn =
   (world: World, kept: Kept) =>
   (file: FileName): Target => {
-    const rules = pipe(
-      rulesOf(world[file]),
-      Arr.map((id) => ({ id, options: {}, rule: { meta: { readsOtherFiles: id === AROUND } } })),
-    );
+    const rules = pipe(rulesOf(world[file]), Arr.map(activeAs), Arr.getSomes);
     const memory = pipe(
       HashMap.get(kept, file),
       Option.filter(([key, learned]) => key === keyIn(world, file, learned)),
       Option.map(([, learned]) => learned),
     );
-    return { path: file, ruleSet: ruleSetOf(rules), memory };
+    const ruleSet = ruleSetOf({ rules, written: world[file].rules });
+    return { path: file, ruleSet, memory };
   };
 
 const keptFrom = (world: World, learned: ReadonlyMap<string, Memory>, keeps: Keeps): Kept =>
@@ -609,7 +622,7 @@ const ranAgain = (world: World): readonly string[] =>
 
 oracleProperty({
   id: "vpa-lintframe.remember.little-work",
-  owns: ["src/remember.ts#checkRemembering"],
+  owns: ["src/remember.ts#checkRemembering", "src/rule-set.ts#ruleSetOf"],
   law: {
     statement:
       "A check repeated without an edit runs no rule on a file for which the linter named what it read. On the other files it runs the rules that read other files, and beside them the rules that read their own file only where the linter reports something of its own. It runs every rule on every file when the linter reports a file it was not given. From the next check on, no rule runs twice on a file.",

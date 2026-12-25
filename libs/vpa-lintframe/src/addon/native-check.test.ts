@@ -340,6 +340,7 @@ const addonOf = (addon: string, note: Note): Addon => ({
   },
   takeSpans: () => RECORDED,
   rules: () => "",
+  misfits: () => "",
   check: (input, rules): string => {
     note(addon);
     if (Str.includes(THROWS)(rules)) {
@@ -364,7 +365,7 @@ const checksOf = ({ asked }: Plan, note: Note): readonly Check[] => {
           id: idOf(one),
           rule: {
             meta: { description: one.name, readsOtherFiles: isMarked(one) },
-            native: { addon, name: one.name, file: `${one.addon}.node` },
+            native: { addon, name: one.name, file: `${one.addon}.node`, takes: [] },
           },
           options: { word: one.word, reads: one.reads },
         })),

@@ -36,7 +36,7 @@ const cacheOf = <Rule, Own>({
   return openCache({
     root: context.root,
     key: context.key,
-    identity: [manifest.version, process.versions, prepared.folded.own],
+    identity: [manifest.version, process.versions, prepared.own],
     sources: [...context.configFiles, ...addonFiles(prepared.plugins)],
   });
 };
@@ -47,7 +47,7 @@ export const knownBefore = <Rule, Own>(
 ): Effect.Effect<Option.Option<Known>, ToolError, Files | ToolServices> =>
   Effect.gen(function* known() {
     const opened = yield* cacheOf(check);
-    const entries = yield* check.listing;
+    const entries = yield* check.all.listing;
     const { root } = check.context;
     return pipe(
       opened,

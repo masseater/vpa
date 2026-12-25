@@ -1,7 +1,7 @@
 import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Predicate, pipe } from "effect";
 
-import type { ActiveRule } from "./active.ts";
+import type { RulesFor } from "./active.ts";
 import type { Found } from "./file-check.ts";
 import type { Planned } from "./group.ts";
 import type { RuleSet } from "./rule-set.ts";
@@ -55,6 +55,9 @@ interface Passes {
 /** @hime5 vpa-lintframe.remember.lint-whole */
 const LINT_WHOLE: Memory = { findings: Option.none(), reads: Option.none() };
 
+/** @hime5 vpa-lintframe.remember.none-left */
+const NONE_LEFT = { rules: [], written: "" };
+
 const rememberedOf = ({ memory }: Target<unknown>): Option.Option<readonly Finding[]> =>
   pipe(
     memory,
@@ -63,30 +66,30 @@ const rememberedOf = ({ memory }: Target<unknown>): Option.Option<readonly Findi
 
 const isRemembered = (target: Target<unknown>): boolean => Option.isSome(rememberedOf(target));
 
-const rulesLeft = <Rule>(target: Target<Rule>): readonly ActiveRule<Rule>[] => {
+const rulesLeft = <Rule>(target: Target<Rule>): RulesFor<Rule> => {
   const { memory, ruleSet } = target;
   if (!isRemembered(target)) {
-    return ruleSet.rules;
+    return ruleSet.whole;
   }
   if (Option.exists(memory, ({ reads }) => Option.isSome(reads))) {
-    return [];
+    return NONE_LEFT;
   }
   return ruleSet.readingOthers;
 };
 
 /** @internal */
 export const isLeftToLint = (target: Target<unknown>): boolean =>
-  Arr.isReadonlyArrayNonEmpty(rulesLeft(target));
+  Arr.isReadonlyArrayNonEmpty(rulesLeft(target).rules);
 
-const wholePlan = <Rule>({ path, ruleSet }: Target<Rule>): Planned<Rule> => ({
-  path,
-  rules: ruleSet.rules,
-});
+const plannedWith =
+  (path: string) =>
+  <Rule>({ rules, written }: RulesFor<Rule>): Planned<Rule> => ({ path, rules, written });
 
-const firstPlan = <Rule>(target: Target<Rule>): Planned<Rule> => ({
-  path: target.path,
-  rules: rulesLeft(target),
-});
+const wholePlan = <Rule>({ path, ruleSet }: Target<Rule>): Planned<Rule> =>
+  plannedWith(path)(ruleSet.whole);
+
+const firstPlan = <Rule>(target: Target<Rule>): Planned<Rule> =>
+  plannedWith(target.path)(rulesLeft(target));
 
 const idsReadingOthers = (targets: readonly Target<unknown>[]): ReadonlySet<string> => {
   const ruleSets = new Set(
@@ -98,7 +101,7 @@ const idsReadingOthers = (targets: readonly Target<unknown>[]): ReadonlySet<stri
   return new Set(
     pipe(
       Arr.fromIterable(ruleSets),
-      Arr.flatMap(({ readingOthers }) => readingOthers),
+      Arr.flatMap(({ readingOthers }) => readingOthers.rules),
       Arr.map(({ id }) => id),
     ),
   );
@@ -156,7 +159,7 @@ const completeIn = ({ findings, reads }: Found): ((path: string) => Option.Optio
 const incompleteOf = (target: Target<unknown>, found: readonly Finding[]): Memory => {
   const { ids, readingOthers } = target.ruleSet;
   const isOwn = ({ rule }: Finding): boolean => !ids.has(rule);
-  if (Arr.isReadonlyArrayNonEmpty(readingOthers) && pipe(found, Arr.some(isOwn))) {
+  if (Arr.isReadonlyArrayNonEmpty(readingOthers.rules) && pipe(found, Arr.some(isOwn))) {
     return LINT_WHOLE;
   }
   return { findings: Option.some(found), reads: Option.none() };

@@ -1,9 +1,10 @@
 import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
+import type { AllFiles } from "./all-files.ts";
 import { filesIn, grouped } from "./group.ts";
 import type { Planned } from "./group.ts";
-import type { Lint, LintCall } from "./lint-call.ts";
+import type { Lint } from "./lint-call.ts";
 import type { NativeRule } from "./native-rule.ts";
 import type { Prepared } from "./prepare.ts";
 import { readsIn } from "./reads.ts";
@@ -29,11 +30,11 @@ export interface FileCheck<Rule, Own> {
   readonly lint: Lint<Rule, Own>;
   readonly context: Omit<ToolContext<unknown>, "settings">;
   readonly prepared: Prepared<Rule, Own>;
+  readonly all: AllFiles;
 }
 
 /** @internal */
 export interface ListedCheck<Rule, Own> extends FileCheck<Rule, Own> {
-  readonly listing: LintCall<Rule, Own>["listing"];
   readonly isAsked: (file: string) => boolean;
 }
 
@@ -51,7 +52,7 @@ const NOTHING: Found = { findings: [], reads: new Map() };
 
 /** @internal */
 export const lintIn =
-  <Rule, Own>({ context: { root }, lint, listing, isAsked, prepared }: ListedCheck<Rule, Own>) =>
+  <Rule, Own>({ context: { root }, lint, all, isAsked, prepared }: ListedCheck<Rule, Own>) =>
   (planned: readonly Planned<Rule | NativeRule>[]): Effect.Effect<Found, ToolError, ToolServices> =>
     Arr.match(grouped(planned), {
       onEmpty: () => Effect.succeed(NOTHING),
@@ -59,8 +60,8 @@ export const lintIn =
         Effect.gen(function* linting() {
           const files = filesIn(groups);
           const asked = pipe(files, Arr.filter(isAsked));
-          const settings = prepared.folded.own;
-          const linted = yield* lint({ root, groups, asked, settings, listing });
+          const { own: settings } = prepared;
+          const linted = yield* lint({ root, groups, asked, settings, listing: all.listing });
           const reads = yield* readsIn({ root, files, linted });
           return { findings: linted.findings, reads };
         }),

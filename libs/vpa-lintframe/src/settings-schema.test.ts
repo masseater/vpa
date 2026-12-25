@@ -3,62 +3,75 @@ import type { Observation } from "@tanstack/oracles";
 import { Array as Arr, Effect, Option, Predicate, Record as Rec, Schema, pipe } from "effect";
 import { array, constantFrom, nat, record } from "fast-check";
 
-import { defineLinter } from "./index.ts";
+import { settingsSchemaOf } from "./settings-schema.ts";
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.plan */
+/** @hime5 vpa-lintframe.test.settings-schema.plan */
 interface Plan {
   readonly under: readonly number[];
   readonly beside: number;
   readonly mistake: string;
 }
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.mistake */
+/** @hime5 vpa-lintframe.test.settings-schema.mistake */
 interface Mistake {
   readonly layer: Readonly<Record<string, unknown>>;
   readonly says: string;
   readonly at: readonly (string | number)[];
 }
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.runs */
+/** @hime5 vpa-lintframe.test.settings-schema.runs */
 const RUNS = 100;
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.fixed-seeds */
+/** @hime5 vpa-lintframe.test.settings-schema.fixed-seeds */
 const FIXED_SEEDS: readonly number[] = [RUNS];
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.most-depth */
+/** @hime5 vpa-lintframe.test.settings-schema.most-depth */
 const MOST_DEPTH = 4;
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.most-beside */
+/** @hime5 vpa-lintframe.test.settings-schema.most-beside */
 const MOST_BESIDE = 2;
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.first */
+/** @hime5 vpa-lintframe.test.settings-schema.first */
 const FIRST = 0;
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.second */
+/** @hime5 vpa-lintframe.test.settings-schema.second */
 const SECOND = 1;
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.nothing-wrong */
+/** @hime5 vpa-lintframe.test.settings-schema.nothing-wrong */
 const NOTHING_WRONG = "nothing";
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.undescribed */
+/** @hime5 vpa-lintframe.test.settings-schema.undescribed */
 const UNDESCRIBED = "a rule without a description";
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.accepted */
+/** @hime5 vpa-lintframe.test.settings-schema.without-struct */
+const WITHOUT_STRUCT = "a rule whose options are declared by something else than a struct";
+
+/** @hime5 vpa-lintframe.test.settings-schema.options-as-struct */
+const OPTIONS_AS_STRUCT = "ルールの options は Schema.Struct で書く";
+
+/** @hime5 vpa-lintframe.test.settings-schema.accepted */
 const ACCEPTED = "accepted";
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.top */
+/** @hime5 vpa-lintframe.test.settings-schema.top */
 const TOP = "a mistake in the settings themselves";
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.deep */
+/** @hime5 vpa-lintframe.test.settings-schema.deep */
 const DEEP = "a mistake in an extends of an extends";
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.law */
+/** @hime5 vpa-lintframe.test.settings-schema.law */
 const LAW = "a mistake in the settings is told once, with the place where it is written";
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.told */
+/** @hime5 vpa-lintframe.test.settings-schema.told */
 const TOLD = "told";
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.mistakes */
+/** @hime5 vpa-lintframe.test.settings-schema.described */
+const DESCRIBED = { description: "Leaves no TODO" };
+
+const pluginOf = (rule: unknown): Readonly<Record<string, unknown>> => ({
+  plugins: { notes: { rules: { one: rule } } },
+});
+
+/** @hime5 vpa-lintframe.test.settings-schema.mistakes */
 const MISTAKES: Readonly<Record<string, Mistake>> = {
   "a warn entry": {
     layer: { rules: { "notes/one": "warn" } },
@@ -81,13 +94,28 @@ const MISTAKES: Readonly<Record<string, Mistake>> = {
     at: ["rulez"],
   },
   [UNDESCRIBED]: {
-    layer: { plugins: { notes: { rules: { one: { meta: {} } } } } },
+    layer: pluginOf({ meta: {} }),
     says: "ルールの meta.description に説明を書く",
     at: ["plugins", "notes", "rules", "one"],
   },
   "a rule without meta": {
-    layer: { plugins: { notes: { rules: { one: { create: "nothing" } } } } },
+    layer: pluginOf({ create: "nothing" }),
     says: "ルールの meta.description に説明を書く",
+    at: ["plugins", "notes", "rules", "one"],
+  },
+  [WITHOUT_STRUCT]: {
+    layer: pluginOf({ meta: DESCRIBED, options: { max: Schema.Finite } }),
+    says: OPTIONS_AS_STRUCT,
+    at: ["plugins", "notes", "rules", "one"],
+  },
+  "a rule whose options are declared by a schema of any names": {
+    layer: pluginOf({ meta: DESCRIBED, options: Schema.Record(Schema.String, Schema.Finite) }),
+    says: OPTIONS_AS_STRUCT,
+    at: ["plugins", "notes", "rules", "one"],
+  },
+  "a rule whose options are declared by a schema of a text": {
+    layer: pluginOf({ meta: DESCRIBED, options: Schema.String }),
+    says: OPTIONS_AS_STRUCT,
     at: ["plugins", "notes", "rules", "one"],
   },
   "a Rust plugin without its module": {
@@ -97,29 +125,27 @@ const MISTAKES: Readonly<Record<string, Mistake>> = {
   },
 };
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.fine */
+/** @hime5 vpa-lintframe.test.settings-schema.fine */
 const FINE: Readonly<Record<string, unknown>> = {
+  ...pluginOf({ meta: DESCRIBED, options: Schema.Struct({ max: Schema.Finite }) }),
   marker: "left",
-  plugins: { notes: { rules: { one: { meta: { description: "Leaves no TODO" } } } } },
   rules: { "notes/one": ["error", { max: 1 }] },
   overrides: [{ files: ["docs/**"], rules: { "notes/one": "off" } }],
   ignores: ["old/**"],
 };
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.plan-arb */
+/** @hime5 vpa-lintframe.test.settings-schema.plan-arb */
 const planArb = record({
   under: array(nat({ max: MOST_BESIDE }), { maxLength: MOST_DEPTH }),
   beside: nat({ max: MOST_BESIDE }),
   mistake: constantFrom(NOTHING_WRONG, ...Rec.keys(MISTAKES)),
 });
 
-/** @hime5 vpa-lintframe.test.define-linter-settings.linter */
-const linter = defineLinter({
-  files: ["**/*.md"],
-  scope: "file",
-  settings: Schema.Struct({ marker: Schema.optionalKey(Schema.String) }),
-  lint: () => Effect.succeed({ findings: [] }),
-});
+/** @hime5 vpa-lintframe.test.settings-schema.strictly */
+const STRICTLY = { onExcessProperty: "error" } as const;
+
+/** @hime5 vpa-lintframe.test.settings-schema.own */
+const OwnSchema = Schema.Struct({ marker: Schema.optionalKey(Schema.String) });
 
 const mistakeOf = ({ mistake }: Plan): Option.Option<Mistake> => Rec.get(MISTAKES, mistake);
 
@@ -176,6 +202,7 @@ const reached = (plan: Plan): readonly string[] => {
     [
       [NOTHING_WRONG, !isMistaken],
       [UNDESCRIBED, plan.mistake === UNDESCRIBED],
+      [WITHOUT_STRUCT, plan.mistake === WITHOUT_STRUCT],
       [TOP, isMistaken && Arr.isReadonlyArrayEmpty(plan.under)],
       [DEEP, isMistaken && plan.under.length > SECOND],
     ] as const,
@@ -185,11 +212,11 @@ const reached = (plan: Plan): readonly string[] => {
 };
 
 oracleProperty({
-  id: "vpa-lintframe.define-linter.settings",
-  owns: ["src/define-linter.ts#settingsSchemaOf", "src/settings.ts#pluginsSchemaOf"],
+  id: "vpa-lintframe.settings-schema.mistakes",
+  owns: ["src/settings-schema.ts#settingsSchemaOf", "src/settings.ts#pluginsSchemaOf"],
   law: {
     statement:
-      "Settings with a mistake are refused before anything is linted, at whatever depth of extends it is written. The failure says what is expected there and the path from the key of the linter to the mistake, through every extends above it. A rule without a description is refused where its plugin is written. Settings without a mistake are accepted.",
+      "Settings with a mistake are refused before anything is linted, at whatever depth of extends it is written. The failure says what is expected there and the path from the key of the linter to the mistake, through every extends above it. A rule without a description, or one that declares its options by something else than a struct, is refused where its plugin is written. Settings without a mistake are accepted.",
     authority: "libs/vpa-lintframe/skills/write-linter/SKILL.md, Settings",
     limits: "One mistake at a time, at most four layers deep and four layers beside each other.",
   },
@@ -197,7 +224,7 @@ oracleProperty({
     arbitrary: planArb,
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
-    states: [NOTHING_WRONG, UNDESCRIBED, TOP, DEEP],
+    states: [NOTHING_WRONG, UNDESCRIBED, WITHOUT_STRUCT, TOP, DEEP],
     constructed: [
       {
         name: NOTHING_WRONG,
@@ -210,6 +237,11 @@ oracleProperty({
         build: (): Plan => ({ under: [], beside: 0, mistake: "a warn entry" }),
       },
       {
+        name: WITHOUT_STRUCT,
+        enters: [WITHOUT_STRUCT, TOP],
+        build: (): Plan => ({ under: [], beside: 0, mistake: WITHOUT_STRUCT }),
+      },
+      {
         name: DEEP,
         enters: [DEEP, UNDESCRIBED],
         build: (): Plan => ({ under: [SECOND, FIRST], beside: 1, mistake: UNDESCRIBED }),
@@ -220,7 +252,7 @@ oracleProperty({
   model: expectedOf,
   driver: (plan, observe) =>
     Effect.suspend(() =>
-      Schema.decodeUnknownEffect(linter.settings)(settingsOf(plan), { onExcessProperty: "error" }),
+      Schema.decodeUnknownEffect(settingsSchemaOf(OwnSchema))(settingsOf(plan), STRICTLY),
     ).pipe(
       Effect.match({ onFailure: ({ message }) => message, onSuccess: () => ACCEPTED }),
       Effect.catchCause((cause) => Effect.succeed(String(cause))),
