@@ -1,6 +1,7 @@
 import { sha256Of } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
+  Clock,
   Effect,
   FileSystem,
   Formatter,
@@ -9,7 +10,6 @@ import {
   Option,
   Order,
   Path,
-  Record as Rec,
   String as Str,
   pipe,
 } from "effect";
@@ -18,6 +18,7 @@ import type { Finding, Fix, Outcome } from "./diagnostic.ts";
 import { checksFailed, failWithAll } from "./errors.ts";
 import type { ToolError } from "./errors.ts";
 import { listGitFiles } from "./git.ts";
+import { literally } from "./given-files.ts";
 import type { ToolServices } from "./tool.ts";
 
 /** @hime5 vpa.fix-files.passes */
@@ -32,8 +33,14 @@ const TEXT_START = 0;
 /** @hime5 vpa.fix-files.one-pass */
 const ONE_PASS = 1;
 
+/** @hime5 vpa.fix-files.no-pass */
+const NO_PASS = 0;
+
 /** @hime5 vpa.fix-files.concurrency */
 const CONCURRENCY = 8;
+
+/** @hime5 vpa.fix-files.settling-time */
+const SETTLING_TIME = 2000;
 
 /** @hime5 vpa.fix-files.byte-order-mark */
 const BYTE_ORDER_MARK = "\uFEFF";
@@ -121,44 +128,75 @@ const writtenIn = (bytes: Uint8Array): Option.Option<Written> =>
     ),
   );
 
+/** @hime5 vpa.fix-files.state */
+interface State {
+  readonly stamp: string;
+  readonly digest: Option.Option<string>;
+}
+
+const stampOf = ({ ino, mtime, size }: FileSystem.File.Info): string =>
+  Formatter.format([ino, mtime, size]);
+
+const stateIn = (
+  root: string,
+  file: string,
+): Effect.Effect<Option.Option<State>, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* state() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = path.join(root, file);
+    const now = yield* Clock.currentTimeMillis;
+    const info = yield* fs.stat(target);
+    const isSettled = Option.exists(info.mtime, (time) => time.getTime() < now - SETTLING_TIME);
+    const digest = yield* fs
+      .readFile(target)
+      .pipe(Effect.flatMap(sha256Of), Effect.when(Effect.succeed(!isSettled)));
+    return { stamp: stampOf(info), digest };
+  }).pipe(Effect.option);
+
+/** @hime5 vpa.fix-files.states */
+type States = HashMap.HashMap<string, State>;
+
+const statesOf = (
+  root: string,
+  files: readonly string[],
+): Effect.Effect<States, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.forEach(
+    files,
+    (file) => stateIn(root, file).pipe(Effect.map(Option.map((state) => [file, state] as const))),
+    { concurrency: CONCURRENCY },
+  ).pipe(Effect.map((states) => HashMap.fromIterable(Arr.getSomes(states))));
+
 /** @hime5 vpa.fix-files.read */
 interface Read {
   readonly target: string;
   readonly bytes: Uint8Array;
-  readonly state: string;
 }
 
-const readIn = (
+const isStill =
+  (state: State) =>
+  (stamp: string, digest: string): boolean =>
+    stamp === state.stamp &&
+    Option.match(state.digest, { onNone: () => true, onSome: (before) => before === digest });
+
+const readUnchanged = (
   root: string,
-  file: string,
+  { file, state }: FixableFile,
 ): Effect.Effect<Option.Option<Read>, never, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* read() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const target = path.join(root, file);
-    const { ino, mtime } = yield* fs.stat(target);
     const bytes = yield* fs.readFile(target);
+    const stamp = yield* Effect.map(fs.stat(target), stampOf);
     const digest = yield* sha256Of(bytes);
-    return { target, bytes, state: Formatter.format([digest, ino, mtime]) };
-  }).pipe(Effect.option);
-
-const statesOf = Effect.fn(function* statesOf(root: string, given: readonly string[]) {
-  const files = yield* listGitFiles(root, given);
-  const states = yield* Effect.forEach(
-    files,
-    (file) =>
-      readIn(root, file).pipe(
-        Effect.map(Option.map(({ state }): readonly [string, string] => [file, state])),
-      ),
-    { concurrency: CONCURRENCY },
-  );
-  return HashMap.fromIterable(Arr.getSomes(states));
-});
+    return Option.liftPredicate({ target, bytes }, () => isStill(state)(stamp, digest));
+  }).pipe(Effect.option, Effect.map(Option.flatten));
 
 /** @hime5 vpa.fix-files.fixable-file */
 interface FixableFile {
   readonly file: string;
-  readonly state: string;
+  readonly state: State;
   readonly fixables: readonly Fixable[];
 }
 
@@ -183,65 +221,121 @@ const writeFixed = Effect.fn(function* writeFixed(
 
 const fixFile =
   (root: string) =>
-  (given: FixableFile): Effect.Effect<boolean, ToolError, FileSystem.FileSystem | Path.Path> =>
-    readIn(root, given.file).pipe(
-      Effect.map(Option.filter((now) => now.state === given.state)),
+  (
+    given: FixableFile,
+  ): Effect.Effect<readonly string[], ToolError, FileSystem.FileSystem | Path.Path> =>
+    readUnchanged(root, given).pipe(
       Effect.flatMap(
         Option.match({
           onNone: () => Effect.succeed(true),
           onSome: (unchanged) => writeFixed(unchanged, given),
         }),
       ),
+      Effect.map((isChanged) =>
+        pipe(
+          [given.file],
+          Arr.filter(() => isChanged),
+        ),
+      ),
     );
+
+const changedBy = (
+  root: string,
+  states: States,
+  findings: readonly Finding[],
+): Effect.Effect<readonly string[], ToolError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* changed() {
+    const byFile = Map.groupBy(fixableIn(findings), ({ file }) => file);
+    const files = pipe(
+      Arr.fromIterable(byFile),
+      Arr.map(([file, fixables]) =>
+        pipe(
+          HashMap.get(states, file),
+          Option.map((state): FixableFile => ({ file, state, fixables })),
+        ),
+      ),
+      Arr.getSomes,
+    );
+    const [names, failures] = yield* Effect.partition(files, fixFile(root), { concurrency: 1 });
+    yield* pipe(
+      failures,
+      Arr.map(({ message }) => message),
+      failWithAll,
+    );
+    return Arr.flatten(names);
+  });
 
 interface Fixing<Failure, Services> {
   readonly root: string;
   readonly given: readonly string[];
-  readonly check: Effect.Effect<Outcome, Failure, Services>;
+  readonly takesPathspecs: boolean;
+  readonly check: (given: readonly string[]) => Effect.Effect<Outcome, Failure, Services>;
+}
+
+/** @hime5 vpa.fix-files.nothing-found */
+const NOTHING_FOUND: Outcome = { findings: [] };
+
+/** @hime5 vpa.fix-files.fixed */
+interface Fixed {
+  readonly outcome: Outcome;
+  readonly changed: readonly string[];
+}
+
+const checkAndFix = <Failure, Services>(
+  { root, given, takesPathspecs, check }: Fixing<Failure, Services>,
+  files: Option.Option<readonly string[]>,
+): Effect.Effect<Fixed, Failure | ToolError, Services | ToolServices> =>
+  Effect.gen(function* fixed() {
+    const pathspecs = pipe(
+      given,
+      Arr.filter(() => takesPathspecs),
+    );
+    const listed = yield* Option.match(files, {
+      onNone: () => listGitFiles(root, pathspecs),
+      onSome: (some) => Effect.succeed(some),
+    });
+    const states = yield* statesOf(root, listed);
+    const outcome = yield* Option.match(files, {
+      onNone: () => check(given),
+      onSome: (some) =>
+        check(pipe(some, Arr.map(literally))).pipe(
+          Effect.orElseSucceed((): Outcome => NOTHING_FOUND),
+        ),
+    });
+    const changed = yield* changedBy(root, states, outcome.findings);
+    return { outcome, changed };
+  });
+
+/** @hime5 vpa.fix-files.pass */
+interface Pass {
+  readonly left: number;
+  readonly files: Option.Option<readonly string[]>;
 }
 
 /** @internal */
-export const fixing = <Failure, Services>({
-  root,
-  given,
-  check,
-}: Fixing<Failure, Services>): Effect.Effect<
-  Outcome,
-  Failure | ToolError,
-  Services | ToolServices
-> => {
-  const pass = (
-    left: number,
-  ): Effect.Effect<Outcome, Failure | ToolError, Services | ToolServices> =>
-    Effect.gen(function* checkAndFix() {
-      if (left === TEXT_START) {
-        return yield* check;
+export const fixing = <Failure, Services>(
+  request: Fixing<Failure, Services>,
+): Effect.Effect<Outcome, Failure | ToolError, Services | ToolServices> => {
+  const pass = ({
+    left,
+    files,
+  }: Pass): Effect.Effect<Outcome, Failure | ToolError, Services | ToolServices> =>
+    Effect.gen(function* passOver() {
+      if (left === NO_PASS) {
+        return yield* request.check(request.given);
       }
-      const states = yield* statesOf(root, given);
-      const outcome = yield* check;
-      const files = pipe(
-        Arr.groupBy(fixableIn(outcome.findings), ({ file }) => file),
-        Rec.toEntries,
-        Arr.map(([file, fixables]) =>
-          pipe(
-            HashMap.get(states, file),
-            Option.map((state): FixableFile => ({ file, state, fixables })),
-          ),
-        ),
-        Arr.getSomes,
-      );
-      const [changed, failures] = yield* Effect.partition(files, fixFile(root), {
-        concurrency: 1,
-      });
-      yield* pipe(
-        failures,
-        Arr.map(({ message }) => message),
-        failWithAll,
-      );
-      if (Arr.contains(changed, true)) {
-        return yield* pass(left - ONE_PASS);
+      const { outcome, changed } = yield* checkAndFix(request, files);
+      if (Arr.isReadonlyArrayNonEmpty(changed)) {
+        const isLimitable = request.takesPathspecs && outcome.readsWholeRepository !== true;
+        return yield* pass({
+          left: left - ONE_PASS,
+          files: Option.liftPredicate(changed, () => isLimitable),
+        });
+      }
+      if (Option.isSome(files)) {
+        return yield* pass({ left, files: Option.none() });
       }
       return outcome;
     });
-  return pass(PASSES).pipe(Effect.withSpan("vpa.fix"));
+  return pass({ left: PASSES, files: Option.none() }).pipe(Effect.withSpan("vpa.fix"));
 };

@@ -1,3 +1,10 @@
-import { defineConfig as defineViteConfig } from "vite-plus";
+import { Effect } from "effect";
+import type { UserConfig } from "vite-plus";
 
-export const defineConfig: typeof defineViteConfig = defineViteConfig;
+/** @stability experimental */
+export const defineConfig = (config: UserConfig): Promise<UserConfig> =>
+  Effect.runPromise(
+    Effect.promise(() => import("vite-plus")).pipe(
+      Effect.map((vitePlus) => vitePlus.defineConfig(config)),
+    ),
+  );

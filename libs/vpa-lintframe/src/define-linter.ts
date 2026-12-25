@@ -1,3 +1,4 @@
+import { listGitEntries } from "@r_masseater/vpa";
 import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Predicate, Schema, SchemaIssue, SchemaParser } from "effect";
 import type { SchemaAST } from "effect";
@@ -34,6 +35,7 @@ export interface LintCall<Rule, Own> {
   readonly root: string;
   readonly groups: readonly LintGroup<Rule>[];
   readonly settings: Own;
+  readonly listing: ReturnType<typeof listGitEntries>;
 }
 
 /** @stability experimental */
@@ -64,7 +66,6 @@ export interface ResolveRequest<Settings> {
 
 /** @stability experimental */
 export interface PlanRequest<Settings> {
-  readonly key: string;
   readonly root: string;
   readonly settings: Settings;
   readonly files: readonly string[];
@@ -115,9 +116,15 @@ const settingsSchemaOf = <Rule extends RuleMeta, Fields extends OwnFields>(
     input: unknown,
     options: SchemaAST.ParseOptions,
   ): Effect.Effect<LintSettings<Rule, Schema.Struct.Type<Fields>>, SchemaIssue.Issue> => {
-    const bases = Effect.forEach(basesOf(input), (base) => decode(base, options), {
-      concurrency: 1,
-    });
+    const bases = Effect.forEach(
+      basesOf(input),
+      (base, index) =>
+        Effect.mapError(
+          decode(base, options),
+          (issue) => new SchemaIssue.Pointer(["extends", index], issue),
+        ),
+      { concurrency: 1 },
+    );
     return SchemaParser.decodeUnknownEffect(layer)(input, options).pipe(
       Effect.andThen(bases),
       Effect.as(input),
@@ -139,7 +146,7 @@ export const defineLinter = <Rule extends RuleMeta, Fields extends OwnFields>(
 ): Linter<Rule, Schema.Struct.Type<Fields>> => ({
   settings: settingsSchemaOf<Rule, Fields>(definition.settings),
   check: (context: ToolContext<LintSettings<Rule, Schema.Struct.Type<Fields>>>) =>
-    preparedOf({ key: context.key, scope: definition.scope, settings: context.settings }).pipe(
+    preparedOf({ scope: definition.scope, settings: context.settings }).pipe(
       Effect.flatMap((prepared) =>
         checkFiles({
           files: definition.files,
@@ -154,16 +161,19 @@ export const defineLinter = <Rule extends RuleMeta, Fields extends OwnFields>(
   definePlugin: (plugin) => plugin,
   nativePlugin: (module) => ({ native: module }),
   resolve: ({ settings, file }) =>
-    preparedOf({ key: "resolve", scope: definition.scope, settings }).pipe(
+    preparedOf({ scope: definition.scope, settings }).pipe(
       Effect.map((prepared) => activeRules(prepared.folded, prepared.plugins)(file)),
     ),
-  plan: ({ key, root, settings, files }) =>
-    preparedOf({ key, scope: definition.scope, settings }).pipe(
-      Effect.map((prepared) => ({
+  plan: ({ root, settings, files }) =>
+    Effect.gen(function* plan() {
+      const prepared = yield* preparedOf({ scope: definition.scope, settings });
+      const listing = yield* Effect.cached(listGitEntries(root, []));
+      return {
         root,
         groups: grouped(plannedAmong({ files: definition.files, prepared })(files)),
         settings: prepared.folded.own,
+        listing,
         rules: Arr.length(enabledIds(prepared.folded)),
-      })),
-    ),
+      };
+    }),
 });

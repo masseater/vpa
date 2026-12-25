@@ -1,4 +1,5 @@
-import { Predicate, Schema } from "effect";
+import { Predicate, Schema, SchemaParser } from "effect";
+import type { Effect, SchemaIssue } from "effect";
 
 /** @hime5 vpa-lintframe.settings.scope */
 export type Scope = "file" | "repository";
@@ -87,9 +88,22 @@ const NativePluginSchema = Schema.Struct({ native: Schema.String });
 
 /** @internal */
 export const pluginsSchemaOf = <Rule extends RuleMeta>(): Schema.Codec<
-  Readonly<Record<string, Plugin<Rule> | NativePlugin>>
+  Readonly<Record<string, Plugin<Rule> | NativePlugin>>,
+  Readonly<Record<string, unknown>>
 > => {
-  const rule = Schema.declare((value: unknown): value is Rule => isRuleMeta(value));
+  const rule = Schema.declare((value: unknown): value is Rule => isRuleMeta(value), {
+    message: "ルールの meta.description に説明を書く",
+  });
   const plugin = Schema.Struct({ rules: Schema.Record(Schema.String, rule) });
-  return Schema.Record(Schema.String, Schema.Union([plugin, NativePluginSchema]));
+  const either = Schema.declareConstructor<Plugin<Rule> | NativePlugin, unknown>()(
+    [],
+    () =>
+      (input, _self, options): Effect.Effect<Plugin<Rule> | NativePlugin, SchemaIssue.Issue> => {
+        if (Predicate.hasProperty(input, "native")) {
+          return SchemaParser.decodeUnknownEffect(NativePluginSchema)(input, options);
+        }
+        return SchemaParser.decodeUnknownEffect(plugin)(input, options);
+      },
+  );
+  return Schema.Record(Schema.String, either);
 };

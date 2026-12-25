@@ -1,13 +1,14 @@
-import { listGitFiles } from "@r_masseater/vpa";
+import { filesAmong, givenFiles, listGitEntries } from "@r_masseater/vpa";
 import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
 import { checkEachFile } from "./each-file.ts";
-import type { FileCheck } from "./file-check.ts";
-import { grouped } from "./group.ts";
+import { lintIn } from "./file-check.ts";
+import type { FileCheck, ListedCheck } from "./file-check.ts";
 import type { Planned } from "./group.ts";
-import type { NativeRule } from "./native-rule.ts";
-import { plannedAmong } from "./targets.ts";
+import { inOrder } from "./order.ts";
+import { placesOf } from "./places.ts";
+import { isTargetOf, plannedAmong } from "./targets.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
@@ -35,44 +36,48 @@ const distinctRules = (planned: readonly Planned<unknown>[]): number => {
   );
 };
 
-const checkTogether = <Rule, Own>(
-  check: FileCheck<Rule, Own>,
-  planned: readonly Planned<Rule | NativeRule>[],
-): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
-  Arr.match(grouped(planned), {
-    onEmpty: () => Effect.succeed<readonly Finding[]>([]),
-    onNonEmpty: (groups) =>
-      check.lint({ root: check.context.root, groups, settings: check.prepared.folded.own }),
-  });
+/** @hime5 vpa-lintframe.check-files.repository-files */
+interface RepositoryFiles {
+  readonly listed: readonly string[];
+  readonly asked: readonly string[];
+}
 
 const checkWithin = <Rule, Own>(
-  check: FileCheck<Rule, Own>,
-  asked: readonly string[],
+  check: ListedCheck<Rule, Own>,
+  { listed, asked }: RepositoryFiles,
 ): Effect.Effect<readonly Finding[], ToolError, ToolServices> => {
-  const places = new Set(asked);
-  return listGitFiles(check.context.root, []).pipe(
-    Effect.flatMap((listed) => checkTogether(check, plannedAmong(check)(listed))),
-    Effect.map(Arr.filter(({ file }) => places.has(file))),
+  const isAsked = placesOf(asked);
+  return Effect.map(
+    lintIn(check)(plannedAmong(check)(listed)),
+    Arr.filter(({ file }) => isAsked(file)),
   );
 };
 
 /** @internal */
 export const checkFiles = <Rule, Own>(
-  check: FileCheck<Rule, Own>,
+  given: FileCheck<Rule, Own>,
 ): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* checkAll() {
-    const { root, key, arguments: given } = check.context;
-    const listed = yield* listGitFiles(root, given);
-    const planned = plannedAmong(check)(listed);
-    yield* Effect.annotateCurrentSpan(`${key}.files`, Arr.length(planned));
+    const { context } = given;
+    const entries = yield* listGitEntries(context.root, []);
+    const listed = yield* filesAmong(context.root, entries);
+    const asked = yield* givenFiles({ context, listed, isTarget: isTargetOf(given) });
+    const check = { ...given, listing: Effect.succeed(entries) };
+    const planned = plannedAmong(check)(asked);
+    yield* Effect.annotateCurrentSpan(`${context.key}.files`, Arr.length(planned));
     const findings = yield* Effect.suspend(() => {
       if (check.scope === "file") {
         return checkEachFile(check, planned);
       }
-      if (Arr.isReadonlyArrayEmpty(given) || Arr.isReadonlyArrayEmpty(planned)) {
-        return checkTogether(check, planned);
+      if (Arr.isReadonlyArrayEmpty(context.arguments)) {
+        return lintIn(check)(planned);
       }
-      return checkWithin(check, listed);
+      return checkWithin(check, { listed, asked });
     });
-    return { findings, files: Arr.length(planned), rules: distinctRules(planned) };
+    return {
+      findings: inOrder(findings),
+      files: Arr.length(planned),
+      rules: distinctRules(planned),
+      readsWholeRepository: check.scope === "repository",
+    };
   });
