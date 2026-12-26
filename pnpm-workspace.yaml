@@ -14,7 +14,7 @@ catalog:
   "@commitlint/lint": 21.3.0
   "@commitlint/load": 21.3.0
   "@commitlint/types": 21.3.0
-  "@tanstack/oracles": 0.0.8
+  "@tanstack/oracles": 0.0.9
   "@textlint/config-loader": 16.2.0
   "@textlint/kernel": 16.2.0
   "@textlint/utils": 16.2.0
