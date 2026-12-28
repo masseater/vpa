@@ -1,7 +1,16 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array as Arr, Effect, FileSystem, Path, Ref, String as Str, pipe } from "effect";
+import {
+  Array as Arr,
+  ConfigProvider,
+  Effect,
+  FileSystem,
+  Path,
+  Ref,
+  String as Str,
+  pipe,
+} from "effect";
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -55,6 +64,10 @@ const commandsFor = (files: Files): Effect.Effect<readonly string[], never, Fixt
     const ran = yield* Ref.make<readonly string[]>([]);
     yield* buildPackage({ directory, output: "words.node" }).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawnerNoting(real, ran)),
+      Effect.provideService(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.fromUnknown({ XDG_CACHE_HOME: directory }),
+      ),
     );
     return yield* Ref.get(ran);
   }).pipe(Effect.orDie);
