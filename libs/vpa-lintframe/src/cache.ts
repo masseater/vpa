@@ -42,9 +42,10 @@ const FindingSchema = Schema.Struct({
   line: PositionSchema,
   column: PositionSchema,
   length: PositionSchema,
+  excerpt: Schema.optional(Schema.String),
   message: Schema.String,
   fix: Schema.optional(FixSchema),
-});
+} satisfies Readonly<Record<keyof Finding, Schema.Top>>);
 
 /** @hime5 vpa-lintframe.cache.entry-schema */
 const EntrySchema = Schema.Struct({
