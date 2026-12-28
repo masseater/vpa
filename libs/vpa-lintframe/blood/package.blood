@@ -1,0 +1,8 @@
+Package {
+    name: "vpa_lintframe"
+    caps: []
+    ffi: Ffi {
+        symbols: ["vpa_lintframe_*"]
+        common: Link { c_sources: ["napi.c"] }
+    }
+}

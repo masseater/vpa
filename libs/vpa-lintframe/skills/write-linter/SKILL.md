@@ -136,6 +136,74 @@ Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.met
 
 The linter picks the Rust rules of a group with `isNativeRule(active.rule)` and hands them all to one `checkNative({ root, files, read })(rules)` from `@r_masseater/vpa-lintframe/addon`. `Read` is the type of `read`, so a linter that reads files in TypeScript also has a crate that declares that type.
 
+### Rules written in Blood
+
+A Blood rule is a function that the plugin's `run` calls by the rule's name. Take the Blood half of the frame as a Git dependency at the same tag as a Rust crate, from `libs/vpa-lintframe/blood`, and pin the `blood` command in `dependencies` of `vite.config.ts` (<skill:@r_masseater/vpa-dependencies#install-cli-tools>) at the version that `toolchain` of `workspace.blood` names.
+
+```blood
+Package {
+    name: "words"
+    entry: "words"
+    caps: []
+    deps: [
+        Dep {
+            name: "vpa_lintframe"
+            source: .Git { url: "https://github.com/masseater/vpa.git", tag: "vpa-lintframe-v0.9.0", path: "libs/vpa-lintframe/blood" }
+            caps: []
+            allow_ffi: true
+        }
+    ]
+    ffi: Ffi { symbols: ["vpa_lintframe_*", "napi_register_module_v1"] }
+}
+```
+
+```blood
+namespace words
+
+priv fn no_todo(input: vpa_lintframe.Input<std.json.Value>, mut found: Vec<vpa_lintframe.Finding>) {
+    for file in input.files {
+        if (try file.text.find("TODO")) is .Ok(at) {
+            found.push(vpa_lintframe.Finding {
+                file: file.path.clone(),
+                message: "TODO is left",
+                fix: .Some(file.fix(at, at + 4, "DONE")),
+            })
+        }
+    }
+}
+
+priv fn run(
+    input: vpa_lintframe.Input<std.json.Value>,
+    call: vpa_lintframe.Call,
+    mut found: Vec<vpa_lintframe.Finding>,
+) -> Result<(), vpa_lintframe.Refused> {
+    if call.name == "no-todo" {
+        no_todo(input, mut found)
+        return .Ok(())
+    }
+    .Err(vpa_lintframe.Refused { message: "no rule ${call.name}" })
+}
+
+@export("vpa_lintframe_rules")
+pub fn rules(target: u64) -> u8 needs { vpa_lintframe.Answer } {
+    vpa_lintframe.reply_rules([vpa_lintframe.Meta { name: "no-todo", description: "Leaves no TODO in a file" }], target)
+}
+
+@export("vpa_lintframe_check")
+pub fn check(input: [u8], calls: [u8], target: u64) -> u8 needs { vpa_lintframe.Answer } {
+    vpa_lintframe.reply_each<std.json.Value>(input, calls, target, run)
+}
+
+@export("napi_register_module_v1")
+pub fn register(env: u64, exports: u64) -> u64 needs { vpa_lintframe.Bridge } {
+    vpa_lintframe.register(env, exports)
+}
+```
+
+The three exports are the same in every plugin, because Blood exports only the `@export` functions of the package that it builds. A rule that cannot check returns `.Err(Refused { message })`, and the check fails with `<rule> failed: <message>`. A plugin that runs all the rules at once, as `plugin!(rules:, check:)` does, calls `reply` with a `run(Input<Read>, [Call])` that returns the findings of each rule in order.
+
+Put the module that exports `linter.nativePlugin(import.meta.url)` next to the `package.blood`. In a repository, the frame builds it with `blood build` into `node_modules/.cache/vpa-lintframe` of the nearest package. `build-addon --crate <dir>/package.blood --profile release` builds the addon that a package publishes.
+
 ## Common Mistakes
 
 - **`"warn"` in `rules`.** A finding either fails the check or is not a rule. Use `"error"` or `"off"`.
@@ -144,6 +212,8 @@ The linter picks the Rust rules of a group with `isNativeRule(active.rule)` and 
 - **One `checkNative` call per rule.** Each call writes all the files out and has the addon parse them again, so ten rules take ten times as long. Pass every Rust rule of the group in one call.
 - **An addon built for another version.** The check fails with `vpa-lintframe <version> で作ってあり、<version> と合わない`. Move the tag in `Cargo.toml` to the installed npm version.
 - **`unsafe_code = "forbid"`.** `plugin!` cannot allow it inside the crate, and the build fails.
+- **A Blood plugin without the `napi_register_module_v1` export, or with `ffi.symbols` leaving it out.** Node.js fails with `Module did not self-register`.
+- **A Blood rule that traps, such as on an index out of range.** Blood cannot catch a trap, so the check fails with the trap's message and no rule name. Return `Refused` for what the rule cannot handle.
 
 ## Completion
 

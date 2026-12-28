@@ -4,4 +4,6 @@ This workspace is the frame that every linter built on vpa shares: the settings 
 
 The Rust crate in `crate/` is the other half of `src/addon/`. Change the input a rule receives, the findings it returns or the functions `plugin!` exports on both sides together, and keep the version check in `vpaLintframeVersion` reading this workspace's `package.json`. Linter crates take the crate as a Git dependency at the tag that `msch publish` writes for each release, so the crate is not in the npm package.
 
+The Blood package in `blood/` is the same half for rules written in Blood: it answers through the C bridge in `blood/napi.c`, which reports the protocol `blood-1` in place of a version because a Blood build cannot read `package.json`. Change it together with the crate, and change `blood-1` in `napi.c` and `src/addon/native.ts` together when its input or output changes. `test-plugin-blood/` mirrors `test-plugin/`, and the native tests run on both.
+
 Keep the cache without a switch to turn it off. A rule that reads files other than the one it reports on sets `meta.readsOtherFiles` and runs on every check.
