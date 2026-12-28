@@ -222,6 +222,47 @@ const reportsHealth = Effect.gen(function* reportsHealth() {
   deepStrictEqual(placesOf(plain), []);
 });
 
+/** @hime5 vpa-fallow.test.fallow-check.styled-project */
+const STYLED_PROJECT: Files = {
+  ...CLEAN_PROJECT,
+  "index.html": '<main class="shell"></main>\n',
+  "src/index.ts": Arr.join(
+    [
+      'import { html } from "effect/ui/html";',
+      'import "./look.css";',
+      'import { label } from "./label.ts";',
+      "",
+      'const drawn = (name: string) => html.span.class("drawing", name)();',
+      'export const used = (tag: string) => [html.p.class(`widest`, tag)(), drawn("dropping"), label];',
+      "",
+    ],
+    "\n",
+  ),
+  "src/label.ts": 'export const label = "plainly";\n',
+  "src/look.test.ts": 'import { html } from "effect/ui/html";\n\nhtml.p.class("tested")();\n',
+  "src/look.css": pipe(
+    ["shell", "drawing", "dropping", "widest", "plainly", "tested", "nowhere"],
+    Arr.map((name) => `.${name} { color: red; }\n`),
+    Arr.join(""),
+  ),
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.reports-unwritten-classes */
+const reportsUnwrittenClasses = Effect.gen(function* reportsUnwrittenClasses() {
+  const root = yield* directoryWith(STYLED_PROJECT);
+  const { findings } = yield* checked(root, { rules: { "css-dead-surface": "error" } });
+  const messages = pipe(
+    findings,
+    Arr.filter(({ rule }) => rule === "fallow/css-dead-surface"),
+    Arr.map(({ message }) => message),
+  );
+  deepStrictEqual(messages, [
+    "[css-dead-surface] unreferenced-css-class: `plainly`",
+    "[css-dead-surface] unreferenced-css-class: `tested`",
+    "[css-dead-surface] unreferenced-css-class: `nowhere`",
+  ]);
+});
+
 /** @hime5 vpa-fallow.test.fallow-check.passes-when-clean */
 const passesWhenClean = Effect.gen(function* passesWhenClean() {
   const root = yield* directoryWith(CLEAN_PROJECT);
@@ -358,4 +399,11 @@ layer(nodeLayer)("fallowCheck", (it) => {
   it.effect("leaves no process behind when one run fails", () => stopsTheOthers);
 
   it.effect("reports a missing fallow as a finding", () => reportsMissingFallow);
+});
+
+layer(nodeLayer)("fallowCheck on styles", (it) => {
+  it.effect(
+    "reports a CSS class only when no source that uses effect/ui/html writes it",
+    () => reportsUnwrittenClasses,
+  );
 });

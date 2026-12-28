@@ -5,6 +5,7 @@ import { Array as Arr, Effect, FileSystem, HashSet, Option, Path, pipe } from "e
 import { readsOf } from "./fallow-launch.ts";
 import type { Read } from "./fallow-report.ts";
 import type { Settings } from "./settings.ts";
+import { withoutWrittenClasses } from "./written-classes.ts";
 
 type Outcome = ReturnType<typeof mergeOutcomes>;
 
@@ -101,5 +102,6 @@ export const fallowCheck = ({
     }
     const given = yield* givenFiles(root, pathspecs);
     const reads = yield* readsOf({ root, launcher, settings });
-    return outcomeOf(reads, given);
+    const { findings, files } = outcomeOf(reads, given);
+    return { findings: yield* withoutWrittenClasses(root, reads, findings), files };
   });
