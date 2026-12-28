@@ -94,6 +94,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 vpa-lintframe = { git = "https://github.com/masseater/vpa", tag = "vpa-lintframe-v0.8.0" }
+memchr = "2"
 serde_json = "1"
 
 [lints.rust]
@@ -101,7 +102,8 @@ unsafe_code = "deny"
 ```
 
 ```rust
-use vpa_lintframe::{Context, Finding, Rule, plugin};
+use memchr::memmem::Finder;
+use vpa_lintframe::{Context, Finding, Refused, Rule, plugin};
 
 pub struct NoTodo;
 
@@ -110,10 +112,11 @@ impl Rule for NoTodo {
     const NAME: &'static str = "no-todo";
     const DESCRIPTION: &'static str = "Leaves no TODO in a file";
 
-    fn check(&self, context: &mut Context<'_, Self::Read>) {
+    fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
         let word = context.options()["word"].as_str().unwrap_or("TODO");
+        let finder = Finder::new(word);
         for file in context.files() {
-            for (at, _) in file.text.match_indices(word) {
+            for at in finder.find_iter(file.text.as_bytes()) {
                 context.report(Finding {
                     file: file.path.clone(),
                     message: format!("{word} is left"),
@@ -122,6 +125,7 @@ impl Rule for NoTodo {
                 });
             }
         }
+        Ok(())
     }
 }
 
@@ -130,7 +134,7 @@ plugin!(NoTodo);
 
 Set `fix` where the correction is certain. `file.fix` takes the range in bytes of the file's text. `--fix` of the linter writes it, as <skill:@r_masseater/vpa#write-tool> describes for a `fix` returned by TypeScript.
 
-`plugin!(NoTodo, NoFixme)` exports several rules, which share one `Read` type because they get the same input. A plugin that knows its rules only at run time, such as one that wraps another linter, exports `plugin!(rules: described, check: run)`. `described()` returns a `Vec<Meta>`, and `run(&Input<Read>, &[Call])` gets all the rules to run at once and returns the findings of each in the same order, so it can parse a file once for all of them. A rule that panics fails the check under its name, unless the release profile sets `panic = "abort"`, which ends Node.js.
+`plugin!(NoTodo, NoFixme)` exports several rules, which share one `Read` type because they get the same input. A plugin that knows its rules only at run time, such as one that wraps another linter, exports `plugin!(rules: described, check: run)`. `described()` returns a `Vec<Meta>`, and `run(&Input<Read>, &[Call])` gets all the rules to run at once and returns the findings of each in the same order, so it can parse a file once for all of them. A rule that cannot handle its input returns `Err(Refused::new(reason))`, and the check fails with `<rule> failed: <reason>`. A rule that panics fails the check with `<rule> panicked: <message>` and prints the panic, unless the release profile sets `panic = "abort"`, which ends Node.js.
 
 Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.meta.url)` from it. In a repository, the frame builds the crate with Cargo before the check. A published package carries the addon that `build-addon --profile release` builds, and the frame loads it from the package's `native` directory, or else from the platform package `<package>-<platform>` (such as `@scope/words-linux-x64-gnu`) whose `main` is the addon.
 
@@ -211,6 +215,7 @@ Put the module that exports `linter.nativePlugin(import.meta.url)` next to the `
 - **A rule that takes `groups` for the whole repository.** From the second check on it sees only the files that changed. Read the others from `root`, or use `scope: "repository"`.
 - **One `checkNative` call per rule.** Each call writes all the files out and has the addon parse them again, so ten rules take ten times as long. Pass every Rust rule of the group in one call.
 - **An addon built for another version.** The check fails with `vpa-lintframe <version> で作ってあり、<version> と合わない`. Move the tag in `Cargo.toml` to the installed npm version.
+- **A Rust rule that searches text with `str::find` or `match_indices`.** On the 438 files of the vpa repository they took 8 times the instructions of `memchr::memmem`. Build one `memchr::memmem::Finder` for the rule and search the bytes of each file with it.
 - **`unsafe_code = "forbid"`.** `plugin!` cannot allow it inside the crate, and the build fails.
 - **A Blood plugin without the `napi_register_module_v1` export, or with `ffi.symbols` leaving it out.** Node.js fails with `Module did not self-register`.
 - **A Blood rule that traps, such as on an index out of range.** Blood cannot catch a trap, so the check fails with the trap's message and no rule name. Return `Refused` for what the rule cannot handle.

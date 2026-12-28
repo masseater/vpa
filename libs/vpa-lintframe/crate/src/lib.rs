@@ -129,13 +129,27 @@ impl<'input, Read> Context<'input, Read> {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refused {
+    pub message: String,
+}
+
+impl Refused {
+    #[must_use]
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+        }
+    }
+}
+
 pub trait Rule {
     type Read: DeserializeOwned;
     const NAME: &'static str;
     const DESCRIPTION: &'static str;
     const READS_OTHER_FILES: bool = false;
 
-    fn check(&self, context: &mut Context<'_, Self::Read>);
+    fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused>;
 }
 
 #[derive(Debug, Serialize)]
@@ -185,7 +199,8 @@ pub fn run<R: Rule>(
         options,
         findings: Vec::new(),
     };
-    caught(R::NAME, || rule.check(&mut context))?;
+    caught(R::NAME, || rule.check(&mut context))?
+        .map_err(|refused| format!("{} failed: {}", R::NAME, refused.message))?;
     Ok(context.findings)
 }
 
@@ -265,7 +280,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        Call, Context, File, Finding, Input, Meta, Rule, answer, run, units_before_blocks,
+        Call, Context, File, Finding, Input, Meta, Refused, Rule, answer, run, units_before_blocks,
     };
 
     struct Shout;
@@ -275,7 +290,7 @@ mod tests {
         const NAME: &'static str = "shout";
         const DESCRIPTION: &'static str = "Leaves no exclamation mark";
 
-        fn check(&self, context: &mut Context<'_, Self::Read>) {
+        fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
             let marks = context.options()["mark"].as_str().unwrap_or("!").to_owned();
             for file in context.files() {
                 for (at, _) in file.text.match_indices(&marks) {
@@ -287,6 +302,23 @@ mod tests {
                     });
                 }
             }
+            Ok(())
+        }
+    }
+
+    struct Refuses;
+
+    impl Rule for Refuses {
+        type Read = Value;
+        const NAME: &'static str = "refuses";
+        const DESCRIPTION: &'static str = "Refuses every file";
+
+        fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
+            if context.files().is_empty() {
+                Ok(())
+            } else {
+                Err(Refused::new(format!("read {}", context.read())))
+            }
         }
     }
 
@@ -297,8 +329,9 @@ mod tests {
         const NAME: &'static str = "breaks";
         const DESCRIPTION: &'static str = "Fails on every input";
 
-        fn check(&self, context: &mut Context<'_, Self::Read>) {
+        fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
             assert!(context.files().is_empty(), "read {}", context.read());
+            Ok(())
         }
     }
 
@@ -330,6 +363,7 @@ mod tests {
             .iter()
             .map(|call| match call.name.as_str() {
                 Shout::NAME => run(&Shout, input, &call.options),
+                Refuses::NAME => run(&Refuses, input, &call.options),
                 Breaks::NAME => run(&Breaks, input, &call.options),
                 name => Err(format!("no rule {name}")),
             })
@@ -393,6 +427,13 @@ mod tests {
                 [{ "file": "1.md", "message": "! in /r", "fix": { "range": [1, 2], "text": "." } }],
             ])
         );
+    }
+
+    #[test]
+    fn a_rule_that_refuses_fails_the_check_with_its_name() {
+        let rules = json!([{ "name": "refuses", "options": {} }]).to_string();
+        let failed = answer(&input(&["a"]), &rules, check).expect_err("a failure");
+        assert_eq!(failed, r#"refuses failed: read {"kind":"words"}"#);
     }
 
     #[test]
