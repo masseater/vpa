@@ -14,7 +14,7 @@ typedef struct napi_callback_info__ *napi_callback_info;
 typedef int napi_status;
 typedef napi_value (*napi_callback)(napi_env, napi_callback_info);
 
-#define PROTOCOL "blood-1"
+#define PROTOCOL "blood-2"
 
 enum { NAPI_OK = 0, NAPI_UINT8_ARRAY = 1, ANSWERED = 1, REFUSED = 2, ARGUMENTS = 2 };
 

@@ -132,10 +132,8 @@ impl File {
     #[must_use]
     pub fn fix(&self, bytes: Range<usize>, text: impl Into<String>) -> Fix {
         Fix {
-            range: [
-                self.index.units_before(&self.text, bytes.start),
-                self.index.units_before(&self.text, bytes.end),
-            ],
+            start: self.index.units_before(&self.text, bytes.start),
+            end: self.index.units_before(&self.text, bytes.end),
             text: text.into(),
         }
     }
@@ -156,7 +154,8 @@ pub struct Call {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Fix {
-    range: [usize; 2],
+    start: usize,
+    end: usize,
     text: String,
 }
 
@@ -499,9 +498,10 @@ mod tests {
         ] {
             let made = file(&text);
             for offset in (0..=text.len()).filter(|&offset| text.is_char_boundary(offset)) {
+                let fix = made.fix(offset..text.len(), "");
                 assert_eq!(
-                    made.fix(offset..text.len(), "").range,
-                    [slow_units(&text, offset), slow_units(&text, text.len())],
+                    (fix.start, fix.end),
+                    (slow_units(&text, offset), slow_units(&text, text.len())),
                     "at {offset} of {text:?}"
                 );
             }
@@ -612,8 +612,8 @@ mod tests {
         assert_eq!(
             found,
             json!([
-                [{ "file": "0.md", "message": "? in /r", "fix": { "range": [1, 2], "text": "." } }],
-                [{ "file": "1.md", "message": "! in /r", "fix": { "range": [1, 2], "text": "." } }],
+                [{ "file": "0.md", "message": "? in /r", "fix": { "start": 1, "end": 2, "text": "." } }],
+                [{ "file": "1.md", "message": "! in /r", "fix": { "start": 1, "end": 2, "text": "." } }],
             ])
         );
     }

@@ -130,7 +130,8 @@ const foundIn =
             file: file.path,
             message: `${word} is left`,
             fix: {
-              range: [unitsBefore(file.text, at), unitsBefore(file.text, at + word.length)],
+              start: unitsBefore(file.text, at),
+              end: unitsBefore(file.text, at + word.length),
               text: "DONE",
             },
           },

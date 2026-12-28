@@ -78,7 +78,11 @@ A tool package declares its key's type and calls `defineTool` once. vpa then dec
 
 ### Fixes
 
-A finding whose correction is certain also carries `fix`, a `range` and the `text` that replaces it, the same shape as a fix of an Oxlint rule. `range` counts UTF-16 units in the text of `file` without its byte order mark. `<tool> --fix`, and `fixTool` in a test, writes the fixes and checks again until none applies, at most 10 times, and prints the findings that are left. When fixes overlap or touch, the first one is written and the others wait for the next check. A file that changed since the check began is left alone and checked again, and a file that Git does not list is never written. Without `--fix`, the message of such a finding says that `--fix` corrects it. Leave `fix` out when a person must choose between corrections.
+A finding whose correction is certain also carries `fix: { start, end, text }`: `text` replaces what is between `start` and `end`, which count UTF-16 units in the text of `file` without its byte order mark. `<tool> --fix`, and `fixTool` in a test, writes the fixes and checks again until none applies, at most 10 times, and prints the findings that are left. When fixes overlap or touch, the first one is written and the others wait for the next check. A file that changed since the check began is left alone and checked again, and a file that Git does not list is never written. Without `--fix`, the message of such a finding says that `--fix` corrects it. Leave `fix` out when a person must choose between corrections.
+
+### Rules
+
+A tool whose settings turn rules on and off also gives `rules`, which takes the same context as `check` and returns `{ id, description, files, count }` for each rule that is on: `files` are the globs it applies to and `count` is how many files they pick. `<tool> --rules` prints them and checks nothing. A linter on <skill:@r_masseater/vpa-lintframe#write-linter> passes `linter.rules`.
 
 ### Commands and installs
 
@@ -86,7 +90,7 @@ A finding whose correction is certain also carries `fix`, a `range` and the `tex
 
 ### Tests
 
-Import the tool in the test to register it, write a `vite.config.ts` with plain settings into a temporary Git repository, and run `checkTool(tool, root)` from `@r_masseater/vpa/run` or `installIn(root)` from `@r_masseater/vpa`. `fixTool(tool, root)` from the same module writes the fixes too. All of them go through the same decoding and refusals as the binaries.
+Import the tool in the test to register it, write a `vite.config.ts` with plain settings into a temporary Git repository, and run `checkTool(tool, root)` from `@r_masseater/vpa/run` or `installIn(root)` from `@r_masseater/vpa`. `fixTool(tool, root)` from the same module writes the fixes too, and `checkSettings(tool, { root, settings, selected })` takes the settings as values, without a `vite.config.ts`. `checkTool`, `fixTool` and `installIn` go through the same decoding and refusals as the binaries.
 
 ## Common Mistakes
 

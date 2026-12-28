@@ -67,16 +67,16 @@ const documentOf = (file: string, bytes: Uint8Array): Document => {
 
 const findingOf =
   (file: string, canFix: boolean) =>
-  ({ ruleId, loc: { start }, message, fix }: TextlintMessage): Finding => ({
+  ({ ruleId, loc, message, fix }: TextlintMessage): Finding => ({
     rule: ruleId,
     file,
-    line: start.line,
-    column: start.column,
+    line: loc.start.line,
+    column: loc.start.column,
     message,
     fix: pipe(
       Option.fromUndefinedOr(fix),
       Option.filter(() => canFix),
-      Option.map(({ range, text }) => ({ range, text })),
+      Option.map(({ range: [start, end], text }) => ({ start, end, text })),
       Option.getOrUndefined,
     ),
   });

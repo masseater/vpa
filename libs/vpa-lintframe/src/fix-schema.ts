@@ -5,6 +5,7 @@ import { Schema } from "effect";
  * @internal
  */
 export const FixSchema = Schema.Struct({
-  range: Schema.Tuple([Schema.Finite, Schema.Finite]),
+  start: Schema.Finite,
+  end: Schema.Finite,
   text: Schema.String,
 });

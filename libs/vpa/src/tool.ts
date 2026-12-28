@@ -63,6 +63,22 @@ export type ToolCli = (
   commands: readonly ToolCommandLine[],
 ) => ToolCommandLine;
 
+/**
+ * @hime5 vpa.tool.listed-rule
+ * @stability experimental
+ */
+export interface ListedRule {
+  readonly id: string;
+  readonly description: string;
+  readonly files: readonly string[];
+  readonly count: number;
+}
+
+/** @stability experimental */
+export type ToolRules<Settings> = (
+  context: ToolContext<Settings>,
+) => Effect.Effect<readonly ListedRule[], ToolError, ToolServices>;
+
 /** @stability experimental */
 export type InstallRun<Settings> = (
   context: Omit<ToolContext<Settings>, "arguments">,
@@ -83,6 +99,7 @@ export interface ToolDefinition<Key extends string, Settings, Encoded> {
   readonly ownConfigFiles?: readonly string[];
   readonly ownManifestKeys?: readonly string[];
   readonly check?: ToolRun<Settings>;
+  readonly rules?: ToolRules<Settings>;
   readonly commands?: Readonly<Record<string, ToolCommand<Settings>>>;
   readonly cli?: ToolCli;
   readonly install?: InstallRun<Settings>;
@@ -118,6 +135,16 @@ export interface Runner {
 }
 
 /**
+ * @internal
+ * @hime5 vpa.tool.rules-lister
+ */
+export type RulesLister = (
+  root: string,
+  config: LoadedConfig,
+  pathspecs: readonly string[],
+) => Effect.Effect<readonly ListedRule[], ToolError, ToolServices>;
+
+/**
  * @hime5 vpa.tool.registered-tool
  * @stability experimental
  */
@@ -129,6 +156,7 @@ export interface RegisteredTool {
   readonly ownConfigFiles: readonly string[];
   readonly ownManifestKeys: readonly string[];
   readonly check: Option.Option<Runner>;
+  readonly rules: Option.Option<RulesLister>;
   readonly commands: Readonly<Record<string, Runner>>;
   readonly cli: Option.Option<ToolCli>;
   readonly install: Option.Option<
@@ -159,23 +187,32 @@ const decodeIn =
       ),
     );
 
+const withContext =
+  <Key extends string, Settings, Encoded>(definition: ToolDefinition<Key, Settings, Encoded>) =>
+  <Found>(run: (context: ToolContext<Settings>) => Effect.Effect<Found, ToolError, ToolServices>) =>
+  (
+    root: string,
+    config: LoadedConfig,
+    pathspecs: readonly string[],
+  ): Effect.Effect<Found, ToolError, ToolServices> =>
+    decodeIn(definition)(config).pipe(
+      Effect.flatMap((settings) =>
+        run({
+          key: definition.key,
+          root,
+          configFiles: config.files,
+          settings,
+          arguments: pathspecs,
+          linked: !isInstalled(definition.module),
+        }),
+      ),
+    );
+
 const runnerOf =
   <Key extends string, Settings, Encoded>(definition: ToolDefinition<Key, Settings, Encoded>) =>
-  (command: ToolCommand<Settings>): Runner => ({
-    description: command.description,
-    run: (root, config, pathspecs) =>
-      decodeIn(definition)(config).pipe(
-        Effect.flatMap((settings) =>
-          command.run({
-            key: definition.key,
-            root,
-            configFiles: config.files,
-            settings,
-            arguments: pathspecs,
-            linked: !isInstalled(definition.module),
-          }),
-        ),
-      ),
+  ({ description, run }: ToolCommand<Settings>): Runner => ({
+    description,
+    run: withContext(definition)(run),
   });
 
 const installerOf =
@@ -209,6 +246,7 @@ const registeredOf = <Key extends string, Settings, Encoded>(
     Option.fromUndefinedOr(definition.check),
     Option.map((run) => runnerOf(definition)({ description: definition.key, run })),
   ),
+  rules: pipe(Option.fromUndefinedOr(definition.rules), Option.map(withContext(definition))),
   commands: pipe(definition.commands ?? {}, Rec.map(runnerOf(definition))),
   cli: Option.fromUndefinedOr(definition.cli),
   install: pipe(Option.fromUndefinedOr(definition.install), Option.map(installerOf(definition))),
