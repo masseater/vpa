@@ -1,4 +1,4 @@
-import { readRawPackageJson } from "@r_masseater/kestrion/npm";
+import { readRawPackageJson } from "@r_masseater/pnpm-files/npm";
 import { Array as Arr, Effect, Path, Record as Rec, pipe } from "effect";
 
 import type { Finding } from "./diagnostic.ts";

@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { packageJsonAbove } from "@r_masseater/kestrion/node";
+import { packageJsonAbove } from "@r_masseater/pnpm-files/node";
 import {
   Array as Arr,
   Match,

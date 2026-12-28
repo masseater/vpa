@@ -1,5 +1,5 @@
 import { JSON_EXTENSION, SCRIPT_EXTENSIONS } from "@r_masseater/glossary";
-import { publicEntriesOf } from "@r_masseater/kestrion";
+import { publicEntriesOf } from "@r_masseater/pnpm-files";
 import { extensionOf, hasExtension, stringsIn, withoutPrefix } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, Predicate, Record as Rec, String as Str, pipe } from "effect";
 

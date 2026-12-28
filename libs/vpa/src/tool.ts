@@ -1,4 +1,4 @@
-import type { decodeVersionedPackageJson } from "@r_masseater/kestrion/npm";
+import type { decodeVersionedPackageJson } from "@r_masseater/pnpm-files/npm";
 import { Array as Arr, Effect, Option, Order, Record as Rec, Schema, pipe } from "effect";
 import type { FileSystem, Path } from "effect";
 import type { Command } from "effect/cli";

@@ -1,4 +1,4 @@
-import { readRawPackageJson } from "@r_masseater/kestrion/npm";
+import { readRawPackageJson } from "@r_masseater/pnpm-files/npm";
 import { isInside, parent } from "@r_masseater/quinvaro";
 import { checksFailed, listGitFiles } from "@r_masseater/vpa";
 import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";

@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-import { packageJsonAbove } from "@r_masseater/kestrion/node";
+import { packageJsonAbove } from "@r_masseater/pnpm-files/node";
 import { checksFailed, toolFailed } from "@r_masseater/vpa";
 import type { installAll, defineTool } from "@r_masseater/vpa";
 import {

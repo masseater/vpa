@@ -35,7 +35,7 @@ catalog:
   validate-npm-package-name: 8.0.0
   "@r_masseater/msch": 0.207.4
   "@r_masseater/glossary": 0.2.2
-  "@r_masseater/kestrion": 0.2.3
+  "@r_masseater/pnpm-files": 0.1.0
   "@r_masseater/node-repo": 0.20.4
   "@npmcli/package-json": 8.0.1
   "@r_masseater/quinvaro": 0.5.3
@@ -63,7 +63,7 @@ permissions:
     skills: true
   "@r_masseater/msch":
     skills: true
-  "@r_masseater/kestrion":
+  "@r_masseater/pnpm-files":
     skills: true
   "@r_masseater/node-repo":
     skills: true
