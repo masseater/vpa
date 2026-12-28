@@ -23,4 +23,5 @@ jobs:
         with:
           cache: "false"
           toolchain: tools
-      - run: vp run --recursive --no-bail --concurrency-limit 2 --log grouped test
+      - run: vp run --recursive build
+      - run: vp run --recursive --no-bail --parallel --ignore-depends-on --concurrency-limit 2 --log grouped test
