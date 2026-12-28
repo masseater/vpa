@@ -1,16 +1,4 @@
-import {
-  Array as Arr,
-  Clock,
-  Context,
-  Effect,
-  Exit,
-  Option,
-  Record as Rec,
-  Schema,
-  Tracer,
-  pipe,
-} from "effect";
-import { OtlpExporter } from "effect/observability";
+import { Clock, Context, Effect, Exit, Option, Record as Rec, Schema, Tracer, pipe } from "effect";
 
 import { exposes } from "./guard.ts";
 
@@ -40,9 +28,6 @@ export interface Traced {
 
 /** @hime5 vpa-lintframe.addon.trace.is-traced */
 const isTraced = exposes<Traced>(["startSpans", "takeSpans"]);
-
-/** @hime5 vpa-lintframe.addon.trace.spans-between-flushes */
-const SPANS_BETWEEN_FLUSHES = 1000;
 
 /** @hime5 vpa-lintframe.addon.trace.recording */
 interface Recording {
@@ -82,29 +67,6 @@ const recordIn = ({
   };
 };
 
-/** @hime5 vpa-lintframe.addon.trace.flushed */
-const flushed = Effect.serviceOption(OtlpExporter.Flusher).pipe(
-  Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: ({ flush }) => flush })),
-);
-
-const recordSpans =
-  (recording: Recording) =>
-  (recorded: readonly RecordedSpan[]): Effect.Effect<void> => {
-    const record = recordIn(recording);
-    const recordChunk = (chunk: readonly RecordedSpan[]): Effect.Effect<void> =>
-      Effect.suspend(() => {
-        record(chunk);
-        if (chunk.length < SPANS_BETWEEN_FLUSHES) {
-          return Effect.void;
-        }
-        return flushed;
-      });
-    return Effect.forEach(Arr.chunksOf(recorded, SPANS_BETWEEN_FLUSHES), recordChunk, {
-      concurrency: 1,
-      discard: true,
-    });
-  };
-
 /** @hime5 vpa-lintframe.addon.trace.recorder */
 interface Recorder extends Omit<Recording, "startedAt"> {
   readonly traced: Traced;
@@ -138,7 +100,7 @@ export const withSpans =
               });
               const result = yield* Effect.exit(called);
               yield* Effect.suspend(() => spansIn(traced.takeSpans())).pipe(
-                Effect.flatMap(recordSpans({ tracer, under, startedAt })),
+                Effect.map(recordIn({ tracer, under, startedAt })),
                 Effect.ignoreCause({ log: "Warn" }),
               );
               return yield* result;
