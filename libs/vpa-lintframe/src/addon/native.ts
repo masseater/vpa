@@ -193,6 +193,13 @@ const ruleOf =
     { meta: { description, readsOtherFiles }, native: { addon, name, file } },
   ];
 
+const namedTwice = (rules: readonly (typeof DescribedRuleSchema.Type)[]): readonly string[] =>
+  pipe(
+    Arr.groupBy(rules, (rule) => rule.name),
+    Rec.filter((named) => Arr.isArrayNonEmpty(Arr.tailNonEmpty(named))),
+    Rec.keys,
+  );
+
 /** @internal */
 export const loadNativePlugin = (
   url: string,
@@ -206,6 +213,13 @@ export const loadNativePlugin = (
     const addon = yield* dlopen(file).pipe(Effect.flatMap(refuseOtherVersion(file)));
     const described = yield* Schema.decodeEffect(DescribedSchema)(addon.rules()).pipe(
       Effect.mapError(toolFailed(file)),
+      Effect.filterOrFail(
+        (rules) => Arr.isReadonlyArrayEmpty(namedTwice(rules)),
+        (rules) =>
+          checksFailed(
+            `${file} は同じ名前のルールを 2 つ以上持っている: ${Arr.join(namedTwice(rules), ", ")}`,
+          ),
+      ),
     );
     const rules = pipe(described, Arr.map(ruleOf(addon, file)));
     return { rules: Rec.fromEntries(rules) };

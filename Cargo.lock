@@ -1967,6 +1967,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vpa-lintframe-test-plugin-twice"
+version = "0.0.0"
+dependencies = [
+ "mimalloc",
+ "serde_json",
+ "vpa-lintframe",
+]
+
+[[package]]
 name = "want"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

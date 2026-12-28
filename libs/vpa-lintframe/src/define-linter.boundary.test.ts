@@ -204,6 +204,9 @@ const NATIVE_LANGUAGES: readonly NativeLanguage[] = [
   },
 ];
 
+/** @hime5 vpa-lintframe.test.define-linter.named-twice */
+const NAMED_TWICE = new URL("../test-plugin-twice/Cargo.toml", import.meta.url).href;
+
 /** @hime5 vpa-lintframe.test.define-linter.refusal */
 const REFUSAL = "breaks failed: it cannot read a file";
 
@@ -594,6 +597,12 @@ const platformPackage = ({
     );
   });
 
+/** @hime5 vpa-lintframe.test.define-linter.named-twice-refused */
+const namedTwice = Effect.gen(function* namedTwice() {
+  const error = yield* loadNativePlugin(NAMED_TWICE).pipe(Effect.flip);
+  assertTrue(Str.endsWith("同じ名前のルールを 2 つ以上持っている: twice")(error.message));
+});
+
 layer(fixtureLayer)("defineLinter", (it) => {
   it.effect(
     "folds extends below the settings and keeps options the upper layer leaves out",
@@ -656,6 +665,10 @@ layer(fixtureLayer, { excludeTestServices: true })("a rule written in Rust or Bl
     (language) => platformPackage(language),
     { timeout: NATIVE_TIMEOUT },
   );
+
+  it.effect("refuses a plugin with two rules of one name", () => namedTwice, {
+    timeout: NATIVE_TIMEOUT,
+  });
 });
 
 layer(fixtureLayer)("a plan", (it) => {
