@@ -4,6 +4,8 @@ This workspace is the frame that every linter built on vpa shares: the settings 
 
 The Rust crate in `crate/` is the other half of `src/addon/`. Change the input a rule receives, the findings it returns or the functions `plugin!` exports on both sides together, and keep the version check in `vpaLintframeVersion` reading this workspace's `package.json`. Linter crates take the crate as a Git dependency at the tag that `msch publish` writes for each release, so the crate is not in the npm package.
 
+The frame loads an addon built for any release of the installed minor, because linters ask for `~` of the version they were built with. An addon and an npm package of one minor therefore meet in every combination. Commit a change to what passes between them as breaking (`!`), the spans and the functions of `plugin!` included, so that the minor goes up.
+
 An addon that a linter calls through `callAddon` writes `vpa_lintframe::telemetry!();` once, with the feature `telemetry`. The macro exports `startSpans` and `takeSpans`, and `callAddon` puts the `tracing` spans of level info and above that the call opened under its own span. `checkNative` does the same for a rule plugin that writes the macro, under one span for each plugin it runs. The addon sends nothing itself. Change the JSON in `crate/src/telemetry.rs` and the schema in `src/addon/trace.ts` together.
 
 Keep the cache without a switch to turn it off. A rule that reads files other than the one it reports on sets `meta.readsOtherFiles` and runs on every check.

@@ -104,7 +104,7 @@ The frame knows only these inputs, so the linter keeps to the following.
 
 ### Rules written in Rust
 
-A Rust rule implements `Rule` of the `vpa-lintframe` crate, and `plugin!` turns the rules into the exports of a napi addon. Take the crate as a Git dependency at the tag of the same version as the npm package, and deny `unsafe_code` rather than forbid it, since `plugin!` allows it in its own module.
+A Rust rule implements `Rule` of the `vpa-lintframe` crate, and `plugin!` turns the rules into the exports of a napi addon. Take the crate as a Git dependency at a tag of the same minor as the npm package, and deny `unsafe_code` rather than forbid it, since `plugin!` allows it in its own module.
 
 ```toml
 [lib]
@@ -182,7 +182,7 @@ The linter picks the Rust rules of a group with `isNativeRule(active.rule)` and 
 - **A rule that reads other files without `readsOtherFiles`.** The cache keeps its old findings after the other file changes.
 - **A rule that takes `groups` for the whole repository.** From the second check on it sees only the files that changed. Read the others from `root`, or use `scope: "repository"`.
 - **One `checkNative` call per rule.** Each call writes all the files out and has the addon parse them again, so ten rules take ten times as long. Pass every Rust rule of the group in one call.
-- **An addon built for another version.** The check fails with `vpa-lintframe <version> で作ってあり、<version> と合わない`. Move the tag in `Cargo.toml` to the installed npm version.
+- **An addon built for another minor.** The check fails with `vpa-lintframe <version> で作ってあり、<version> と合わない`. Move the tag in `Cargo.toml` to the installed minor and build again. A difference in the last number is fine, so a peer dependency on `~` of the version matches what loads.
 - **A Rust rule that searches text with `str::find` or `match_indices`.** On the 438 files of the vpa repository they took 8 times the instructions of `memchr::memmem`. Build one `memchr::memmem::Finder` for the rule and search the bytes of each file with it.
 - **A Rust rule that counts the column or the length in bytes.** The output counts UTF-16 units, so the mark moves on every line with a character outside ASCII, and tests in ASCII pass. Take both from `file.finding` or `Lines::place`.
 - **`unsafe_code = "forbid"`.** `plugin!` cannot allow it inside the crate, and the build fails.
