@@ -79,8 +79,8 @@ const settledEntry =
     Effect.gen(function* settled() {
       const path = yield* Path.Path;
       const memory = yield* Effect.fromOption(Option.fromUndefinedOr(learned.get(file)));
-      const isUntouched = yield* isSettled(draft, path.join(root, file));
       const key = yield* keyOf(path.join(root, file), ruleSet);
+      const isUntouched = yield* isSettled(draft, path.join(root, file));
       yield* Effect.succeed(key).pipe(
         Effect.filterOrFail((after) => isUntouched && Option.contains(before, after)),
       );
