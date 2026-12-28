@@ -13,7 +13,7 @@ This is a personal project by masseater. It is unofficial and has no affiliation
 
 ## Usage
 
-Requires Node.js 26.13.1 or later and Vite+ 1.10 or later.
+Requires Node.js 26.13.1 or later, Vite+ 1.10 or later and fallow 3.59 or later.
 
 ```sh
 vp add -D @r_masseater/vpa @r_masseater/vpa-fallow fallow
@@ -25,7 +25,7 @@ import { defineConfig } from "@r_masseater/vpa";
 import { fallow } from "@r_masseater/vpa-fallow";
 
 export default defineConfig({
-  fallow: { production: true, rules: { "unused-files": "error" } },
+  fallow: { production: true, rules: { "unused-file": "error" } },
   run: {
     tasks: {
       fallow: fallow().task,

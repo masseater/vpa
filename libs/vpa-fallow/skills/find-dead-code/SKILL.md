@@ -5,7 +5,7 @@ description: Use when a Vite+ repository must find unused files, exports and dep
 
 # find-dead-code
 
-`vpa-fallow` writes the `fallow` key to a temporary `.fallowrc.json` and runs fallow four times side by side with `--fail-on-issues`: `--skip health`, `dead-code --no-production`, `health --complexity --coverage-gaps --css` and `security`. It reports each result that fails a run as a finding, once.
+`vpa-fallow` writes the `fallow` key to a temporary `.fallowrc.json` and runs fallow five times side by side with `--fail-on-findings`: `--skip-analyses health`, `dead-code --no-production`, `architecture --no-production`, `health --complexity --coverage-gaps --css` and `security`. It reports each result that fails a run as a finding, once.
 
 ## 前提
 
@@ -13,7 +13,7 @@ description: Use when a Vite+ repository must find unused files, exports and dep
 
 ## Setup
 
-1. Install the tool and fallow, which it runs as a command.
+1. Install the tool and fallow, which it runs as a command. The tool passes the argument names of fallow 4, which fallow knows from 3.59 on.
 
    ```sh
    vp add -D @r_masseater/vpa @r_masseater/vpa-fallow fallow
@@ -26,7 +26,7 @@ description: Use when a Vite+ repository must find unused files, exports and dep
    import { fallow } from "@r_masseater/vpa-fallow";
 
    export default defineConfig({
-     fallow: { production: true, rules: { "unused-files": "error" } },
+     fallow: { production: true, rules: { "unused-file": "error" } },
      run: {
        tasks: {
          fallow: fallow().task,
@@ -44,7 +44,7 @@ description: Use when a Vite+ repository must find unused files, exports and dep
 
 - Each result of level `error`, and each result that a failed gate of fallow counts: clones fail `duplication-findings`, security candidates fail `security-advisory` and code without tests fails `health-coverage-gaps` although fallow calls them warnings. Advice that fails nothing, such as `fallow/refactoring-target`, is left out.
 - What fallow did not look at. A finding names the file that it could not parse (`source-parse-degraded`), skipped for its size (`skipped-large-file`, `skipped-minified-file`) or excludes by default (`excluded-by-default-ignore`, for a tracked file under `build/`). A partial type-aware analysis fails when `typeAware.require` is `complete`.
-- Each warning of fallow about its config, under the rule `warning`, such as a rule name that it does not know and ignores.
+- Each warning of fallow about its config, under the rule `warning`, such as a plugin outside the repository that it skips.
 - A failed run that names no result, under the name of the gate that failed it.
 
 The check itself fails, with the message of fallow, when fallow refuses the config, prints no readable report or ends with another code than 0 and 1. It fails with 0 files when no run found a source file to analyze.
@@ -58,7 +58,8 @@ The check itself fails, with the message of fallow, when fallow refuses the conf
 - **Relying on a fallow installed elsewhere.** The tool starts `node_modules/fallow` beside `vite.config.ts` and no other one, so that every machine runs the same version. Without it the run reports `not-installed`.
 - **Setting `FALLOW_PRODUCTION` or another variable of fallow that stands for a field of its config.** The settings come from the `fallow` key alone, so the tool takes these variables, and `FALLOW_DIFF_FILE`, out of the environment of fallow.
 - **Upgrading fallow without fallow-type-aware.** fallow reads only the same version of its companion. The Renovate preset `github>masseater/vpa//libs/vpa-fallow/renovate` raises the two together.
-- **Setting a rule that another command of fallow checks.** The tool runs neither `fallow flags` nor `fallow audit`, so `feature-flags` and the rules about a change (`added-dependency`, `added-suppression`, `diverged-clone-sibling`, `introduced-clone-group`, `test-only-branch`, `weakened-tests`) report nothing.
+- **Upgrading to fallow 4 with the old names in the `fallow` key.** Version 4 refuses the config fields and rules that it renamed, and the run fails with `unknown rule` or `has been removed`. Put the content of the key in a `.fallowrc.json`, and take over what `fallow migrate v4 --preserve-v3-defaults` prints for it. fallow 3.59 reads the new names too, except `duplication.tests.ignore`, so the key can change before the upgrade.
+- **Setting a rule that another command of fallow checks.** The tool runs neither `fallow flags` nor `fallow audit`, so `feature-flag` and the rules about a change (`added-dependency`, `added-suppression`, `diverged-clone-sibling`, `introduced-clone-group`, `test-only-branch`, `weakened-test`) report nothing.
 
 ## Completion
 

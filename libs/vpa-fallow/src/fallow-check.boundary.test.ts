@@ -144,8 +144,8 @@ const BROKEN_PROJECT: Files = {
   "src/build/hidden.ts": "export const hidden = 4;\n",
 };
 
-/** @hime5 vpa-fallow.test.fallow-check.misspelt-rule */
-const MISSPELT_RULE = { rules: { "unused-filez": "error" } };
+/** @hime5 vpa-fallow.test.fallow-check.outside-plugin */
+const OUTSIDE_PLUGIN = { plugins: ["../no-plugin"] };
 
 /** @hime5 vpa-fallow.test.fallow-check.left-out */
 const LEFT_OUT = [
@@ -157,7 +157,7 @@ const LEFT_OUT = [
 /** @hime5 vpa-fallow.test.fallow-check.reports-each-once */
 const reportsEachOnce = Effect.gen(function* reportsEachOnce() {
   const root = yield* directoryWith(BROKEN_PROJECT);
-  const outcome = yield* checked(root, MISSPELT_RULE);
+  const outcome = yield* checked(root, OUTSIDE_PLUGIN);
   deepStrictEqual(placesOf(outcome), [
     "excluded-by-default-ignore src/build",
     "fallow/code-duplication src/cart.ts",
@@ -176,8 +176,8 @@ const reportsGivenFiles = Effect.gen(function* reportsGivenFiles() {
   const root = yield* directoryWith(BROKEN_PROJECT);
   const { cart, none } = yield* Effect.all(
     {
-      cart: checked(root, MISSPELT_RULE, GIVEN),
-      none: checked(root, MISSPELT_RULE, ["src/none.ts"]),
+      cart: checked(root, OUTSIDE_PLUGIN, GIVEN),
+      none: checked(root, OUTSIDE_PLUGIN, ["src/none.ts"]),
     },
     { concurrency: "unbounded" },
   );
@@ -249,9 +249,16 @@ const failureOf = (
 
 /** @hime5 vpa-fallow.test.fallow-check.tells-why-refused */
 const tellsWhyRefused = Effect.gen(function* tellsWhyRefused() {
-  const message = yield* failureOf(CLEAN_PROJECT, { unusedFiles: true });
-  assertTrue(Str.includes("unknown field `unusedFiles`")(message));
-  assertTrue(Str.includes("the fallow key of vite.config.ts")(message));
+  const { field, rule } = yield* Effect.all(
+    {
+      field: failureOf(CLEAN_PROJECT, { unusedFiles: true }),
+      rule: failureOf(CLEAN_PROJECT, { rules: { "unused-files": "error" } }),
+    },
+    { concurrency: "unbounded" },
+  );
+  assertTrue(Str.includes("unknown field `unusedFiles`")(field));
+  assertTrue(Str.includes("the fallow key of vite.config.ts")(field));
+  assertTrue(Str.includes("unused-file'")(rule));
 });
 
 /** @hime5 vpa-fallow.test.fallow-check.reports-missing-fallow */
@@ -293,13 +300,16 @@ const failsWhenKilled = Effect.gen(function* failsWhenKilled() {
 /** @hime5 vpa-fallow.test.fallow-check.time-to-answer */
 const TIME_TO_ANSWER = "300 millis";
 
+/** @hime5 vpa-fallow.test.fallow-check.others */
+const OTHERS = 4;
+
 /** @hime5 vpa-fallow.test.fallow-check.slow-stand-in */
 const SLOW_STAND_IN: Files = {
   [LAUNCHER]: script([
     'const isStarted = (name) => name.endsWith(".started");',
     "const started = () => fs.readdirSync(__dirname).filter(isStarted).length;",
     'if (process.argv[2] === "security") {',
-    "  setInterval(() => started() === 3 && process.exit(2), 10);",
+    `  setInterval(() => started() === ${String(OTHERS)} && process.exit(2), 10);`,
     "} else {",
     '  require("node:child_process").spawn(process.execPath, [__dirname + "/worker"]);',
     "}",
@@ -326,7 +336,7 @@ const stopsTheOthers = Effect.gen(function* stopsTheOthers() {
     started: pipe(names, Arr.filter(Str.endsWith(".started")), Arr.length),
     alive: pipe(names, Arr.filter(Str.endsWith(".alive")), Arr.length),
   };
-  deepStrictEqual(counts, { started: 3, alive: 0 });
+  deepStrictEqual(counts, { started: OTHERS, alive: 0 });
 });
 
 layer(nodeLayer)("fallowCheck", (it) => {

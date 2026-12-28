@@ -29,14 +29,15 @@ type ToolServices = Effect.Services<
 
 /** @hime5 vpa-fallow.fallow-launch.runs */
 const RUNS: readonly (readonly string[])[] = [
-  ["--skip", "health"],
+  ["--skip-analyses", "health"],
   ["dead-code", "--no-production"],
+  ["architecture", "--no-production"],
   ["health", "--complexity", "--coverage-gaps", "--css"],
   ["security"],
 ];
 
 /** @hime5 vpa-fallow.fallow-launch.reporting */
-const REPORTING = ["--fail-on-issues", "--quiet", "--format", "sarif"];
+const REPORTING = ["--fail-on-findings", "--quiet", "--format", "sarif"];
 
 /** @hime5 vpa-fallow.fallow-launch.overrides */
 const OVERRIDES = [
@@ -45,7 +46,7 @@ const OVERRIDES = [
   "FALLOW_DIFF_FILE",
   "FALLOW_PRODUCTION",
   "FALLOW_PRODUCTION_DEAD_CODE",
-  "FALLOW_PRODUCTION_DUPES",
+  "FALLOW_PRODUCTION_DUPLICATION",
   "FALLOW_PRODUCTION_HEALTH",
   "FALLOW_TYPE_AWARE",
   "FALLOW_TYPE_AWARE_PROJECTS",

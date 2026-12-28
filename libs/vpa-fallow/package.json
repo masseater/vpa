@@ -59,7 +59,7 @@
     "@tanstack/oracles": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
-    "fallow": "catalog:stack",
+    "fallow": "catalog:tested",
     "fast-check": "catalog:",
     "publint": "catalog:",
     "string-width": "catalog:",
