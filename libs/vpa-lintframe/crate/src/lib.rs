@@ -4,8 +4,8 @@ use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::OnceLock;
 
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::de::{DeserializeOwned, Error as _, IgnoredAny};
+use serde::{Deserialize, Deserializer, Serialize};
 
 #[cfg(feature = "telemetry")]
 pub mod telemetry;
@@ -97,13 +97,13 @@ pub struct Finding {
     pub fix: Option<Fix>,
 }
 
-pub struct Context<'input, Read> {
-    input: &'input Input<Read>,
-    options: &'input serde_json::Value,
+pub struct Context<'input, R: Rule + ?Sized> {
+    input: &'input Input<R::Read>,
+    options: R::Options,
     findings: Vec<Finding>,
 }
 
-impl<'input, Read> Context<'input, Read> {
+impl<'input, R: Rule + ?Sized> Context<'input, R> {
     #[must_use]
     pub fn root(&self) -> &'input str {
         &self.input.root
@@ -115,13 +115,13 @@ impl<'input, Read> Context<'input, Read> {
     }
 
     #[must_use]
-    pub const fn read(&self) -> &'input Read {
+    pub const fn read(&self) -> &'input R::Read {
         &self.input.read
     }
 
     #[must_use]
-    pub const fn options(&self) -> &'input serde_json::Value {
-        self.options
+    pub const fn options(&self) -> &R::Options {
+        &self.options
     }
 
     pub fn report(&mut self, finding: Finding) {
@@ -143,13 +143,27 @@ impl Refused {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NoOptions;
+
+impl<'de> Deserialize<'de> for NoOptions {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let options = std::collections::BTreeMap::<String, IgnoredAny>::deserialize(deserializer)?;
+        options
+            .into_keys()
+            .next()
+            .map_or(Ok(Self), |name| Err(D::Error::unknown_field(&name, &[])))
+    }
+}
+
 pub trait Rule {
     type Read: DeserializeOwned;
+    type Options: DeserializeOwned;
     const NAME: &'static str;
     const DESCRIPTION: &'static str;
     const READS_OTHER_FILES: bool = false;
 
-    fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused>;
+    fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused>;
 }
 
 #[derive(Debug, Serialize)]
@@ -194,7 +208,9 @@ pub fn run<R: Rule>(
     input: &Input<R::Read>,
     options: &serde_json::Value,
 ) -> Result<Vec<Finding>, String> {
-    let mut context = Context {
+    let options = R::Options::deserialize(options)
+        .map_err(|error| format!("{} failed: could not read the options: {error}", R::NAME))?;
+    let mut context = Context::<R> {
         input,
         options,
         findings: Vec::new(),
@@ -210,7 +226,9 @@ pub fn answer<Read: DeserializeOwned>(
     rules: &str,
     check: impl FnOnce(&Input<Read>, &[Call]) -> Result<Vec<Vec<Finding>>, String>,
 ) -> Result<String, String> {
-    let input: Input<Read> = serde_json::from_slice(input)
+    let input: Input<Read> = std::str::from_utf8(input)
+        .map_err(|error| error.to_string())
+        .and_then(|text| serde_json::from_str(text).map_err(|error| error.to_string()))
         .map_err(|error| format!("could not read the input: {error}"))?;
     let calls: Vec<Call> = serde_json::from_str(rules)
         .map_err(|error| format!("could not read the rules to run: {error}"))?;
@@ -277,21 +295,38 @@ macro_rules! plugin {
 
 #[cfg(test)]
 mod tests {
+    use serde::Deserialize;
     use serde_json::{Value, json};
 
     use super::{
-        Call, Context, File, Finding, Input, Meta, Refused, Rule, answer, run, units_before_blocks,
+        Call, Context, File, Finding, Input, Meta, NoOptions, Refused, Rule, answer, run,
+        units_before_blocks,
     };
 
     struct Shout;
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields, default)]
+    struct Marks {
+        mark: String,
+    }
+
+    impl Default for Marks {
+        fn default() -> Self {
+            Self {
+                mark: "!".to_owned(),
+            }
+        }
+    }
+
     impl Rule for Shout {
         type Read = Value;
+        type Options = Marks;
         const NAME: &'static str = "shout";
         const DESCRIPTION: &'static str = "Leaves no exclamation mark";
 
-        fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
-            let marks = context.options()["mark"].as_str().unwrap_or("!").to_owned();
+        fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused> {
+            let marks = context.options().mark.clone();
             for file in context.files() {
                 for (at, _) in file.text.match_indices(&marks) {
                     context.report(Finding {
@@ -310,10 +345,11 @@ mod tests {
 
     impl Rule for Refuses {
         type Read = Value;
+        type Options = NoOptions;
         const NAME: &'static str = "refuses";
         const DESCRIPTION: &'static str = "Refuses every file";
 
-        fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
+        fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused> {
             if context.files().is_empty() {
                 Ok(())
             } else {
@@ -326,10 +362,11 @@ mod tests {
 
     impl Rule for Breaks {
         type Read = Value;
+        type Options = NoOptions;
         const NAME: &'static str = "breaks";
         const DESCRIPTION: &'static str = "Fails on every input";
 
-        fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
+        fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused> {
             assert!(context.files().is_empty(), "read {}", context.read());
             Ok(())
         }
@@ -434,6 +471,31 @@ mod tests {
         let rules = json!([{ "name": "refuses", "options": {} }]).to_string();
         let failed = answer(&input(&["a"]), &rules, check).expect_err("a failure");
         assert_eq!(failed, r#"refuses failed: read {"kind":"words"}"#);
+    }
+
+    #[test]
+    fn a_rule_without_options_takes_an_empty_object_only() {
+        let refused = json!([{ "name": "refuses", "options": {} }]).to_string();
+        let failed = answer(&input(&["a"]), &refused, check).expect_err("a failure");
+        assert!(failed.starts_with("refuses failed: read "), "{failed}");
+        let unknown = json!([{ "name": "refuses", "options": { "word": "x" } }]).to_string();
+        let failed = answer(&input(&["a"]), &unknown, check).expect_err("a failure");
+        assert!(
+            failed.starts_with("refuses failed: could not read the options: unknown field `word`"),
+            "{failed}"
+        );
+    }
+
+    #[test]
+    fn a_rule_that_cannot_read_its_options_fails_the_check_with_its_name() {
+        for options in [json!({ "mark": 1 }), json!({ "marks": "?" })] {
+            let rules = json!([{ "name": "shout", "options": options }]).to_string();
+            let failed = answer(&input(&["a"]), &rules, check).expect_err("a failure");
+            assert!(
+                failed.starts_with("shout failed: could not read the options: "),
+                "{failed}"
+            );
+        }
     }
 
     #[test]

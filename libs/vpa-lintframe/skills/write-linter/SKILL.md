@@ -93,8 +93,9 @@ A Rust rule implements `Rule` of the `vpa-lintframe` crate, and `plugin!` turns 
 crate-type = ["cdylib"]
 
 [dependencies]
-vpa-lintframe = { git = "https://github.com/masseater/vpa", tag = "vpa-lintframe-v0.8.0" }
+vpa-lintframe = { git = "https://github.com/masseater/vpa", tag = "vpa-lintframe-v0.11.0" }
 memchr = "2"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [lints.rust]
@@ -103,18 +104,32 @@ unsafe_code = "deny"
 
 ```rust
 use memchr::memmem::Finder;
+use serde::Deserialize;
 use vpa_lintframe::{Context, Finding, Refused, Rule, plugin};
 
 pub struct NoTodo;
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Word {
+    word: String,
+}
+
+impl Default for Word {
+    fn default() -> Self {
+        Self { word: "TODO".to_owned() }
+    }
+}
+
 impl Rule for NoTodo {
     type Read = serde_json::Value;
+    type Options = Word;
     const NAME: &'static str = "no-todo";
     const DESCRIPTION: &'static str = "Leaves no TODO in a file";
 
-    fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
-        let word = context.options()["word"].as_str().unwrap_or("TODO");
-        let finder = Finder::new(word);
+    fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused> {
+        let word = context.options().word.clone();
+        let finder = Finder::new(&word);
         for file in context.files() {
             for at in finder.find_iter(file.text.as_bytes()) {
                 context.report(Finding {
@@ -132,11 +147,13 @@ impl Rule for NoTodo {
 plugin!(NoTodo);
 ```
 
+`Options` is the type of the options that the settings give the rule, read before `check` runs. A rule without options takes `NoOptions`, which accepts only an empty object. Options that do not fit the type fail the check with `<rule> failed: could not read the options: <reason>`.
+
 Set `fix` where the correction is certain. `file.fix` takes the range in bytes of the file's text. `--fix` of the linter writes it, as <skill:@r_masseater/vpa#write-tool> describes for a `fix` returned by TypeScript.
 
 `plugin!(NoTodo, NoFixme)` exports several rules, which share one `Read` type because they get the same input. A plugin that knows its rules only at run time, such as one that wraps another linter, exports `plugin!(rules: described, check: run)`. `described()` returns a `Vec<Meta>`, and `run(&Input<Read>, &[Call])` gets all the rules to run at once and returns the findings of each in the same order, so it can parse a file once for all of them. A rule that cannot handle its input returns `Err(Refused::new(reason))`, and the check fails with `<rule> failed: <reason>`. A rule that panics fails the check with `<rule> panicked: <message>` and prints the panic, unless the release profile sets `panic = "abort"`, which ends Node.js.
 
-Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.meta.url)` from it. In a repository, the frame builds the crate with Cargo before the check. A published package carries the addon that `build-addon --profile release` builds, and the frame loads it from the package's `native` directory, or else from the platform package `<package>-<platform>` (such as `@scope/words-linux-x64-gnu`) whose `main` is the addon.
+Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.meta.url)` from it. In a repository, the frame builds the crate with Cargo before the check, in the dev profile with its dependencies optimised. After an edit of a rule it rebuilds in under a second, where the release profile takes about 6 seconds, and checks about 10 times as fast as the plain dev profile. A published package carries the addon that `build-addon --profile release` builds, and the frame loads it from the package's `native` directory, or else from the platform package `<package>-<platform>` (such as `@scope/words-linux-x64-gnu`) whose `main` is the addon.
 
 The linter picks the Rust rules of a group with `isNativeRule(active.rule)` and hands them all to one `checkNative({ root, files, read })(rules)` from `@r_masseater/vpa-lintframe/addon`. `Read` is the type of `read`, so a linter that reads files in TypeScript also has a crate that declares that type.
 
@@ -206,7 +223,7 @@ pub fn register(env: u64, exports: u64) -> u64 needs { vpa_lintframe.Bridge } {
 
 The three exports are the same in every plugin, because Blood exports only the `@export` functions of the package that it builds. A rule that cannot check returns `.Err(Refused { message })`, and the check fails with `<rule> failed: <message>`. A plugin that runs all the rules at once, as `plugin!(rules:, check:)` does, calls `reply` with a `run(Input<Read>, [Call])` that returns the findings of each rule in order.
 
-Put the module that exports `linter.nativePlugin(import.meta.url)` next to the `package.blood`. In a repository, the frame builds it with `blood build` into `node_modules/.cache/vpa-lintframe` of the nearest package. `build-addon --crate <dir>/package.blood --profile release` builds the addon that a package publishes.
+Put the module that exports `linter.nativePlugin(import.meta.url)` next to the `package.blood`. In a repository, the frame builds it with `blood build --release` into `node_modules/.cache/vpa-lintframe` of the nearest package. `build-addon --crate <dir>/package.blood --profile release` builds the addon that a package publishes.
 
 ## Common Mistakes
 

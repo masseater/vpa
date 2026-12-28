@@ -1,7 +1,7 @@
 import { once } from "@r_masseater/node-repo/local-state";
 import { run } from "@r_masseater/node-repo/process";
 import type { installAll } from "@r_masseater/vpa";
-import { Boolean as Bool, Effect, Option } from "effect";
+import { Effect, Option } from "effect";
 import type { FileSystem, Path } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
@@ -14,7 +14,6 @@ export const BLOOD_MANIFEST = "package.blood";
 export interface PackageBuild {
   readonly directory: string;
   readonly output: string;
-  readonly release: boolean;
 }
 
 /** @hime5 vpa-lintframe.blood.build-claim */
@@ -26,20 +25,10 @@ const BUILD_WAIT = "200 millis";
 const compiled = ({
   directory,
   output,
-  release,
 }: PackageBuild): Effect.Effect<string, ToolError, ChildProcessSpawner.ChildProcessSpawner> =>
-  run(
-    "blood",
-    [
-      "build",
-      "--emit",
-      "cdylib",
-      Bool.match(release, { onFalse: () => "--dev", onTrue: () => "--release" }),
-      "-o",
-      output,
-    ],
-    { cwd: directory },
-  ).pipe(Effect.as(output));
+  run("blood", ["build", "--emit", "cdylib", "--release", "-o", output], { cwd: directory }).pipe(
+    Effect.as(output),
+  );
 
 const waited = (claimed: Option.Option<string>): Effect.Effect<void> =>
   Option.match(claimed, { onNone: () => Effect.sleep(BUILD_WAIT), onSome: () => Effect.void });

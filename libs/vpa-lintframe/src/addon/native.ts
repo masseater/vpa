@@ -161,7 +161,7 @@ const bloodBuiltFrom = (directory: string): Effect.Effect<string, ToolError, Too
     const cache = path.join(path.dirname(found), "node_modules", ".cache", "vpa-lintframe");
     yield* fs.makeDirectory(cache, { recursive: true }).pipe(Effect.mapError(toolFailed(cache)));
     const output = path.join(cache, addonFileOf(path.basename(real)));
-    return yield* buildPackage({ directory: real, output, release: false });
+    return yield* buildPackage({ directory: real, output });
   });
 
 const existing = (file: string): Effect.Effect<boolean, ToolError, FileSystem.FileSystem> =>
