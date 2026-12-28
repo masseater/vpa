@@ -1,0 +1,29 @@
+name: try-windows-blood
+
+on:
+  push:
+    branches: [claude/try-windows-blood]
+
+permissions: {}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: masseater/ecosystems/.github/shared-actions/setup@c4ec1f0c338663c2d5926bd6443a740c4426ca78
+        with:
+          cache: "false"
+          toolchain: tools
+      - run: ls node_modules/.bin/blood*
+      - run: vp run --filter ./libs/vpa-lintframe build
+      - run: vp test run src/blood.boundary.test.ts src/addon/native.boundary.test.ts src/define-linter.boundary.test.ts
+        working-directory: libs/vpa-lintframe
