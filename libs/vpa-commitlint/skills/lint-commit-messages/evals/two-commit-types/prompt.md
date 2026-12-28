@@ -1,0 +1,1 @@
+The repository allows only the commit types `feat` and `fix`. Configure `commitlint` in `vite.config.ts` so that `vpa-commitlint` accepts `feat: add a check`, rejects `chore: tidy` naming the rule it breaks, and does not take the comment lines that Git adds in an editor for a part of the message.

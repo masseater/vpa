@@ -1,0 +1,1 @@
+The repository uses Vite+, vpa and vpa-commitlint, and has no Git hooks yet. Lint each commit message with `vpa-commitlint` when the commit is made, and run `vp run verify` before each push. Every clone must get the hooks from `vp install`.

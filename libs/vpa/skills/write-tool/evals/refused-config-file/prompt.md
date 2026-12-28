@@ -1,0 +1,1 @@
+Write a vpa tool with the key `words` that takes a list of words and reports each word `bad` as `no-bad`. The tool's upstream once read `.wordsrc`; the tool must take its settings only from `vite.config.ts`.

@@ -1,0 +1,1 @@
+The repository runs a vpa tool whose key is `words` and keeps a `.wordsrc` file for it. Move what the tool needs into the `words` key of `vite.config.ts` so that the tool reports the banned word it is given and nothing else stands in for the key.
