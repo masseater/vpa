@@ -5,6 +5,7 @@ import { Array as Arr, Effect, Schema, pipe } from "effect";
 import { FixSchema } from "#/fix-schema.ts";
 
 import type { NativeRule } from "./native.ts";
+import { withSpans } from "./trace.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
@@ -81,7 +82,7 @@ const checkIn =
     );
     return written(calls).pipe(
       Effect.flatMap((rules) =>
-        Effect.try({ try: () => addon.check(input, rules), catch: String }),
+        Effect.try({ try: () => addon.check(input, rules), catch: String }).pipe(withSpans(addon)),
       ),
       Effect.flatMap(Schema.decodeEffect(AnswersSchema)),
       Effect.mapBoth({
@@ -91,6 +92,9 @@ const checkIn =
             Arr.zip(checks, answers),
             Arr.flatMap(([{ id }, found]) => pipe(found, Arr.map(findingOf(id)))),
           ),
+      }),
+      Effect.withSpan("vpa-lintframe.check_rules", {
+        attributes: { "vpa-lintframe.addon": file, "vpa-lintframe.rules": checks.length },
       }),
     );
   };
