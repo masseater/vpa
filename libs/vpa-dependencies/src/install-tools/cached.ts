@@ -1,7 +1,7 @@
 import { localDirectory } from "@r_masseater/node-repo/local-state";
 import { reasonOf } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
-import { Effect, Path, String as Str } from "effect";
+import { Effect, Path, PlatformError, String as Str } from "effect";
 import type { HttpClient } from "effect/http";
 
 import type { Archive } from "./download.ts";
@@ -26,6 +26,19 @@ export type InstallError = ExtractError | VpaError;
 /** @hime5 vpa-dependencies.cached.short-hash */
 const SHORT_HASH = 12;
 
+/** @hime5 vpa-dependencies.cached.local-state-module */
+const LOCAL_STATE_MODULE = "localState";
+
+const isUnusableCache = (error: InstallError): error is PlatformError.PlatformError =>
+  PlatformError.isPlatformError(error) && error.reason.module === LOCAL_STATE_MODULE;
+
+const unkept =
+  ({ name, version }: Pick<Planned, "name" | "version">, cache: string) =>
+  (reason: unknown): VpaError =>
+    checksFailed(
+      `${name}@${version} cannot be kept under ${cache}, check that it is writable: ${reasonOf(reason)}`,
+    );
+
 /** @internal */
 export const unpacked = (
   cache: string,
@@ -40,11 +53,8 @@ export const unpacked = (
         fill: (into) => bytes.pipe(Effect.flatMap(unpackArchive(into))),
       }),
     ),
-    Effect.catchDefect((defect) =>
-      Effect.fail(
-        checksFailed(
-          `${name}@${version} cannot be kept under ${cache}, check that it is writable: ${reasonOf(defect)}`,
-        ),
-      ),
+    Effect.catchIf(isUnusableCache, (unusable) =>
+      unusable.pipe(unkept({ name, version }, cache), Effect.fail),
     ),
+    Effect.catchDefect((defect) => Effect.fail(unkept({ name, version }, cache)(defect))),
   );
