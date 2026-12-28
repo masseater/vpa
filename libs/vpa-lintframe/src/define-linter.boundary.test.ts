@@ -94,6 +94,8 @@ const wordFindings =
       Arr.map(({ path }) => ({
         rule: active.id,
         file: path,
+        line: 1,
+        excerpt: "****",
         message: `${wordOf(active)} is left`,
       })),
     );
@@ -420,6 +422,9 @@ const wholeRepository = Effect.gen(function* wholeRepository() {
   );
 });
 
+/** @hime5 vpa-lintframe.test.define-linter.by-file */
+const ByFile = Order.mapInput(Str.Order, ({ file }: Finding) => file);
+
 /** @hime5 vpa-lintframe.test.define-linter.remembers */
 const remembers = Effect.gen(function* remembers() {
   const fs = yield* FileSystem.FileSystem;
@@ -432,8 +437,8 @@ const remembers = Effect.gen(function* remembers() {
   yield* fs.writeFileString(path.join(root, "a.md"), "TODO changed\n").pipe(Effect.orDie);
   yield* checked({ root, settings: TODO });
   deepStrictEqual(
-    [firstLinted, secondLinted, lintedNow(), filesOf(second)],
-    [SELECTED, [], ["a.md"], filesOf(first)],
+    [firstLinted, secondLinted, lintedNow(), Arr.sort(second.findings, ByFile)],
+    [SELECTED, [], ["a.md"], Arr.sort(first.findings, ByFile)],
   );
 });
 
@@ -445,9 +450,6 @@ const sibling = Effect.gen(function* sibling() {
   const again = yield* checked({ root, settings });
   deepStrictEqual([lintedNow(), filesOf(again)], [SELECTED, REPORTED]);
 });
-
-/** @hime5 vpa-lintframe.test.define-linter.by-file */
-const ByFile = Order.mapInput(Str.Order, ({ file }: Finding) => file);
 
 /** @hime5 vpa-lintframe.test.define-linter.native */
 const native = Effect.gen(function* native() {
@@ -642,7 +644,7 @@ layer(fixtureLayer)("defineLinter", (it) => {
     () => wholeRepository,
   );
 
-  it.effect("remembers the findings of each file until the file changes", () => remembers);
+  it.effect("remembers the whole findings of each file until the file changes", () => remembers);
 
   it.effect("runs a rule that reads other files on every check", () => sibling);
 });
