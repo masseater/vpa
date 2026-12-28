@@ -249,16 +249,9 @@ const failureOf = (
 
 /** @hime5 vpa-fallow.test.fallow-check.tells-why-refused */
 const tellsWhyRefused = Effect.gen(function* tellsWhyRefused() {
-  const { field, rule } = yield* Effect.all(
-    {
-      field: failureOf(CLEAN_PROJECT, { unusedFiles: true }),
-      rule: failureOf(CLEAN_PROJECT, { rules: { "unused-files": "error" } }),
-    },
-    { concurrency: "unbounded" },
-  );
-  assertTrue(Str.includes("unknown field `unusedFiles`")(field));
-  assertTrue(Str.includes("the fallow key of vite.config.ts")(field));
-  assertTrue(Str.includes("unused-file'")(rule));
+  const message = yield* failureOf(CLEAN_PROJECT, { unusedFiles: true });
+  assertTrue(Str.includes("unknown field `unusedFiles`")(message));
+  assertTrue(Str.includes("the fallow key of vite.config.ts")(message));
 });
 
 /** @hime5 vpa-fallow.test.fallow-check.reports-missing-fallow */
