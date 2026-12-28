@@ -7,11 +7,12 @@ import {
   FileSystem,
   Option,
   Path,
+  PlatformError,
   Schedule,
   String as Str,
   pipe,
 } from "effect";
-import type { PlatformError, Scope } from "effect";
+import type { Scope } from "effect";
 
 import type { RemoteSkillSource } from "#/settings.ts";
 
@@ -50,7 +51,13 @@ const FRESH = "fresh";
 /** @hime5 vpa-skills.source.until-claimed */
 const UNTIL_CLAIMED = { schedule: Schedule.spaced("200 millis"), until: Option.isSome };
 
+/** @hime5 vpa-skills.install-skills.source.local-state-module */
+const LOCAL_STATE_MODULE = "localState";
+
 const isWhole = ({ broken }: Cached): boolean => Arr.isReadonlyArrayEmpty(broken);
+
+const isUnusableLock = (error: FillError): error is PlatformError.PlatformError =>
+  PlatformError.isPlatformError(error) && error.reason.module === LOCAL_STATE_MODULE;
 
 const wantedFrom = ({ repository, source }: Declared): Wanted => {
   const { commit, root, skills } = source;
@@ -114,6 +121,13 @@ const repaired = ({
     yield* Effect.forEach(cached.broken, swapIn(staging, entry), { concurrency: 1, discard: true });
   }).pipe(Effect.scoped);
 
+const unkept =
+  (declared: Declared, cache: string) =>
+  (reason: unknown): ReturnType<typeof checksFailed> =>
+    checksFailed(
+      `${declared.repository} cannot be kept under ${cache}, check that it is writable: ${reasonOf(reason)}`,
+    );
+
 /** @internal */
 export const resolveRemote =
   (cache: string) =>
@@ -147,11 +161,8 @@ export const resolveRemote =
         { concurrency: 1 },
       );
     }).pipe(
-      Effect.catchDefect((defect) =>
-        Effect.fail(
-          checksFailed(
-            `${declared.repository} cannot be kept under ${cache}, check that it is writable: ${reasonOf(defect)}`,
-          ),
-        ),
+      Effect.catchIf(isUnusableLock, (unusable) =>
+        unusable.pipe(unkept(declared, cache), Effect.fail),
       ),
+      Effect.catchDefect((defect) => Effect.fail(unkept(declared, cache)(defect))),
     );
