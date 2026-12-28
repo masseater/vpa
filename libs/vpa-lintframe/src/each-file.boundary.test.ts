@@ -310,6 +310,43 @@ const ignoresUndoneEdits = Effect.gen(function* ignoresUndoneEdits() {
   deepStrictEqual([clean, left], [[], ["a.md notes/todo"]]);
 });
 
+const undoingAfterStat = (
+  fs: FileSystem.FileSystem,
+  directory: string,
+  undo: Effect.Effect<void, never, FileSystem.FileSystem>,
+): FileSystem.FileSystem => ({
+  ...fs,
+  stat: (seen) =>
+    pipe(
+      fs.stat(seen),
+      Effect.tap(() =>
+        pipe(
+          undo,
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.when(Effect.succeed(seen === directory)),
+        ),
+      ),
+    ),
+});
+
+const checkedWhileUndoing = (root: string, file: string): ReturnType<typeof checked> =>
+  Effect.gen(function* checkedOnce() {
+    const fs = yield* FileSystem.FileSystem;
+    const undoing = undoingAfterStat(fs, root, write(file, "TODO\n"));
+    const aged = age([file]);
+    yield* Ref.set(duringLint, Effect.andThen(write(file, "clean\n"), aged));
+    return yield* checked(root, TODO).pipe(Effect.provideService(FileSystem.FileSystem, undoing));
+  });
+
+/** @hime5 vpa-lintframe.test.each-file.ignores-edits-undone-while-storing */
+const ignoresEditsUndoneWhileStoring = Effect.gen(function* ignoresEditsUndoneWhileStoring() {
+  const path = yield* Path.Path;
+  const root = yield* repository({ [NOTE]: "TODO\n" });
+  yield* checkedWhileUndoing(root, path.join(root, NOTE));
+  const { found } = yield* checked(root, TODO);
+  deepStrictEqual(found, ["a.md notes/todo"]);
+});
+
 /** @hime5 vpa-lintframe.test.each-file.configured */
 interface Configured {
   readonly config: string;
@@ -464,6 +501,10 @@ layer(fixtureLayer)("checking each file", (it) => {
 layer(fixtureLayer)("trusting what is remembered", (it) => {
   it.effect("remembers nothing about a file that changed during the check", () =>
     Effect.scoped(ignoresUndoneEdits),
+  );
+
+  it.effect("remembers nothing about a file whose edit is undone while it is remembered", () =>
+    Effect.scoped(ignoresEditsUndoneWhileStoring),
   );
 
   it.effect("lints again after a config file outside the repository changed", () =>
