@@ -21,5 +21,11 @@ const FALLOW = defineTool({
   check: fallowCheck,
 });
 
+/** @hime5 vpa-fallow.index.with-arguments */
+const WITH_ARGUMENTS: typeof FALLOW = {
+  ...FALLOW,
+  task: { command: `${FALLOW.task.command} --` },
+};
+
 /** @stability experimental */
-export const fallow = (): typeof FALLOW => FALLOW;
+export const fallow = (): typeof FALLOW => WITH_ARGUMENTS;

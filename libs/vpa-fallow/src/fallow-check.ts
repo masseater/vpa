@@ -24,7 +24,7 @@ type ToolServices = Effect.Services<
 type GivenFiles = Option.Option<readonly string[]>;
 
 /** @hime5 vpa-fallow.fallow-check.launcher */
-const LAUNCHER = "node_modules/fallow/bin/fallow";
+export const LAUNCHER = "node_modules/fallow/bin/fallow";
 
 /** @hime5 vpa-fallow.fallow-check.root */
 const ROOT = ".";

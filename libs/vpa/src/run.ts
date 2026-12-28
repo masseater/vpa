@@ -1,1 +1,1 @@
-export { checkTool, commandOf, fixTool } from "./run-tool.ts";
+export { checkSettings, checkTool, commandOf, fixTool } from "./run-tool.ts";

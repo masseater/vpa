@@ -65,7 +65,7 @@ const DescribedSchema = DescribedRuleSchema.pipe(Schema.Array, Schema.fromJsonSt
 const isNativeAddon = exposes<NativeAddon>(["vpaLintframeVersion", "rules", "check"]);
 
 /** @hime5 vpa-lintframe.addon.native.blood-protocol */
-const BLOOD_PROTOCOL = "blood-1";
+const BLOOD_PROTOCOL = "blood-2";
 
 /** @hime5 vpa-lintframe.addon.native.loaded */
 const loaded = new Map<string, NativeAddon>();

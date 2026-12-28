@@ -1,6 +1,6 @@
 ---
 name: find-dead-code
-description: Use when a Vite+ repository must find unused files, exports and dependencies, duplicated code and security candidates with fallow configured in the fallow key of vite.config.ts, through @r_masseater/vpa-fallow, or when moving a .fallowrc.json or fallow.toml into vite.config.ts, or when vpa-fallow reports that fallow is not installed, that it skipped a file or ignored a setting, or that a run failed at a gate.
+description: Use when a Vite+ repository must find unused files, exports and dependencies, duplicated code and security candidates with fallow configured in the fallow key of vite.config.ts, through @r_masseater/vpa-fallow, or when moving a .fallowrc.json or fallow.toml into vite.config.ts, or when another command of fallow, such as dead-code --trace, must run with those settings, or when vpa-fallow reports that fallow is not installed, that it skipped a file or ignored a setting, or that a run failed at a gate.
 ---
 
 # find-dead-code
@@ -49,12 +49,24 @@ description: Use when a Vite+ repository must find unused files, exports and dep
 
 The check itself fails, with the message of fallow, when fallow refuses the config, prints no readable report or ends with another code than 0 and 1. It fails with 0 files when no run found a source file to analyze.
 
+### Another command of fallow
+
+`vp run fallow` hands a command of fallow and its arguments to fallow itself, with the settings of the `fallow` key, and prints what fallow prints:
+
+```sh
+vp run fallow dead-code --trace src/user.ts:findUser
+vp run fallow explain fallow/unused-export
+```
+
+Use it instead of `node_modules/.bin/fallow`, which finds no `.fallowrc.json` and answers for the defaults of fallow. `vpa-fallow -- dead-code --trace src/user.ts:findUser` does the same without the task.
+
 ### Some files only
 
-`vpa-fallow 'src/*.ts'` still analyzes the whole repository, because a file is unused only in view of all others. It reports the results in the given files, and everything that fallow did not look at.
+`vp run fallow 'src/*.ts'` still analyzes the whole repository, because a file is unused only in view of all others. It reports the results in the given files, and everything that fallow did not look at.
 
 ## Common Mistakes
 
+- **Naming a directory that is also a command of fallow.** `vp run fallow security` runs `fallow security`. Write `./security` for the files in that directory.
 - **Relying on a fallow installed elsewhere.** The tool starts `node_modules/fallow` beside `vite.config.ts` and no other one, so that every machine runs the same version. Without it the run reports `not-installed`.
 - **Setting `FALLOW_PRODUCTION` or another variable of fallow that stands for a field of its config.** The settings come from the `fallow` key alone, so the tool takes these variables, and `FALLOW_DIFF_FILE`, out of the environment of fallow.
 - **Upgrading fallow without fallow-type-aware.** fallow reads only the same version of its companion. The Renovate preset `github>masseater/vpa//libs/vpa-fallow/renovate` raises the two together.

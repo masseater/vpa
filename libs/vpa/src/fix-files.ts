@@ -42,13 +42,9 @@ interface Fixable {
   readonly fix: Fix;
 }
 
-const startOf = ({ range: [start] }: Fix): number => start;
-
-const endOf = ({ range: [, end] }: Fix): number => end;
-
 const byRange: Order.Order<Fixable> = Order.combine(
-  Order.mapInput(Order.Number, ({ fix }: Fixable) => startOf(fix)),
-  Order.mapInput(Order.Number, ({ fix }: Fixable) => endOf(fix)),
+  Order.mapInput(Order.Number, ({ fix }: Fixable) => fix.start),
+  Order.mapInput(Order.Number, ({ fix }: Fixable) => fix.end),
 );
 
 const fixableIn = (findings: readonly Finding[]): readonly Fixable[] =>
@@ -67,10 +63,11 @@ const fixedText = (text: string, fixables: readonly Fixable[]): string => {
   const parts: string[] = [];
   let kept = TEXT_START;
   let last = BEFORE_TEXT;
-  for (const { fix } of Arr.sort(fixables, byRange)) {
-    const [start, end] = fix.range;
+  for (const {
+    fix: { start, end, text: replacement },
+  } of Arr.sort(fixables, byRange)) {
     if (start > last && end >= start && end <= text.length) {
-      parts.push(Str.slice(kept, start)(text), fix.text);
+      parts.push(Str.slice(kept, start)(text), replacement);
       kept = end;
       last = end;
     }

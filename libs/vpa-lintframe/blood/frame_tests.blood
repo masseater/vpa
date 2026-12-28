@@ -106,7 +106,7 @@ test "a fix counts UTF-16 units of any text" (seed: u64, mut t: std.Tape) {
 
 test "every rule is answered in the order it was asked" {
     assert answered([], r#"[{"name":"shout","options":{"mark":"?"}},{"name":"breaks","options":{}},{"name":"shout","options":{}}]"#)? == "[[],[],[]]"
-    assert answered(["a?", "é!"], r#"[{"name":"shout","options":{"mark":"?"}},{"name":"shout","options":{}}]"#)? == r#"[[{"file":"0.md","message":"? in /r","fix":{"range":[1,2],"text":"."}}],[{"file":"1.md","message":"! in /r","fix":{"range":[1,2],"text":"."}}]]"#
+    assert answered(["a?", "é!"], r#"[{"name":"shout","options":{"mark":"?"}},{"name":"shout","options":{}}]"#)? == r#"[[{"file":"0.md","message":"? in /r","fix":{"start":1,"end":2,"text":"."}}],[{"file":"1.md","message":"! in /r","fix":{"start":1,"end":2,"text":"."}}]]"#
 }
 
 test "a rule that refuses fails the check with its name" {

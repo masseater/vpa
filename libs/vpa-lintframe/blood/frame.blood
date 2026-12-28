@@ -174,11 +174,11 @@ priv fn written(files: [File], found: [Vec<Finding>]) -> std.bytes.Bytes {
             push_text(mut out, one.message)
             if one.fix is .Some(fix) {
                 let (start, end) = range_of(files, mut counted, fix)
-                out.push_str(",\"fix\":{\"range\":[")
+                out.push_str(",\"fix\":{\"start\":")
                 out.push_u64(start)
-                out.push_byte(',')
+                out.push_str(",\"end\":")
                 out.push_u64(end)
-                out.push_str("],\"text\":")
+                out.push_str(",\"text\":")
                 push_text(mut out, fix.text)
                 out.push_byte('}')
             }
