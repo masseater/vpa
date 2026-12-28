@@ -8,4 +8,4 @@ permissions: {}
 
 jobs:
   pr-title:
-    uses: masseater/ecosystems/.github/workflows/pr-title.yml@32e0bb12ceecf94bd849243b5e0585ad7c796f7e
+    uses: masseater/ecosystems/.github/workflows/pr-title.yml@0a94b570fc96ba404b782fe7ca14e50fff4f9dbe
