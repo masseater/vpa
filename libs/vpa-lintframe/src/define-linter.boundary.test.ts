@@ -626,7 +626,7 @@ layer(fixtureLayer)("defineLinter", (it) => {
   it.effect("runs a rule that reads other files on every check", () => sibling);
 });
 
-layer(fixtureLayer)("a rule written in Rust or Blood", (it) => {
+layer(fixtureLayer, { excludeTestServices: true })("a rule written in Rust or Blood", (it) => {
   it.effect.each(NATIVE_LANGUAGES)(
     "runs from the same plugins and rules in $name",
     (language) => native(language),

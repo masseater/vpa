@@ -177,7 +177,7 @@ const answersAsCounted = ({
     );
   });
 
-layer(fixtureLayer)("a rule written in Rust or Blood", (it) => {
+layer(fixtureLayer, { excludeTestServices: true })("a rule written in Rust or Blood", (it) => {
   it.effect.each(PLUGINS)(
     "finds a word at the UTF-16 range that JavaScript counts in $name",
     answersAsCounted,

@@ -218,6 +218,7 @@ Put the module that exports `linter.nativePlugin(import.meta.url)` next to the `
 - **A Rust rule that searches text with `str::find` or `match_indices`.** On the 438 files of the vpa repository they took 8 times the instructions of `memchr::memmem`. Build one `memchr::memmem::Finder` for the rule and search the bytes of each file with it.
 - **`unsafe_code = "forbid"`.** `plugin!` cannot allow it inside the crate, and the build fails.
 - **A Blood plugin without the `napi_register_module_v1` export, or with `ffi.symbols` leaving it out.** Node.js fails with `Module did not self-register`.
+- **Loading one Blood plugin twice at once in an `it.effect` test.** Blood builds wait for each other on the Effect clock, which the test clock never moves, so the test hangs. Run such tests in a `layer(..., { excludeTestServices: true })`.
 - **A Blood rule that traps, such as on an index out of range.** Blood cannot catch a trap, so the check fails with the trap's message and no rule name. Return `Refused` for what the rule cannot handle.
 
 ## Completion
