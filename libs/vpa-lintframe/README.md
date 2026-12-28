@@ -23,4 +23,6 @@ vp add @r_masseater/vpa-lintframe
 
 ## Skills
 
+Add `permissions: { "@r_masseater/vpa-lintframe": { skills: true } }` to `pnpm-workspace.yaml`, and `vp install` links the agent skills of the package into the skill directories of your agents.
+
 - [write-linter](skills/write-linter/SKILL.md)

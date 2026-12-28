@@ -1,0 +1,11 @@
+name: pr-title
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions: {}
+
+jobs:
+  pr-title:
+    uses: masseater/ecosystems/.github/workflows/pr-title.yml@404b3f93124ca8da2e7e27fe411cd612a09fe294
