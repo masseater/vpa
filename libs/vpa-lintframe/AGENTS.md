@@ -6,4 +6,6 @@ The Rust crate in `crate/` is the other half of `src/addon/`. Change the input a
 
 The Blood package in `blood/` is the same half for rules written in Blood: it answers through the C bridge in `blood/napi.c`, which reports the protocol `blood-1` in place of a version because a Blood build cannot read `package.json`. Change it together with the crate, and change `blood-1` in `napi.c` and `src/addon/native.ts` together when its input or output changes. `test-plugin-blood/` mirrors `test-plugin/`, and the native tests run on both.
 
+An addon that a linter calls through `callAddon` writes `vpa_lintframe::telemetry!();` once, with the feature `telemetry`. The macro exports `startSpans` and `takeSpans`, and `callAddon` puts the `tracing` spans of level info and above that the call opened under its own span. The addon sends nothing itself. Change the JSON in `crate/src/telemetry.rs` and the schema in `src/addon/trace.ts` together.
+
 Keep the cache without a switch to turn it off. A rule that reads files other than the one it reports on sets `meta.readsOtherFiles` and runs on every check.

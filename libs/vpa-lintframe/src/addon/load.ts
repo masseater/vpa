@@ -4,6 +4,8 @@ import { Array as Arr, Effect, Option, Predicate, Record as Rec, pipe } from "ef
 
 import type { FailWith } from "./fail.ts";
 import { addonFileOf, platformTarget } from "./target.ts";
+import { withSpans } from "./trace.ts";
+import type { Traced } from "./trace.ts";
 
 export interface AddonSource<Addon, Failure> {
   readonly packageName: string;
@@ -43,12 +45,7 @@ export const loadAddon = <Addon, Failure>({
   );
 };
 
-/** @hime5 vpa-lintframe.addon.load.telemetered */
-export interface Telemetered {
-  readonly flushTelemetry: () => Promise<void>;
-}
-
-export interface AddonCall<Addon extends Telemetered, Result, Failure> {
+export interface AddonCall<Addon extends Traced, Result, Failure> {
   readonly addon: Effect.Effect<Addon, Failure>;
   readonly name: string;
   readonly files: number;
@@ -56,7 +53,7 @@ export interface AddonCall<Addon extends Telemetered, Result, Failure> {
   readonly failWith: FailWith<Failure>;
 }
 
-export const callAddon = <Addon extends Telemetered, Result, Failure>({
+export const callAddon = <Addon extends Traced, Result, Failure>({
   addon,
   name,
   files,
@@ -66,7 +63,7 @@ export const callAddon = <Addon extends Telemetered, Result, Failure>({
   addon.pipe(
     Effect.flatMap((loaded) =>
       Effect.try({ try: () => call(loaded), catch: failWith(`${name} could not lint`) }).pipe(
-        Effect.tap(() => Effect.promise(() => loaded.flushTelemetry())),
+        withSpans(loaded),
       ),
     ),
     Effect.withSpan(`${name}.native`, { attributes: { [`${name}.files`]: files } }),

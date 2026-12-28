@@ -1,5 +1,6 @@
 use memchr::memmem::Finder;
 use serde::Deserialize;
+use tracing::info_span;
 use vpa_lintframe::{Context, Finding, NoOptions, Refused, Rule, plugin};
 
 #[global_allocator]
@@ -28,9 +29,11 @@ impl Rule for NoTodo {
     const DESCRIPTION: &'static str = "Leaves no TODO in a file";
 
     fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused> {
+        let _rule = info_span!("no-todo", files = context.files().len()).entered();
         let word = context.options().word.clone();
         let finder = Finder::new(&word);
         for file in context.files() {
+            let _file = info_span!("file", "code.file.path" = file.path.as_str()).entered();
             if let Some(at) = finder.find(file.text.as_bytes()) {
                 context.report(Finding {
                     file: file.path.clone(),
@@ -76,3 +79,5 @@ impl Rule for Breaks {
 }
 
 plugin!(NoTodo, SeesSiblings, Breaks);
+
+vpa_lintframe::telemetry!();
