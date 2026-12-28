@@ -43,4 +43,6 @@ vp install
 
 ## Skills
 
+Add `permissions: { "@r_masseater/vpa-git-hooks": { skills: true } }` to `pnpm-workspace.yaml`, and `vp install` links the agent skills of the package into the skill directories of your agents.
+
 - [wire-git-hooks](skills/wire-git-hooks/SKILL.md)

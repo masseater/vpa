@@ -42,4 +42,6 @@ vp run verify
 
 ## Skills
 
+Add `permissions: { "@r_masseater/vpa-fallow": { skills: true } }` to `pnpm-workspace.yaml`, and `vp install` links the agent skills of the package into the skill directories of your agents.
+
 - [find-dead-code](skills/find-dead-code/SKILL.md)

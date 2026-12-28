@@ -55,5 +55,7 @@ vp run verify
 
 ## Skills
 
+Add `permissions: { "@r_masseater/vpa": { skills: true } }` to `pnpm-workspace.yaml`, and `vp install` links the agent skills of the package into the skill directories of your agents.
+
 - [add-tools](skills/add-tools/SKILL.md): put existing tools into `vite.config.ts` and fix their findings
 - [write-tool](skills/write-tool/SKILL.md): write a new tool on `defineTool` and `commandOf`

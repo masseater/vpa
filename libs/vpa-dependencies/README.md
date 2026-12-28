@@ -49,4 +49,6 @@ vp install
 
 ## Skills
 
+Add `permissions: { "@r_masseater/vpa-dependencies": { skills: true } }` to `pnpm-workspace.yaml`, and `vp install` links the agent skills of the package into the skill directories of your agents.
+
 - [install-cli-tools](skills/install-cli-tools/SKILL.md)
