@@ -1,0 +1,1 @@
+The repository lints its Markdown with textlint and keeps the rules in `.textlintrc.json`. Move them into the `textlint` key of `vite.config.ts`, with presets and filters given as modules, so that a sentence that breaks a rule is reported with its file, line and rule.

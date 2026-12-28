@@ -1,0 +1,1 @@
+Write a linter with vpa-lintframe that reports a word in Markdown files, with a rule that takes the word as an option and a second rule that reads other files. The key must take `extends`, `plugins`, `rules`, `overrides` and `ignores`, and a rule written in Rust must run from the same plugins.

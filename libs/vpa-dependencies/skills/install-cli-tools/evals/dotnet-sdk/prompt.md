@@ -1,0 +1,1 @@
+The repository needs the .NET SDK 11.0.100 on Linux x64 and Apple silicon Macs, from `https://builds.dotnet.microsoft.com/dotnet/Sdk/<version>/`, where the archives are named `dotnet-sdk-<version>-linux-x64.tar.gz` and `dotnet-sdk-<version>-osx-arm64.tar.gz`. `vp exec dotnet` must find it after an install, and its checksum must be pinned.

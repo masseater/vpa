@@ -1,0 +1,1 @@
+The repository keeps agent skills under `docs/agent-skills/`, one folder per skill with a `SKILL.md`, next to folders of notes without one. Make every skill there available to coding agents in `.agents/skills/` on each install, and only the skills.
