@@ -73,8 +73,17 @@ const Diagnostic = Schema.Struct({
 /** @hime5 vpa-fallow.fallow-report.diagnostics */
 const Diagnostics = Diagnostic.pipe(Schema.Array, Schema.optionalKey);
 
+/** @hime5 vpa-fallow.fallow-report.unreferenced-css-class */
+const UnreferencedCssClass = Schema.Struct({ class: Schema.String, path: Schema.String });
+
+/** @hime5 vpa-fallow.fallow-report.css-analytics */
+const CssAnalytics = Schema.Struct({
+  unreferenced_css_classes: UnreferencedCssClass.pipe(Schema.Array, Schema.optionalKey),
+});
+
 /** @hime5 vpa-fallow.fallow-report.report */
 const Report = Schema.Struct({
+  css_analytics: Schema.optionalKey(CssAnalytics),
   gate_outcomes: Schema.Record(Schema.String, Gate),
   workspace_diagnostics: Diagnostics,
 });
@@ -103,6 +112,13 @@ export interface Ran {
   readonly said: string;
 }
 
+/** @hime5 vpa-fallow.fallow-report.unreferenced-class */
+interface UnreferencedClass {
+  readonly name: string;
+  readonly file: string;
+  readonly message: string;
+}
+
 /**
  * @hime5 vpa-fallow.fallow-report.read
  * @internal
@@ -110,6 +126,7 @@ export interface Ran {
 export interface Read {
   readonly results: readonly Finding[];
   readonly notes: readonly Finding[];
+  readonly unreferencedClasses: readonly UnreferencedClass[];
   readonly hasSources: boolean;
 }
 
@@ -354,18 +371,33 @@ const notesOf = (found: Found, ran: Ran): readonly Finding[] => {
   ];
 };
 
+const unreferencedClassesIn = ({
+  css_analytics: { unreferenced_css_classes = [] } = {},
+}: typeof Report.Type): readonly UnreferencedClass[] =>
+  pipe(
+    unreferenced_css_classes,
+    Arr.map(({ class: name, path }) => ({
+      name,
+      file: path,
+      message: `[css-dead-surface] unreferenced-css-class: \`${name}\``,
+    })),
+  );
+
 /** @internal */
 export const readRan = (ran: Ran): Option.Option<Read> =>
   pipe(
     Option.all([decodeSarif(ran.sarif), decodeReport(ran.report)]),
     Option.filter(() => Arr.contains(FINISHED, ran.code)),
-    Option.map(([sarif, report]) => foundIn(sarif, report)),
-    Option.map((found) => ({
-      results: failingResults(found),
-      notes: notesOf(found, ran),
-      hasSources: !pipe(
-        found.diagnostics,
-        Arr.some(({ kind }) => kind === NO_SOURCES),
-      ),
-    })),
+    Option.map(([sarif, report]) => {
+      const found = foundIn(sarif, report);
+      return {
+        results: failingResults(found),
+        notes: notesOf(found, ran),
+        unreferencedClasses: unreferencedClassesIn(report),
+        hasSources: !pipe(
+          found.diagnostics,
+          Arr.some(({ kind }) => kind === NO_SOURCES),
+        ),
+      };
+    }),
   );

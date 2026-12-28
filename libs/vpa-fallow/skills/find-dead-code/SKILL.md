@@ -43,6 +43,7 @@ description: Use when a Vite+ repository must find unused files, exports and dep
 ### What is reported
 
 - Each result of level `error`, and each result that a failed gate of fallow counts: clones fail `duplication-findings`, security candidates fail `security-advisory` and code without tests fails `health-coverage-gaps` although fallow calls them warnings. Advice that fails nothing, such as `fallow/refactoring-target`, is left out.
+- Each CSS class that no source writes (`fallow/css-dead-surface`), when its rule is `error`. fallow does not read the `class` attribute of `effect/ui/html`, so the tool drops the result for a class that stands as a word in a string literal of a script that imports `effect/ui/html`. Tests do not count.
 - What fallow did not look at. A finding names the file that it could not parse (`source-parse-degraded`), skipped for its size (`skipped-large-file`, `skipped-minified-file`) or excludes by default (`excluded-by-default-ignore`, for a tracked file under `build/`). A partial type-aware analysis fails when `typeAware.require` is `complete`.
 - Each warning of fallow about its config, under the rule `warning`, such as a plugin outside the repository that it skips.
 - A failed run that names no result, under the name of the gate that failed it.
