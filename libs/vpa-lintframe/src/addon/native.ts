@@ -20,6 +20,7 @@ import { buildCrate } from "#/cargo.ts";
 import manifest from "#package.json" with { type: "json" };
 
 import { exposes } from "./guard.ts";
+import { sharesReleaseLine } from "./release-line.ts";
 import { addonFileOf, platformTarget } from "./target.ts";
 
 type ToolError = Effect.Error<typeof installAll>;
@@ -89,12 +90,12 @@ const dlopen = (file: string): Effect.Effect<NativeAddon, ToolError> =>
       ),
   });
 
-const refuseOtherVersion =
+const refuseOtherLine =
   (file: string) =>
   (addon: NativeAddon): Effect.Effect<NativeAddon, ToolError> =>
     Effect.succeed(addon).pipe(
       Effect.filterOrFail(
-        (found) => found.vpaLintframeVersion() === manifest.version,
+        (found) => sharesReleaseLine(manifest.version)(found.vpaLintframeVersion()),
         (found) =>
           checksFailed(
             `${file} は vpa-lintframe ${found.vpaLintframeVersion()} で作ってあり、${manifest.version} と合わない。作り直す`,
@@ -189,7 +190,7 @@ export const loadNativePlugin = (
 > =>
   Effect.gen(function* load() {
     const file = yield* addonFileFor(url);
-    const addon = yield* dlopen(file).pipe(Effect.flatMap(refuseOtherVersion(file)));
+    const addon = yield* dlopen(file).pipe(Effect.flatMap(refuseOtherLine(file)));
     const described = yield* Schema.decodeEffect(DescribedSchema)(addon.rules()).pipe(
       Effect.mapError(toolFailed(file)),
       Effect.filterOrFail(
