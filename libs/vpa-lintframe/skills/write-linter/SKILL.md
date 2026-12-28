@@ -93,7 +93,7 @@ A Rust rule implements `Rule` of the `vpa-lintframe` crate, and `plugin!` turns 
 crate-type = ["cdylib"]
 
 [dependencies]
-vpa-lintframe = { git = "https://github.com/masseater/vpa", tag = "vpa-lintframe-v0.11.0" }
+vpa-lintframe = { git = "https://github.com/masseater/vpa", tag = "vpa-lintframe-v0.12.0" }
 memchr = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -132,11 +132,10 @@ impl Rule for NoTodo {
         let finder = Finder::new(&word);
         for file in context.files() {
             for at in finder.find_iter(file.text.as_bytes()) {
+                let bytes = at..at + word.len();
                 context.report(Finding {
-                    file: file.path.clone(),
-                    message: format!("{word} is left"),
-                    fix: Some(file.fix(at..at + word.len(), "DONE")),
-                    ..Finding::default()
+                    fix: Some(file.fix(bytes.clone(), "DONE")),
+                    ..file.finding(bytes, format!("{word} is left"))
                 });
             }
         }
@@ -149,7 +148,9 @@ plugin!(NoTodo);
 
 `Options` is the type of the options that the settings give the rule, read before `check` runs. A rule without options takes `NoOptions`, which accepts only an empty object. Options that do not fit the type fail the check with `<rule> failed: could not read the options: <reason>`.
 
-Set `fix` where the correction is certain. `file.fix` takes the range in bytes of the file's text. `--fix` of the linter writes it, as <skill:@r_masseater/vpa#write-tool> describes for a `fix` returned by TypeScript.
+`file.finding` takes the range in bytes of the file's text and gives the line, column and length that the output shows, counted in UTF-16 units without the byte order mark. A range over several lines is as long as its part on the first one. For a text that is not a `File`, such as one that the linter normalized before parsing it, `Lines::new(text).place(bytes)` gives the same three numbers.
+
+Set `fix` where the correction is certain. `file.fix` takes the range in bytes of the file's text too. `--fix` of the linter writes it, as <skill:@r_masseater/vpa#write-tool> describes for a `fix` returned by TypeScript.
 
 `plugin!(NoTodo, NoFixme)` exports several rules, which share one `Read` type because they get the same input. The frame refuses to load a plugin in which two rules have the same name, Rust or Blood, since only the first of them would run. A plugin that knows its rules only at run time, such as one that wraps another linter, exports `plugin!(rules: described, check: run)`. `described()` returns a `Vec<Meta>`, and `run(&Input<Read>, &[Call])` gets all the rules to run at once and returns the findings of each in the same order, so it can parse a file once for all of them. A rule that cannot handle its input returns `Err(Refused::new(reason))`, and the check fails with `<rule> failed: <reason>`. A rule that panics fails the check with `<rule> panicked: <message>` and prints the panic, unless the release profile sets `panic = "abort"`, which ends Node.js.
 
@@ -233,6 +234,7 @@ Put the module that exports `linter.nativePlugin(import.meta.url)` next to the `
 - **One `checkNative` call per rule.** Each call writes all the files out and has the addon parse them again, so ten rules take ten times as long. Pass every Rust rule of the group in one call.
 - **An addon built for another version.** The check fails with `vpa-lintframe <version> で作ってあり、<version> と合わない`. Move the tag in `Cargo.toml` to the installed npm version.
 - **A Rust rule that searches text with `str::find` or `match_indices`.** On the 438 files of the vpa repository they took 8 times the instructions of `memchr::memmem`. Build one `memchr::memmem::Finder` for the rule and search the bytes of each file with it.
+- **A Rust rule that counts the column or the length in bytes.** The output counts UTF-16 units, so the mark moves on every line with a character outside ASCII, and tests in ASCII pass. Take both from `file.finding` or `Lines::place`.
 - **`unsafe_code = "forbid"`.** `plugin!` cannot allow it inside the crate, and the build fails.
 - **A Blood plugin without the `napi_register_module_v1` export, or with `ffi.symbols` leaving it out.** Node.js fails with `Module did not self-register`.
 - **Loading one Blood plugin twice at once in an `it.effect` test.** Blood builds wait for each other on the Effect clock, which the test clock never moves, so the test hangs. Run such tests in a `layer(..., { excludeTestServices: true })`.

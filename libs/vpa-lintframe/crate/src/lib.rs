@@ -4,6 +4,7 @@ use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::OnceLock;
 
+use memchr::memchr_iter;
 use serde::de::{DeserializeOwned, Error as _, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -38,29 +39,105 @@ fn units_before_blocks(text: &str) -> Vec<usize> {
     units
 }
 
+fn line_starts(text: &str) -> Vec<usize> {
+    std::iter::once(0)
+        .chain(memchr_iter(b'\n', text.as_bytes()).map(|at| at + 1))
+        .collect()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub line: u32,
+    pub column: u32,
+    pub length: u32,
+}
+
+#[derive(Debug, Default)]
+struct Index {
+    blocks: OnceLock<Vec<usize>>,
+    line_starts: OnceLock<Vec<usize>>,
+}
+
+impl Index {
+    fn units_before(&self, text: &str, offset: usize) -> usize {
+        let before = &text[..offset];
+        let block = offset / BLOCK;
+        let blocks = self.blocks.get_or_init(|| units_before_blocks(text));
+        blocks[block] + utf16_units(&before.as_bytes()[block * BLOCK..])
+            - usize::from(before.starts_with('\u{feff}'))
+    }
+
+    fn place(&self, text: &str, bytes: Range<usize>) -> Place {
+        let starts = self.line_starts.get_or_init(|| line_starts(text));
+        let line = starts.partition_point(|&start| start <= bytes.start);
+        let line_end = starts.get(line).map_or(text.len(), |next| next - 1);
+        let start = self.units_before(text, bytes.start);
+        let end = self.units_before(text, bytes.end.min(line_end).max(bytes.start));
+        Place {
+            line: line as u32,
+            column: (start - self.units_before(text, starts[line - 1]) + 1) as u32,
+            length: (end - start) as u32,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Lines<'text> {
+    text: &'text str,
+    index: Index,
+}
+
+impl<'text> Lines<'text> {
+    #[must_use]
+    pub fn new(text: &'text str) -> Self {
+        Self {
+            text,
+            index: Index::default(),
+        }
+    }
+
+    #[must_use]
+    pub fn place(&self, bytes: Range<usize>) -> Place {
+        self.index.place(self.text, bytes)
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct File {
     pub path: String,
     pub text: String,
     #[serde(skip)]
-    blocks: OnceLock<Vec<usize>>,
+    index: Index,
 }
 
 impl File {
     #[must_use]
-    pub fn fix(&self, bytes: Range<usize>, text: impl Into<String>) -> Fix {
-        Fix {
-            range: [self.units_before(bytes.start), self.units_before(bytes.end)],
-            text: text.into(),
+    pub fn place(&self, bytes: Range<usize>) -> Place {
+        self.index.place(&self.text, bytes)
+    }
+
+    #[must_use]
+    pub fn finding(&self, bytes: Range<usize>, message: impl Into<String>) -> Finding {
+        let place = self.place(bytes);
+        Finding {
+            file: self.path.clone(),
+            line: Some(place.line),
+            column: Some(place.column),
+            length: Some(place.length),
+            message: message.into(),
+            fix: None,
         }
     }
 
-    fn units_before(&self, offset: usize) -> usize {
-        let before = &self.text[..offset];
-        let block = offset / BLOCK;
-        let blocks = self.blocks.get_or_init(|| units_before_blocks(&self.text));
-        blocks[block] + utf16_units(&before.as_bytes()[block * BLOCK..])
-            - usize::from(before.starts_with('\u{feff}'))
+    #[must_use]
+    pub fn fix(&self, bytes: Range<usize>, text: impl Into<String>) -> Fix {
+        Fix {
+            range: [
+                self.index.units_before(&self.text, bytes.start),
+                self.index.units_before(&self.text, bytes.end),
+            ],
+            text: text.into(),
+        }
     }
 }
 
@@ -295,12 +372,14 @@ macro_rules! plugin {
 
 #[cfg(test)]
 mod tests {
+    use std::ops::Range;
+
     use serde::Deserialize;
     use serde_json::{Value, json};
 
     use super::{
-        Call, Context, File, Finding, Input, Meta, NoOptions, Refused, Rule, answer, run,
-        units_before_blocks,
+        BLOCK, Call, Context, File, Finding, Input, Lines, Meta, NoOptions, Place, Refused, Rule,
+        answer, run, units_before_blocks,
     };
 
     struct Shout;
@@ -432,10 +511,83 @@ mod tests {
     #[test]
     fn the_units_of_a_text_are_counted_once() {
         let made = file("one!");
-        assert!(made.blocks.get().is_none());
+        assert!(made.index.blocks.get().is_none());
         let first = made.fix(3..4, ".");
-        assert_eq!(made.blocks.get(), Some(&units_before_blocks("one!")));
+        assert_eq!(made.index.blocks.get(), Some(&units_before_blocks("one!")));
         assert_eq!(made.fix(3..4, "."), first);
+    }
+
+    fn counted_place(text: &str, bytes: Range<usize>) -> Place {
+        let units = |part: &str| {
+            part.trim_start_matches('\u{feff}')
+                .encode_utf16()
+                .count()
+                .try_into()
+                .expect("a short text")
+        };
+        let before: Vec<&str> = text[..bytes.start].split('\n').collect();
+        let shown = text[bytes].split('\n').next().unwrap_or_default();
+        Place {
+            line: before.len().try_into().expect("a short text"),
+            column: units(before[before.len() - 1]) + 1,
+            length: units(shown),
+        }
+    }
+
+    fn texts_of(characters: &[char], longest: usize) -> Vec<String> {
+        let mut texts = vec![String::new()];
+        let mut last = texts.clone();
+        for _ in 0..longest {
+            last = last
+                .iter()
+                .flat_map(|text| characters.iter().map(move |next| format!("{text}{next}")))
+                .collect();
+            texts.extend_from_slice(&last);
+        }
+        texts
+    }
+
+    #[test]
+    fn every_range_of_every_short_text_has_the_place_that_counting_gives() {
+        for mark in ["", "\u{feff}"] {
+            for padding in [
+                String::new(),
+                "x".repeat(BLOCK - 2),
+                "é\n".repeat(BLOCK),
+                "あ".repeat(BLOCK),
+            ] {
+                for text in texts_of(&['a', '\n', '\r', 'é', 'あ', '😀'], 4) {
+                    let text = format!("{mark}{padding}{text}");
+                    let lines = Lines::new(&text);
+                    let ends: Vec<usize> = (0..=text.len())
+                        .rev()
+                        .filter(|&at| text.is_char_boundary(at))
+                        .take(6)
+                        .collect();
+                    for &start in &ends {
+                        for &end in ends.iter().filter(|&&end| end >= start) {
+                            assert_eq!(
+                                lines.place(start..end),
+                                counted_place(&text, start..end),
+                                "{start}..{end} of {text:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_finding_takes_the_file_and_the_place_of_its_range() {
+        let made: Input<Value> =
+            serde_json::from_slice(&input(&["\u{feff}one\r\n😀 TODO\r\n"])).expect("the input");
+        let at = made.files[0].text.find("TODO").expect("the word");
+        let found = made.files[0].finding(at..at + 4, "TODO is left");
+        assert_eq!(
+            json!(found),
+            json!({ "file": "0.md", "line": 2, "column": 4, "length": 4, "message": "TODO is left" })
+        );
     }
 
     #[test]
