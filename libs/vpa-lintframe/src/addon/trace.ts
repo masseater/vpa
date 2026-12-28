@@ -12,6 +12,8 @@ import {
 } from "effect";
 import { OtlpExporter } from "effect/observability";
 
+import { exposes } from "./guard.ts";
+
 /** @hime5 vpa-lintframe.addon.trace.recorded-span */
 const RecordedSpanSchema = Schema.Struct({
   id: Schema.Finite,
@@ -35,6 +37,9 @@ export interface Traced {
   readonly startSpans: () => void;
   readonly takeSpans: () => string;
 }
+
+/** @hime5 vpa-lintframe.addon.trace.is-traced */
+const isTraced = exposes<Traced>(["startSpans", "takeSpans"]);
 
 /** @hime5 vpa-lintframe.addon.trace.spans-between-flushes */
 const SPANS_BETWEEN_FLUSHES = 1000;
@@ -101,31 +106,39 @@ const recordSpans =
   };
 
 /** @hime5 vpa-lintframe.addon.trace.recorder */
-const recorder = Effect.gen(function* current() {
-  const tracer = yield* Effect.tracer;
-  const under = yield* Effect.currentParentSpan;
-  return { tracer, under };
-}).pipe(
-  Effect.option,
-  Effect.map(Option.filter(({ tracer, under }) => tracer !== Tracer.nativeTracer && under.sampled)),
-);
+interface Recorder extends Omit<Recording, "startedAt"> {
+  readonly traced: Traced;
+}
+
+const recorderOf = (addon: object): Effect.Effect<Option.Option<Recorder>> =>
+  Effect.gen(function* current() {
+    const traced = yield* Effect.fromOption(Option.liftPredicate(addon, isTraced));
+    const tracer = yield* Effect.tracer;
+    const under = yield* Effect.currentParentSpan;
+    return { traced, tracer, under };
+  }).pipe(
+    Effect.option,
+    Effect.map(
+      Option.filter(({ tracer, under }) => tracer !== Tracer.nativeTracer && under.sampled),
+    ),
+  );
 
 export const withSpans =
-  (addon: Traced) =>
+  (addon: object) =>
   <Result, Failure>(called: Effect.Effect<Result, Failure>): Effect.Effect<Result, Failure> =>
-    recorder.pipe(
+    recorderOf(addon).pipe(
       Effect.flatMap(
         Option.match({
           onNone: () => called,
-          onSome: (found) =>
+          onSome: ({ traced, tracer, under }) =>
             Effect.gen(function* recorded() {
               const startedAt = yield* Clock.currentTimeNanos;
               yield* Effect.sync(() => {
-                addon.startSpans();
+                traced.startSpans();
               });
               const result = yield* Effect.exit(called);
-              yield* Effect.suspend(() => spansIn(addon.takeSpans())).pipe(
-                Effect.flatMap(recordSpans({ ...found, startedAt })),
+              yield* Effect.suspend(() => spansIn(traced.takeSpans())).pipe(
+                Effect.flatMap(recordSpans({ tracer, under, startedAt })),
                 Effect.ignoreCause({ log: "Warn" }),
               );
               return yield* result;

@@ -15,6 +15,7 @@ import {
 
 import { exposes } from "./guard.ts";
 import { callAddon } from "./load.ts";
+import { checkNative } from "./native-check.ts";
 import { loadNativePlugin } from "./native.ts";
 import type { NativeAddon } from "./native.ts";
 import type { Traced } from "./trace.ts";
@@ -67,8 +68,8 @@ interface ShownSpan {
   readonly inside: boolean;
 }
 
-/** @hime5 vpa-lintframe.test.trace.traced-call */
-interface TracedCall {
+/** @hime5 vpa-lintframe.test.trace.traced-run */
+interface TracedRun {
   readonly failed: boolean;
   readonly spans: readonly ShownSpan[];
 }
@@ -124,8 +125,8 @@ const check = (addon: Effect.Effect<TracedAddon>, rules: string): Effect.Effect<
     failWith: () => () => "refused",
   });
 
-const traced = (addon: TracedAddon, rules: string): Effect.Effect<TracedCall> =>
-  Effect.gen(function* tracedCall() {
+const traced = <Result, Failure>(run: Effect.Effect<Result, Failure>): Effect.Effect<TracedRun> =>
+  Effect.gen(function* tracedRun() {
     const spans: Tracer.Span[] = [];
     const tracer = Tracer.make({
       span: (options) => {
@@ -134,17 +135,13 @@ const traced = (addon: TracedAddon, rules: string): Effect.Effect<TracedCall> =>
         return span;
       },
     });
-    const exit = yield* check(Effect.succeed(addon), rules).pipe(
-      Effect.withTracer(tracer),
-      Effect.exit,
-    );
+    const exit = yield* run.pipe(Effect.withTracer(tracer), Effect.exit);
     return { failed: Exit.isFailure(exit), spans: pipe(spans, Arr.map(shownIn(spans))) };
   });
 
-/** @hime5 vpa-lintframe.test.trace.spans */
-const SPANS: readonly ShownSpan[] = [
-  { name: "probe.native", under: "", attributes: { "probe.files": FILES }, inside: true },
-  { name: "no-todo", under: "probe.native", attributes: { files: FILES }, inside: true },
+const spansUnder = (over: ShownSpan): readonly ShownSpan[] => [
+  over,
+  { name: "no-todo", under: over.name, attributes: { files: FILES }, inside: true },
   { name: "file", under: "no-todo", attributes: { "code.file.path": "a.md" }, inside: true },
   { name: "file", under: "no-todo", attributes: { "code.file.path": "b.md" }, inside: true },
 ];
@@ -160,8 +157,14 @@ layer(fixtureLayer, { excludeTestServices: true, timeout: TIMEOUT })(
       ({ rules, failed }) =>
         Effect.gen(function* records() {
           const addon = yield* tracedAddon;
-          const call = yield* traced(addon, rules);
-          deepStrictEqual(call, { failed, spans: SPANS });
+          const run = yield* traced(check(Effect.succeed(addon), rules));
+          const over = {
+            name: "probe.native",
+            under: "",
+            attributes: { "probe.files": FILES },
+            inside: true,
+          };
+          deepStrictEqual(run, { failed, spans: spansUnder(over) });
         }),
       TIMEOUT,
     );
@@ -173,6 +176,35 @@ layer(fixtureLayer, { excludeTestServices: true, timeout: TIMEOUT })(
           const addon = yield* tracedAddon;
           yield* check(Effect.succeed(addon), CHECKED);
           strictEqual(addon.takeSpans(), "[]");
+        }),
+      TIMEOUT,
+    );
+  },
+);
+
+layer(fixtureLayer, { excludeTestServices: true, timeout: TIMEOUT })(
+  "the spans of a rule plugin",
+  (it) => {
+    it.effect(
+      "are recorded under one span for the plugin",
+      () =>
+        Effect.gen(function* recordsRules() {
+          const { rules } = yield* loadNativePlugin(PLUGIN).pipe(Effect.orDie);
+          const rule = yield* Effect.fromOption(Rec.get(rules, "no-todo")).pipe(Effect.orDie);
+          const files = [
+            { path: "a.md", text: "TODO" },
+            { path: "b.md", text: "" },
+          ];
+          const run = yield* traced(
+            checkNative({ root: "/", files, read: {} })([{ id: "no-todo", rule, options: {} }]),
+          );
+          const over = {
+            name: "vpa-lintframe.check_rules",
+            under: "",
+            attributes: { "vpa-lintframe.addon": rule.native.file, "vpa-lintframe.rules": 1 },
+            inside: true,
+          };
+          deepStrictEqual(run, { failed: false, spans: spansUnder(over) });
         }),
       TIMEOUT,
     );
