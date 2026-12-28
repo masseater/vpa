@@ -1959,6 +1959,7 @@ dependencies = [
 name = "vpa-lintframe-test-plugin"
 version = "0.0.0"
 dependencies = [
+ "memchr",
  "mimalloc",
  "serde_json",
  "vpa-lintframe",

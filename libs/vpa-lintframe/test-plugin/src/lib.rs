@@ -1,4 +1,5 @@
-use vpa_lintframe::{Context, Finding, Rule, plugin};
+use memchr::memmem::Finder;
+use vpa_lintframe::{Context, Finding, Refused, Rule, plugin};
 
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -10,10 +11,11 @@ impl Rule for NoTodo {
     const NAME: &'static str = "no-todo";
     const DESCRIPTION: &'static str = "Leaves no TODO in a file";
 
-    fn check(&self, context: &mut Context<'_, Self::Read>) {
+    fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
         let word = context.options()["word"].as_str().unwrap_or("TODO");
+        let finder = Finder::new(word);
         for file in context.files() {
-            if let Some(at) = file.text.find(word) {
+            if let Some(at) = finder.find(file.text.as_bytes()) {
                 context.report(Finding {
                     file: file.path.clone(),
                     message: format!("{word} is left"),
@@ -22,6 +24,7 @@ impl Rule for NoTodo {
                 });
             }
         }
+        Ok(())
     }
 }
 
@@ -33,7 +36,9 @@ impl Rule for SeesSiblings {
     const DESCRIPTION: &'static str = "Reads the files next to each file";
     const READS_OTHER_FILES: bool = true;
 
-    fn check(&self, _context: &mut Context<'_, Self::Read>) {}
+    fn check(&self, _context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
+        Ok(())
+    }
 }
 
 pub struct Breaks;
@@ -43,8 +48,12 @@ impl Rule for Breaks {
     const NAME: &'static str = "breaks";
     const DESCRIPTION: &'static str = "Fails on every file";
 
-    fn check(&self, context: &mut Context<'_, Self::Read>) {
-        assert!(context.files().is_empty(), "it cannot read a file");
+    fn check(&self, context: &mut Context<'_, Self::Read>) -> Result<(), Refused> {
+        if context.files().is_empty() {
+            Ok(())
+        } else {
+            Err(Refused::new("it cannot read a file"))
+        }
     }
 }
 

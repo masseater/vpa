@@ -190,7 +190,6 @@ const DOCS = 2;
 interface NativeLanguage {
   readonly name: string;
   readonly source: string;
-  readonly failure: string;
 }
 
 /** @hime5 vpa-lintframe.test.define-linter.native-languages */
@@ -198,14 +197,15 @@ const NATIVE_LANGUAGES: readonly NativeLanguage[] = [
   {
     name: "Rust",
     source: new URL("../test-plugin/Cargo.toml", import.meta.url).href,
-    failure: "breaks panicked: it cannot read a file",
   },
   {
     name: "Blood",
     source: new URL("../test-plugin-blood/package.blood", import.meta.url).href,
-    failure: "breaks failed: it cannot read a file",
   },
 ];
+
+/** @hime5 vpa-lintframe.test.define-linter.refusal */
+const REFUSAL = "breaks failed: it cannot read a file";
 
 /** @hime5 vpa-lintframe.test.define-linter.native-timeout */
 const NATIVE_TIMEOUT = 600_000;
@@ -512,10 +512,7 @@ const nativeOptions = ({
     );
   });
 
-const nativeFailure = ({
-  source,
-  failure,
-}: NativeLanguage): Effect.Effect<void, Outcome, FixtureServices> =>
+const nativeFailure = ({ source }: NativeLanguage): Effect.Effect<void, Outcome, FixtureServices> =>
   Effect.gen(function* failsWithName() {
     const root = yield* repository();
     const error = yield* checked({
@@ -525,7 +522,7 @@ const nativeFailure = ({
         rules: { "rs/no-todo": "error", "rs/breaks": "error" },
       },
     }).pipe(Effect.flip);
-    assertTrue(Str.includes(failure)(error.message));
+    assertTrue(Str.includes(REFUSAL)(error.message));
   });
 
 /** @hime5 vpa-lintframe.test.define-linter.published-name */

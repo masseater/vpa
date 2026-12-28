@@ -10,6 +10,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 vpa-lintframe = { path = "../crate" }
+memchr = "=2.8.4"
 mimalloc = { version = "=3.7.3", features = ["local_dynamic_tls"] }
 serde_json = "=1.0.157"
 
