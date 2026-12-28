@@ -186,23 +186,8 @@ const REPORTED = ["a.md", "docs/d.md"];
 /** @hime5 vpa-lintframe.test.define-linter.docs */
 const DOCS = 2;
 
-/** @hime5 vpa-lintframe.test.define-linter.native-language */
-interface NativeLanguage {
-  readonly name: string;
-  readonly source: string;
-}
-
-/** @hime5 vpa-lintframe.test.define-linter.native-languages */
-const NATIVE_LANGUAGES: readonly NativeLanguage[] = [
-  {
-    name: "Rust",
-    source: new URL("../test-plugin/Cargo.toml", import.meta.url).href,
-  },
-  {
-    name: "Blood",
-    source: new URL("../test-plugin-blood/package.blood", import.meta.url).href,
-  },
-];
+/** @hime5 vpa-lintframe.test.define-linter.rust-plugin */
+const RUST_PLUGIN = new URL("../test-plugin/Cargo.toml", import.meta.url).href;
 
 /** @hime5 vpa-lintframe.test.define-linter.named-twice */
 const NAMED_TWICE = new URL("../test-plugin-twice/Cargo.toml", import.meta.url).href;
@@ -464,97 +449,98 @@ const sibling = Effect.gen(function* sibling() {
 /** @hime5 vpa-lintframe.test.define-linter.by-file */
 const ByFile = Order.mapInput(Str.Order, ({ file }: Finding) => file);
 
-const native = ({ source }: NativeLanguage): Effect.Effect<void, ToolError, FixtureServices> =>
-  Effect.gen(function* runsNative() {
-    const root = yield* repository();
-    const outcome = yield* checked({
-      root,
-      settings: {
-        plugins: { rs: words.nativePlugin(source) },
-        rules: { "rs/no-todo": "error" },
-      },
-    });
-    deepStrictEqual(
-      pipe(
-        outcome.findings,
-        Arr.sortBy(ByFile),
-        Arr.map(({ rule, file }) => ({ rule, file })),
-      ),
-      [
-        { rule: "rs/no-todo", file: "a.md" },
-        { rule: "rs/no-todo", file: "docs/d.md" },
-        { rule: "rs/no-todo", file: "old/c.md" },
-      ],
-    );
+/** @hime5 vpa-lintframe.test.define-linter.native */
+const native = Effect.gen(function* native() {
+  const root = yield* repository();
+  const outcome = yield* checked({
+    root,
+    settings: {
+      plugins: { rs: words.nativePlugin(RUST_PLUGIN) },
+      rules: { "rs/no-todo": "error" },
+    },
   });
+  deepStrictEqual(
+    pipe(
+      outcome.findings,
+      Arr.sortBy(ByFile),
+      Arr.map(({ rule, file }) => ({ rule, file })),
+    ),
+    [
+      { rule: "rs/no-todo", file: "a.md" },
+      { rule: "rs/no-todo", file: "docs/d.md" },
+      { rule: "rs/no-todo", file: "old/c.md" },
+    ],
+  );
+});
 
-const nativeFix = ({ source }: NativeLanguage): Effect.Effect<void, ToolError, FixtureServices> =>
-  Effect.gen(function* keepsFix() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* repository();
-    yield* fs.writeFileString(path.join(root, "a.md"), "\uFEFF😀あ TODO\n").pipe(Effect.orDie);
-    const run: Run = {
-      root,
-      settings: { plugins: { rs: words.nativePlugin(source) }, rules: { "rs/no-todo": "error" } },
-      given: ["a.md"],
-    };
-    const fixes = pipe(
-      [yield* checked(run), yield* checked(run)],
-      Arr.map(({ findings }) =>
-        pipe(
-          findings,
-          Arr.map(({ fix }) => fix),
-        ),
-      ),
-    );
-    const start = "😀あ ".length;
-    const done: Outcome["findings"][number]["fix"] = {
-      start,
-      end: start + "TODO".length,
-      text: "DONE",
-    };
-    deepStrictEqual(fixes, [[done], [done]]);
-  });
-
-const nativeOptions = ({
-  source,
-}: NativeLanguage): Effect.Effect<void, ToolError, FixtureServices> =>
-  Effect.gen(function* getsOptions() {
-    const root = yield* repository();
-    const plugins = { rs: words.nativePlugin(source), again: words.nativePlugin(source) };
-    const { findings } = yield* checked({
-      root,
-      settings: {
-        plugins,
-        rules: { "rs/no-todo": ["error", { word: "here" }], "again/no-todo": "error" },
-      },
-      given: ["a.md"],
-    });
-    deepStrictEqual(
+/** @hime5 vpa-lintframe.test.define-linter.native-fix */
+const nativeFix = Effect.gen(function* nativeFix() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* repository();
+  yield* fs.writeFileString(path.join(root, "a.md"), "\uFEFF😀あ TODO\n").pipe(Effect.orDie);
+  const run: Run = {
+    root,
+    settings: {
+      plugins: { rs: words.nativePlugin(RUST_PLUGIN) },
+      rules: { "rs/no-todo": "error" },
+    },
+    given: ["a.md"],
+  };
+  const fixes = pipe(
+    [yield* checked(run), yield* checked(run)],
+    Arr.map(({ findings }) =>
       pipe(
         findings,
-        Arr.map(({ rule, message }) => [rule, message]),
+        Arr.map(({ fix }) => fix),
       ),
-      [
-        ["again/no-todo", "TODO is left"],
-        ["rs/no-todo", "here is left"],
-      ],
-    );
-  });
+    ),
+  );
+  const start = "😀あ ".length;
+  const done: Outcome["findings"][number]["fix"] = {
+    start,
+    end: start + "TODO".length,
+    text: "DONE",
+  };
+  deepStrictEqual(fixes, [[done], [done]]);
+});
 
-const nativeFailure = ({ source }: NativeLanguage): Effect.Effect<void, Outcome, FixtureServices> =>
-  Effect.gen(function* failsWithName() {
-    const root = yield* repository();
-    const error = yield* checked({
-      root,
-      settings: {
-        plugins: { rs: words.nativePlugin(source) },
-        rules: { "rs/no-todo": "error", "rs/breaks": "error" },
-      },
-    }).pipe(Effect.flip);
-    assertTrue(Str.includes(REFUSAL)(error.message));
+/** @hime5 vpa-lintframe.test.define-linter.native-options */
+const nativeOptions = Effect.gen(function* nativeOptions() {
+  const root = yield* repository();
+  const plugins = { rs: words.nativePlugin(RUST_PLUGIN), again: words.nativePlugin(RUST_PLUGIN) };
+  const { findings } = yield* checked({
+    root,
+    settings: {
+      plugins,
+      rules: { "rs/no-todo": ["error", { word: "here" }], "again/no-todo": "error" },
+    },
+    given: ["a.md"],
   });
+  deepStrictEqual(
+    pipe(
+      findings,
+      Arr.map(({ rule, message }) => [rule, message]),
+    ),
+    [
+      ["again/no-todo", "TODO is left"],
+      ["rs/no-todo", "here is left"],
+    ],
+  );
+});
+
+/** @hime5 vpa-lintframe.test.define-linter.native-failure */
+const nativeFailure = Effect.gen(function* nativeFailure() {
+  const root = yield* repository();
+  const error = yield* checked({
+    root,
+    settings: {
+      plugins: { rs: words.nativePlugin(RUST_PLUGIN) },
+      rules: { "rs/no-todo": "error", "rs/breaks": "error" },
+    },
+  }).pipe(Effect.flip);
+  assertTrue(Str.includes(REFUSAL)(error.message));
+});
 
 /** @hime5 vpa-lintframe.test.define-linter.published-name */
 const PUBLISHED = "@scope/words";
@@ -603,27 +589,25 @@ const published = (built: string): Effect.Effect<Published, never, FixtureServic
     return { entry: path.join(main, "dist", "index.js"), addon: path.join(platform, file) };
   });
 
-const platformPackage = ({
-  source,
-}: NativeLanguage): Effect.Effect<void, ToolError, FixtureServices> =>
-  Effect.gen(function* loadsPublished() {
-    const built = yield* loadNativePlugin(source);
-    const { entry, addon } = yield* published(
-      Option.getOrThrow(Rec.get(built.rules, "no-todo")).native.file,
-    );
-    const loaded = yield* loadNativePlugin(pathToFileURL(entry).href);
-    deepStrictEqual(
-      pipe(
-        Rec.toEntries(loaded.rules),
-        Arr.map(([name, rule]) => [name, rule.meta.readsOtherFiles, rule.native.file] as const),
-      ),
-      [
-        ["no-todo", false, addon],
-        ["sees-siblings", true, addon],
-        ["breaks", false, addon],
-      ],
-    );
-  });
+/** @hime5 vpa-lintframe.test.define-linter.platform-package */
+const platformPackage = Effect.gen(function* platformPackage() {
+  const built = yield* loadNativePlugin(RUST_PLUGIN);
+  const { entry, addon } = yield* published(
+    Option.getOrThrow(Rec.get(built.rules, "no-todo")).native.file,
+  );
+  const loaded = yield* loadNativePlugin(pathToFileURL(entry).href);
+  deepStrictEqual(
+    pipe(
+      Rec.toEntries(loaded.rules),
+      Arr.map(([name, rule]) => [name, rule.meta.readsOtherFiles, rule.native.file] as const),
+    ),
+    [
+      ["no-todo", false, addon],
+      ["sees-siblings", true, addon],
+      ["breaks", false, addon],
+    ],
+  );
+});
 
 /** @hime5 vpa-lintframe.test.define-linter.named-twice-refused */
 const namedTwice = Effect.gen(function* namedTwice() {
@@ -663,34 +647,24 @@ layer(fixtureLayer)("defineLinter", (it) => {
   it.effect("runs a rule that reads other files on every check", () => sibling);
 });
 
-layer(fixtureLayer, { excludeTestServices: true })("a rule written in Rust or Blood", (it) => {
-  it.effect.each(NATIVE_LANGUAGES)(
-    "runs from the same plugins and rules in $name",
-    (language) => native(language),
-    { timeout: NATIVE_TIMEOUT },
-  );
+layer(fixtureLayer)("a rule written in Rust", (it) => {
+  it.effect("runs from the same plugins and rules", () => native, { timeout: NATIVE_TIMEOUT });
 
-  it.effect.each(NATIVE_LANGUAGES)(
-    "gets its own options and reports under its own id in $name",
-    (language) => nativeOptions(language),
-    { timeout: NATIVE_TIMEOUT },
-  );
+  it.effect("gets its own options and reports under its own id", () => nativeOptions, {
+    timeout: NATIVE_TIMEOUT,
+  });
 
-  it.effect.each(NATIVE_LANGUAGES)(
-    "fails the check with the name of the rule that fails in $name",
-    (language) => nativeFailure(language),
-    { timeout: NATIVE_TIMEOUT },
-  );
+  it.effect("fails the check with the name of the rule that fails", () => nativeFailure, {
+    timeout: NATIVE_TIMEOUT,
+  });
 
-  it.effect.each(NATIVE_LANGUAGES)(
-    "keeps its fix, counted in the text of the file, in $name",
-    (language) => nativeFix(language),
-    { timeout: NATIVE_TIMEOUT },
-  );
+  it.effect("keeps its fix, counted in the text of the file", () => nativeFix, {
+    timeout: NATIVE_TIMEOUT,
+  });
 
-  it.effect.each(NATIVE_LANGUAGES)(
-    "is loaded from the platform package of a published plugin, with its metadata, in $name",
-    (language) => platformPackage(language),
+  it.effect(
+    "is loaded from the platform package of a published plugin, with its metadata",
+    () => platformPackage,
     { timeout: NATIVE_TIMEOUT },
   );
 

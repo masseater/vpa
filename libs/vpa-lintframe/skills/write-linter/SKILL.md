@@ -170,79 +170,11 @@ plugin!(NoTodo);
 
 Set `fix` where the correction is certain. `file.fix` takes the range in bytes of the file's text too. `--fix` of the linter writes it, as <skill:@r_masseater/vpa#write-tool> describes for a `fix` returned by TypeScript.
 
-`plugin!(NoTodo, NoFixme)` exports several rules, which share one `Read` type because they get the same input. The frame refuses to load a plugin in which two rules have the same name, Rust or Blood, since only the first of them would run. A plugin that knows its rules only at run time, such as one that wraps another linter, exports `plugin!(rules: described, check: run)`. `described()` returns a `Vec<Meta>`, and `run(&Input<Read>, &[Call])` gets all the rules to run at once and returns the findings of each in the same order, so it can parse a file once for all of them. A rule that cannot handle its input returns `Err(Refused::new(reason))`, and the check fails with `<rule> failed: <reason>`. A rule that panics fails the check with `<rule> panicked: <message>` and prints the panic, unless the release profile sets `panic = "abort"`, which ends Node.js. To see the time of each rule in the trace of the linter, open `tracing` spans in the rules, turn on the feature `telemetry` of the crate and write `vpa_lintframe::telemetry!();` once beside `plugin!`.
+`plugin!(NoTodo, NoFixme)` exports several rules, which share one `Read` type because they get the same input. The frame refuses to load a plugin in which two rules have the same name, since only the first of them would run. A plugin that knows its rules only at run time, such as one that wraps another linter, exports `plugin!(rules: described, check: run)`. `described()` returns a `Vec<Meta>`, and `run(&Input<Read>, &[Call])` gets all the rules to run at once and returns the findings of each in the same order, so it can parse a file once for all of them. A rule that cannot handle its input returns `Err(Refused::new(reason))`, and the check fails with `<rule> failed: <reason>`. A rule that panics fails the check with `<rule> panicked: <message>` and prints the panic, unless the release profile sets `panic = "abort"`, which ends Node.js. To see the time of each rule in the trace of the linter, open `tracing` spans in the rules, turn on the feature `telemetry` of the crate and write `vpa_lintframe::telemetry!();` once beside `plugin!`.
 
 Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.meta.url)` from it. In a repository, the frame builds the crate with Cargo before the check, in the dev profile with its dependencies optimised. After an edit of a rule it rebuilds in under a second, where the release profile takes about 6 seconds, and checks about 10 times as fast as the plain dev profile. A published package carries the addon that `build-addon --profile release` builds, and the frame loads it from the package's `native` directory, or else from the platform package `<package>-<platform>` (such as `@scope/words-linux-x64-gnu`) whose `main` is the addon.
 
 The linter picks the Rust rules of a group with `isNativeRule(active.rule)` and hands them all to one `checkNative({ root, files, read })(rules)` from `@r_masseater/vpa-lintframe/addon`. `Read` is the type of `read`, so a linter that reads files in TypeScript also has a crate that declares that type.
-
-### Rules written in Blood
-
-A Blood rule is a function that the plugin's `run` calls by the rule's name. Take the Blood half of the frame as a Git dependency at the same tag as a Rust crate, from `libs/vpa-lintframe/blood`, and pin the `blood` command in `dependencies` of `vite.config.ts` (<skill:@r_masseater/vpa-dependencies#install-cli-tools>) at the version that `toolchain` of `workspace.blood` names.
-
-```blood
-Package {
-    name: "words"
-    entry: "words"
-    caps: []
-    deps: [
-        Dep {
-            name: "vpa_lintframe"
-            source: .Git { url: "https://github.com/masseater/vpa.git", tag: "vpa-lintframe-v0.9.0", path: "libs/vpa-lintframe/blood" }
-            caps: []
-            allow_ffi: true
-        }
-    ]
-    ffi: Ffi { symbols: ["vpa_lintframe_*", "napi_register_module_v1"] }
-}
-```
-
-```blood
-namespace words
-
-priv fn no_todo(input: vpa_lintframe.Input<std.json.Value>, mut found: Vec<vpa_lintframe.Finding>) {
-    for file in input.files {
-        if (try file.text.find("TODO")) is .Ok(at) {
-            found.push(vpa_lintframe.Finding {
-                file: file.path.clone(),
-                message: "TODO is left",
-                fix: .Some(file.fix(at, at + 4, "DONE")),
-            })
-        }
-    }
-}
-
-priv fn run(
-    input: vpa_lintframe.Input<std.json.Value>,
-    call: vpa_lintframe.Call,
-    mut found: Vec<vpa_lintframe.Finding>,
-) -> Result<(), vpa_lintframe.Refused> {
-    if call.name == "no-todo" {
-        no_todo(input, mut found)
-        return .Ok(())
-    }
-    .Err(vpa_lintframe.Refused { message: "no rule ${call.name}" })
-}
-
-@export("vpa_lintframe_rules")
-pub fn rules(target: u64) -> u8 needs { vpa_lintframe.Answer } {
-    vpa_lintframe.reply_rules([vpa_lintframe.Meta { name: "no-todo", description: "Leaves no TODO in a file" }], target)
-}
-
-@export("vpa_lintframe_check")
-pub fn check(input: [u8], calls: [u8], target: u64) -> u8 needs { vpa_lintframe.Answer } {
-    vpa_lintframe.reply_each<std.json.Value>(input, calls, target, run)
-}
-
-@export("napi_register_module_v1")
-pub fn register(env: u64, exports: u64) -> u64 needs { vpa_lintframe.Bridge } {
-    vpa_lintframe.register(env, exports)
-}
-```
-
-The three exports are the same in every plugin, because Blood exports only the `@export` functions of the package that it builds. A rule that cannot check returns `.Err(Refused { message })`, and the check fails with `<rule> failed: <message>`. A plugin that runs all the rules at once, as `plugin!(rules:, check:)` does, calls `reply` with a `run(Input<Read>, [Call])` that returns the findings of each rule in order.
-
-Put the module that exports `linter.nativePlugin(import.meta.url)` next to the `package.blood`. In a repository, the frame builds it with `blood build --release` into `node_modules/.cache/vpa-lintframe` of the nearest package. When its workspace has a `package.lock`, the frame runs `blood pkg fetch` first. `build-addon --crate <dir>/package.blood --profile release` builds the addon that a package publishes.
 
 ## Common Mistakes
 
@@ -254,9 +186,6 @@ Put the module that exports `linter.nativePlugin(import.meta.url)` next to the `
 - **A Rust rule that searches text with `str::find` or `match_indices`.** On the 438 files of the vpa repository they took 8 times the instructions of `memchr::memmem`. Build one `memchr::memmem::Finder` for the rule and search the bytes of each file with it.
 - **A Rust rule that counts the column or the length in bytes.** The output counts UTF-16 units, so the mark moves on every line with a character outside ASCII, and tests in ASCII pass. Take both from `file.finding` or `Lines::place`.
 - **`unsafe_code = "forbid"`.** `plugin!` cannot allow it inside the crate, and the build fails.
-- **A Blood plugin without the `napi_register_module_v1` export, or with `ffi.symbols` leaving it out.** Node.js fails with `Module did not self-register`.
-- **Loading one Blood plugin twice at once in an `it.effect` test.** Blood builds wait for each other on the Effect clock, which the test clock never moves, so the test hangs. Run such tests in a `layer(..., { excludeTestServices: true })`.
-- **A Blood rule that traps, such as on an index out of range.** Blood cannot catch a trap, so the check fails with the trap's message and no rule name. Return `Refused` for what the rule cannot handle.
 
 ## Completion
 

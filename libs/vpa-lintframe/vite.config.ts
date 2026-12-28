@@ -15,7 +15,7 @@ export default defineConfig({
     tasks: {
       build: { command: "vp pack", cache: lockedCache() },
       test: {
-        command: "blood test blood test-plugin-blood && vp test run",
+        command: "vp test run",
         dependsOn: ["build"],
         cache: lockedCache(),
       },
