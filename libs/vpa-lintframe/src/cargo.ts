@@ -29,6 +29,9 @@ const MessageSchema = Schema.fromJsonString(Schema.Unknown);
 /** @hime5 vpa-lintframe.cargo.dynamic-lookup */
 const DYNAMIC_LOOKUP = ["--", "-C", "link-arg=-undefined", "-C", "link-arg=dynamic_lookup"];
 
+/** @hime5 vpa-lintframe.cargo.optimized-dependencies */
+const OPTIMIZED_DEPENDENCIES = ["--config", 'profile.dev.package."*".opt-level=3'];
+
 /** @hime5 vpa-lintframe.cargo.crate-build */
 export interface CrateBuild {
   readonly manifest: string;
@@ -43,7 +46,7 @@ const argumentsOf = ({ manifest, release }: CrateBuild): readonly string[] => [
   "--manifest-path",
   manifest,
   "--message-format=json-render-diagnostics",
-  ...Bool.match(release, { onFalse: () => [], onTrue: () => ["--release"] }),
+  ...Bool.match(release, { onFalse: () => OPTIMIZED_DEPENDENCIES, onTrue: () => ["--release"] }),
   ...Match.value(process.platform).pipe(
     Match.when("darwin", () => DYNAMIC_LOOKUP),
     Match.orElse(() => []),

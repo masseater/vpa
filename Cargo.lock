@@ -1961,6 +1961,7 @@ version = "0.0.0"
 dependencies = [
  "memchr",
  "mimalloc",
+ "serde",
  "serde_json",
  "vpa-lintframe",
 ]

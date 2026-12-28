@@ -31,7 +31,7 @@ const builtInto = (
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     if (path.basename(manifest) === BLOOD_MANIFEST) {
-      yield* buildPackage({ directory: path.dirname(manifest), output: addon, release });
+      yield* buildPackage({ directory: path.dirname(manifest), output: addon });
       return;
     }
     const built = yield* buildCrate({ manifest, release });
