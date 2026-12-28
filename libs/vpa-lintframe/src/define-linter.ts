@@ -7,6 +7,7 @@ import type { ActiveRule } from "./active.ts";
 import { checkFiles } from "./check-files.ts";
 import { grouped } from "./group.ts";
 import type { LintGroup } from "./group.ts";
+import { listedRules } from "./listed-rules.ts";
 import type { NativeRule } from "./native-rule.ts";
 import { preparedOf } from "./prepare.ts";
 import { IgnoresSchema, OverridesSchema, RulesSchema, pluginsSchemaOf } from "./settings.ts";
@@ -23,6 +24,10 @@ type ToolError = Effect.Error<typeof installAll>;
 
 type ToolRun<Given> = NonNullable<
   Parameters<typeof defineTool<string, Given, unknown>>[0]["check"]
+>;
+
+type ToolRules<Given> = NonNullable<
+  Parameters<typeof defineTool<string, Given, unknown>>[0]["rules"]
 >;
 
 type ToolServices = Effect.Services<
@@ -79,6 +84,7 @@ export interface Plan<Rule, Own> extends LintCall<Rule, Own> {
 export interface Linter<Rule extends RuleMeta, Own> {
   readonly settings: Schema.Codec<LintSettings<Rule, Own>, unknown>;
   readonly check: ToolRun<LintSettings<Rule, Own>>;
+  readonly rules: ToolRules<LintSettings<Rule, Own>>;
   readonly defineRule: <Given extends Rule>(rule: Given) => Given;
   readonly definePlugin: (plugin: Plugin<Rule>) => Plugin<Rule>;
   readonly nativePlugin: (module: string) => NativePlugin;
@@ -149,6 +155,15 @@ export const defineLinter = <Rule extends RuleMeta, Fields extends OwnFields>(
           prepared,
         }),
       ),
+    ),
+  rules: ({
+    key,
+    root,
+    settings,
+    arguments: given,
+  }: ToolContext<LintSettings<Rule, Schema.Struct.Type<Fields>>>) =>
+    preparedOf({ key, scope: definition.scope, settings }).pipe(
+      Effect.flatMap((prepared) => listedRules({ files: definition.files, prepared })(root, given)),
     ),
   defineRule: (rule) => rule,
   definePlugin: (plugin) => plugin,

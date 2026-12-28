@@ -352,6 +352,33 @@ const plans = Effect.gen(function* plans() {
   );
 });
 
+/** @hime5 vpa-lintframe.test.define-linter.lists */
+const lists = Effect.gen(function* lists() {
+  const root = yield* repository();
+  const settings: Settings = {
+    ...TODO,
+    overrides: [{ files: ["docs/**"], rules: { "words/todo": "off", "words/sibling": "error" } }],
+  };
+  const run = { key: "words", root, configFiles: [], settings };
+  const all = yield* words.rules({ ...run, arguments: [] });
+  const top = yield* words.rules({ ...run, arguments: ["a.md"] });
+  deepStrictEqual(all, [
+    {
+      id: "words/sibling",
+      description: "Reads other files",
+      files: ["docs/**", "!old/**"],
+      count: 2,
+    },
+    {
+      id: "words/todo",
+      description: "Leaves no TODO",
+      files: ["**/*.md", "!docs/**", "!old/**"],
+      count: 1,
+    },
+  ]);
+  deepStrictEqual(idsOf(top), ["words/todo"]);
+});
+
 /** @hime5 vpa-lintframe.test.define-linter.warn */
 const warn = Effect.gen(function* warn() {
   const exit = yield* Schema.decodeEffect(words.settings)({
@@ -483,7 +510,8 @@ const nativeFix = ({ source }: NativeLanguage): Effect.Effect<void, ToolError, F
     );
     const start = "😀あ ".length;
     const done: Outcome["findings"][number]["fix"] = {
-      range: [start, start + "TODO".length],
+      start,
+      end: start + "TODO".length,
       text: "DONE",
     };
     deepStrictEqual(fixes, [[done], [done]]);
@@ -672,5 +700,7 @@ layer(fixtureLayer, { excludeTestServices: true })("a rule written in Rust or Bl
 });
 
 layer(fixtureLayer)("a plan", (it) => {
+  it.effect("lists the rules that are on with their files", () => lists);
+
   it.effect("groups the files that it is given without looking for them", () => plans);
 });

@@ -35,6 +35,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./addon": "./src/addon/index.ts",
+    "./testing": "./src/testing.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -44,6 +45,7 @@
     "exports": {
       ".": "./dist/index.mjs",
       "./addon": "./dist/addon.mjs",
+      "./testing": "./dist/testing.mjs",
       "./package.json": "./package.json"
     },
     "access": "public",

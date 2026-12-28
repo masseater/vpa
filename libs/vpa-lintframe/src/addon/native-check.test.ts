@@ -165,7 +165,7 @@ const reportedBy = (
         line: text.length,
         column: word.length,
         length: word.length,
-        fix: { range: [NONE, text.length], text: word },
+        fix: { start: NONE, end: text.length, text: word },
       };
     }),
   );

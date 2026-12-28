@@ -57,7 +57,7 @@ const findingsIn = (file: string, text: string): Findings => [
           rule: `no-${word}`,
           file,
           message: word,
-          fix: { range: [index, index + word.length], text: replacement },
+          fix: { start: index, end: index + word.length, text: replacement },
         })),
         Option.toArray,
       ),

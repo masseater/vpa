@@ -1,9 +1,38 @@
-import { commandOf } from "@r_masseater/vpa/run";
+import { reportFindings } from "@r_masseater/node-repo/findings";
+import { checkTool } from "@r_masseater/vpa/run";
+import type { commandOf } from "@r_masseater/vpa/run";
+import { Effect, Path } from "effect";
+import { Argument, Command } from "effect/cli";
 
+import manifest from "#package.json" with { type: "json" };
+
+import { isForFallow, runFallow } from "./fallow-command.ts";
 import { fallow } from "./index.ts";
+
+const check = Effect.fn(function* check(given: readonly string[]) {
+  const path = yield* Path.Path;
+  const outcome = yield* checkTool(fallow(), path.resolve("."), given);
+  yield* reportFindings(outcome);
+});
 
 /**
  * @hime5 vpa-fallow.command
  * @internal
  */
-export const command: ReturnType<typeof commandOf> = commandOf(fallow());
+export const command: ReturnType<typeof commandOf> = Command.make(
+  fallow().name,
+  {
+    given: Argument.String("argument").pipe(
+      Argument.withDescription(
+        "Git pathspecs that limit the check, or a command of fallow and its arguments after --, which fallow runs with the settings of the check",
+      ),
+      Argument.variadic(),
+    ),
+  },
+  ({ given }) => {
+    if (isForFallow(given)) {
+      return runFallow(given);
+    }
+    return check(given);
+  },
+).pipe(Command.withDescription(manifest.description));

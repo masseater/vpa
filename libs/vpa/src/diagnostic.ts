@@ -8,7 +8,8 @@ type Inspection = Parameters<typeof reportFindings>[0];
  * @stability experimental
  */
 export interface Fix {
-  readonly range: readonly [start: number, end: number];
+  readonly start: number;
+  readonly end: number;
   readonly text: string;
 }
 

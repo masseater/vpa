@@ -14,7 +14,7 @@ import {
   String as Str,
   pipe,
 } from "effect";
-import type { PlatformError } from "effect";
+import type { PlatformError, Scope } from "effect";
 import { ChildProcess } from "effect/process";
 
 import { readRan } from "./fallow-report.ts";
@@ -53,12 +53,15 @@ const OVERRIDES = [
   "FALLOW_TYPE_AWARE_REQUIRE",
 ];
 
+/** @hime5 vpa-fallow.fallow-launch.without-overrides */
+const WITHOUT_OVERRIDES = Rec.fromIterableWith(OVERRIDES, (name) => [
+  name,
+  Option.getOrUndefined(Option.none<string>()),
+]);
+
 /** @hime5 vpa-fallow.fallow-launch.environment */
 const ENVIRONMENT = {
-  ...Rec.fromIterableWith(OVERRIDES, (name) => [
-    name,
-    Option.getOrUndefined(Option.none<string>()),
-  ]),
+  ...WITHOUT_OVERRIDES,
   RUST_LOG: "fallow_config=warn,fallow_core=warn",
 };
 
@@ -118,13 +121,12 @@ const readBy =
       return yield* Effect.fromOption(readRan(ran)).pipe(Effect.mapError(() => unreadable(ran)));
     }).pipe(Effect.scoped);
 
-/** @internal */
-export const readsOf = ({
+const placeFor = ({
   root,
   launcher,
   settings,
-}: Launch): Effect.Effect<readonly Read[], ToolError, ToolServices> =>
-  Effect.gen(function* reads() {
+}: Launch): Effect.Effect<Place, ToolError, ToolServices | Scope.Scope> =>
+  Effect.gen(function* place() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fallow-" });
@@ -133,7 +135,35 @@ export const readsOf = ({
       settings,
     ).pipe(Effect.orDie);
     yield* fs.writeFileString(configFile, config);
-    return yield* Effect.forEach(RUNS, readBy({ root, launcher, directory, configFile }), {
-      concurrency: "unbounded",
-    });
+    return { root, launcher, directory, configFile };
+  });
+
+/** @internal */
+export const readsOf = (launch: Launch): Effect.Effect<readonly Read[], ToolError, ToolServices> =>
+  placeFor(launch).pipe(
+    Effect.flatMap((place) => Effect.forEach(RUNS, readBy(place), { concurrency: "unbounded" })),
+    Effect.scoped,
+  );
+
+/** @internal */
+export const exitCodeOf = (
+  launch: Launch,
+  given: readonly string[],
+): Effect.Effect<number, ToolError, ToolServices> =>
+  Effect.gen(function* passThrough() {
+    const { root, launcher, configFile } = yield* placeFor(launch);
+    const handle = yield* ChildProcess.make(
+      process.execPath,
+      [launcher, ...given, "--config", configFile],
+      {
+        cwd: root,
+        env: WITHOUT_OVERRIDES,
+        extendEnv: true,
+        stdin: "inherit",
+        stdout: "inherit",
+        stderr: "inherit",
+      },
+    );
+    const code = yield* handle.exitCode;
+    return Number(code);
   }).pipe(Effect.scoped);

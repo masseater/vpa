@@ -44,6 +44,7 @@ description: Use when writing a linter that is a vpa tool with @r_masseater/vpa-
      module: import.meta.url,
      settings: linter.settings,
      check: linter.check,
+     rules: linter.rules,
    });
 
    export const words = (): typeof WORDS => WORDS;
@@ -66,6 +67,23 @@ The key takes the linter's own fields and five more.
 The linter's own fields are layered in the same order. An object is merged key by key at every depth, and any other value, a list included, replaces the one below it.
 
 An id that no plugin has fails before any file is read. `resolve` returns the rules that apply to one file, which is how a test checks the folding. `plan` returns the groups for a list of paths that the caller gives, without asking Git or the disk, together with the number of rules that the settings switch on. It serves input that is no file of the repository, such as a commit message or the text in an editor.
+
+`linter.rules` gives the tool its `--rules`, which prints each rule that is on, its description, the globs it applies to after `overrides` and `ignores`, and the number of files they pick.
+
+### Tests
+
+`@r_masseater/vpa-lintframe/testing` runs the finished tool on files written for the test. `lintFiles` returns an effect of the findings. The settings are values, so the plugins and rules under test go in as they are.
+
+```ts
+import { lintFiles } from "@r_masseater/vpa-lintframe/testing";
+
+const findings = lintFiles(words(), {
+  files: { "docs/a.md": "TODO\n" },
+  settings: { plugins: { words: plugin }, rules: { "words/todo": "error" } },
+});
+```
+
+`selected` adds the pathspecs of the command line. A test that lints, changes a file and lints again takes `testRepository(tool, files)`, whose `root`, `write` and `lint` work on one repository until the scope of the test closes. A linter exports neither function again under its own name: whoever writes rules for it calls these with its tool.
 
 ### Files and scope
 
