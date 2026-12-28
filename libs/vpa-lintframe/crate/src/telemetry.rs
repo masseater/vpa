@@ -1,276 +1,232 @@
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::collections::BTreeMap;
+use std::fmt::Debug;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, MutexGuard, Once, PoisonError};
+use std::time::Instant;
 
-use opentelemetry::propagation::TextMapPropagator;
-use opentelemetry::trace::TracerProvider as _;
-use opentelemetry_otlp::SpanExporter as OtlpExporter;
-use opentelemetry_sdk::Resource;
-use opentelemetry_sdk::error::{OTelSdkError, OTelSdkResult};
-use opentelemetry_sdk::propagation::TraceContextPropagator;
-use opentelemetry_sdk::trace::{SdkTracerProvider, SpanData, SpanExporter};
-use tokio::runtime::{Builder, Runtime};
-use tracing_opentelemetry::OpenTelemetrySpanExt;
-use tracing_subscriber::layer::SubscriberExt;
+use serde::Serialize;
+use serde_json::Value;
+use tracing::Subscriber;
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+use tracing_subscriber::registry::LookupSpan;
 
-const TARGET_KEYS: [&str; 5] = [
-    "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-    "OTEL_EXPORTER_OTLP_ENDPOINT",
-    "OTEL_EXPORTER_OTLP_TRACES_PROTOCOL",
-    "OTEL_EXPORTER_OTLP_PROTOCOL",
-    "OTEL_TRACES_EXPORTER",
-];
+#[derive(Debug, Default)]
+struct Fields(BTreeMap<&'static str, Value>);
 
-type Target = [Option<String>; 5];
-
-fn env(key: &str) -> Option<String> {
-    std::env::var(key)
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-}
-
-fn target() -> Option<Target> {
-    let disabled =
-        env("OTEL_SDK_DISABLED").is_some_and(|value| value.trim().eq_ignore_ascii_case("true"));
-    let target = TARGET_KEYS.map(env);
-    let endpoint = target[0].is_some() || target[1].is_some();
-    let none = target[4].as_deref().is_some_and(|value| {
-        value
-            .split(',')
-            .any(|part| part.trim().eq_ignore_ascii_case("none"))
-    });
-    (endpoint && !disabled && !none).then_some(target)
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Protocol {
-    Grpc,
-    HttpProtobuf,
-}
-
-fn protocol_of(target: &Target) -> Option<Protocol> {
-    let [_, _, traces_protocol, protocol, _] = target;
-    match traces_protocol.as_deref().or(protocol.as_deref()) {
-        None | Some("http/protobuf") => Some(Protocol::HttpProtobuf),
-        Some("grpc") => Some(Protocol::Grpc),
-        Some(_) => None,
+impl Visit for Fields {
+    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+        self.0.insert(field.name(), format!("{value:?}").into());
     }
-}
 
-static RUNTIME: OnceLock<Option<Runtime>> = OnceLock::new();
+    fn record_str(&mut self, field: &Field, value: &str) {
+        self.0.insert(field.name(), value.into());
+    }
 
-fn runtime() -> Option<&'static Runtime> {
-    RUNTIME
-        .get_or_init(|| {
-            Builder::new_multi_thread()
-                .worker_threads(1)
-                .thread_name("vpa-lintframe-telemetry")
-                .enable_all()
-                .build()
-                .ok()
-        })
-        .as_ref()
+    fn record_bool(&mut self, field: &Field, value: bool) {
+        self.0.insert(field.name(), value.into());
+    }
+
+    fn record_i64(&mut self, field: &Field, value: i64) {
+        self.0.insert(field.name(), value.into());
+    }
+
+    fn record_u64(&mut self, field: &Field, value: u64) {
+        self.0.insert(field.name(), value.into());
+    }
+
+    fn record_f64(&mut self, field: &Field, value: f64) {
+        self.0.insert(field.name(), value.into());
+    }
 }
 
 #[derive(Debug)]
-struct Exporter {
-    otlp: OtlpExporter,
-    runtime: Option<&'static Runtime>,
+struct Open {
+    id: u64,
+    parent: Option<u64>,
+    started: Instant,
+    fields: Fields,
 }
 
-impl Exporter {
-    async fn export(self: Arc<Self>, batch: Vec<SpanData>) -> OTelSdkResult {
-        let Some(runtime) = self.runtime else {
-            return self.otlp.export(batch).await;
-        };
-        runtime
-            .spawn(async move { self.otlp.export(batch).await })
-            .await
-            .unwrap_or_else(|error| Err(OTelSdkError::InternalFailure(error.to_string())))
+#[derive(Debug, Serialize)]
+struct Closed {
+    id: u64,
+    parent: Option<u64>,
+    name: &'static str,
+    start: u64,
+    end: u64,
+    attributes: BTreeMap<&'static str, Value>,
+}
+
+#[derive(Debug)]
+struct Recording {
+    origin: Instant,
+    spans: Vec<Closed>,
+}
+
+impl Recording {
+    fn nanos(&self, at: Instant) -> u64 {
+        at.saturating_duration_since(self.origin).as_nanos() as u64
     }
 }
 
-fn exporter_for(target: &Target, resource: Option<&Resource>) -> Option<Exporter> {
-    let (otlp, runtime) = match protocol_of(target)? {
-        Protocol::Grpc => {
-            let runtime = runtime()?;
-            let _entered = runtime.enter();
-            (OtlpExporter::builder().with_tonic().build(), Some(runtime))
-        }
-        Protocol::HttpProtobuf => (OtlpExporter::builder().with_http().build(), None),
-    };
-    let mut otlp = otlp.ok()?;
-    if let Some(resource) = resource {
-        otlp.set_resource(resource);
-    }
-    Some(Exporter { otlp, runtime })
+static RECORDING: Mutex<Option<Recording>> = Mutex::new(None);
+
+fn recording() -> MutexGuard<'static, Option<Recording>> {
+    RECORDING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-#[derive(Debug, Default)]
-struct Current {
-    target: Option<Target>,
-    exporter: Option<Arc<Exporter>>,
-    resource: Option<Resource>,
-}
+static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
-#[derive(Debug, Clone, Default)]
-struct Switching(Arc<Mutex<Current>>);
+struct Recorder;
 
-impl Switching {
-    fn current(&self) -> std::sync::MutexGuard<'_, Current> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn point_at(&self, wanted: Option<Target>) {
-        let mut current = self.current();
-        if current.target == wanted {
+impl<S: Subscriber + for<'span> LookupSpan<'span>> Layer<S> for Recorder {
+    fn on_new_span(&self, attributes: &Attributes<'_>, id: &Id, context: Context<'_, S>) {
+        let Some(span) = context.span(id) else {
             return;
-        }
-        current.exporter = wanted
-            .as_ref()
-            .and_then(|target| exporter_for(target, current.resource.as_ref()))
-            .map(Arc::new);
-        current.target = wanted;
+        };
+        let mut fields = Fields::default();
+        attributes.record(&mut fields);
+        let parent = span
+            .parent()
+            .and_then(|parent| parent.extensions().get::<Open>().map(|open| open.id));
+        span.extensions_mut().insert(Open {
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+            parent,
+            started: Instant::now(),
+            fields,
+        });
     }
 
-    fn exporting(&self) -> bool {
-        self.current().exporter.is_some()
+    fn on_record(&self, id: &Id, values: &Record<'_>, context: Context<'_, S>) {
+        if let Some(span) = context.span(id)
+            && let Some(open) = span.extensions_mut().get_mut::<Open>()
+        {
+            values.record(&mut open.fields);
+        }
+    }
+
+    fn on_close(&self, id: Id, context: Context<'_, S>) {
+        let ended = Instant::now();
+        let Some(span) = context.span(&id) else {
+            return;
+        };
+        let Some(open) = span.extensions_mut().remove::<Open>() else {
+            return;
+        };
+        if let Some(recording) = recording().as_mut() {
+            let closed = Closed {
+                id: open.id,
+                parent: open.parent,
+                name: span.name(),
+                start: recording.nanos(open.started),
+                end: recording.nanos(ended),
+                attributes: open.fields.0,
+            };
+            recording.spans.push(closed);
+        }
     }
 }
 
-impl SpanExporter for Switching {
-    fn export(&self, batch: Vec<SpanData>) -> impl Future<Output = OTelSdkResult> + Send {
-        let exporter = self.current().exporter.clone();
-        async move {
-            match exporter {
-                Some(exporter) => exporter.export(batch).await,
-                None => Ok(()),
+pub fn start() {
+    static INSTALLED: Once = Once::new();
+    INSTALLED.call_once(|| {
+        let _ = tracing::subscriber::set_global_default(
+            tracing_subscriber::registry()
+                .with(LevelFilter::INFO)
+                .with(Recorder),
+        );
+    });
+    *recording() = Some(Recording {
+        origin: Instant::now(),
+        spans: Vec::new(),
+    });
+}
+
+pub fn take() -> Result<String, String> {
+    let mut spans = recording()
+        .take()
+        .map_or_else(Vec::new, |recording| recording.spans);
+    spans.sort_unstable_by_key(|span| span.id);
+    serde_json::to_string(&spans).map_err(|error| error.to_string())
+}
+
+#[macro_export]
+macro_rules! telemetry {
+    () => {
+        #[allow(unsafe_code)]
+        mod __vpa_lintframe_telemetry {
+            use $crate::__private::napi;
+
+            #[$crate::__private::napi_derive::napi]
+            pub fn start_spans() {
+                $crate::telemetry::start();
+            }
+
+            #[$crate::__private::napi_derive::napi]
+            pub fn take_spans() -> napi::Result<String> {
+                $crate::telemetry::take().map_err(napi::Error::from_reason)
             }
         }
-    }
-
-    fn set_resource(&mut self, resource: &Resource) {
-        let mut current = self.current();
-        current.resource = Some(resource.clone());
-        if let Some(exporter) = current.exporter.as_mut().and_then(Arc::get_mut) {
-            exporter.otlp.set_resource(resource);
-        }
-    }
-}
-
-struct Telemetry {
-    provider: SdkTracerProvider,
-    switching: Switching,
-}
-
-static TELEMETRY: OnceLock<Option<Telemetry>> = OnceLock::new();
-
-fn start(service: &'static str, version: &'static str) -> Option<Telemetry> {
-    let resource = init_tracing_opentelemetry::resource::DetectResource::default()
-        .with_fallback_service_name(service)
-        .with_fallback_service_version(version)
-        .build();
-    let switching = Switching::default();
-    let provider = SdkTracerProvider::builder()
-        .with_resource(resource)
-        .with_batch_exporter(switching.clone())
-        .build();
-    let layer = tracing_opentelemetry::layer().with_tracer(provider.tracer(service));
-    tracing::subscriber::set_global_default(tracing_subscriber::registry().with(layer)).ok()?;
-    Some(Telemetry {
-        provider,
-        switching,
-    })
-}
-
-fn started() -> Option<&'static Telemetry> {
-    TELEMETRY.get().and_then(Option::as_ref)
-}
-
-pub fn init(service: &'static str, version: &'static str) {
-    let wanted = target();
-    let telemetry = match TELEMETRY.get() {
-        Some(telemetry) => telemetry.as_ref(),
-        None if wanted.is_some() => TELEMETRY.get_or_init(|| start(service, version)).as_ref(),
-        None => None,
     };
-    if let Some(telemetry) = telemetry {
-        telemetry.switching.point_at(wanted);
-    }
-}
-
-pub fn adopt(span: &tracing::Span, traceparent: Option<&str>) {
-    let Some(traceparent) = traceparent else {
-        return;
-    };
-    if !started().is_some_and(|telemetry| telemetry.switching.exporting()) {
-        return;
-    }
-    let carrier = HashMap::from([("traceparent".to_owned(), traceparent.to_owned())]);
-    let context = TraceContextPropagator::new().extract(&carrier);
-    let _ = span.set_parent(context);
-}
-
-pub fn flush() {
-    if let Some(telemetry) = started() {
-        let _ = telemetry.provider.force_flush();
-    }
 }
 
 #[cfg(test)]
 mod tests {
-    use opentelemetry::trace::{Tracer as _, TracerProvider as _};
-    use opentelemetry_sdk::trace::SdkTracerProvider;
+    use serde_json::{Value, json};
+    use tracing::{debug_span, field::Empty, info_span};
 
-    use super::{Protocol, Switching, Target, protocol_of};
+    use super::{start, take};
 
-    const UNREACHABLE: &str = "http://127.0.0.1:1";
-
-    fn target(endpoint: &str, protocol: Option<&str>) -> Target {
-        [
-            None,
-            Some(endpoint.to_owned()),
-            None,
-            protocol.map(str::to_owned),
-            None,
-        ]
+    fn names(spans: &[Value]) -> Vec<&str> {
+        spans
+            .iter()
+            .filter_map(|span| span["name"].as_str())
+            .collect()
     }
 
     #[test]
-    fn a_port_that_starts_with_4317_is_sent_http_protobuf() {
+    fn spans_keep_their_tree_order_times_and_attributes() {
+        let taken = || serde_json::from_str::<Vec<Value>>(&take().unwrap()).unwrap();
+        info_span!("before the start").in_scope(|| ());
+        start();
+        info_span!("dropped by the next start").in_scope(|| ());
+        start();
+        let root = info_span!("root", files = 2, ratio = 0.5, traced = true, found = Empty);
+        std::thread::scope(|scope| {
+            for path in ["a.md", "b.md"] {
+                let root = &root;
+                scope.spawn(move || {
+                    let _entered = root.enter();
+                    debug_span!("inside a dependency").in_scope(|| {
+                        info_span!("file", path, shown = ?Some(path)).in_scope(|| ());
+                    });
+                });
+            }
+        });
+        root.record("found", -1);
+        let open = info_span!("still open");
+        drop(root);
+
+        let spans = taken();
+        assert_eq!(names(&spans), ["root", "file", "file"]);
+        assert_eq!(spans[0]["parent"], Value::Null);
         assert_eq!(
-            protocol_of(&target("http://127.0.0.1:43171", None)),
-            Some(Protocol::HttpProtobuf)
+            spans[0]["attributes"],
+            json!({ "files": 2, "ratio": 0.5, "traced": true, "found": -1 })
         );
-    }
+        for file in &spans[1..] {
+            assert_eq!(file["parent"], spans[0]["id"]);
+            let path = file["attributes"]["path"].as_str().unwrap();
+            assert_eq!(file["attributes"]["shown"], format!("Some({path:?})"));
+            assert!(spans[0]["start"].as_u64() <= file["start"].as_u64());
+            assert!(file["start"].as_u64() <= file["end"].as_u64());
+            assert!(file["end"].as_u64() <= spans[0]["end"].as_u64());
+        }
 
-    #[test]
-    fn only_the_protocol_variable_chooses_grpc() {
-        assert_eq!(
-            protocol_of(&target("http://127.0.0.1:4317", Some("grpc"))),
-            Some(Protocol::Grpc)
-        );
-        assert_eq!(protocol_of(&target(UNREACHABLE, Some("http/json"))), None);
-    }
-
-    fn export_one_span(protocol: Option<&str>) {
-        let switching = Switching::default();
-        switching.point_at(Some(target(UNREACHABLE, protocol)));
-        assert!(switching.exporting());
-        let provider = SdkTracerProvider::builder()
-            .with_batch_exporter(switching)
-            .build();
-        drop(provider.tracer("vpa-lintframe-test").start("span"));
-        let _ = provider.force_flush();
-        let _ = provider.shutdown();
-    }
-
-    #[test]
-    fn grpc_exports_from_a_thread_without_a_tokio_runtime() {
-        export_one_span(Some("grpc"));
-    }
-
-    #[test]
-    fn http_protobuf_exports_from_a_thread_without_a_tokio_runtime() {
-        export_one_span(None);
+        drop(open);
+        assert_eq!(names(&taken()), [""; 0]);
     }
 }
