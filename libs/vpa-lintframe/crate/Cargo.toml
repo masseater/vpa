@@ -20,6 +20,7 @@ telemetry = [
 ]
 
 [dependencies]
+memchr = "2.8.4"
 napi = { version = "3.17.0", default-features = false, features = ["napi6"] }
 napi-derive = "3.8.0"
 serde = { version = "1.0.230", features = ["derive"] }

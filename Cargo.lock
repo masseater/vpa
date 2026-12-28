@@ -1942,6 +1942,7 @@ name = "vpa-lintframe"
 version = "0.11.1"
 dependencies = [
  "init-tracing-opentelemetry",
+ "memchr",
  "napi",
  "napi-derive",
  "opentelemetry",
