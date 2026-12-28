@@ -224,7 +224,7 @@ pub fn register(env: u64, exports: u64) -> u64 needs { vpa_lintframe.Bridge } {
 
 The three exports are the same in every plugin, because Blood exports only the `@export` functions of the package that it builds. A rule that cannot check returns `.Err(Refused { message })`, and the check fails with `<rule> failed: <message>`. A plugin that runs all the rules at once, as `plugin!(rules:, check:)` does, calls `reply` with a `run(Input<Read>, [Call])` that returns the findings of each rule in order.
 
-Put the module that exports `linter.nativePlugin(import.meta.url)` next to the `package.blood`. In a repository, the frame builds it with `blood build --release` into `node_modules/.cache/vpa-lintframe` of the nearest package. `build-addon --crate <dir>/package.blood --profile release` builds the addon that a package publishes.
+Put the module that exports `linter.nativePlugin(import.meta.url)` next to the `package.blood`. In a repository, the frame builds it with `blood build --release` into `node_modules/.cache/vpa-lintframe` of the nearest package. When its workspace has a `package.lock`, the frame runs `blood pkg fetch` first. `build-addon --crate <dir>/package.blood --profile release` builds the addon that a package publishes.
 
 ## Common Mistakes
 
