@@ -17,16 +17,7 @@ import { loadNativePlugin } from "./native.ts";
 import type { NativeAddon } from "./native.ts";
 
 /** @hime5 vpa-lintframe.test.native.plugin */
-interface Plugin {
-  readonly name: string;
-  readonly url: string;
-}
-
-/** @hime5 vpa-lintframe.test.native.plugins */
-const PLUGINS: readonly Plugin[] = [
-  { name: "Rust", url: new URL("../../test-plugin/Cargo.toml", import.meta.url).href },
-  { name: "Blood", url: new URL("../../test-plugin-blood/package.blood", import.meta.url).href },
-];
+const PLUGIN = new URL("../../test-plugin/Cargo.toml", import.meta.url).href;
 
 /** @hime5 vpa-lintframe.test.native.pieces */
 const PIECES = [
@@ -147,41 +138,39 @@ const expected =
       Match.orElse(() => []),
     );
 
-const answersAsCounted = ({
-  url,
-}: Plugin): Effect.Effect<void, never, Effect.Services<ReturnType<typeof loadNativePlugin>>> =>
-  Effect.gen(function* matchesModel() {
-    const addon = yield* addonOf(url);
-    assert(
-      property(caseArb, ({ texts, calls }) => {
-        const files = pipe(
-          texts,
-          Arr.map((text, index) => ({ path: `${String(index)}.md`, text })),
-        );
-        const wanted = pipe(calls, Arr.map(expected(files)));
-        return pipe(
-          jsonOf({ root: "/r", files, read: {} }),
-          Option.product(jsonOf(calls)),
-          Option.flatMap(([given, asked]) =>
-            answerOf(addon.check(new TextEncoder().encode(given), asked)),
-          ),
-          Option.match({
-            onNone: () => false,
-            onSome: (answer) => {
-              deepStrictEqual(answer, wanted);
-              return true;
-            },
-          }),
-        );
-      }),
-      { numRuns: RUNS },
-    );
-  });
+/** @hime5 vpa-lintframe.test.native.answers-as-counted */
+const answersAsCounted = Effect.gen(function* answersAsCounted() {
+  const addon = yield* addonOf(PLUGIN);
+  assert(
+    property(caseArb, ({ texts, calls }) => {
+      const files = pipe(
+        texts,
+        Arr.map((text, index) => ({ path: `${String(index)}.md`, text })),
+      );
+      const wanted = pipe(calls, Arr.map(expected(files)));
+      return pipe(
+        jsonOf({ root: "/r", files, read: {} }),
+        Option.product(jsonOf(calls)),
+        Option.flatMap(([given, asked]) =>
+          answerOf(addon.check(new TextEncoder().encode(given), asked)),
+        ),
+        Option.match({
+          onNone: () => false,
+          onSome: (answer) => {
+            deepStrictEqual(answer, wanted);
+            return true;
+          },
+        }),
+      );
+    }),
+    { numRuns: RUNS },
+  );
+});
 
-layer(fixtureLayer, { excludeTestServices: true })("a rule written in Rust or Blood", (it) => {
-  it.effect.each(PLUGINS)(
-    "finds a word at the UTF-16 range that JavaScript counts in $name",
-    answersAsCounted,
-    { timeout: TIMEOUT },
+layer(fixtureLayer)("a rule written in Rust", (it) => {
+  it.effect(
+    "finds a word at the UTF-16 range that JavaScript counts",
+    () => answersAsCounted,
+    TIMEOUT,
   );
 });

@@ -16,7 +16,6 @@ import {
   pipe,
 } from "effect";
 
-import { BLOOD_MANIFEST, buildPackage } from "#/blood.ts";
 import { buildCrate } from "#/cargo.ts";
 import manifest from "#package.json" with { type: "json" };
 
@@ -64,9 +63,6 @@ const DescribedSchema = DescribedRuleSchema.pipe(Schema.Array, Schema.fromJsonSt
 /** @hime5 vpa-lintframe.addon.native.is-native-addon */
 const isNativeAddon = exposes<NativeAddon>(["vpaLintframeVersion", "rules", "check"]);
 
-/** @hime5 vpa-lintframe.addon.native.blood-protocol */
-const BLOOD_PROTOCOL = "blood-2";
-
 /** @hime5 vpa-lintframe.addon.native.loaded */
 const loaded = new Map<string, NativeAddon>();
 
@@ -98,7 +94,7 @@ const refuseOtherVersion =
   (addon: NativeAddon): Effect.Effect<NativeAddon, ToolError> =>
     Effect.succeed(addon).pipe(
       Effect.filterOrFail(
-        (found) => Arr.contains([manifest.version, BLOOD_PROTOCOL], found.vpaLintframeVersion()),
+        (found) => found.vpaLintframeVersion() === manifest.version,
         (found) =>
           checksFailed(
             `${file} は vpa-lintframe ${found.vpaLintframeVersion()} で作ってあり、${manifest.version} と合わない。作り直す`,
@@ -150,20 +146,6 @@ const builtFrom = (crate: string): Effect.Effect<string, ToolError, ToolServices
     return yield* buildCrate({ manifest: real, release: false });
   });
 
-const bloodBuiltFrom = (directory: string): Effect.Effect<string, ToolError, ToolServices> =>
-  Effect.gen(function* built() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const real = yield* fs.realPath(directory).pipe(Effect.mapError(toolFailed(directory)));
-    const found = yield* Effect.fromOption(packageJsonAbove(real)).pipe(
-      Effect.mapError(() => checksFailed(`${real} の上に package.json が無い`)),
-    );
-    const cache = path.join(path.dirname(found), "node_modules", ".cache", "vpa-lintframe");
-    yield* fs.makeDirectory(cache, { recursive: true }).pipe(Effect.mapError(toolFailed(cache)));
-    const output = path.join(cache, addonFileOf(path.basename(real)));
-    return yield* buildPackage({ directory: real, output });
-  });
-
 const existing = (file: string): Effect.Effect<boolean, ToolError, FileSystem.FileSystem> =>
   FileSystem.FileSystem.use((fs) => fs.exists(file)).pipe(Effect.mapError(toolFailed(file)));
 
@@ -175,9 +157,6 @@ const addonFileFor = (url: string): Effect.Effect<string, ToolError, ToolService
     const crate = path.join(directory, "Cargo.toml");
     if (yield* existing(crate)) {
       return yield* builtFrom(crate);
-    }
-    if (yield* existing(path.join(directory, BLOOD_MANIFEST))) {
-      return yield* bloodBuiltFrom(directory);
     }
     return yield* prebuiltOf(module);
   });

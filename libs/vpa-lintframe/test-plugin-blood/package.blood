@@ -1,7 +1,0 @@
-Package {
-    name: "vpa_lintframe_test_plugin"
-    entry: "vpa_lintframe_test_plugin"
-    caps: []
-    deps: [Dep { name: "vpa_lintframe", source: .Path { path: "../blood" }, caps: [], allow_ffi: true }]
-    ffi: Ffi { symbols: ["vpa_lintframe_*", "napi_register_module_v1"] }
-}
