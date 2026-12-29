@@ -288,6 +288,51 @@ const reportsUnwrittenClasses = Effect.gen(function* reportsUnwrittenClasses() {
   ]);
 });
 
+/** @hime5 vpa-fallow.test.fallow-check.miscounted-styles */
+const MISCOUNTED_STYLES: readonly string[] = [
+  "a > b > c { color: red; }",
+  "a:has(> b) { color: green; }",
+  ":where(h1, h2, h3, h4) { color: blue; }",
+];
+
+/** @hime5 vpa-fallow.test.fallow-check.complex-styles */
+const COMPLEX_STYLES: readonly string[] = [
+  "#shell { color: black; }",
+  "p { color: white !important; }",
+  "a { & b { & c { & d { color: gray; } } } }",
+];
+
+const styledWith = (styles: readonly string[]): Files => ({
+  ...CLEAN_PROJECT,
+  "src/index.ts": 'import "./look.css";\n\nexport const used = 1;\n',
+  "src/look.css": pipe(
+    styles,
+    Arr.map((style) => `${style}\n`),
+    Arr.join(""),
+  ),
+});
+
+/** @hime5 vpa-fallow.test.fallow-check.ignores-counted-selectors */
+const ignoresCountedSelectors = Effect.gen(function* ignoresCountedSelectors() {
+  const settings: Settings = { rules: { "css-selector-complexity": "error" } };
+  const miscounted = yield* directoryWith(styledWith(MISCOUNTED_STYLES));
+  const complex = yield* directoryWith(styledWith([...MISCOUNTED_STYLES, ...COMPLEX_STYLES]));
+  const passed = yield* checked(miscounted, settings);
+  const { findings } = yield* checked(complex, settings);
+  deepStrictEqual(passed.findings, []);
+  deepStrictEqual(
+    pipe(
+      findings,
+      Arr.map(({ message }) => message),
+    ),
+    [
+      "[css-selector-complexity] high-specificity: `specificity 1-0-0`",
+      "[css-selector-complexity] important-density: `1 !important declaration across 1 declaration`",
+      "[css-selector-complexity] deep-nesting: `nesting depth 3`",
+    ],
+  );
+});
+
 /** @hime5 vpa-fallow.test.fallow-check.passes-when-clean */
 const passesWhenClean = Effect.gen(function* passesWhenClean() {
   const root = yield* directoryWith(CLEAN_PROJECT);
@@ -430,5 +475,10 @@ layer(nodeLayer)("fallowCheck on styles", (it) => {
   it.effect(
     "reports a CSS class only when no source that writes HTML with effect/ui/html names it",
     () => reportsUnwrittenClasses,
+  );
+
+  it.effect(
+    "reports specificity, !important and nesting but not the number of selector parts",
+    () => ignoresCountedSelectors,
   );
 });
