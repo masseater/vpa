@@ -26,6 +26,10 @@ type CallExpression = Parameters<
   NonNullable<ConstructorParameters<typeof Visitor>[0]["CallExpression"]>
 >[0];
 
+type ObjectProperty = Parameters<
+  NonNullable<ConstructorParameters<typeof Visitor>[0]["Property"]>
+>[0];
+
 type ToolError = Effect.Error<typeof installAll>;
 
 type ToolServices = Effect.Services<
@@ -38,8 +42,11 @@ const HTML_MODULE = "effect/ui/html";
 /** @hime5 vpa-fallow.written-classes.class-method */
 const CLASS_METHOD = "class";
 
+/** @hime5 vpa-fallow.written-classes.class-key */
+const CLASS_KEY = "className";
+
 /** @hime5 vpa-fallow.written-classes.html-marks */
-const HTML_MARKS = [HTML_MODULE, `.${CLASS_METHOD}`];
+const HTML_MARKS = [HTML_MODULE, `.${CLASS_METHOD}`, CLASS_KEY];
 
 /** @hime5 vpa-fallow.written-classes.scripts */
 const SCRIPTS = pipe(
@@ -59,12 +66,18 @@ const isClassCall = ({ callee }: CallExpression): boolean =>
   callee.property.name === CLASS_METHOD &&
   !callee.computed;
 
+const isClassKey = ({ key, computed }: ObjectProperty): boolean =>
+  key.type === "Identifier" && key.name === CLASS_KEY && !computed;
+
 const textsIn = ({ program, module }: ParseResult): readonly string[] => {
   let writesHtml = importsHtml(module);
   const texts: string[] = [];
   new Visitor({
     CallExpression: (call): void => {
       writesHtml ||= isClassCall(call);
+    },
+    Property: (property): void => {
+      writesHtml ||= isClassKey(property);
     },
     Literal: ({ value }): void => {
       if (typeof value === "string") {
