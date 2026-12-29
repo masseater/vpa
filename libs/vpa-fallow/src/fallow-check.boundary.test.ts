@@ -230,18 +230,30 @@ const STYLED_PROJECT: Files = {
     [
       'import { html } from "effect/ui/html";',
       'import "./look.css";',
+      'import { badge } from "./badge.ts";',
       'import { label } from "./label.ts";',
       "",
       'const drawn = (name: string) => html.span.class("drawing", name)();',
-      'export const used = (tag: string) => [html.p.class(`widest`, tag)(), drawn("dropping"), label];',
+      'export const used = (tag: string) => [html.p.class(`widest`, tag)(), drawn("dropping"), badge, label];',
       "",
     ],
     "\n",
   ),
   "src/label.ts": 'export const label = "plainly";\n',
+  "src/tags.ts": 'import { tags } from "effect/ui/html";\n\nexport const html = tags;\n',
+  "src/badge.ts": Arr.join(
+    [
+      'import { html } from "./tags.ts";',
+      "",
+      'const ringed = (name: string) => html.span?.class("badge", name);',
+      'export const badge = ringed("circled");',
+      "",
+    ],
+    "\n",
+  ),
   "src/look.test.ts": 'import { html } from "effect/ui/html";\n\nhtml.p.class("tested")();\n',
   "src/look.css": pipe(
-    ["shell", "drawing", "dropping", "widest", "plainly", "tested", "nowhere"],
+    ["shell", "drawing", "dropping", "widest", "badge", "circled", "plainly", "tested", "nowhere"],
     Arr.map((name) => `.${name} { color: red; }\n`),
     Arr.join(""),
   ),
@@ -403,7 +415,7 @@ layer(nodeLayer)("fallowCheck", (it) => {
 
 layer(nodeLayer)("fallowCheck on styles", (it) => {
   it.effect(
-    "reports a CSS class only when no source that uses effect/ui/html writes it",
+    "reports a CSS class only when no source that writes HTML with effect/ui/html names it",
     () => reportsUnwrittenClasses,
   );
 });
