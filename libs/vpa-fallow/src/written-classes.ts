@@ -22,6 +22,10 @@ type UnreferencedClass = Read["unreferencedClasses"][number];
 
 type ParseResult = Awaited<ReturnType<typeof parse>>;
 
+type CallExpression = Parameters<
+  NonNullable<ConstructorParameters<typeof Visitor>[0]["CallExpression"]>
+>[0];
+
 type ToolError = Effect.Error<typeof installAll>;
 
 type ToolServices = Effect.Services<
@@ -31,22 +35,37 @@ type ToolServices = Effect.Services<
 /** @hime5 vpa-fallow.written-classes.html-module */
 const HTML_MODULE = "effect/ui/html";
 
+/** @hime5 vpa-fallow.written-classes.class-method */
+const CLASS_METHOD = "class";
+
+/** @hime5 vpa-fallow.written-classes.html-marks */
+const HTML_MARKS = [HTML_MODULE, `.${CLASS_METHOD}`];
+
 /** @hime5 vpa-fallow.written-classes.scripts */
 const SCRIPTS = pipe(
   SCRIPT_EXTENSIONS,
   Arr.map((extension) => `*${extension}`),
 );
 
-const textsIn = ({ program, module }: ParseResult): readonly string[] => {
-  const writesHtml = pipe(
-    module.staticImports,
+const importsHtml = ({ staticImports }: ParseResult["module"]): boolean =>
+  pipe(
+    staticImports,
     Arr.some(({ moduleRequest }) => moduleRequest.value === HTML_MODULE),
   );
-  if (!writesHtml) {
-    return [];
-  }
+
+const isClassCall = ({ callee }: CallExpression): boolean =>
+  callee.type === "MemberExpression" &&
+  callee.property.type === "Identifier" &&
+  callee.property.name === CLASS_METHOD &&
+  !callee.computed;
+
+const textsIn = ({ program, module }: ParseResult): readonly string[] => {
+  let writesHtml = importsHtml(module);
   const texts: string[] = [];
   new Visitor({
+    CallExpression: (call): void => {
+      writesHtml ||= isClassCall(call);
+    },
     Literal: ({ value }): void => {
       if (typeof value === "string") {
         texts.push(value);
@@ -56,14 +75,22 @@ const textsIn = ({ program, module }: ParseResult): readonly string[] => {
       texts.push(value.raw);
     },
   }).visit(program);
+  if (!writesHtml) {
+    return [];
+  }
   return texts;
 };
 
 const wordsOf = (texts: readonly string[]): readonly string[] =>
   pipe(texts, Arr.flatMap(Str.split(/\s+/u)));
 
+const isIn =
+  (source: string) =>
+  (mark: string): boolean =>
+    Str.includes(mark)(source);
+
 const wordsIn = (file: string, source: string): Effect.Effect<readonly string[]> => {
-  if (!Str.includes(HTML_MODULE)(source)) {
+  if (!pipe(HTML_MARKS, Arr.some(isIn(source)))) {
     return Effect.succeed([]);
   }
   return pipe(
