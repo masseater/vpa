@@ -114,10 +114,5 @@ export const textlintCheck = (
       return NOTHING;
     }
     const { lintPasses } = yield* attempt("textlint")(() => import("./lint-text/index.ts"));
-    return yield* lintPasses({
-      root,
-      configured,
-      passes,
-      reportUnusedDirectives: settings.reportUnusedDirectives,
-    });
+    return yield* lintPasses({ root, configured, passes });
   });

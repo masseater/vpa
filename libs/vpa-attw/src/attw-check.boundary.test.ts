@@ -21,7 +21,6 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { problemKindInfo } from "#attw-upstream/problems.js";
 
 import { attw } from "./index.ts";
-import type { Settings } from "./settings.ts";
 
 type Outcome = Effect.Success<ReturnType<typeof checkTool>>;
 
@@ -83,7 +82,7 @@ const packageIn = (directory: string, manifest: Manifest, files: Files): Files =
 
 const repositoryWith = (
   files: Files,
-  settings: Settings = {},
+  settings: Manifest = {},
 ): Effect.Effect<string, never, FixtureServices> =>
   Effect.gen(function* repository() {
     const fs = yield* FileSystem.FileSystem;
@@ -236,52 +235,19 @@ const reportsUnreadableManifests = Effect.gen(function* reportsUnreadableManifes
   assertTrue(Str.includes("Invalid package.json")(first));
 });
 
-/** @hime5 vpa-attw.test.attw-check.only-required */
-const ONLY_REQUIRED = packageIn(
-  "only-required",
-  {
-    exports: {
-      ".": {
-        import: MODERN,
-        require: { types: "./dist/index.d.mts", default: "./dist/index.cjs" },
-      },
-    },
-  },
-  { ...TYPED_SCRIPT, "dist/index.cjs": "exports.one = 1;\n" },
-);
-
-/** @hime5 vpa-attw.test.attw-check.follows-settings */
-const followsSettings = Effect.gen(function* followsSettings() {
-  const outcomes = yield* Effect.forEach(
-    [
-      {},
-      { ignoreResolutions: ["node10"] },
-      { ignoreResolutions: ["bundler"], ignoreProblems: ["FalseESM"] },
-    ] satisfies readonly Settings[],
-    (settings) =>
-      repositoryWith({ ...ONLY_REQUIRED, ...UNTYPED }, settings).pipe(Effect.flatMap(checked)),
+/** @hime5 vpa-attw.test.attw-check.refuses-to-ignore */
+const refusesToIgnore = Effect.gen(function* refusesToIgnore() {
+  const failures = yield* Effect.forEach(
+    ["ignoreProblems", "ignoreResolutions"],
+    (key) =>
+      repositoryWith(UNTYPED, { [key]: [] }).pipe(
+        Effect.flatMap(checked),
+        Effect.flip,
+        Effect.map(({ message }) => Str.includes(key)(message)),
+      ),
     { concurrency: "unbounded" },
   );
-  deepStrictEqual(pipe(outcomes, Arr.map(saidIn)), [
-    UNTYPED_SAID,
-    [
-      told(
-        "FalseESM",
-        "only-required/dist/index.d.mts: dist/index.d.mts for dist/index.cjs (node16-cjs)",
-      ),
-      told("CJSResolvesToESM", 'untyped/package.json: entry point "." (node16-cjs)'),
-      told(
-        "UntypedResolution",
-        'untyped/package.json: entry point "." (node16-cjs, node16-esm, bundler)',
-      ),
-    ],
-    [
-      told("NoResolution", 'only-required/package.json: entry point "." (node10)'),
-      told("NoResolution", 'untyped/package.json: entry point "." (node10)'),
-      told("CJSResolvesToESM", 'untyped/package.json: entry point "." (node16-cjs)'),
-      told("UntypedResolution", 'untyped/package.json: entry point "." (node16-cjs, node16-esm)'),
-    ],
-  ]);
+  deepStrictEqual(failures, [true, true]);
 });
 
 /** @hime5 vpa-attw.test.attw-check.example */
@@ -293,41 +259,35 @@ interface Example {
 }
 
 /** @hime5 vpa-attw.test.attw-check.examples */
-const EXAMPLES: Readonly<Record<ProblemKind, Example>> = {
+const EXAMPLES: Readonly<Record<Exclude<ProblemKind, "CJSResolvesToESM">, Example>> = {
   NoResolution: {
     exports: "./dist/gone.mjs",
     files: SCRIPT,
-    what: 'entry point "." (node16-cjs, node16-esm, bundler)',
+    what: 'entry point "." (node16-esm, bundler)',
     place: { file: "package.json" },
   },
   UntypedResolution: {
     exports: MODERN,
     files: SCRIPT,
-    what: 'entry point "." (node16-cjs, node16-esm, bundler)',
-    place: { file: "package.json" },
-  },
-  CJSResolvesToESM: {
-    exports: MODERN,
-    files: TYPED_SCRIPT,
-    what: 'entry point "." (node16-cjs)',
+    what: 'entry point "." (node16-esm, bundler)',
     place: { file: "package.json" },
   },
   FallbackCondition: {
     exports: { types: "./dist/gone.d.mts", default: "./dist/index.mjs" },
     files: TYPED_SCRIPT,
-    what: 'entry point "." (node16-cjs, node16-esm, bundler)',
+    what: 'entry point "." (node16-esm, bundler)',
     place: { file: "package.json" },
   },
   FalseESM: {
     exports: { types: "./dist/index.d.mts", default: "./dist/index.cjs" },
     files: { ...TYPED_SCRIPT, "dist/index.cjs": "exports.one = 1;\n" },
-    what: "dist/index.d.mts for dist/index.cjs (node16-cjs, node16-esm)",
+    what: "dist/index.d.mts for dist/index.cjs (node16-esm)",
     place: { file: "dist/index.d.mts" },
   },
   FalseCJS: {
     exports: { types: "./dist/index.d.cts", default: "./dist/index.mjs" },
     files: { ...SCRIPT, "dist/index.d.cts": "export declare const one: 1;\n" },
-    what: "dist/index.d.cts for dist/index.mjs (node16-cjs, node16-esm)",
+    what: "dist/index.d.cts for dist/index.mjs (node16-esm)",
     place: { file: "dist/index.d.cts" },
   },
   NamedExports: {
@@ -342,7 +302,7 @@ const EXAMPLES: Readonly<Record<ProblemKind, Example>> = {
   FalseExportDefault: {
     exports: CLASSIC,
     files: { "dist/index.cjs": "module.exports = () => 1;\n", "dist/index.d.cts": DEFAULT_TYPE },
-    what: "dist/index.d.cts for dist/index.cjs (node16-cjs, node16-esm, bundler)",
+    what: "dist/index.d.cts for dist/index.cjs (node16-esm, bundler)",
     place: { file: "dist/index.d.cts" },
   },
   MissingExportEquals: {
@@ -352,7 +312,7 @@ const EXAMPLES: Readonly<Record<ProblemKind, Example>> = {
         "const one = () => 1;\nmodule.exports = one;\nmodule.exports.default = one;\n",
       "dist/index.d.cts": DEFAULT_TYPE,
     },
-    what: "dist/index.d.cts for dist/index.cjs (node16-cjs, node16-esm, bundler)",
+    what: "dist/index.d.cts for dist/index.cjs (node16-esm, bundler)",
     place: { file: "dist/index.d.cts" },
   },
   InternalResolutionError: {
@@ -362,7 +322,7 @@ const EXAMPLES: Readonly<Record<ProblemKind, Example>> = {
       "dist/index.d.mts":
         '\uFEFFexport declare const one: 1;\r\n/* 日本 😀 */ export * from "./gone.js";\r\n',
     },
-    what: '"./gone.js" in dist/index.d.mts:2:27 (node16-cjs, node16-esm, bundler)',
+    what: '"./gone.js" in dist/index.d.mts:2:27 (node16-esm, bundler)',
     place: { file: "dist/index.d.mts", line: 2, column: 27, length: 11 },
   },
   UnexpectedModuleSyntax: {
@@ -371,7 +331,7 @@ const EXAMPLES: Readonly<Record<ProblemKind, Example>> = {
       "dist/index.cjs": '"use strict";\nexport const one = 1;\n',
       "dist/index.d.cts": "export declare const one: 1;\n",
     },
-    what: "dist/index.cjs:2:1 (node16-cjs, node16-esm)",
+    what: "dist/index.cjs:2:1 (node16-esm)",
     place: { file: "dist/index.cjs", line: 2, column: 1, length: 21 },
   },
   CJSOnlyExportsDefault: {
@@ -402,7 +362,7 @@ const exampleFinding = (kind: ProblemKind, { what, place }: Example): Finding =>
 
 /** @hime5 vpa-attw.test.attw-check.tells-every-kind */
 const tellsEveryKind = Effect.gen(function* tellsEveryKind() {
-  const root = yield* repositoryWith(EXAMPLE_FILES, { ignoreResolutions: ["node10"] });
+  const root = yield* repositoryWith(EXAMPLE_FILES);
   const { findings } = yield* checked(root);
   const found = pipe(
     EXAMPLES,
@@ -639,11 +599,7 @@ layer(nodeLayer)("attwCheck", (it) => {
     TIMEOUT,
   );
 
-  it.effect(
-    "drops the problems that only an ignored resolution shows, and the ignored kinds",
-    () => followsSettings,
-    TIMEOUT,
-  );
+  it.effect("refuses settings that would ignore a problem", () => refusesToIgnore, TIMEOUT);
 
   it.effect("checks the packages that the given paths lead to", () => followsArguments, TIMEOUT);
 

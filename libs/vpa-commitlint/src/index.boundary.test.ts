@@ -66,7 +66,7 @@ const refusesUnknownKeys = Effect.gen(function* refusesUnknownKeys() {
     "vite.config.ts": "export default { commitlint: { rule: {} } };\n",
   });
   const { message } = yield* Effect.flip(checkTool(commitlint(), root));
-  assertInclude(message, 'Expected a key that commitlint knows\n  at ["rule"]');
+  assertInclude(message, 'Expected a key of commitlint other than ignores\n  at ["rule"]');
 });
 
 /** @hime5 vpa-commitlint.test.index.strays */

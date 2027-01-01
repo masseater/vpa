@@ -74,7 +74,7 @@ const turnsOf = (packages: readonly Package[]): readonly (readonly Package[])[] 
 };
 
 const findingsIn =
-  (root: string, settings: Settings) =>
+  (root: string) =>
   ({ manifest, read }: Package): Effect.Effect<Findings, ToolError, ToolServices> =>
     Effect.gen(function* inspect() {
       if (Result.isFailure(read)) {
@@ -89,7 +89,7 @@ const findingsIn =
         ),
       );
       return yield* Effect.forEach(
-        findingsOf(checked, settings),
+        findingsOf(checked),
         onDisk({
           root,
           manifest,
@@ -126,7 +126,7 @@ const askedAmong = (
 /** @internal */
 export const attwCheck = (context: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* check() {
-    const { root, settings } = context;
+    const { root } = context;
     const listed = yield* listGitFiles(root, []);
     const manifests = pipe(listed, Arr.filter(isManifest));
     const read = yield* Effect.forEach(manifests, packageAt(root), { concurrency: CONCURRENCY });
@@ -134,7 +134,7 @@ export const attwCheck = (context: ToolContext): Effect.Effect<Outcome, ToolErro
     const asked = yield* askedAmong(context, listed, packages);
     const found = yield* Effect.forEach(
       turnsOf(asked),
-      Effect.forEach(findingsIn(root, settings), { concurrency: CONCURRENCY }),
+      Effect.forEach(findingsIn(root), { concurrency: CONCURRENCY }),
       { concurrency: 1 },
     );
     return { packages: asked.length, findings: pipe(found, Arr.flatten, Arr.flatten) };

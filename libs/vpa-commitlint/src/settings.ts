@@ -7,12 +7,11 @@ type KnownKey = keyof {
 };
 
 /** @hime5 vpa-commitlint.settings.known-keys */
-const KNOWN_KEYS: Readonly<Record<KnownKey, true>> = {
+const KNOWN_KEYS: Readonly<Record<Exclude<KnownKey, "ignores">, true>> = {
   defaultIgnores: true,
   extends: true,
   formatter: true,
   helpUrl: true,
-  ignores: true,
   parserPreset: true,
   plugins: true,
   prompt: true,
@@ -23,7 +22,7 @@ const unknownIn = (settings: Readonly<CommitlintConfig>): readonly Schema.Filter
   pipe(
     Rec.keys(settings),
     Arr.difference<string>(Struct.keys(KNOWN_KEYS)),
-    Arr.map((name) => ({ path: [name], issue: "Expected a key that commitlint knows" })),
+    Arr.map((name) => ({ path: [name], issue: "Expected a key of commitlint other than ignores" })),
   );
 
 /** @hime5 vpa-commitlint.settings.settings */

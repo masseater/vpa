@@ -3,7 +3,7 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import type { checksFailed, mergeOutcomes } from "@r_masseater/vpa";
-import { Array as Arr, Effect, FileSystem, Path, Schema, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, FileSystem, Path, Schema, pipe } from "effect";
 
 import { lintCommitMessages } from "./commitlint.ts";
 import { SettingsSchema } from "./settings.ts";
@@ -28,7 +28,8 @@ const RULES = 2;
 const OTHER_RULES = '{ "rules": { "type-enum": [0], "subject-empty": [2, "always"] } }\n';
 
 /** @hime5 vpa-commitlint.test.commitlint.shared-rules */
-const SHARED_RULES = 'export default { rules: { "type-enum": [2, "always", ["feat"]] } };\n';
+const SHARED_RULES =
+  'export default { ignores: [() => true], rules: { "type-enum": [2, "always", ["feat"]] } };\n';
 
 /** @hime5 vpa-commitlint.test.commitlint.every-setting */
 const EVERY_SETTING: Settings = {
@@ -40,7 +41,6 @@ const EVERY_SETTING: Settings = {
     },
   },
   plugins: [{ rules: { "says-please": () => [false, "say please"] } }],
-  ignores: [Str.startsWith("skip")],
   defaultIgnores: false,
   rules: { "says-please": [RuleConfigSeverity.Warning, "always"] },
 };
@@ -92,14 +92,14 @@ const namesTheBrokenRule = Effect.gen(function* names() {
 /** @hime5 vpa-commitlint.test.commitlint.follows-every-setting */
 const followsEverySetting = Effect.gen(function* follows() {
   const root = yield* repository;
-  const messages = ["[feat] add", "[chore] tidy", "skip: all", "Merge branch 'other'"];
+  const messages = ["[feat] add", "[chore] tidy", "Merge branch 'other'"];
   const findings = yield* findingsIn(EVERY_SETTING, root, messages);
   const please = { rule: "says-please", message: "say please (warning)" };
   deepStrictEqual(findings, [
     { file: "0", ...please },
     { rule: "type-enum", file: "1", message: "type must be one of [feat]" },
     { file: "1", ...please },
-    { file: "3", ...please },
+    { file: "2", ...please },
   ]);
 });
 

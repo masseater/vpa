@@ -8,7 +8,7 @@ The `textlint` section takes the fields of a `.textlintrc` plus the keys below. 
 
 ```ts
 import { defineConfig } from "@r_masseater/vpa";
-import commentsFilter from "textlint-filter-rule-comments";
+import nodeTypes from "textlint-filter-rule-node-types";
 import technicalWriting from "textlint-rule-preset-ja-technical-writing";
 import "@r_masseater/vpa-textlint";
 
@@ -16,20 +16,19 @@ export default defineConfig({
   textlint: {
     presets: { "preset-ja-technical-writing": technicalWriting },
     rules: { "preset-ja-technical-writing": { "sentence-length": { max: 120 } } },
-    filterModules: { comments: commentsFilter },
-    filters: { comments: true },
-    reportUnusedDirectives: true,
+    filterModules: { "node-types": nodeTypes },
+    filters: { "node-types": { nodeTypes: ["BlockQuote"] } },
   },
 });
 ```
 
 - Options of a preset go under its name in `rules`, keyed by the rule inside the preset. `false` turns a rule off, and `true` turns on a rule that the preset has off. A rule that the preset does not have fails the run.
 - A plugin from `pluginModules` parses its extensions before the built-in Markdown and text plugins.
-- `reportUnusedDirectives: true` reports each `textlint-disable` comment that hides no message as `unused-directive`. It needs textlint-filter-rule-comments turned on in `filters`, registered as the module `comments` or named by its package. When neither the top level nor an entry of `sources` has a filter of that name, the run fails. When several entries lint one file, a comment is unused only if it hides nothing in all of them.
+- textlint-filter-rule-comments turned on in `filters`, as the module `comments` or by its package name, fails the run, because a comment in a document must not hide a message.
 
 ## Lint files other than Markdown
 
-The top-level settings apply only to `*.md` files, which are linted when the top level turns on a rule. Each entry of `sources` lists globs in `files` and its own `rules`, `filters` and `plugins`; it shares only `presets`, `filterModules`, `pluginModules` and `reportUnusedDirectives` with the top level. `ignores` applies only to the Markdown files. Globs are Git pathspecs with `**`, so write one glob for each case instead of braces.
+The top-level settings apply only to `*.md` files, which are linted when the top level turns on a rule. Each entry of `sources` lists globs in `files` and its own `rules`, `filters` and `plugins`; it shares only `presets`, `filterModules` and `pluginModules` with the top level. `ignores` applies only to the Markdown files. Globs are Git pathspecs with `**`, so write one glob for each case instead of braces.
 
 ```ts
 import { defineConfig } from "@r_masseater/vpa";

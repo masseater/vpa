@@ -2,9 +2,11 @@ import { PACKAGE_JSON_FILE, PNPM_WORKSPACE_FILE } from "@r_masseater/glossary";
 import { Array as Arr, Effect, Schema, pipe } from "effect";
 
 import { EVERY_FILE } from "#/every-file.ts";
-import { launched, placeFor, unreadable } from "#/fallow-launch.ts";
+import { placeFor } from "#/fallow-launch.ts";
 import type { Launch } from "#/fallow-launch.ts";
 import type { ToolError, ToolServices } from "#/tool-types.ts";
+
+import { listed } from "./fallow-listing.ts";
 
 /** @hime5 vpa-fallow.fallow-files.file-list */
 const FileList = Schema.Struct({ files: Schema.Array(Schema.String) });
@@ -20,19 +22,6 @@ const LISTING_FILES = ["project", "info", "--files", EVERY_FILE];
 
 /** @hime5 vpa-fallow.fallow-files.listing-workspaces */
 const LISTING_WORKSPACES = ["project", "workspaces"];
-
-const listed = <List>(
-  place: Effect.Success<ReturnType<typeof placeFor>>,
-  args: readonly string[],
-  schema: Schema.ConstraintDecoder<List>,
-): Effect.Effect<List, ToolError, ToolServices> =>
-  Effect.gen(function* list() {
-    const shape = ["--quiet", "--format", "json", "--config", place.configFile];
-    const { code, printed } = yield* launched(place, [...args, ...shape]);
-    return yield* Schema.decodeEffect(Schema.fromJsonString(schema))(printed).pipe(
-      Effect.mapError(() => unreadable({ args, code, said: printed })),
-    );
-  });
 
 /** @internal */
 export const analyzedFiles = (

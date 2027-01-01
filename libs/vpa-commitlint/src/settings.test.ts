@@ -12,7 +12,7 @@ const RUNS = 200;
 const FIXED_SEEDS: readonly number[] = [RUNS];
 
 /** @hime5 vpa-commitlint.test.settings.law */
-const LAW = "a key that commitlint does not know is refused by its name, and no other key is";
+const LAW = "ignores and a key unknown to commitlint are refused by name, and no other key is";
 
 /** @hime5 vpa-commitlint.test.settings.answer */
 const ANSWER = "answer";
@@ -26,7 +26,6 @@ const KNOWN: readonly string[] = [
   "extends",
   "formatter",
   "helpUrl",
-  "ignores",
   "parserPreset",
   "plugins",
   "prompt",
@@ -34,7 +33,7 @@ const KNOWN: readonly string[] = [
 ];
 
 /** @hime5 vpa-commitlint.test.settings.misspelt */
-const MISSPELT = ["ignore", "rule", "extend", "plugin", "defaultIgnore", "$schema"];
+const MISSPELT = ["ignore", "ignores", "rule", "extend", "plugin", "defaultIgnore", "$schema"];
 
 /** @hime5 vpa-commitlint.test.settings.keys-arb */
 const keysArb = uniqueArray(constantFrom(...KNOWN, ...MISSPELT));
@@ -67,7 +66,7 @@ oracleProperty({
   ],
   law: {
     statement:
-      "The settings are refused exactly when they hold a key that the config of commitlint does not have, and the refusal names exactly these keys.",
+      "The settings are refused exactly when they hold a key that the config of commitlint does not have or is ignores, and the refusal names exactly these keys.",
     authority: "libs/vpa/skills/add-tools/SKILL.md, Common Mistakes",
     limits: "The values are left to the config validator of commitlint.",
   },

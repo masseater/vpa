@@ -5,8 +5,6 @@ import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, pipe } from 
 
 import type { Finding, ToolError } from "#/tool-types.ts";
 
-import { directivesIn } from "./unused-directives.ts";
-import type { Directives } from "./unused-directives.ts";
 import { watching } from "./watched-plugin.ts";
 import type { Watching } from "./watched-plugin.ts";
 
@@ -15,17 +13,8 @@ type Plugin = NonNullable<ReturnType<TextlintKernelDescriptor["findPluginDescrip
 /** @hime5 vpa-textlint.text-file.files */
 type Files = FileSystem.FileSystem | Path.Path;
 
-/** @hime5 vpa-textlint.text-file.no-directives */
-const NO_DIRECTIVES: Directives = { given: [], hiding: [] };
-
-/**
- * @hime5 vpa-textlint.text-file.linted
- * @internal
- */
-export interface Linted {
-  readonly findings: readonly Finding[];
-  readonly directives: Directives;
-}
+/** @hime5 vpa-textlint.text-file.findings */
+type Findings = readonly Finding[];
 
 /**
  * @hime5 vpa-textlint.text-file.linter
@@ -44,10 +33,9 @@ interface Document {
   readonly isUtf8: boolean;
 }
 
-const refused = (file: string, rule: string, message: string): Linted => ({
-  findings: [{ rule, file, message }],
-  directives: NO_DIRECTIVES,
-});
+const refused = (file: string, rule: string, message: string): Findings => [
+  { rule, file, message },
+];
 
 const strictly = Option.liftThrowable((bytes: Uint8Array) =>
   new TextDecoder("utf-8", { fatal: true }).decode(bytes),
@@ -78,11 +66,11 @@ const findingOf =
     ),
   });
 
-const lintedOf = (
+const findingsOf = (
   { file, text, isUtf8 }: Document,
-  { sources, raised }: Watching,
+  { sources }: Watching,
   shown: readonly TextlintMessage[],
-): Linted => {
+): Findings => {
   const isOwnText = Arr.contains(sources, text);
   if (isOwnText && !isUtf8) {
     return refused(
@@ -91,21 +79,14 @@ const lintedOf = (
       "This file is not UTF-8, so no rule could read it. Convert it to UTF-8.",
     );
   }
-  return {
-    findings: pipe(shown, Arr.map(findingOf(file, isOwnText))),
-    directives: directivesIn({
-      file,
-      text: Arr.join(sources, ""),
-      messages: Arr.flatten(raised),
-    }),
-  };
+  return pipe(shown, Arr.map(findingOf(file, isOwnText)));
 };
 
 const lintWith = (
   { root, options }: Linter,
   plugin: Plugin,
   file: string,
-): Effect.Effect<Linted, ToolError, Files> =>
+): Effect.Effect<Findings, ToolError, Files> =>
   Effect.gen(function* lint() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -124,13 +105,13 @@ const lintWith = (
         filterRules: [...(options.filterRules ?? []), watched.filterRule],
       }),
     );
-    return lintedOf(document, watched, messages);
+    return findingsOf(document, watched, messages);
   });
 
 /** @internal */
 export const lintFile =
   (linter: Linter) =>
-  (file: string): Effect.Effect<Linted, ToolError, Files> =>
+  (file: string): Effect.Effect<Findings, ToolError, Files> =>
     Effect.gen(function* lint() {
       const path = yield* Path.Path;
       const plugin = linter.descriptor.findPluginDescriptorWithExt(path.extname(file));

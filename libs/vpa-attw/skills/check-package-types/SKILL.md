@@ -1,6 +1,6 @@
 ---
 name: check-package-types
-description: Use when the published types of the npm packages in a Vite+ repository must be checked with arethetypeswrong on tsrs, without installing @arethetypeswrong/core or typescript, either as the vpa-attw check over every public package or inside vp pack through the attw option. Also use when vpa-attw reports NoResolution, UntypedResolution, FalseESM, FalseCJS, CJSResolvesToESM, wildcard-entry, unreadable-manifest or another attw problem, or when ignoring resolutions or problems.
+description: Use when the published types of the npm packages in a Vite+ repository must be checked with arethetypeswrong on tsrs, without installing @arethetypeswrong/core or typescript, either as the vpa-attw check over every public package or inside vp pack through the attw option. Also use when vpa-attw reports NoResolution, UntypedResolution, FalseESM, FalseCJS, wildcard-entry, unreadable-manifest or another attw problem.
 ---
 
 # check-package-types
@@ -26,7 +26,7 @@ description: Use when the published types of the npm packages in a Vite+ reposit
    import { attw } from "@r_masseater/vpa-attw";
 
    export default defineConfig({
-     attw: { ignoreResolutions: ["node10", "node16-cjs"] },
+     attw: {},
      run: {
        tasks: {
          attw: { ...attw().task, dependsOn: [{ task: "build", from: "dependencies" }] },
@@ -82,9 +82,9 @@ export default defineConfig({
 
 Set `level: "error"`; with the default `warn` a broken `exports` map is only printed and can still be published.
 
-### Ignoring
+### What counts
 
-`ignoreResolutions` drops the problems that only the named resolutions show (`node10`, `node16-cjs`, `node16-esm`, `bundler`); without the key these are `node10` and `node16-cjs`, for packages that ship only ES modules. `ignoreProblems` drops problem kinds such as `FalseExportDefault`.
+The check reports the problems that `import` in Node.js (`node16-esm`) or a bundler (`bundler`) shows. It leaves out those that only `require` and the old resolution of Node.js show, because the packages ship ES modules. The key takes no settings: a problem goes away when the package is fixed.
 
 ## Completion
 
