@@ -28,7 +28,6 @@ type Bodies = Readonly<Record<string, Body>>;
 /** @hime5 vpa-presets.test.problem.written */
 interface Written {
   readonly direct?: object;
-  readonly except?: Readonly<Record<string, object>>;
   readonly local?: Bodies;
   readonly presets?: object;
 }
@@ -75,6 +74,9 @@ const RULE = "eslint/max-lines";
 /** @hime5 vpa-presets.test.problem.own-reason */
 const OWN_REASON = "ここだけの決めごと";
 
+/** @hime5 vpa-presets.test.problem.later-reason */
+const LATER = "移行中";
+
 /** @hime5 vpa-presets.test.problem.own-name */
 const OWN = "local/own";
 
@@ -118,6 +120,8 @@ const SHORT = {
   parts: { lint: { plugins: ["eslint"], rules: limiting(LIMIT) } },
 };
 
+const raising = (lint: object): Body => ({ reason: LATER, except: { short: { lint } } });
+
 /** @hime5 vpa-presets.test.problem.tests */
 const TESTS = ["**/*.test.ts"];
 
@@ -154,11 +158,18 @@ const banning = (...names: readonly string[]): object => ({
   fallow: { bannedDependencies: names },
 });
 
-const banOf = (voices: string, askers: string): string =>
-  `${voices}。残すなら、${CONFIG} の presets › except › ${askers} に理由を付けて書く`;
+const lifting = (lifted: Readonly<Record<string, string>>): Body => ({
+  reason: LATER,
+  except: pipe(
+    lifted,
+    Rec.map((name) => banning(name)),
+  ),
+});
+
+const banOf = (voices: string): string => `${voices}。使うなら、プリセットを直す`;
 
 /** @hime5 vpa-presets.test.problem.unify */
-const UNIFY = "1 つに揃える。プリセット同士なら、勝たせる側の except に相手を書く";
+const UNIFY = "1 つに揃える。または、勝たせる側の except に相手を書く";
 
 /** @hime5 vpa-presets.test.problem.nothing-changes */
 const NOTHING_CHANGES = "空か、もう同じ値に決まっているか、相手が求めていない。";
@@ -182,34 +193,26 @@ const SETTINGS: Readonly<Record<string, Example>> = {
       fallow: {
         bannedDependencies: {
           zod: {
-            reason: banOf(
-              "csv「CSV は papaparse で読む」、effect「失敗を Effect で扱う」",
-              "csv、effect",
-            ),
+            reason: banOf("csv「CSV は papaparse で読む」、effect「失敗を Effect で扱う」"),
             exclude: [],
           },
-          yup: { reason: banOf("effect「失敗を Effect で扱う」", "effect"), exclude: [] },
+          yup: { reason: banOf("effect「失敗を Effect で扱う」"), exclude: [] },
         },
       },
       run: { cache: true },
     },
   },
-  "bans that the repository lifts, everywhere and in a workspace": {
-    presets: { csv: CSV, effect: EFFECT },
-    root: {
-      local: own(banning("left-pad")),
-      except: { csv: banning("zod"), effect: banning("zod") },
-    },
-    workspace: { except: { effect: banning("yup"), [OWN]: banning("left-pad") } },
+  "bans that presets lift, everywhere and in a workspace, and one of the repository": {
+    presets: { csv: CSV, effect: EFFECT, zod: lifting({ csv: "zod", effect: "zod" }) },
+    spare: { yup: lifting({ effect: "yup" }) },
+    root: { local: own(banning("left-pad")) },
+    workspace: { presets: { yup: true } },
     settings: {
       lint: { plugins: ["import", "eslint"], rules: { "eslint/no-console": "error" } },
       fallow: {
         bannedDependencies: {
-          yup: {
-            reason: banOf("effect「失敗を Effect で扱う」", "effect"),
-            exclude: ["libs/a/**"],
-          },
-          "left-pad": { reason: banOf(`${OWN}「${OWN_REASON}」`, OWN), exclude: ["libs/a/**"] },
+          yup: { reason: banOf("effect「失敗を Effect で扱う」"), exclude: ["libs/a/**"] },
+          "left-pad": { reason: banOf(`${OWN}「${OWN_REASON}」`), exclude: [] },
         },
       },
     },
@@ -237,7 +240,7 @@ const SETTINGS: Readonly<Record<string, Example>> = {
   },
   "a dependency that a workspace uses unseen": {
     presets: { unused: UNUSED },
-    workspace: { except: { unused: { fallow: { ignoreDependencies: ["miniflare"] } } } },
+    workspace: { local: own({ fallow: { ignoreDependencies: ["miniflare"] } }) },
     settings: { fallow: { ...UNUSED.parts.fallow, ignoreDependencies: ["miniflare"] } },
   },
   "files that a preset takes out for every other": {
@@ -251,13 +254,21 @@ const SETTINGS: Readonly<Record<string, Example>> = {
     },
     settings: { lint: { ...EFFECT.parts.lint, ignorePatterns: ["**/dist/**"] } },
   },
-  "a layer of a linter below what the repository changes": {
-    presets: { prose: { ...PROSE, parts: { y8: { ...PROSE.parts.y8, ...UNREAD } } } },
-    root: { except: { prose: { y8: { rules: { "md/one": ["error", { min: 5 }] } } } } },
+  "a layer of a linter below what another preset changes": {
+    presets: {
+      prose: { ...PROSE, parts: { y8: { ...PROSE.parts.y8, ...UNREAD } } },
+      longer: {
+        reason: LATER,
+        except: { prose: { y8: { rules: { "md/one": ["error", { min: 5 }] } } } },
+      },
+    },
     settings: {
       y8: {
-        rules: { "md/one": ["error", { min: 5 }] },
-        extends: [{ rules: { "md/two": "error" } }, UNREAD],
+        extends: [
+          { rules: { "md/one": ["error", { min: 5 }] } },
+          { rules: { "md/two": "error" } },
+          UNREAD,
+        ],
         tables: ["words.json"],
         plugins: { md: { module: "./md.ts" } },
       },
@@ -265,27 +276,24 @@ const SETTINGS: Readonly<Record<string, Example>> = {
   },
   "a rule in some files of a workspace": {
     presets: { short: SHORT, tests: { ...LONG_TESTS, except: { short: LONG_TESTS.parts } } },
-    workspace: {
-      except: {
-        short: {
-          lint: {
-            overrides: [{ files: ["src/**"], excludeFiles: TESTS, rules: limiting(RAISED) }],
-          },
-        },
-      },
+    spare: {
+      sources: raising({
+        overrides: [{ files: ["src/**"], excludeFiles: TESTS, rules: limiting(RAISED) }],
+      }),
     },
+    workspace: { presets: { sources: true } },
     settings: {
       lint: {
         plugins: ["eslint"],
         rules: limiting(LIMIT),
         overrides: [
           { files: TESTS, rules: { [RULE]: "off" } },
-          { files: TESTS, rules: { [RULE]: "off" } },
           {
             files: ["libs/a/src/**"],
             excludeFiles: ["libs/a/**/*.test.ts"],
             rules: limiting(RAISED),
           },
+          { files: TESTS, rules: { [RULE]: "off" } },
         ],
       },
     },
@@ -304,27 +312,17 @@ const SETTINGS: Readonly<Record<string, Example>> = {
   "a rule for every file in place of all before it": {
     presets: {
       short: { ...SHORT, parts: { lint: { ...SHORT.parts.lint, ...LONG_TESTS.parts.lint } } },
+      long: raising({ rules: limiting(RAISED) }),
     },
-    root: { except: { short: { lint: { rules: limiting(RAISED) } } } },
     settings: { lint: { plugins: ["eslint"], rules: limiting(RAISED) } },
   },
-  "a local preset that goes back to what the presets ask for in some files": {
-    presets: { short: SHORT },
-    root: {
-      local: {
-        [OWN]: {
-          reason: OWN_REASON,
-          parts: { lint: { rules: limiting(RAISED) } },
-          except: {
-            "*": {
-              lint: {
-                rules: limiting(RAISED),
-                overrides: [{ files: TESTS, rules: limiting(LIMIT) }],
-              },
-            },
-          },
-        },
-      },
+  "an exception that goes back to what the other preset asks for in some files": {
+    presets: {
+      short: SHORT,
+      long: raising({
+        rules: limiting(RAISED),
+        overrides: [{ files: TESTS, rules: limiting(LIMIT) }],
+      }),
     },
     settings: {
       lint: {
@@ -399,25 +397,54 @@ const REFUSALS: Readonly<Record<string, Example>> = {
       ],
     ],
   },
-  "two exceptions of the repository": {
-    presets: { short: SHORT },
-    root: { except: { short: { lint: { rules: limiting(RAISED) } } } },
+  "two exceptions from one preset": {
+    presets: {
+      short: SHORT,
+      long: raising({ rules: limiting(RAISED) }),
+      sources: raising({
+        overrides: [{ files: ["src/**"], excludeFiles: TESTS, rules: limiting(LOWERED) }],
+      }),
+    },
+    told: [
+      [
+        `lint › rules › ${RULE} が食い違う。例: src/a`,
+        `["error",{"max":500}] … long の except › short「${LATER}」が求める`,
+        `["error",{"max":400}] … sources の except › short「${LATER}」が src/**（**/*.test.ts を除く）に求める`,
+        UNIFY,
+      ],
+    ],
+  },
+  "two presets of the repository": {
+    presets: { effect: EFFECT },
+    root: { local: own({ lint: { rules: limiting(RAISED) } }) },
     workspace: {
-      except: {
-        short: {
-          lint: {
-            overrides: [{ files: ["src/**"], excludeFiles: TESTS, rules: limiting(LOWERED) }],
-          },
-        },
+      local: {
+        "local/a": { reason: LATER, parts: { lint: { rules: limiting(LOWERED) } } },
       },
     },
     told: [
       [
-        `lint › rules › ${RULE} が食い違う。例: libs/a/src/a`,
-        `["error",{"max":400}] … ${WORKSPACE_CONFIG} の except › short「移行中」が libs/a/src/**（libs/a/**/*.test.ts を除く）に求める`,
-        `["error",{"max":500}] … ${CONFIG} の except › short「移行中」が求める`,
-        UNIFY,
+        `lint › rules › ${RULE} が食い違う。例: libs/a/a`,
+        `["error",{"max":400}] … local/a「${LATER}」が libs/a/** に求める`,
+        `["error",{"max":500}] … ${OWN}「${OWN_REASON}」が求める`,
+        "1 つに揃える",
       ],
+    ],
+  },
+  "exceptions that the repository writes": {
+    presets: { short: SHORT },
+    root: {
+      presets: { except: { short: { [LATER]: { lint: { rules: limiting(RAISED) } } } } },
+    },
+    workspace: {
+      local: { "local/a": raising({ rules: limiting(RAISED) }) },
+    },
+    told: [
+      [
+        `local/a の except › short「${LATER}」は、リポジトリからは書けない`,
+        "消す。変えるなら、プリセットを直す",
+      ],
+      [`${CONFIG} の presets › except というプリセットは無い`, "あるのは short、sized"],
     ],
   },
   "values that change nothing or loosen": {
@@ -432,13 +459,13 @@ const REFUSALS: Readonly<Record<string, Example>> = {
         `${NOTHING_CHANGES}${CONFIG} の行を消す`,
       ],
       [
-        "fallow › rules › cycles は、リポジトリからは緩められない",
+        "fallow › rules › cycles は、リポジトリからは変えられない",
         `"off" … ${CONFIG} が求める`,
         "求めるプリセットは無いので、道具の既定を切るか、何も変えないかになる",
         `${CONFIG} の行を消す。変えるなら、プリセットを直す`,
       ],
       [
-        "fallow › rules › unused-exports は、リポジトリからは緩められない",
+        "fallow › rules › unused-exports は、リポジトリからは変えられない",
         `"warn" … ${CONFIG} が求める`,
         `"error" … unused「使わない物を残さない」が求める`,
         `${CONFIG} の行を消す。変えるなら、プリセットを直す`,
@@ -447,14 +474,14 @@ const REFUSALS: Readonly<Record<string, Example>> = {
   },
   "a list where two presets write fields": {
     presets: { csv: CSV, effect: EFFECT },
-    root: { except: { csv: { fallow: ["zod"] } } },
+    root: { direct: { fallow: ["zod"] } },
     told: [
       [
-        "fallow は、リポジトリからは緩められない",
-        `["zod"] … ${CONFIG} の except › csv「移行中」が求める`,
+        "fallow は、リポジトリからは変えられない",
+        `["zod"] … ${CONFIG} が求める`,
         `{"bannedDependencies":["zod"]} … csv「CSV は papaparse で読む」が求める`,
         `{"bannedDependencies":["zod","yup"]} … effect「失敗を Effect で扱う」が求める`,
-        `${CONFIG} の except › csv「移行中」の行を消す。変えるなら、プリセットを直す`,
+        `${CONFIG} の行を消す。変えるなら、プリセットを直す`,
       ],
     ],
   },
@@ -477,18 +504,16 @@ const REFUSALS: Readonly<Record<string, Example>> = {
         `  presets: { "local/<名前>": definePreset({"reason":"<理由>","parts":{"bannedFiles":{"files":["src/**/*.js"]}}}) }`,
       ],
       [
-        "fallow › ignoreDependencies は、理由を付けて except に書く",
+        "fallow › ignoreDependencies は、理由を付けて presets に書く",
         `["miniflare"] … ${CONFIG} が求める`,
-        "[] … unused「使わない物を残さない」が求める",
         `${CONFIG} の行を消し、${CONFIG} に次を書く`,
-        `  presets: { except: {"unused":{"<理由>":{"fallow":{"ignoreDependencies":["miniflare"]}}}} }`,
+        `  presets: { "local/<名前>": definePreset({"reason":"<理由>","parts":{"fallow":{"ignoreDependencies":["miniflare"]}}}) }`,
       ],
       [
-        `lint › rules › ${RULE} は、理由を付けて except に書く`,
+        `lint › rules › ${RULE} は、リポジトリからは変えられない`,
         `["error",{"max":500}] … ${WORKSPACE_CONFIG} が libs/a/src/** に求める`,
         `["error",{"max":300}] … short「長くしない」が求める`,
-        `${WORKSPACE_CONFIG} の行を消し、${WORKSPACE_CONFIG} に次を書く`,
-        `  presets: { except: {"short":{"<理由>":{"lint":{"overrides":[{"files":["src/**"],"rules":{"${RULE}":["error",{"max":500}]}}]}}}} }`,
+        `${WORKSPACE_CONFIG} の行を消す。変えるなら、プリセットを直す`,
       ],
     ],
   },
@@ -508,26 +533,23 @@ const REFUSALS: Readonly<Record<string, Example>> = {
     },
     told: [
       [
-        `lint › rules › ${RULE} は、理由を付けて except に書く`,
-        `["error",{"max":400}] … ${CONFIG} が求める`,
+        `lint › rules › ${RULE} は、リポジトリからは変えられない`,
         `["error",{"max":300}] … ${CONFIG} が **/*.test.ts に求める`,
         `["error",{"max":500}] … tests「テストは長くてよい」が **/*.test.ts に求める`,
-        `${CONFIG} の行を消し、${CONFIG} に次を書く`,
-        `  presets: { except: {"tests":{"<理由>":{"lint":{"rules":{"${RULE}":["error",{"max":400}]},"overrides":[{"files":["**/*.test.ts"],"rules":{"${RULE}":["error",{"max":300}]}}]}}}} }`,
+        `${CONFIG} の行を消す。変えるなら、プリセットを直す`,
       ],
     ],
   },
   "one of two presets that ban": {
     presets: { csv: CSV, effect: EFFECT },
-    workspace: { except: { csv: banning("zod") } },
+    spare: { papaparse: lifting({ csv: "zod" }) },
+    workspace: { presets: { papaparse: true } },
     told: [
       [
-        "fallow › bannedDependencies は、理由を付けて except に書く",
-        `["zod"] … ${WORKSPACE_CONFIG} の except › csv「移行中」が libs/a/** に求める`,
-        `["zod"] … csv「CSV は papaparse で読む」が求める`,
+        "fallow › bannedDependencies が食い違う。例: libs/a/a",
         `["zod"] … effect「失敗を Effect で扱う」が求める`,
-        `${WORKSPACE_CONFIG} の except › csv「移行中」の行を消し、${WORKSPACE_CONFIG} に次を書く`,
-        `  presets: { except: {"csv":{"<理由>":{"fallow":{"bannedDependencies":["zod"]}}},"effect":{"<理由>":{"fallow":{"bannedDependencies":["zod"]}}}} }`,
+        `["zod"] … papaparse の except › csv「${LATER}」が libs/a/** に求める`,
+        UNIFY,
       ],
     ],
   },
@@ -651,7 +673,7 @@ const REFUSALS: Readonly<Record<string, Example>> = {
     presets: { short: SHORT, forks: FORKS },
     root: {
       local: { "local/mute": { reason: " " } },
-      presets: { ghost: true, sized: {}, except: { short: { "": { lint: {} } } } },
+      presets: { ghost: true, sized: {} },
     },
     workspace: { presets: { forks: false, sized: { size: "big" } } },
     told: [
@@ -661,7 +683,6 @@ const REFUSALS: Readonly<Record<string, Example>> = {
         'Expected number, got "big"',
         '  at ["size"]',
       ],
-      [`${CONFIG} の except › short「<理由>」に理由が無い`, "そう決めた理由を書く"],
       [`${CONFIG} の presets › ghost というプリセットは無い`, "あるのは forks、short、sized"],
       [`${CONFIG} の presets › local/mute に理由が無い`, "そう決めた理由を書く"],
       [`${CONFIG} の presets › sized の引数が合わない`, "Missing key", `  at ["size"]`],
@@ -670,49 +691,40 @@ const REFUSALS: Readonly<Record<string, Example>> = {
   "lines that repeat what stands before them": {
     presets: { short: SHORT },
     root: {
-      local: own({ lint: { rules: { "eslint/no-var": "error" } } }),
-      except: {
-        short: {
-          lint: {
-            rules: limiting(RAISED),
-            overrides: [{ files: TESTS, rules: limiting(RAISED) }],
-          },
+      local: own({
+        lint: {
+          rules: { "eslint/no-var": "error" },
+          overrides: [{ files: TESTS, rules: { "eslint/no-var": "error" } }],
         },
-      },
+      }),
     },
-    workspace: { except: { [OWN]: { lint: { rules: { "eslint/no-var": "error" } } } } },
+    workspace: { local: { "local/a": { reason: LATER, parts: { lint: SHORT.parts.lint } } } },
     told: [
       [
+        "lint › plugins に、何も変えない行がある",
+        `["eslint"] … local/a「${LATER}」が求める`,
+        `${NOTHING_CHANGES}local/a「${LATER}」の行を消す`,
+      ],
+      [
         `lint › rules › ${RULE} に、何も変えない行がある`,
-        `["error",{"max":500}] … ${CONFIG} の except › short「移行中」が **/*.test.ts に求める`,
-        `${NOTHING_CHANGES}${CONFIG} の except › short「移行中」の行を消す`,
+        `["error",{"max":300}] … local/a「${LATER}」が libs/a/** に求める`,
+        `${NOTHING_CHANGES}local/a「${LATER}」の行を消す`,
       ],
       [
         "lint › rules › eslint/no-var に、何も変えない行がある",
-        `"error" … ${WORKSPACE_CONFIG} の except › ${OWN}「移行中」が libs/a/** に求める`,
-        `${NOTHING_CHANGES}${WORKSPACE_CONFIG} の except › ${OWN}「移行中」の行を消す`,
+        `"error" … ${OWN}「${OWN_REASON}」が **/*.test.ts に求める`,
+        `${NOTHING_CHANGES}${OWN}「${OWN_REASON}」の行を消す`,
       ],
     ],
   },
   "an override of the repository that lists no file": {
     presets: { short: SHORT },
-    root: { except: { short: { lint: { overrides: [{ files: [], rules: limiting(RAISED) }] } } } },
+    root: { local: own({ lint: { overrides: [{ files: [], rules: limiting(RAISED) }] } }) },
     told: [
       [
         `lint › rules › ${RULE} に、何も変えない行がある`,
-        `["error",{"max":500}] … ${CONFIG} の except › short「移行中」が [] に求める`,
-        `${NOTHING_CHANGES}${CONFIG} の except › short「移行中」の行を消す`,
-      ],
-    ],
-  },
-  "an exception from a preset that does not speak of it": {
-    presets: { short: SHORT, forks: FORKS },
-    root: { except: { forks: { lint: { rules: limiting(RAISED) } } } },
-    told: [
-      [
-        `lint › rules › ${RULE} に、何も変えない行がある`,
-        `["error",{"max":500}] … ${CONFIG} の except › forks「移行中」が求める`,
-        `${NOTHING_CHANGES}${CONFIG} の except › forks「移行中」の行を消す`,
+        `["error",{"max":500}] … ${OWN}「${OWN_REASON}」が [] に求める`,
+        `${NOTHING_CHANGES}${OWN}「${OWN_REASON}」の行を消す`,
       ],
     ],
   },
@@ -738,16 +750,9 @@ const SIZED = definePreset({
   parts: () => ({}),
 });
 
-const configOf = ({ direct, except = {}, local = {}, presets }: Written): object => ({
+const configOf = ({ direct, local = {}, presets }: Written): object => ({
   ...direct,
-  presets: {
-    ...pipe(local, Rec.map(definePreset)),
-    except: pipe(
-      except,
-      Rec.map((part) => ({ 移行中: part })),
-    ),
-    ...presets,
-  },
+  presets: { ...pipe(local, Rec.map(definePreset)), ...presets },
 });
 
 const composedOf = ({ presets, spare, root = {}, workspace = {} }: Example): unknown => {

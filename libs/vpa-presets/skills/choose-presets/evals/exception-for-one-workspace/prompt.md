@@ -1,1 +1,0 @@
-The repository reads and writes tar archives with `effect` and lints with `vp lint`. Switch both decisions on for every tool, let the workspace `libs/a` keep the package `tar` because its customers send archives that `effect` cannot read, and give scripts longer files than the rest.

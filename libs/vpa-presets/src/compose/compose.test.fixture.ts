@@ -40,9 +40,8 @@ export interface PresetPlan {
 export interface SourcePlan {
   readonly isAlpha: boolean;
   readonly isBeta: boolean;
-  readonly own: readonly Aimed[];
   readonly isLocal: boolean;
-  readonly local: PresetPlan;
+  readonly local: Wanted;
   readonly isDirect: boolean;
   readonly direct: Wanted;
 }
@@ -62,7 +61,7 @@ export const AUTHORITY = "libs/vpa-presets/skills/choose-presets/references/comp
 
 /** @hime5 vpa-presets.test.compose.limits */
 export const LIMITS =
-  "Two presets of the catalog, one of the distributor, a root and one workspace with a preset of its own and up to two exceptions each, two rules, one override with one exclusion for each place that speaks, and five globs on 18 files.";
+  "Two presets of the catalog, one of the distributor, one exception of each preset, a root and one workspace with a preset of its own, two rules, one override with one exclusion for each place that speaks, and five globs on 18 files.";
 
 /** @hime5 vpa-presets.test.compose.options */
 export const OPTIONS = ["few", "many"];
@@ -127,9 +126,6 @@ export const COMPOSED = "composed";
 /** @hime5 vpa-presets.test.compose.rules */
 export const RULES: readonly Rule[] = ["one", "other"];
 
-/** @hime5 vpa-presets.test.compose.most-exceptions */
-export const MOST_EXCEPTIONS = 2;
-
 /** @hime5 vpa-presets.test.compose.silent-share */
 export const SILENT_SHARE = 18;
 
@@ -150,7 +146,7 @@ export const SILENT: Wanted = {
 /** @hime5 vpa-presets.test.compose.laws */
 export const LAWS = {
   holds:
-    "For every file and rule, the settings that come out hold what the presets ask for after their exceptions, and in its place what the repository may put there, both for a reader that takes the last entry as it is and for one that keeps options below a bare error. Otherwise the composition fails, and names with its sides each contradiction, each line that switches a rule off, each line that has to name the presets that ask, each line that lacks a reason and each line that changes nothing, and nothing else.",
+    "For every file and rule, the settings that come out hold what the presets ask for after their exceptions, and in its place what the repository may put there, both for a reader that takes the last entry as it is and for one that keeps options below a bare error. Otherwise the composition fails, and names with its sides each contradiction, each line that switches a rule off or asks for another value than a preset, each line that lacks a reason and each line that changes nothing, and nothing else.",
   order:
     "The settings or the text of the error are the same, letter for letter, when the presets, the exceptions and the vite.config.ts files are given in reverse, and when each file is given twice.",
   followed:
@@ -159,4 +155,4 @@ export const LAWS = {
 
 /** @hime5 vpa-presets.test.compose.walk-limits */
 export const WALK_LIMITS =
-  "Two presets of the catalog, one of the distributor, a root and one workspace with a preset of its own and up to two exceptions each, two rules, one override with one exclusion for each place that speaks, and five globs on 18 files. At most 40 steps. Of the lines of the repository that contradict each other, one that an error said to write stays; without one, the first goes, with all that ask for the same.";
+  "Two presets of the catalog, one of the distributor, one exception of each preset, a root and one workspace with a preset of its own, two rules, one override with one exclusion for each place that speaks, and five globs on 18 files. At most 40 steps. Of the lines of the repository that contradict each other, one that an error said to write stays; without one, the first goes, with all that ask for the same.";

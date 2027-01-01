@@ -7,7 +7,6 @@ export const nothingUnused = definePreset({
     fallow: {
       production: true,
       dynamicallyLoaded: ["**/*.d.*.ts"],
-      ignoreDependencies: [],
       ignoreExportsUsedInFile: true,
       keepExportTags: ["public"],
       failOnParseError: true,

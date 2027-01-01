@@ -134,16 +134,30 @@ const CATALOG = {
     },
   }),
   tar: definePreset({ reason: REASON, parts: { fallow: { bannedDependencies: ["tar"] } } }),
+  long: definePreset({
+    reason: "long",
+    except: {
+      strict: { lint: { rules: { "eslint/max-lines": ["error", { max: IN_WORKSPACE }] } } },
+    },
+  }),
+  untarred: definePreset({
+    reason: "untarred",
+    except: { tar: { fallow: { bannedDependencies: ["tar"] } } },
+  }),
 };
+
+const enabling = (names: readonly string[]): object => ({
+  presets: Rec.fromIterableWith(names, (name) => [name, true]),
+});
 
 const composedOf = (
   names: readonly string[],
-  except: object,
+  inWorkspace: string,
 ): ReturnType<ReturnType<typeof composeFrom>> =>
   composeFrom(CATALOG)(
     [
-      { name: ROOT, config: { presets: Rec.fromIterableWith(names, (name) => [name, true]) } },
-      { name: `libs/a/${ROOT}`, directory: "libs/a", config: { presets: { except } } },
+      { name: ROOT, config: enabling(names) },
+      { name: `libs/a/${ROOT}`, directory: "libs/a", config: enabling([inWorkspace]) },
     ],
     Option.none(),
   );
@@ -165,8 +179,7 @@ const LIMITS: Readonly<Record<string, number>> = {
 
 /** @hime5 vpa-presets.test.compose-boundary.lints-as-asked */
 const lintsAsAsked = Effect.gen(function* lints() {
-  const raised = { rules: { "eslint/max-lines": ["error", { max: IN_WORKSPACE }] } };
-  const settings = yield* composedOf(["strict", "loose"], { strict: { why: { lint: raised } } });
+  const settings = yield* composedOf(["strict", "loose"], "long");
   const files = Rec.keys(LIMITS);
   const root = yield* repositoryWith({
     ...Rec.fromIterableWith(files, (file) => [file, TEXT]),
@@ -196,8 +209,7 @@ const manifestWith = (fields: object): string =>
 
 /** @hime5 vpa-presets.test.compose-boundary.bans-dependencies */
 const bansDependencies = Effect.gen(function* bans() {
-  const kept = { fallow: { bannedDependencies: ["tar"] } };
-  const settings = yield* composedOf(["tar"], { tar: { why: kept } });
+  const settings = yield* composedOf(["tar"], "untarred");
   const root = yield* repositoryWith({
     [ROOT]: configText(settings),
     "package.json": manifestWith({ name: "root", workspaces: ["libs/*"] }),
@@ -330,7 +342,7 @@ layer(platformLayer)("the composed settings", (it) => {
     lintsAsAsked.pipe(Effect.scoped),
   );
 
-  it.effect("let fallow report a banned dependency wherever no exception was written", () =>
+  it.effect("let fallow report a banned dependency wherever no preset excepts it", () =>
     bansDependencies.pipe(Effect.scoped),
   );
 
