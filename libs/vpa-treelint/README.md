@@ -32,9 +32,9 @@ export default defineConfig({
     rules: {
       "dependencies/banned": [
         "error",
-        { dependencies: { "Oxlint replaces it": ["eslint", "@eslint/*"] } },
+        { bans: { "Oxlint replaces it": { packages: ["eslint", "@eslint/*"] } } },
       ],
-      "dependencies/same-specifier": "error",
+      "dependencies/versions": "error",
       "dependencies/peer-ranges": "error",
     },
   },

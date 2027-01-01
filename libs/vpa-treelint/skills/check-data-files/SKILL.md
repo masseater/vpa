@@ -66,9 +66,8 @@ A rule with `readsOtherFiles: true` in its `meta` calls `context.filesIn(globs)`
 
 The rules of `dependencies()` look at the root and at the workspaces in `packages` of `pnpm-workspace.yaml`.
 
-- `dependencies/banned` takes `dependencies`, the globs of banned names under the reason, and `allowed`, which lets `workspaces` have `dependencies` again, in some `fields` only or only `beside` another package.
-- `dependencies/exact` takes `workspaces`, the globs of directories whose `dependencies` must be exact versions, under the reason.
-- `dependencies/same-specifier` wants one specifier for a package in every workspace. Give it the workspaces of `dependencies/exact` as `exactWorkspaces`.
+- `dependencies/banned` takes `bans`: under each reason the globs of `packages`, and where the ban depends on a fact, the `fields` it holds for or the packages that lift it with `unlessBeside`. There is no list of exceptions. When a workspace needs a banned package, change the ban so that it says what is really wrong.
+- `dependencies/versions` wants one specifier for a package in every workspace. The workspaces under `exact` pin their `dependencies` to exact versions instead.
 - `dependencies/peer-ranges` wants the peer ranges for a package to intersect.
 
 ## Common Mistakes

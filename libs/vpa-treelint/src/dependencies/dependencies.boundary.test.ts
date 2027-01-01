@@ -48,7 +48,7 @@ layer(nodeServices)("the dependency rules and banned packages", (it) => {
       const rules: Rules = {
         "dependencies/banned": [
           "error",
-          { dependencies: { "Oxlint replaces it": ["eslint", "@eslint/*"] } },
+          { bans: { "Oxlint replaces it": { packages: ["eslint", "@eslint/*"] } } },
         ],
       };
       const problems = yield* found(files, rules);
@@ -63,37 +63,27 @@ layer(nodeServices)("the dependency rules and banned packages", (it) => {
   );
 });
 
-layer(nodeServices)("the dependency rules and allowed packages", (it) => {
-  it.effect("allows a banned package by workspace, section and neighbor", () =>
-    Effect.gen(function* allow() {
+layer(nodeServices)("the dependency rules and bans with a condition", (it) => {
+  it.effect("bans a package in some fields, or unless another package stands beside it", () =>
+    Effect.gen(function* ban() {
       const files = {
         "pnpm-workspace.yaml": WORKSPACE,
-        "package.json": toJson({ dependencies: { react: "19.0.0" } }),
         "libs/a/package.json": toJson({
-          dependencies: { react: "19.0.0" },
-          devDependencies: { react: "19.0.0" },
+          dependencies: { react: "19.0.0", miniflare: "4.0.0" },
+          devDependencies: { miniflare: "4.0.0" },
         }),
-        "libs/video/package.json": toJson({
-          dependencies: { react: "19.0.0", remotion: "4.0.0" },
-        }),
+        "libs/video/package.json": toJson({ dependencies: { react: "19.0.0", remotion: "4.0.0" } }),
       };
       const rules: Rules = {
         "dependencies/banned": [
           "error",
           {
-            dependencies: { "Solid replaces it": ["react"] },
-            allowed: {
-              "Remotion draws with it": {
-                workspaces: ["**"],
-                dependencies: ["react"],
-                beside: ["remotion", "@remotion/*"],
+            bans: {
+              "Solid replaces it": {
+                packages: ["react"],
+                unlessBeside: ["remotion", "@remotion/*"],
               },
-              "a tests with it": {
-                workspaces: ["./libs/a"],
-                dependencies: ["react"],
-                fields: ["devDependencies"],
-              },
-              "the root shows it": { workspaces: ["."], dependencies: ["react"] },
+              "only tests run it": { packages: ["miniflare"], fields: ["dependencies"] },
             },
           },
         ],
@@ -103,6 +93,7 @@ layer(nodeServices)("the dependency rules and allowed packages", (it) => {
       expect(problems).toMatchInlineSnapshot(`
         [
           "libs/a/package.json:1:18 dependencies.react is banned: Solid replaces it",
+          "libs/a/package.json:1:35 dependencies.miniflare is banned: only tests run it",
         ]
       `);
     }),
@@ -121,7 +112,7 @@ layer(nodeServices)("the dependency rules and exact versions", (it) => {
         "libs/b/package.json": toJson({ dependencies: { effect: "^4.0.0" } }),
       };
       const rules: Rules = {
-        "dependencies/exact": ["error", { workspaces: { "a is an app": ["libs/a"] } }],
+        "dependencies/versions": ["error", { exact: { "a is an app": ["libs/a"] } }],
       };
       const problems = yield* found(files, rules);
 
@@ -151,7 +142,7 @@ layer(nodeServices)("the dependency rules and versions in several workspaces", (
         "libs/c/package.json": toJson({ dependencies: { effect: "3.0.0", shared: "1.0.0" } }),
       };
       const rules: Rules = {
-        "dependencies/same-specifier": ["error", { exactWorkspaces: ["libs/c"] }],
+        "dependencies/versions": ["error", { exact: { "c is an app": ["libs/c"] } }],
         "dependencies/peer-ranges": "error",
       };
       const problems = yield* found(files, rules);
