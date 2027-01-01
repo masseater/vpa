@@ -34,7 +34,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./download": "./src/download.ts",
+    "./download": "./src/download/index.ts",
     "./run": "./src/run.ts",
     "./package.json": "./package.json"
   },

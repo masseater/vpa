@@ -21,7 +21,7 @@ const FALLOW = defineTool({
   takes: "pathspecs",
   fixes: false,
   check: (context) =>
-    Effect.promise(() => import("./fallow-check.ts")).pipe(
+    Effect.promise(() => import("./check-project/index.ts")).pipe(
       Effect.flatMap(({ fallowCheck }) => fallowCheck(context)),
     ),
 });

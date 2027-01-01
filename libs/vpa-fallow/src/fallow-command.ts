@@ -12,7 +12,7 @@ import {
   pipe,
 } from "effect";
 
-import { LAUNCHER } from "./fallow-check.ts";
+import { LAUNCHER } from "./check-project/index.ts";
 import { exitCodeOf } from "./fallow-launch.ts";
 import { SettingsSchema } from "./settings.ts";
 

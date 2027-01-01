@@ -1,14 +1,20 @@
 import type { defineTool, installAll } from "@r_masseater/vpa";
 import type { Effect, Schema } from "effect";
 
-import type { ActiveRule } from "./active.ts";
-import type { Lint } from "./lint-call.ts";
-import type { NativeRule } from "./native-rule.ts";
-import type { Merge } from "./own.ts";
+import type { Lint } from "./lint-file/index.ts";
 import { planBy, resolveBy } from "./plan.ts";
 import type { Plan, PlanRequest, ResolveRequest } from "./plan.ts";
-import { settingsSchemaOf } from "./settings-schema.ts";
-import type { Fields, LintSettings, NativePlugin, Plugin, RuleMeta, Scope } from "./settings.ts";
+import type { ActiveRule, NativeRule } from "./resolve-rules/index.ts";
+import type {
+  Fields,
+  LintSettings,
+  Merge,
+  NativePlugin,
+  Plugin,
+  RuleMeta,
+  Scope,
+} from "./settings/index.ts";
+import { settingsSchemaOf } from "./settings/index.ts";
 import { checkBy, rulesBy } from "./tool-runs.ts";
 
 type ToolError = Effect.Error<typeof installAll>;

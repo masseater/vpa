@@ -21,7 +21,7 @@ const ATTW = defineTool({
   takes: "pathspecs",
   fixes: false,
   check: (context) =>
-    Effect.promise(() => import("./attw-check.ts")).pipe(
+    Effect.promise(() => import("./check-package/index.ts")).pipe(
       Effect.flatMap(({ attwCheck }) => attwCheck(context)),
     ),
 });

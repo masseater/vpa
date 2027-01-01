@@ -16,7 +16,7 @@ import {
   pipe,
 } from "effect";
 
-import type { CommitText } from "./commit-log.ts";
+import type { CommitText } from "./read-commits/index.ts";
 import type { Settings } from "./settings.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];

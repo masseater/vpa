@@ -7,7 +7,7 @@ import type { ScriptKind } from "tsrs/sync";
 
 import { dual3 } from "#/dual.ts";
 
-import { ensureTrailingDirectorySeparator } from "./paths.ts";
+import { ensureTrailingDirectorySeparator } from "./paths/index.ts";
 
 /** @hime5 vpa-attw.ts-api.virtual-file-system */
 export interface VirtualFileSystem {

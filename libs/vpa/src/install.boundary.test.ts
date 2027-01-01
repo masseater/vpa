@@ -15,11 +15,11 @@ import {
 } from "effect";
 import { FetchHttpClient } from "effect/http";
 
+import { defineInstaller } from "./define-tool/index.ts";
+import type { InstallServices } from "./define-tool/index.ts";
 import { checksFailed } from "./errors.ts";
 import type { ToolError } from "./errors.ts";
 import { installIn } from "./install.ts";
-import { defineInstaller } from "./tool.ts";
-import type { InstallServices } from "./tool.ts";
 
 /** @hime5 vpa.test.install.installs */
 type Installs = Readonly<Record<string, Effect.Effect<void, ToolError>>>;

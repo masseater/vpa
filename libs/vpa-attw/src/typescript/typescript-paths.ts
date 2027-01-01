@@ -1,19 +1,19 @@
 import { Option } from "effect";
 
+import { getTypesPackageName, unmangleScopedPackageName } from "./package-json/index.ts";
+import {
+  combinePaths,
+  comparePathsCaseInsensitive,
+  ensureTrailingDirectorySeparator,
+  forEachAncestorDirectory as forEachAncestor,
+  pathIsRelative,
+} from "./paths/index.ts";
 import {
   Extension,
   hasJSFileExtension,
   hasTSFileExtension,
   isDeclarationFileName,
-} from "./extensions.ts";
-import { getTypesPackageName, unmangleScopedPackageName } from "./package-names.ts";
-import { comparePathsCaseInsensitive } from "./path-compare.ts";
-import {
-  combinePaths,
-  ensureTrailingDirectorySeparator,
-  forEachAncestorDirectory as forEachAncestor,
-  pathIsRelative,
-} from "./paths.ts";
+} from "./resolution/index.ts";
 
 const forEachAncestorDirectory = <Found>(
   directory: string,

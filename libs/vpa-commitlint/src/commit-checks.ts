@@ -2,9 +2,7 @@ import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
 import { lintCommitMessages } from "./commitlint.ts";
-import { listCommits } from "./git-commits.ts";
-import { readMessageFile } from "./message-file.ts";
-import { resolveRange } from "./range.ts";
+import { listCommits, readMessageFile, resolveRange } from "./read-commits/index.ts";
 import type { Settings } from "./settings.ts";
 
 type ToolContext = Parameters<

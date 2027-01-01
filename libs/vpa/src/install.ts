@@ -1,11 +1,11 @@
 import { Array as Arr, Effect, Option, Path, String as Str, pipe } from "effect";
 import { Command } from "effect/cli";
 
+import { registeredTools } from "./define-tool/index.ts";
+import type { InstallServices, LoadedConfig } from "./define-tool/index.ts";
 import { checksFailed, failWithAll } from "./errors.ts";
 import type { ToolError } from "./errors.ts";
-import { loadConfig } from "./load-settings.ts";
-import { registeredTools } from "./tool.ts";
-import type { InstallServices, LoadedConfig } from "./tool.ts";
+import { loadConfig } from "./load-settings/index.ts";
 
 /** @hime5 vpa.install.installer */
 interface Installer {

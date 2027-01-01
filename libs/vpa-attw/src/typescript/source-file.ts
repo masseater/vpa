@@ -4,7 +4,7 @@ import type { Node, SourceFile } from "tsrs/ast";
 import { isSourceFile } from "tsrs/ast/is";
 
 import { hasFlag } from "./flags.ts";
-import type { PackageJsonInfo, ResolutionMode } from "./resolution-types.ts";
+import type { PackageJsonInfo, ResolutionMode } from "./resolution/index.ts";
 
 /** @hime5 vpa-attw.source-file.data-first-arity */
 const DATA_FIRST_ARITY = 2;

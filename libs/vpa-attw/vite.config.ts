@@ -62,7 +62,7 @@ const VIRTUAL_MODULES: Readonly<Record<string, string>> = {
   [VIRTUAL_HOSTS]: pipe(
     [
       `import minimalLibDts from ${toJson(`${ATTW_LIB}internal/minimalLibDts.js`)};`,
-      `import { createCompilerHostWrapperWith, createCompilerHostsWith } from ${toJson(local("src/typescript/compiler-hosts.ts"))};`,
+      `import { createCompilerHostWrapperWith, createCompilerHostsWith } from ${toJson(local("src/typescript/compiler-host/index.ts"))};`,
       "export const createCompilerHosts = (fs) => createCompilerHostsWith(fs, minimalLibDts);",
       "export function CompilerHostWrapper(fs, moduleResolution) {",
       "  return createCompilerHostWrapperWith(fs, moduleResolution, minimalLibDts);",
@@ -115,7 +115,7 @@ export default defineConfig({
   msch: {
     oracles: true,
     fallow: {
-      dynamicallyLoaded: ["src/typescript/compiler-hosts.ts", "src/typescript/index.ts"],
+      dynamicallyLoaded: ["src/typescript/compiler-host/index.ts", "src/typescript/index.ts"],
       ignoreDependencies: [
         "@andrewbranch/untar.js",
         "@loaderkit/resolve",

@@ -17,7 +17,10 @@ import {
 import type { PlatformError, Scope } from "effect";
 
 import { defineLinter } from "./index.ts";
-import type { Linted } from "./lint-call.ts";
+import type { Lint as LintFiles } from "./lint-file/index.ts";
+
+/** @hime5 vpa-lintframe.test.reads.linted */
+type Linted = Effect.Success<ReturnType<LintFiles<never, unknown>>>;
 
 type ToolError = Effect.Error<typeof installAll>;
 
