@@ -1,6 +1,7 @@
-import { MutableRef, Option, Function as Fn } from "effect";
+import { MutableRef, Option } from "effect";
 import type { SourceFile } from "tsrs/ast";
 
+import { dual2 } from "#/typescript/dual.ts";
 import { packageIdToString } from "#/typescript/package-json/index.ts";
 import { toPath } from "#/typescript/paths/index.ts";
 import type {
@@ -12,9 +13,6 @@ import type {
 import type { ResolvedTypeReference, TypeReferenceRequest } from "#/typescript/resolver/index.ts";
 
 import type { ModeOptions } from "./module-mode.ts";
-
-/** @hime5 vpa-attw.program-build.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.program-build.program-options */
 export interface ProgramOptions {
@@ -174,12 +172,11 @@ const createFileRegistry = (): FileRegistry => {
   };
 };
 
-export const createProgramBuild: {
-  (options: ProgramOptions): (host: ProgramHost) => ProgramBuild;
-  (host: ProgramHost, options: ProgramOptions): ProgramBuild;
-} = Fn.dual(DATA_FIRST_ARITY, (host: ProgramHost, options: ProgramOptions): ProgramBuild => ({
-  host,
-  options,
-  registry: createFileRegistry(),
-  depth: createDepthCounter(),
-}));
+export const createProgramBuild = dual2(
+  (host: ProgramHost, options: ProgramOptions): ProgramBuild => ({
+    host,
+    options,
+    registry: createFileRegistry(),
+    depth: createDepthCounter(),
+  }),
+);

@@ -46,7 +46,7 @@ const pointsAtTheInstalledBin = Effect.gen(function* pointsAtTheInstalledBin() {
   const path = yield* Path.Path;
   const kit = yield* installed({ kit: "./dist/kit.mjs" });
   const { task } = kitFrom(kit);
-  deepStrictEqual(task.command, `node ${path.join(kit.root, "dist", "kit.mjs")}`);
+  deepStrictEqual(task.command, `node "${path.join(kit.root, "dist", "kit.mjs")}"`);
 });
 
 /** @hime5 vpa.test.tool.other-bin */

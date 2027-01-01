@@ -1,5 +1,6 @@
-import { Option, Function as Fn } from "effect";
+import { Option } from "effect";
 
+import { dual2 } from "#/typescript/dual.ts";
 import type {
   Features,
   ResolutionMode,
@@ -11,9 +12,6 @@ import { EMIT_MODULE_KIND } from "#/typescript/resolution/index.ts";
 
 import { ALL_FEATURES, NO_FEATURES, createOutcome, getConditions } from "./resolver-state.ts";
 import { resolveNestedModule } from "./resolver.ts";
-
-/** @hime5 vpa-attw.type-reference-state.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.type-reference-state.type-reference-request */
 export interface TypeReferenceRequest {
@@ -40,11 +38,7 @@ const featuresFor = (request: TypeReferenceRequest): Features => {
   return NO_FEATURES;
 };
 
-export const stateFor: {
-  (host: ResolverHost): (request: TypeReferenceRequest) => ResolutionState;
-  (request: TypeReferenceRequest, host: ResolverHost): ResolutionState;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const stateFor = dual2(
   (request: TypeReferenceRequest, host: ResolverHost): ResolutionState => {
     const kind = request.options.moduleResolution;
     const features = {

@@ -1,23 +1,13 @@
 import { createRequire } from "node:module";
 
-import { reasonOf } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
-import type { installAll } from "@r_masseater/vpa";
-import {
-  Array as Arr,
-  Effect,
-  Option,
-  Predicate,
-  Record as Rec,
-  Result,
-  String as Str,
-  pipe,
-} from "effect";
+import { Array as Arr, Effect, Option, Predicate, Record as Rec, pipe } from "effect";
 
+import type { ToolError } from "#/tool-types.ts";
+
+import { fileAmong } from "./file-among.ts";
 import { addonFileOf, platformTarget } from "./target.ts";
 import { withSpans } from "./trace.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
 
 export interface AddonSource<Addon> {
   readonly packageName: string;
@@ -39,28 +29,6 @@ const exportsOf = (value: unknown): string =>
       onSome: (found) => Arr.join(Rec.keys(found), ", "),
     }),
   );
-
-const firstLineOf = (text: string): string => pipe(Str.split(text, "\n"), Arr.headNonEmpty);
-
-const foundAt =
-  (resolve: (specifier: string) => string) =>
-  (specifier: string): Result.Result<string, string> =>
-    Result.try({
-      try: () => resolve(specifier),
-      catch: (cause) => `${specifier}: ${firstLineOf(reasonOf(cause))}`,
-    });
-
-const fileAmong = (
-  specifiers: readonly string[],
-  resolve: (specifier: string) => string,
-): Effect.Effect<string, ToolError> => {
-  const [files, reasons] = pipe(specifiers, Arr.map(foundAt(resolve)), Arr.separate);
-  return pipe(
-    Arr.head(files),
-    Effect.fromOption,
-    Effect.mapError(() => checksFailed("アドオンが無い。探した所", reasons)),
-  );
-};
 
 /** @stability experimental */
 export const loadAddon = <Addon>({

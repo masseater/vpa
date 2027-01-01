@@ -1,10 +1,9 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Path, Record as Rec, String as Str, pipe } from "effect";
 
-import type { Linted } from "./lint-call.ts";
+import type { ToolError } from "#/tool-types.ts";
 
-type ToolError = Effect.Error<typeof installAll>;
+import type { Linted } from "./lint-call.ts";
 
 /**
  * @hime5 vpa-lintframe.reads.reads

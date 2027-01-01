@@ -1,9 +1,8 @@
 import { afterPrefix, baseName, parent, reasonOf } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
-import { fetchBytes } from "@r_masseater/vpa/download";
+import { fetchBytes, githubToken } from "@r_masseater/vpa/download";
 import {
   Array as Arr,
-  Config,
   Effect,
   Option,
   Order,
@@ -15,8 +14,10 @@ import {
 import { HttpClientRequest } from "effect/http";
 import type { HttpClient } from "effect/http";
 
+import { PLATFORMS } from "#/operating-system.ts";
+
 import type { Lock } from "./lock.ts";
-import { PLATFORMS, pickAsset } from "./pick-asset.ts";
+import { pickAsset } from "./pick-asset.ts";
 import { releaseBase } from "./plan.ts";
 import type { Planned } from "./plan.ts";
 
@@ -95,18 +96,12 @@ export const knownAsset = (planned: Planned, lock: Lock): Option.Option<Resolved
     Option.map((url) => ({ url, listed: {} })),
   );
 
-/** @hime5 vpa-dependencies.resolve-asset.token */
-const TOKEN = Config.all([
-  Config.option(Config.NonEmptyString("GITHUB_TOKEN")),
-  Config.option(Config.NonEmptyString("GH_TOKEN")),
-]).pipe(Config.map(([github, gh]) => Option.orElse(github, () => gh)));
-
 const listRelease = ({
   name,
   version,
 }: Planned): Effect.Effect<readonly Asset[], string, HttpClient.HttpClient> =>
   Effect.gen(function* list() {
-    const token = yield* TOKEN;
+    const token = yield* githubToken;
     const request = pipe(
       HttpClientRequest.get(`${API}/${name}/releases/tags/v${version}`),
       HttpClientRequest.acceptJson,

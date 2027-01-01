@@ -1,18 +1,13 @@
-import type { defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect } from "effect";
 
+import type { NativeRule } from "./addon/index.ts";
 import { allFilesIn } from "./all-files.ts";
 import type { LintCall } from "./lint-file/index.ts";
 import { activeRules, enabledIds, preparedOf } from "./resolve-rules/index.ts";
-import type { ActiveRule, NativeRule, PrepareRequest } from "./resolve-rules/index.ts";
+import type { ActiveRule, PrepareRequest } from "./resolve-rules/index.ts";
 import { filesIn, grouped, plannedAmong } from "./select-targets/index.ts";
 import type { LintSettings, RuleMeta } from "./settings/index.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import type { ToolError, ToolServices } from "./tool-types.ts";
 
 /** @stability experimental */
 export interface ResolveRequest<Settings> {

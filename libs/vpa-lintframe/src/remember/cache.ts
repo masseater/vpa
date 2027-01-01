@@ -1,4 +1,3 @@
-import type { mergeOutcomes } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -13,10 +12,9 @@ import {
 import type { PlatformError, Scope } from "effect";
 
 import { FixSchema } from "#/fix-schema.ts";
+import type { Finding } from "#/tool-types.ts";
 import { digestOf, digestOfFile, isWrittenBefore } from "#/watch-files/index.ts";
-import type { Files } from "#/watch-files/index.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+import type { FileServices } from "#/watch-files/index.ts";
 
 /** @hime5 vpa-lintframe.cache.concurrency */
 const CONCURRENCY = 8;
@@ -109,7 +107,7 @@ const directoriesFrom = (path: Path.Path, start: string): readonly string[] =>
 
 const lockfileAbove = (
   root: string,
-): Effect.Effect<Option.Option<string>, PlatformError.PlatformError, Files> =>
+): Effect.Effect<Option.Option<string>, PlatformError.PlatformError, FileServices> =>
   Effect.gen(function* lockfile() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -127,7 +125,7 @@ const lockfileAbove = (
 
 const settledSource =
   (root: string) =>
-  (file: string): Effect.Effect<Option.Option<Source>, PlatformError.PlatformError, Files> =>
+  (file: string): Effect.Effect<Option.Option<Source>, PlatformError.PlatformError, FileServices> =>
     Effect.gen(function* source() {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -157,15 +155,13 @@ export const openCache = ({
   key,
   identity,
   sources,
-}: CacheRequest): Effect.Effect<Option.Option<Cache>, never, Files> =>
+}: CacheRequest): Effect.Effect<Option.Option<Cache>, never, FileServices> =>
   Effect.gen(function* open() {
     const path = yield* Path.Path;
-    const lockfile = yield* lockfileAbove(root);
-    const read = yield* Effect.forEach(
-      [...sources, ...Option.toArray(lockfile)],
-      settledSource(root),
-      { concurrency: CONCURRENCY },
-    );
+    const lockfile = yield* lockfileAbove(root).pipe(Effect.flatMap(Effect.fromOption));
+    const read = yield* Effect.forEach([...sources, lockfile], settledSource(root), {
+      concurrency: CONCURRENCY,
+    });
     const settled = yield* Effect.fromOption(Option.all(read));
     const sorted = pipe(
       settled,
@@ -189,7 +185,7 @@ export interface Draft {
 /** @internal */
 export const startDraft = ({
   index,
-}: Cache): Effect.Effect<Option.Option<Draft>, never, Files | Scope.Scope> =>
+}: Cache): Effect.Effect<Option.Option<Draft>, never, FileServices | Scope.Scope> =>
   Effect.gen(function* start() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;

@@ -1,12 +1,10 @@
+import { PACKAGE_JSON_FILE } from "@r_masseater/glossary";
 import { readRawPackageJson } from "@r_masseater/pnpm-files/npm";
 import { Array as Arr, Effect, Path, Record as Rec, pipe } from "effect";
 
 import type { RegisteredTool, ToolServices } from "#/define-tool/index.ts";
 import type { ToolError } from "#/errors.ts";
 import { listGitFiles } from "#/list-files/index.ts";
-
-/** @hime5 vpa.leftover.manifest */
-const MANIFEST = "package.json";
 
 /** @hime5 vpa.leftover.concurrency */
 const CONCURRENCY = 8;
@@ -29,7 +27,7 @@ const keysInManifests = (ownKeys: readonly string[], root: string): Leftovers =>
       return [];
     }
     const path = yield* Path.Path;
-    const files = yield* listGitFiles(root, globsOf([`**/${MANIFEST}`]));
+    const files = yield* listGitFiles(root, globsOf([`**/${PACKAGE_JSON_FILE}`]));
     const perFile = yield* Effect.forEach(
       files,
       (file) =>

@@ -1,6 +1,6 @@
-import { MutableRef, Option, Array as Arr, pipe, Function as Fn } from "effect";
+import { MutableRef, Option, Array as Arr, pipe } from "effect";
 
-import { dual3 } from "#/dual.ts";
+import { dual2, dual3 } from "#/typescript/dual.ts";
 import {
   combinePaths,
   ensureTrailingDirectorySeparator,
@@ -17,9 +17,6 @@ import type {
   ResolverOptions,
 } from "#/typescript/resolution/index.ts";
 import { EMIT_MODULE_KIND } from "#/typescript/resolution/index.ts";
-
-/** @hime5 vpa-attw.resolver-state.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolver-state.worker-request */
 export interface WorkerRequest extends NestedResolution {
@@ -94,11 +91,7 @@ const usesImportCondition = (
     Option.getOrElse(() => options.moduleResolution === "Bundler"),
   );
 
-export const getConditions: {
-  (mode: Option.Option<ResolutionMode>): (options: ResolverOptions) => readonly string[];
-  (options: ResolverOptions, mode: Option.Option<ResolutionMode>): readonly string[];
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const getConditions = dual2(
   (options: ResolverOptions, mode: Option.Option<ResolutionMode>): readonly string[] => {
     if (isUnconditional(options, mode)) {
       return [];
@@ -112,16 +105,7 @@ export const getConditions: {
   },
 );
 
-export const normalizePathForCJSResolution: {
-  (
-    moduleName: string,
-  ): (containingDirectory: string) => { readonly path: string; readonly parts: readonly string[] };
-  (
-    containingDirectory: string,
-    moduleName: string,
-  ): { readonly path: string; readonly parts: readonly string[] };
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const normalizePathForCJSResolution = dual2(
   (
     containingDirectory: string,
     moduleName: string,
@@ -147,11 +131,7 @@ export const workerMode = (request: WorkerRequest): Option.Option<ResolutionMode
   return Option.some("CommonJS");
 };
 
-export const nestedRequest: {
-  (nested: NestedResolution): (state: ResolutionState) => WorkerRequest;
-  (state: ResolutionState, nested: NestedResolution): WorkerRequest;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const nestedRequest = dual2(
   (state: ResolutionState, nested: NestedResolution): WorkerRequest => ({
     features: state.features,
     moduleName: nested.moduleName,

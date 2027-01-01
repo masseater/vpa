@@ -11,7 +11,7 @@ import {
 } from "tsrs/ast/is";
 import { SymbolFlags } from "tsrs/sync";
 
-import { dual3 } from "#/dual.ts";
+import { dual3 } from "#/typescript/dual.ts";
 import { hasFlag } from "#/typescript/flags.ts";
 
 import { ALIAS, inBlock, inContainer } from "./binder-declarations.ts";

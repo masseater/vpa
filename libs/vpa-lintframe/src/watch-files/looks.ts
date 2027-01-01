@@ -12,7 +12,7 @@ import type { PlatformError } from "effect";
 import type { Digest } from "effect/crypto";
 
 import { digestOf, digestOfFile } from "./digest.ts";
-import type { Files } from "./digest.ts";
+import type { FileServices } from "./digest.ts";
 import type { Listed } from "./listed.ts";
 
 /** @hime5 vpa-lintframe.looks.concurrency */
@@ -56,7 +56,7 @@ const targetOf = (
   );
 
 /** @hime5 vpa-lintframe.looks.seen */
-type Seen = Effect.Effect<string, PlatformError.PlatformError, Files>;
+type Seen = Effect.Effect<string, PlatformError.PlatformError, FileServices>;
 
 const namesIn = (folder: string): Seen =>
   FileSystem.FileSystem.pipe(
@@ -92,7 +92,7 @@ const listingOf = (listed: Listed, path: string): Effect.Effect<string, never, D
 
 const lookAt =
   ({ root, listed, mayBeLink }: Looking) =>
-  (path: string): Effect.Effect<Look, PlatformError.PlatformError, Files> =>
+  (path: string): Effect.Effect<Look, PlatformError.PlatformError, FileServices> =>
     Effect.gen(function* look() {
       const paths = yield* Path.Path;
       const file = paths.resolve(root, path);
@@ -110,7 +110,10 @@ const lookAt =
       return { text: Arr.join([listing, seen, ...lead], " "), target };
     });
 
-const looksAt = (looking: Looking, paths: Iterable<string>): Effect.Effect<Looks, never, Files> =>
+const looksAt = (
+  looking: Looking,
+  paths: Iterable<string>,
+): Effect.Effect<Looks, never, FileServices> =>
   Effect.forEach(
     new Set(paths),
     (path) =>

@@ -1,5 +1,6 @@
-import { Option, Array as Arr, pipe, Function as Fn } from "effect";
+import { Option, Array as Arr, pipe } from "effect";
 
+import { dual2 } from "#/typescript/dual.ts";
 import {
   mangleScopedPackageNameWithTrace,
   parsePackageName,
@@ -33,9 +34,6 @@ import type {
 import type { PackageLocation, SpecificRequest } from "./resolver-package-loader.ts";
 import { loadSubpath, resolveInPackage } from "./resolver-package.ts";
 import { directoryMissing } from "./resolver-relative.ts";
-
-/** @hime5 vpa-attw.resolver-node-modules.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolver-node-modules.node-modules-search */
 export interface NodeModulesSearch extends ModuleLookup {
@@ -213,11 +211,9 @@ const resolveFallbackWithTrace = (
   return lookupAncestors({ ...search, extensions: fallback }, state);
 };
 
-export const loadModuleFromNearestNodeModulesDirectory: {
-  (state: ResolutionState): (search: NodeModulesSearch) => SearchResult;
-  (search: NodeModulesSearch, state: ResolutionState): SearchResult;
-} = Fn.dual(DATA_FIRST_ARITY, (search: NodeModulesSearch, state: ResolutionState): SearchResult =>
-  resolvePreferredWithTrace(search, state).pipe(
-    Option.orElse(() => resolveFallbackWithTrace(search, state)),
-  ),
+export const loadModuleFromNearestNodeModulesDirectory = dual2(
+  (search: NodeModulesSearch, state: ResolutionState): SearchResult =>
+    resolvePreferredWithTrace(search, state).pipe(
+      Option.orElse(() => resolveFallbackWithTrace(search, state)),
+    ),
 );

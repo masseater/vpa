@@ -1,27 +1,21 @@
-import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
+import type { defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
+import type { NativeRule } from "#/addon/index.ts";
 import type { AllFiles } from "#/all-files.ts";
-import type { NativeRule, Prepared } from "#/resolve-rules/index.ts";
+import type { Prepared } from "#/resolve-rules/index.ts";
 import { filesIn, grouped } from "#/select-targets/index.ts";
 import type { Planned } from "#/select-targets/index.ts";
 import type { Scope } from "#/settings/index.ts";
+import type { Finding, ToolError, ToolServices } from "#/tool-types.ts";
 
 import type { Lint } from "./lint-call.ts";
 import { readsIn } from "./reads.ts";
 import type { Reads } from "./reads.ts";
 
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
 type ToolContext<Given> = Parameters<
   NonNullable<Parameters<typeof defineTool<string, Given, unknown>>[0]["check"]>
 >[0];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /** @internal */
 export interface FileCheck<Rule, Own> {

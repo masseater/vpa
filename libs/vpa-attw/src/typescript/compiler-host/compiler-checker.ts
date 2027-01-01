@@ -1,9 +1,9 @@
 import { Option, Array as Arr, String as Str, pipe } from "effect";
 
-import { dual3 } from "#/dual.ts";
 import { bindSourceFile } from "#/typescript/binder/index.ts";
 import type { CheckerProgram, TypeCheckerFacade } from "#/typescript/checker/index.ts";
 import { createTypeChecker } from "#/typescript/checker/index.ts";
+import { dual3 } from "#/typescript/dual.ts";
 import { toPath } from "#/typescript/paths/index.ts";
 import type { ProgramFile, ProgramOptions } from "#/typescript/program/index.ts";
 import { modeFromNumber } from "#/typescript/resolution/index.ts";

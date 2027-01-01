@@ -1,22 +1,17 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, pipe } from "effect";
 
-import { overrideEntries, placeText, ruleEntries } from "#/settings/index.ts";
+import type { NativeRule } from "#/addon/index.ts";
+import { placeText } from "#/misfit/index.ts";
+import { overrideEntries, ruleEntries } from "#/settings/index.ts";
 import type { Layer, RuleMeta } from "#/settings/index.ts";
+import type { ToolError, ToolServices } from "#/tool-types.ts";
 
 import { ruleOf } from "./active.ts";
 import type { Plugins } from "./active.ts";
-import type { NativeRule } from "./native-rule.ts";
 import { optionsRead } from "./options.ts";
 import type { OptionsOf } from "./options.ts";
 import { pluginsOf } from "./plugins.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /** @internal */
 export interface Ruled<Rule> {

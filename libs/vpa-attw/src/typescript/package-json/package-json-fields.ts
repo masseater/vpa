@@ -1,6 +1,6 @@
 import { Option, Predicate, Record as Rec } from "effect";
 
-import { dual3 } from "#/dual.ts";
+import { dual3 } from "#/typescript/dual.ts";
 import { combinePaths, normalizePath } from "#/typescript/paths/index.ts";
 import { Messages, traceMessage } from "#/typescript/resolution/index.ts";
 import type { PackageJsonContent, ResolutionState } from "#/typescript/resolution/index.ts";

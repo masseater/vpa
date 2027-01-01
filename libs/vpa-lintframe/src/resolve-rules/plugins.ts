@@ -1,19 +1,14 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Predicate, Record as Rec, pipe } from "effect";
 
 import { loadNativePlugin } from "#/addon/index.ts";
-import type { Layer, NativePlugin, Place, Plugin } from "#/settings/index.ts";
-import { placeText } from "#/settings/index.ts";
+import type { NativeRule } from "#/addon/index.ts";
+import type { Place } from "#/misfit/index.ts";
+import { placeText } from "#/misfit/index.ts";
+import type { Layer, NativePlugin, Plugin } from "#/settings/index.ts";
+import type { ToolError, ToolServices } from "#/tool-types.ts";
 
 import type { Plugins } from "./active.ts";
-import type { NativeRule } from "./native-rule.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 interface WrittenPlugin<Rule> {
   readonly name: string;

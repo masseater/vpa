@@ -2,14 +2,12 @@ import { run } from "@r_masseater/node-repo/process";
 import { checksFailed } from "@r_masseater/vpa";
 import { Array as Arr, Effect, String as Str, pipe } from "effect";
 
-import type { CommandError, CommandServices } from "#/command.ts";
+import type { GitServices, ToolError } from "#/git-effect.ts";
+import { BRANCHES, REMOTE } from "#/remote.ts";
 
-import { BRANCHES, linesOf, tipsIn } from "./remote-tips.ts";
+import { linesOf, tipsIn } from "./remote-tips.ts";
 import type { Tip } from "./remote-tips.ts";
 import { workTreeOf } from "./work-tree.ts";
-
-/** @hime5 vpa-git-hooks.merge-remote.remote */
-const REMOTE = "origin";
 
 /** @hime5 vpa-git-hooks.merge-remote.tracking */
 const TRACKING = `refs/remotes/${REMOTE}/`;
@@ -26,7 +24,7 @@ const SHALLOW = "true";
 /** @hime5 vpa-git-hooks.merge-remote.fetch-retries */
 const FETCH_RETRIES = 2;
 
-type Git<Success> = Effect.Effect<Success, CommandError, CommandServices>;
+type Git<Success> = Effect.Effect<Success, ToolError, GitServices>;
 
 const git = (root: string, args: readonly string[]): ReturnType<typeof run> =>
   run("git", args, { cwd: root });

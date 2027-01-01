@@ -6,14 +6,14 @@ import { Array as Arr, Effect, FileSystem, Layer, Path, Stdio } from "effect";
 import type { Scope } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import type { CommandServices } from "#/command.ts";
+import type { GitServices } from "#/git-effect.ts";
 
 import { mergeRemote } from "./merge-remote.ts";
 
 /** @hime5 vpa-git-hooks.test.merge-remote.services */
 type Services =
   | ChildProcessSpawner.ChildProcessSpawner
-  | CommandServices
+  | GitServices
   | FileSystem.FileSystem
   | Path.Path
   | Scope.Scope;

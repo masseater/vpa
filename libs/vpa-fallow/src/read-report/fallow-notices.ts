@@ -1,7 +1,6 @@
-import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Record as Rec, Schema, pipe } from "effect";
 
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+import type { Finding } from "#/tool-types.ts";
 
 /** @hime5 vpa-fallow.fallow-notices.diagnostic */
 const Diagnostic = Schema.Struct({

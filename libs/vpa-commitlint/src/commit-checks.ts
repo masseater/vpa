@@ -1,21 +1,14 @@
-import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
+import type { defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
 import { lintCommitMessages } from "./commitlint.ts";
 import { listCommits, readMessageFile, resolveRange } from "./read-commits/index.ts";
 import type { Settings } from "./settings.ts";
+import type { Outcome, ToolError, ToolServices } from "./tool-types.ts";
 
 type ToolContext = Parameters<
   NonNullable<Parameters<typeof defineTool<string, Settings, unknown>>[0]["check"]>
 >[0];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
-
-type Outcome = ReturnType<typeof mergeOutcomes>;
 
 /** @internal */
 export const lintRange = ({

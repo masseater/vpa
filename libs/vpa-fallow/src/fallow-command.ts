@@ -1,76 +1,14 @@
-import { checksFailed, loadConfig, toolFailed } from "@r_masseater/vpa";
-import type { defineTool, installAll } from "@r_masseater/vpa";
-import {
-  Array as Arr,
-  Effect,
-  FileSystem,
-  Option,
-  Path,
-  Record as Rec,
-  Schema,
-  String as Str,
-  pipe,
-} from "effect";
+import { loadConfig, toolFailed } from "@r_masseater/vpa";
+import { Effect, Option, Path, Record as Rec, Schema, pipe } from "effect";
 
-import { LAUNCHER } from "./check-project/index.ts";
-import { exitCodeOf } from "./fallow-launch.ts";
+import { capabilitiesIn, isForFallow } from "./fallow-capabilities.ts";
+import type { Capabilities } from "./fallow-capabilities.ts";
+import { exitCodeOf, launchIn } from "./fallow-launch.ts";
 import { SettingsSchema } from "./settings.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import type { ToolError, ToolServices } from "./tool-types.ts";
 
 /** @hime5 vpa-fallow.fallow-command.key */
 const KEY = "fallow";
-
-/** @hime5 vpa-fallow.fallow-command.flag */
-const FLAG = "-";
-
-/**
- * @hime5 vpa-fallow.fallow-command.commands
- * @internal
- */
-export const FALLOW_COMMANDS: readonly string[] = [
-  "architecture",
-  "audit",
-  "ci",
-  "cloud",
-  "config",
-  "coverage",
-  "dead-code",
-  "doctor",
-  "duplication",
-  "explain",
-  "feedback",
-  "fix",
-  "flags",
-  "guard",
-  "health",
-  "init",
-  "inspect",
-  "license",
-  "migrate",
-  "mutation",
-  "project",
-  "report",
-  "schema",
-  "security",
-  "setup",
-  "similar-code",
-  "telemetry",
-  "trace",
-  "viz",
-  "watch",
-];
-
-/** @internal */
-export const isForFallow = (given: readonly string[]): boolean =>
-  pipe(
-    Arr.head(given),
-    Option.exists((first) => Str.startsWith(FLAG)(first) || Arr.contains(FALLOW_COMMANDS, first)),
-  );
 
 const settingsIn = Effect.fn(function* settingsIn(root: string) {
   const { values } = yield* loadConfig(root, KEY);
@@ -83,20 +21,35 @@ const settingsIn = Effect.fn(function* settingsIn(root: string) {
   );
 });
 
+const exitCodeIn = (
+  root: string,
+  given: readonly string[],
+  capabilities: Capabilities,
+): Effect.Effect<Option.Option<number>, ToolError, ToolServices> =>
+  Effect.gen(function* run() {
+    const settings = yield* settingsIn(root);
+    const launch = yield* launchIn(root, settings);
+    return yield* pipe(
+      launch,
+      Option.map((place) => exitCodeOf(place, capabilities, given)),
+      Effect.transposeOption,
+    );
+  });
+
 /** @internal */
-export const runFallow = (given: readonly string[]): Effect.Effect<void, ToolError, ToolServices> =>
+export const runFallow = (
+  given: readonly string[],
+): Effect.Effect<Option.Option<number>, ToolError, ToolServices> =>
   Effect.gen(function* passThrough() {
-    const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const root = path.resolve(".");
-    const launcher = path.join(root, LAUNCHER);
-    const isInstalled = yield* fs.exists(launcher).pipe(Effect.mapError(toolFailed(launcher)));
-    if (!isInstalled) {
-      return yield* checksFailed("vpa-fallow: vite.config.ts の隣に fallow が入っていない");
-    }
-    const settings = yield* settingsIn(root);
-    const code = yield* exitCodeOf({ root, launcher, settings }, given);
-    return yield* Effect.sync(() => {
-      process.exitCode = code;
-    });
+    const installed = yield* capabilitiesIn(root);
+    return yield* pipe(
+      installed,
+      Option.filter((capabilities) => isForFallow(capabilities)(given)),
+      Option.match({
+        onNone: () => Effect.succeedNone,
+        onSome: (capabilities) => exitCodeIn(root, given, capabilities),
+      }),
+    );
   });

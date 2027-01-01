@@ -1,21 +1,13 @@
 import { parent, toPosix, withoutPrefix } from "@r_masseater/quinvaro";
 import { attempt, toolFailed } from "@r_masseater/vpa";
-import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Option, Path, Schema, Stream, pipe } from "effect";
 import { ChildProcess } from "effect/process";
 
+import type { Finding, ToolError, ToolServices } from "#/tool-types.ts";
 import type { Analysis, CheckResult } from "#attw-upstream/types.js";
 
 import type { Checked, Place, Reported } from "./attw-findings.ts";
 import { entryPointsOf } from "./entry-points.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /** @hime5 vpa-attw.packed-package.success */
 const SUCCESS = 0;

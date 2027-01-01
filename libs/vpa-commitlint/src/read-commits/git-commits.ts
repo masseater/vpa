@@ -1,13 +1,12 @@
 import { run } from "@r_masseater/node-repo/process";
 import { checksFailed } from "@r_masseater/vpa";
-import type { installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
+import type { ToolError } from "#/tool-types.ts";
+
 import { LOG_FORMAT, commitsIn } from "./commit-log.ts";
 import type { Commit } from "./commit-log.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
 
 type Git<Success> = Effect.Effect<Success, ToolError, ChildProcessSpawner.ChildProcessSpawner>;
 

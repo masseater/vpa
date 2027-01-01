@@ -2,7 +2,6 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { run } from "@r_masseater/node-repo/process";
-import type { defineTool } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -19,10 +18,8 @@ import type { Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
 import { defineLinter } from "./index.ts";
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import { LOCKFILE } from "./lockfile.test.fixture.ts";
+import type { ToolServices } from "./tool-types.ts";
 
 type Linter = ReturnType<typeof defineLinter>;
 
@@ -69,13 +66,16 @@ const SETTINGS = {
 const linterOf = ({ scope, lint }: Pick<Definition, "lint" | "scope">): Linter =>
   defineLinter({ files: ["**/*.md"], scope, settings: Schema.Struct({}), lint });
 
+/** @hime5 vpa-lintframe.test.check-files.long-ago */
+const LONG_AGO = 1_577_836_800;
+
 const repository = (): Effect.Effect<string, never, FixtureServices> =>
   Effect.gen(function* directory() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
     yield* Effect.forEach(
-      Rec.toEntries(FILES),
+      Rec.toEntries<string, string>({ ...FILES, [LOCKFILE]: "" }),
       ([file, text]) => {
         const target = path.join(root, file);
         return fs
@@ -88,7 +88,7 @@ const repository = (): Effect.Effect<string, never, FixtureServices> =>
     yield* run("git", ["add", "--all"], { cwd: root });
     yield* fs.symlink("a.md", path.join(root, "link.md"));
     yield* fs.remove(path.join(root, "gone.md"));
-    yield* fs.makeDirectory(path.join(root, "node_modules"));
+    yield* fs.utimes(path.join(root, LOCKFILE), LONG_AGO, LONG_AGO);
     return root;
   }).pipe(Effect.orDie);
 

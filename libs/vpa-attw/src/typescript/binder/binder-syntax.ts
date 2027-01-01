@@ -24,6 +24,8 @@ import {
   isVoidExpression,
 } from "tsrs/ast/is";
 
+import { dual2 } from "#/typescript/dual.ts";
+
 import { escapeLeadingUnderscores } from "./binder-symbols.ts";
 
 /** @hime5 vpa-attw.binder-syntax.data-first-arity */
@@ -112,11 +114,7 @@ const hasBindableOwner = (
   isAllowedThis(node.expression, rules) ||
   (hasStaticName(node) && isBindable(node.expression, STATIC_NAME));
 
-export const isBindableStatic: {
-  (rules: BindableStaticRules): (node: Node) => boolean;
-  (node: Node, rules: BindableStaticRules): boolean;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const isBindableStatic = dual2(
   (node: Node, rules: BindableStaticRules): boolean =>
     isAllowedEntityName(node, rules) ||
     (isStaticAccess(node) && hasBindableOwner(node, rules, isBindableStatic)),

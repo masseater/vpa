@@ -1,19 +1,11 @@
 import { toJson } from "@r_masseater/quinvaro";
-import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Equal, Option, Record as Rec, Schema, pipe } from "effect";
 
 import { readsOf } from "#/fallow-launch.ts";
 import type { Launch } from "#/fallow-launch.ts";
 import type { FallowDiagnostic, FallowThresholdOverride, Read } from "#/read-report/index.ts";
 import type { Settings } from "#/settings.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import type { Finding, ToolError, ToolServices } from "#/tool-types.ts";
 
 /** @hime5 vpa-fallow.fallow-idle.settings-file */
 const SETTINGS_FILE = "vite.config.ts";

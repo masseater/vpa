@@ -47,7 +47,7 @@ export const checksFailed = (message: string, details: readonly string[] = []): 
     ),
   });
 
-/** @internal */
+/** @stability experimental */
 export const failWithAll = (messages: readonly string[]): Effect.Effect<void, VpaError> =>
   Arr.match(messages, {
     onEmpty: () => Effect.void,

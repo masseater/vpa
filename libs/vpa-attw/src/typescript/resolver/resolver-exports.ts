@@ -1,15 +1,6 @@
-import {
-  Array as Arr,
-  Option,
-  Predicate,
-  Record as Rec,
-  String as Str,
-  pipe,
-  Function as Fn,
-  Order,
-} from "effect";
+import { Array as Arr, Option, Predicate, Record as Rec, String as Str, pipe, Order } from "effect";
 
-import { dual3 } from "#/dual.ts";
+import { dual2, dual3 } from "#/typescript/dual.ts";
 import { getPackageScopeForPath } from "#/typescript/package-json/index.ts";
 import { getNormalizedAbsolutePath, getPathComponents } from "#/typescript/paths/index.ts";
 import {
@@ -30,9 +21,6 @@ import type {
 import { comparePatternKeys, expandedSubpath, hasOneAsterisk } from "./resolver-patterns.ts";
 import { loadTarget, notFound } from "./resolver-target.ts";
 import type { TargetContext } from "./resolver-target.ts";
-
-/** @hime5 vpa-attw.resolver-exports.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolver-exports.same-order */
 const SAME_ORDER = 0;
@@ -210,23 +198,22 @@ const reportMissingScope = (directoryPath: string, state: ResolutionState): Sear
   return notFound;
 };
 
-export const resolvePackageImportWithTrace: {
-  (state: ResolutionState): (lookup: ModuleLookup) => SearchResult;
-  (lookup: ModuleLookup, state: ResolutionState): SearchResult;
-} = Fn.dual(DATA_FIRST_ARITY, (lookup: ModuleLookup, state: ResolutionState): SearchResult => {
-  const { moduleName } = lookup;
-  if (moduleName === "#" || Str.startsWith("#/")(moduleName)) {
-    traceMessage(state, Messages.invalidImportSpecifier, moduleName);
-    return notFound;
-  }
-  const directoryPath = getNormalizedAbsolutePath(lookup.directory, "/");
-  return getPackageScopeForPath(directoryPath, state).pipe(
-    Option.match({
-      onNone: () => reportMissingScope(directoryPath, state),
-      onSome: (scope) => resolveImportsWithTrace(lookup, scope, state),
-    }),
-  );
-});
+export const resolvePackageImportWithTrace = dual2(
+  (lookup: ModuleLookup, state: ResolutionState): SearchResult => {
+    const { moduleName } = lookup;
+    if (moduleName === "#" || Str.startsWith("#/")(moduleName)) {
+      traceMessage(state, Messages.invalidImportSpecifier, moduleName);
+      return notFound;
+    }
+    const directoryPath = getNormalizedAbsolutePath(lookup.directory, "/");
+    return getPackageScopeForPath(directoryPath, state).pipe(
+      Option.match({
+        onNone: () => reportMissingScope(directoryPath, state),
+        onSome: (scope) => resolveImportsWithTrace(lookup, scope, state),
+      }),
+    );
+  },
+);
 
 const selfNameSubpath = (moduleName: string, packageName: string): Option.Option<string> => {
   const parts = getPathComponents(moduleName);
@@ -265,19 +252,17 @@ const loadFromOwnExports = (
     ),
   );
 
-export const loadModuleFromSelfNameReference: {
-  (state: ResolutionState): (lookup: ModuleLookup) => SearchResult;
-  (lookup: ModuleLookup, state: ResolutionState): SearchResult;
-} = Fn.dual(DATA_FIRST_ARITY, (lookup: ModuleLookup, state: ResolutionState): SearchResult =>
-  getPackageScopeForPath(getNormalizedAbsolutePath(lookup.directory, "/"), state).pipe(
-    Option.filter((scope) => Predicate.isTruthy(scope.contents.packageJsonContent["exports"])),
-    Option.flatMap((scope) =>
-      Option.liftPredicate(scope.contents.packageJsonContent["name"], Predicate.isString).pipe(
-        Option.flatMap((name) => selfNameSubpath(lookup.moduleName, name)),
-        Option.flatMap((subpath) =>
-          loadFromOwnExports(scope, { extensions: lookup.extensions, subpath }, state),
+export const loadModuleFromSelfNameReference = dual2(
+  (lookup: ModuleLookup, state: ResolutionState): SearchResult =>
+    getPackageScopeForPath(getNormalizedAbsolutePath(lookup.directory, "/"), state).pipe(
+      Option.filter((scope) => Predicate.isTruthy(scope.contents.packageJsonContent["exports"])),
+      Option.flatMap((scope) =>
+        Option.liftPredicate(scope.contents.packageJsonContent["name"], Predicate.isString).pipe(
+          Option.flatMap((name) => selfNameSubpath(lookup.moduleName, name)),
+          Option.flatMap((subpath) =>
+            loadFromOwnExports(scope, { extensions: lookup.extensions, subpath }, state),
+          ),
         ),
       ),
     ),
-  ),
 );

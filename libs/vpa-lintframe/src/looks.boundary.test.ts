@@ -2,7 +2,6 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { run } from "@r_masseater/node-repo/process";
-import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -18,14 +17,8 @@ import {
 import type { PlatformError, Scope } from "effect";
 
 import { defineLinter } from "./index.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import { LOCKFILE } from "./lockfile.test.fixture.ts";
+import type { Finding, ToolError, ToolServices } from "./tool-types.ts";
 
 type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
 
@@ -155,10 +148,10 @@ const repository = ({ files, links = {} }: Given): Effect.Effect<string, never, 
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
-    yield* fs.makeDirectory(path.join(root, "node_modules"));
+    yield* fs.makeDirectory(path.join(root, "node_modules/.pnpm"), { recursive: true });
     yield* fs.makeDirectory(path.join(root, "texts"));
     yield* Effect.forEach(
-      Rec.toEntries(files),
+      [...Rec.toEntries(files), [LOCKFILE, ""] as const],
       ([file, text]) => fs.writeFileString(path.join(root, file), text),
       { concurrency: 1 },
     );
@@ -166,7 +159,7 @@ const repository = ({ files, links = {} }: Given): Effect.Effect<string, never, 
       concurrency: 1,
     });
     yield* run("git", ["init", "-q"], { cwd: root });
-    yield* age(root, [...Rec.keys(files), "texts", "."]);
+    yield* age(root, [...Rec.keys(files), LOCKFILE, "texts", "."]);
     return root;
   }).pipe(Effect.orDie);
 

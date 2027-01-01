@@ -9,7 +9,11 @@ import {
   pipe,
 } from "effect";
 
-import type { Place } from "./layers.ts";
+/**
+ * @hime5 vpa-lintframe.misfit.place
+ * @internal
+ */
+export type Place = readonly PropertyKey[];
 
 /**
  * @hime5 vpa-lintframe.misfit.misfit

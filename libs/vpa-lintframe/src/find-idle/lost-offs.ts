@@ -1,8 +1,10 @@
 import { selects } from "@r_masseater/quinvaro/glob";
 import { Array as Arr, Option, Record as Rec, pipe } from "effect";
 
-import { overridesIn, placeText, ruleEntries } from "#/settings/index.ts";
-import type { Layer, Misfit, WrittenEntry, WrittenOverride } from "#/settings/index.ts";
+import { placeText } from "#/misfit/index.ts";
+import type { Misfit } from "#/misfit/index.ts";
+import { overridesIn, ruleEntries } from "#/settings/index.ts";
+import type { Layer, WrittenEntry, WrittenOverride } from "#/settings/index.ts";
 
 /**
  * @hime5 vpa-lintframe.lost-offs.contested-off

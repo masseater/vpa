@@ -1,12 +1,8 @@
 import { Array as Arr, pipe } from "effect";
 
-import type { LintSettings, NativePlugin, Override, Plugin, RuleEntry } from "./settings.ts";
+import type { Place } from "#/misfit/index.ts";
 
-/**
- * @hime5 vpa-lintframe.layers.place
- * @internal
- */
-export type Place = readonly PropertyKey[];
+import type { LintSettings, NativePlugin, Override, Plugin, RuleEntry } from "./settings.ts";
 
 /** @internal */
 export interface Layer<Rule, Own> {

@@ -7,8 +7,8 @@ import { checksFailed, failWithAll } from "./errors.ts";
 import type { ToolError } from "./errors.ts";
 import { loadConfig } from "./load-settings/index.ts";
 
-/** @hime5 vpa.install.installer */
-interface Installer {
+/** @hime5 vpa.install.install-step */
+interface InstallStep {
   readonly name: string;
   readonly install: (
     root: string,
@@ -16,7 +16,7 @@ interface Installer {
   ) => Effect.Effect<void, ToolError, InstallServices>;
 }
 
-const installersOf = (): readonly Installer[] =>
+const installStepsOf = (): readonly InstallStep[] =>
   pipe(
     registeredTools(),
     Arr.flatMap(({ name, install }) =>
@@ -31,11 +31,11 @@ const installersOf = (): readonly Installer[] =>
 const installEach = (
   root: string,
   config: LoadedConfig,
-  installers: readonly Installer[],
+  steps: readonly InstallStep[],
 ): Effect.Effect<void, ToolError, InstallServices> =>
   Effect.gen(function* each() {
     const [, failures] = yield* Effect.partition(
-      installers,
+      steps,
       ({ name, install }) =>
         install(root, config).pipe(
           Effect.catchDefect((defect) => Effect.fail({ message: String(defect) })),
@@ -50,7 +50,7 @@ const installEach = (
 export const installIn = (root: string): Effect.Effect<void, ToolError, InstallServices> =>
   Effect.gen(function* all() {
     const config = yield* loadConfig(root);
-    yield* Arr.match(installersOf(), {
+    yield* Arr.match(installStepsOf(), {
       onEmpty: () =>
         Effect.fail(checksFailed("vite.config.ts が import した道具に導入を持つものが無い")),
       onNonEmpty: (found) => installEach(root, config, found),

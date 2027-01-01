@@ -1,7 +1,7 @@
 import { Array as Arr, Effect, Option, Record as Rec, pipe } from "effect";
 import type { Digest } from "effect/crypto";
 
-import type { Files, Looks } from "#/watch-files/index.ts";
+import type { FileServices, Looks } from "#/watch-files/index.ts";
 import { looksAfter, settledAmong } from "#/watch-files/index.ts";
 
 import { saveCache } from "./cache.ts";
@@ -86,7 +86,7 @@ const entryOf =
     );
 
 /** @internal */
-export const storeLearned = (storing: Storing): Effect.Effect<void, never, Files> =>
+export const storeLearned = (storing: Storing): Effect.Effect<void, never, FileServices> =>
   Effect.gen(function* store() {
     const { cache, draft, keyed, repository } = storing;
     const answers = answersIn(storing);

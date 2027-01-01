@@ -1,7 +1,7 @@
 import { Array as Arr, Option, Predicate, Record as Rec, String as Str, pipe } from "effect";
 import semver from "semver";
 
-import { dual3 } from "#/dual.ts";
+import { dual3 } from "#/typescript/dual.ts";
 import { RESOLUTION_VERSION, withPackageId } from "#/typescript/package-json/index.ts";
 import {
   combinePaths,

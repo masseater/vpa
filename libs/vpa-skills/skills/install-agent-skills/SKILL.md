@@ -52,7 +52,7 @@ description: Use when a Vite+ repository must give coding agents skills from Git
 - `skills` is `"all"` or a list of names. A GitHub skill is named by `name` in the frontmatter of its `SKILL.md`, not by its folder. A `SKILL.md` inside the folder of another skill belongs to that skill and is not offered separately.
 - When two folders under `root` declare a chosen name, the run fails with `<repo>@<short sha> declares <name> (<folder>, <folder>) in more than one folder; choose one with "root"`. With `"all"`, every offered skill needs a name of lower-case letters, digits and single hyphens.
 - A symbolic link inside a skill becomes a copy of the file or folder that it leads to in the repository. A skill folder that is itself a link is not offered; set `root` to where the real folder lies.
-- A private repository needs `GITHUB_TOKEN` in the environment. Where GitHub archives cannot be downloaded, such as behind a proxy that blocks codeload.github.com, the tool fetches the commit with `git` instead. It never asks for a login: without access it fails.
+- A private repository needs `GITHUB_TOKEN` or `GH_TOKEN` in the environment. Where GitHub archives cannot be downloaded, such as behind a proxy that blocks codeload.github.com, the tool fetches the commit with `git` instead. It never asks for a login: without access it fails.
 
 ### A folder of this repository
 

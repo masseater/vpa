@@ -1,13 +1,12 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
-import type { installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str, pipe } from "effect";
 import type { PlatformError, Scope } from "effect";
 
-import { addonFileOf, callAddon, exposes, loadAddon, platformTarget } from "./index.ts";
+import type { ToolError } from "#/tool-types.ts";
 
-type ToolError = Effect.Error<typeof installAll>;
+import { addonFileOf, callAddon, exposes, loadAddon, platformTarget } from "./index.ts";
 
 /** @hime5 vpa-lintframe.test.load.fixture-services */
 type FixtureServices = FileSystem.FileSystem | Path.Path | Scope.Scope;

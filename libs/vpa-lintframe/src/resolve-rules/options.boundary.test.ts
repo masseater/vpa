@@ -1,7 +1,6 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
-import type { installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Record as Rec, Schema, String as Str, pipe } from "effect";
 import { constantFrom, oneof, record, sample } from "fast-check";
 import type { Arbitrary } from "fast-check";
@@ -9,10 +8,9 @@ import type { Arbitrary } from "fast-check";
 import { checkNative, loadNativePlugin } from "#/addon/index.ts";
 import { layersOf } from "#/settings/index.ts";
 import type { RuleMeta, RuleOptions } from "#/settings/index.ts";
+import type { ToolError } from "#/tool-types.ts";
 
 import { optionsRead } from "./options.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
 
 type NativeRule = Parameters<ReturnType<typeof checkNative>>[0][number]["rule"];
 

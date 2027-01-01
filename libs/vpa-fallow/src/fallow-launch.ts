@@ -1,7 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 
 import { toolFailed } from "@r_masseater/vpa";
-import type { defineTool, installAll } from "@r_masseater/vpa";
 import {
   Effect,
   FileSystem,
@@ -15,15 +14,13 @@ import {
 import type { PlatformError, Scope } from "effect";
 import { ChildProcess } from "effect/process";
 
-import { EVERY_FILE, commandOf, readRan } from "./read-report/index.ts";
+import { EVERY_FILE } from "./every-file.ts";
+import { withConfig } from "./fallow-capabilities.ts";
+import type { Capabilities } from "./fallow-capabilities.ts";
+import { commandLineOf, readRan } from "./read-report/index.ts";
 import type { Ran, Read } from "./read-report/index.ts";
 import type { Settings } from "./settings.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import type { ToolError, ToolServices } from "./tool-types.ts";
 
 /**
  * @hime5 vpa-fallow.fallow-launch.runs
@@ -66,6 +63,9 @@ const ENVIRONMENT = {
   RUST_LOG: "fallow_config=warn,fallow_core=warn",
 };
 
+/** @hime5 vpa-fallow.fallow-launch.launcher */
+const LAUNCHER = "node_modules/fallow/bin/fallow";
+
 /** @hime5 vpa-fallow.fallow-launch.config-file */
 const CONFIG_FILE = ".fallowrc.json";
 
@@ -94,6 +94,19 @@ interface Ended {
   readonly said: string;
 }
 
+/** @internal */
+export const launchIn = (
+  root: string,
+  settings: Settings,
+): Effect.Effect<Option.Option<Launch>, ToolError, ToolServices> =>
+  Effect.gen(function* find() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const launcher = path.join(root, LAUNCHER);
+    const isInstalled = yield* fs.exists(launcher);
+    return Option.liftPredicate({ root, launcher, settings }, () => isInstalled);
+  });
+
 const textOf = (
   bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>,
 ): Effect.Effect<string, PlatformError.PlatformError> =>
@@ -101,7 +114,9 @@ const textOf = (
 
 /** @internal */
 export const unreadable = (ran: Pick<Ran, "args" | "code" | "said">): ToolError =>
-  toolFailed("fallow")(`${commandOf(ran)} exited with ${String(ran.code)}.\n${Str.trim(ran.said)}`);
+  toolFailed("fallow")(
+    `${commandLineOf(ran)} exited with ${String(ran.code)}.\n${Str.trim(ran.said)}`,
+  );
 
 /** @internal */
 export const placeFor = ({
@@ -144,13 +159,14 @@ export const launched = (
 /** @internal */
 export const exitCodeOf = (
   launch: Launch,
+  capabilities: Capabilities,
   given: readonly string[],
 ): Effect.Effect<number, ToolError, ToolServices> =>
   Effect.gen(function* passThrough() {
     const { root, launcher, configFile } = yield* placeFor(launch);
     const handle = yield* ChildProcess.make(
       process.execPath,
-      [launcher, ...given, "--config", configFile],
+      [launcher, ...withConfig(capabilities, configFile)(given)],
       {
         cwd: root,
         env: WITHOUT_OVERRIDES,

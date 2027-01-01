@@ -34,7 +34,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./addon": "./src/addon/index.ts",
+    "./addon": "./src/addon.ts",
     "./testing": "./src/testing.ts",
     "./package.json": "./package.json"
   },

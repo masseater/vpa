@@ -3,18 +3,7 @@ export type { WrittenEntry, WrittenOverride } from "./entries.ts";
 export { fold, foldRules } from "./fold.ts";
 export type { Folded, FoldedRules } from "./fold.ts";
 export { layersOf } from "./layers.ts";
-export type { Layer, Place } from "./layers.ts";
-export {
-  MISSING,
-  STRICTLY,
-  everyName,
-  lineOf,
-  misfitsOf,
-  placeText,
-  placed,
-  unknownName,
-} from "./misfit.ts";
-export type { Misfit } from "./misfit.ts";
+export type { Layer } from "./layers.ts";
 export { notJsonIn } from "./not-json.ts";
 export { ownFrom } from "./own.ts";
 export type { Merge } from "./own.ts";

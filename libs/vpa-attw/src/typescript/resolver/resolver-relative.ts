@@ -1,5 +1,6 @@
-import { Option, Function as Fn } from "effect";
+import { Option } from "effect";
 
+import { dual2 } from "#/typescript/dual.ts";
 import { resolvePackageJsonInfo, withPackageId } from "#/typescript/package-json/index.ts";
 import {
   getDirectoryPath,
@@ -14,9 +15,6 @@ import type { RelativeRequest } from "./resolver-directory.ts";
 import { loadModuleFromFile } from "./resolver-files.ts";
 import { normalizePathForCJSResolution } from "./resolver-state.ts";
 
-/** @hime5 vpa-attw.resolver-relative.data-first-arity */
-const DATA_FIRST_ARITY = 2;
-
 /** @hime5 vpa-attw.resolver-relative.relative-module */
 export interface RelativeModule {
   readonly resolved: Option.Option<Resolved>;
@@ -29,10 +27,7 @@ interface FileAttempt {
   readonly onlyRecordFailures: boolean;
 }
 
-export const directoryMissing: {
-  (state: ResolutionState): (directory: string) => boolean;
-  (directory: string, state: ResolutionState): boolean;
-} = Fn.dual(DATA_FIRST_ARITY, (directory: string, state: ResolutionState): boolean => {
+export const directoryMissing = dual2((directory: string, state: ResolutionState): boolean => {
   if (state.host.directoryExists(directory)) {
     return false;
   }
@@ -62,11 +57,7 @@ const fileAttempt = (request: RelativeRequest, state: ResolutionState): FileAtte
   return { found: loadAsFile({ ...request, onlyRecordFailures }, state), onlyRecordFailures };
 };
 
-export const nodeLoadModuleByRelativeName: {
-  (state: ResolutionState): (request: RelativeRequest) => Option.Option<Resolved>;
-  (request: RelativeRequest, state: ResolutionState): Option.Option<Resolved>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const nodeLoadModuleByRelativeName = dual2(
   (request: RelativeRequest, state: ResolutionState): Option.Option<Resolved> => {
     traceMessage(
       state,
@@ -90,19 +81,18 @@ export const nodeLoadModuleByRelativeName: {
   },
 );
 
-export const loadRelativeModule: {
-  (state: ResolutionState): (lookup: ModuleLookup) => RelativeModule;
-  (lookup: ModuleLookup, state: ResolutionState): RelativeModule;
-} = Fn.dual(DATA_FIRST_ARITY, (lookup: ModuleLookup, state: ResolutionState): RelativeModule => {
-  const { path, parts } = normalizePathForCJSResolution(lookup.directory, lookup.moduleName);
-  const resolved = nodeLoadModuleByRelativeName(
-    {
-      extensions: lookup.extensions,
-      candidate: path,
-      onlyRecordFailures: false,
-      considerPackageJson: true,
-    },
-    state,
-  );
-  return { resolved, insideNodeModules: parts.includes("node_modules") };
-});
+export const loadRelativeModule = dual2(
+  (lookup: ModuleLookup, state: ResolutionState): RelativeModule => {
+    const { path, parts } = normalizePathForCJSResolution(lookup.directory, lookup.moduleName);
+    const resolved = nodeLoadModuleByRelativeName(
+      {
+        extensions: lookup.extensions,
+        candidate: path,
+        onlyRecordFailures: false,
+        considerPackageJson: true,
+      },
+      state,
+    );
+    return { resolved, insideNodeModules: parts.includes("node_modules") };
+  },
+);

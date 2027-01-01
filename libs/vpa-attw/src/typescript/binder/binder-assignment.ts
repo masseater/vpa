@@ -1,7 +1,9 @@
-import { Option, Function as Fn, Array as Arr } from "effect";
+import { Option, Array as Arr } from "effect";
 import { SyntaxKind } from "tsrs/ast";
 import type { BinaryExpression, CallExpression, Node } from "tsrs/ast";
 import { isBinaryExpression, isCallExpression, isObjectLiteralExpression } from "tsrs/ast/is";
+
+import { dual2 } from "#/typescript/dual.ts";
 
 import {
   STATIC_ACCESS,
@@ -19,9 +21,6 @@ import {
   isVoidZero,
 } from "./binder-syntax.ts";
 import type { AccessExpression } from "./binder-syntax.ts";
-
-/** @hime5 vpa-attw.binder-assignment.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.binder-assignment.assignment-kind */
 export const AssignmentKind = {
@@ -150,11 +149,7 @@ const binaryAssignmentKind = (node: BinaryExpression): AssignmentDeclarationKind
     Option.getOrElse((): AssignmentDeclarationKind => AssignmentKind.None),
   );
 
-export const getAssignmentDeclarationKind: {
-  (inJsFile: boolean): (node: BinaryExpression | CallExpression) => AssignmentDeclarationKind;
-  (node: BinaryExpression | CallExpression, inJsFile: boolean): AssignmentDeclarationKind;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const getAssignmentDeclarationKind = dual2(
   (node: BinaryExpression | CallExpression, inJsFile: boolean): AssignmentDeclarationKind => {
     const kind = Option.match(Option.liftPredicate(node, isCallExpression), {
       onNone: () =>

@@ -1,5 +1,4 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { installAll } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -12,11 +11,12 @@ import {
   pipe,
 } from "effect";
 
-import type { Layer } from "./layers.ts";
-import { STRICTLY, lineOf, misfitsOf } from "./misfit.ts";
-import { isPlainObject } from "./plain-object.ts";
+import { STRICTLY, lineOf, misfitsOf } from "#/misfit/index.ts";
+import type { ToolError } from "#/tool-types.ts";
 
-type ToolError = Effect.Error<typeof installAll>;
+import type { Layer } from "./layers.ts";
+import { isPlainObject } from "./plain-object.ts";
+import { sharedFieldsOf } from "./settings.ts";
 
 type Held<Value> = Exclude<Value, undefined>;
 
@@ -32,7 +32,7 @@ export interface OwnFields<Own> {
 }
 
 /** @hime5 vpa-lintframe.own.shared-fields */
-const SHARED_FIELDS = ["extends", "plugins", "rules", "overrides", "ignores"];
+const SHARED_FIELDS: readonly string[] = Rec.keys(sharedFieldsOf());
 
 const layered = (lower: unknown, upper: unknown): unknown => {
   if (Predicate.isUndefined(upper)) {

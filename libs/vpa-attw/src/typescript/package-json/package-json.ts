@@ -8,10 +8,9 @@ import {
   String as Str,
   Array as Arr,
   pipe,
-  Function as Fn,
 } from "effect";
 
-import { dual3 } from "#/dual.ts";
+import { dual2, dual3 } from "#/typescript/dual.ts";
 import { combinePaths, forEachAncestorDirectory, toPath } from "#/typescript/paths/index.ts";
 import { Messages, traceMessage } from "#/typescript/resolution/index.ts";
 import type {
@@ -27,9 +26,6 @@ import type {
 } from "#/typescript/resolution/index.ts";
 
 import { asRecord, resolvePackageJsonFieldWithTrace } from "./package-json-fields.ts";
-
-/** @hime5 vpa-attw.package-json.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.package-json.package-json-location */
 interface PackageJsonLocation {
@@ -177,11 +173,7 @@ export const resolvePackageJsonInfo = dual3(
   },
 );
 
-export const getPackageScopeForPath: {
-  (state: ResolutionState): (directory: string) => Option.Option<PackageJsonInfo>;
-  (directory: string, state: ResolutionState): Option.Option<PackageJsonInfo>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const getPackageScopeForPath = dual2(
   (directory: string, state: ResolutionState): Option.Option<PackageJsonInfo> =>
     forEachAncestorDirectory(directory, (ancestor) =>
       resolvePackageJsonInfo(ancestor, false, state),

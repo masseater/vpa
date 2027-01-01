@@ -1,13 +1,12 @@
-import { Option, Function as Fn } from "effect";
+import { Option } from "effect";
 import { NodeFlags, ScriptKind } from "tsrs/ast";
 import type { Node, SourceFile } from "tsrs/ast";
 import { isSourceFile } from "tsrs/ast/is";
 
+import { dual2 } from "#/typescript/dual.ts";
+
 import { hasFlag } from "./flags.ts";
 import type { PackageJsonInfo, ResolutionMode } from "./resolution/index.ts";
-
-/** @hime5 vpa-attw.source-file.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.source-file.file-info */
 interface FileInfo {
@@ -27,11 +26,7 @@ const UNSET = Object.freeze({
   enumerable: true,
 });
 
-export const attachFileInfo: {
-  (impliedNodeFormat: Option.Option<ResolutionMode>): (sourceFile: SourceFile) => SourceFile;
-  (sourceFile: SourceFile, impliedNodeFormat: Option.Option<ResolutionMode>): SourceFile;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const attachFileInfo = dual2(
   (sourceFile: SourceFile, impliedNodeFormat: Option.Option<ResolutionMode>): SourceFile => {
     infos.set(sourceFile, {
       impliedNodeFormat,
@@ -54,11 +49,7 @@ export const impliedNodeFormatOf = (sourceFile: SourceFile): Option.Option<Resol
 export const packageJsonScopeOf = (sourceFile: SourceFile): Option.Option<PackageJsonInfo> =>
   Option.flatMap(infoOf(sourceFile), (info) => info.packageJsonScope);
 
-export const setPackageJsonScope: {
-  (scope: Option.Option<PackageJsonInfo>): (sourceFile: SourceFile) => void;
-  (sourceFile: SourceFile, scope: Option.Option<PackageJsonInfo>): void;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const setPackageJsonScope = dual2(
   (sourceFile: SourceFile, scope: Option.Option<PackageJsonInfo>): void => {
     Option.map(infoOf(sourceFile), (info) =>
       infos.set(sourceFile, { ...info, packageJsonScope: scope }),

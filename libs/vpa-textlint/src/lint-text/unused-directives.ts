@@ -1,9 +1,8 @@
-import type { mergeOutcomes } from "@r_masseater/vpa";
 import type { TextlintMessage } from "@textlint/kernel";
 import { normalizeTextlintFilterRuleKey } from "@textlint/utils";
 import { Array as Arr, Match, Predicate, String as Str, pipe } from "effect";
 
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+import type { Finding } from "#/tool-types.ts";
 
 /** @hime5 vpa-textlint.unused-directives.unused-directive */
 const UNUSED_DIRECTIVE = "unused-directive";

@@ -1,16 +1,12 @@
 import { checksFailed, toolFailed } from "@r_masseater/vpa";
-import type { mergeOutcomes, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Record as Rec, Schema, pipe } from "effect";
 
 import { FixSchema } from "#/fix-schema.ts";
 import { ruleFailed } from "#/running-rule.ts";
+import type { Finding, ToolError } from "#/tool-types.ts";
 
 import type { NativeRule } from "./native.ts";
 import { withSpans } from "./trace.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type ToolError = Effect.Error<typeof installAll>;
 
 /** @hime5 vpa-lintframe.addon.native-check.position */
 const PositionSchema = Schema.optionalKey(Schema.Finite);

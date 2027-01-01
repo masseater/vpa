@@ -2,7 +2,8 @@ import { run } from "@r_masseater/node-repo/process";
 import { checksFailed } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Stdio, Stream, String as Str, pipe } from "effect";
 
-import type { CommandError, CommandServices } from "#/command.ts";
+import type { GitServices, ToolError } from "#/git-effect.ts";
+import { BRANCHES, REMOTE } from "#/remote.ts";
 
 /** @hime5 vpa-git-hooks.pushed-refs.object-name */
 const OBJECT_NAME = /^[0-9a-f]+$/u;
@@ -10,11 +11,8 @@ const OBJECT_NAME = /^[0-9a-f]+$/u;
 /** @hime5 vpa-git-hooks.pushed-refs.no-commit */
 const NO_COMMIT = /^0+$/u;
 
-/** @hime5 vpa-git-hooks.pushed-refs.branches */
-const BRANCHES = "refs/heads/";
-
 /** @hime5 vpa-git-hooks.pushed-refs.unless-on-the-remote */
-const UNLESS_ON_THE_REMOTE = ["--not", "--remotes=origin"];
+const UNLESS_ON_THE_REMOTE = ["--not", `--remotes=${REMOTE}`];
 
 /** @hime5 vpa-git-hooks.pushed-refs.concurrency */
 const CONCURRENCY = 8;
@@ -54,7 +52,7 @@ const isBranch = ({ remoteRef }: PushedRef): boolean => Str.startsWith(BRANCHES)
 
 const bringsUncheckedCommit =
   (root: string, head: string) =>
-  (ref: PushedRef): Effect.Effect<boolean, never, CommandServices> => {
+  (ref: PushedRef): Effect.Effect<boolean, never, GitServices> => {
     if (ref.localOid === head) {
       return Effect.succeed(false);
     }
@@ -83,7 +81,7 @@ const messageFor = (refs: readonly PushedRef[]): string =>
     Arr.join("\n"),
   );
 
-const refsFromGit: Effect.Effect<readonly PushedRef[], CommandError, CommandServices> = Effect.gen(
+const refsFromGit: Effect.Effect<readonly PushedRef[], ToolError, GitServices> = Effect.gen(
   function* read() {
     const stdio = yield* Stdio.Stdio;
     const stdin = yield* stdio.stdin.pipe(Stream.decodeText(), Stream.mkString);
@@ -98,7 +96,7 @@ const refsFromGit: Effect.Effect<readonly PushedRef[], CommandError, CommandServ
 /** @internal */
 export const checkPushedRefs = (
   root: string,
-): Effect.Effect<readonly string[], CommandError, CommandServices> =>
+): Effect.Effect<readonly string[], ToolError, GitServices> =>
   Effect.gen(function* pushedRefs() {
     const refs = yield* refsFromGit;
     const updates = pipe(

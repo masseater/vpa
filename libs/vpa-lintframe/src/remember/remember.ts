@@ -1,11 +1,11 @@
-import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Predicate, pipe } from "effect";
 
 import type { Found } from "#/lint-file/index.ts";
-import type { RuleSet, RulesFor } from "#/resolve-rules/index.ts";
+import type { RulesFor } from "#/resolve-rules/index.ts";
 import type { Planned } from "#/select-targets/index.ts";
+import type { Finding } from "#/tool-types.ts";
 
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+import type { RuleSet } from "./rule-set.ts";
 
 /**
  * @hime5 vpa-lintframe.remember.memory

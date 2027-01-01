@@ -1,5 +1,7 @@
-import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Option, Record as Rec, Schema, String as Str, pipe } from "effect";
+
+import { EVERY_FILE } from "#/every-file.ts";
+import type { Finding } from "#/tool-types.ts";
 
 import {
   Diagnostics,
@@ -11,8 +13,6 @@ import {
   unseenInputs,
 } from "./fallow-notices.ts";
 import type { FallowDiagnostic, FallowThresholdOverride } from "./fallow-notices.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
 /** @hime5 vpa-fallow.fallow-report.region */
 const Region = Schema.Struct({
@@ -156,12 +156,6 @@ interface Found {
   readonly diagnostics: readonly FallowDiagnostic[];
   readonly gates: readonly string[];
 }
-
-/**
- * @hime5 vpa-fallow.fallow-report.every-file
- * @internal
- */
-export const EVERY_FILE = "--no-production";
 
 /** @hime5 vpa-fallow.fallow-report.passed */
 const PASSED = 0;
@@ -353,7 +347,7 @@ const saidLines = (said: string): Said => {
 };
 
 /** @internal */
-export const commandOf = ({ args }: Pick<Ran, "args">): string =>
+export const commandLineOf = ({ args }: Pick<Ran, "args">): string =>
   Arr.join(["fallow", ...args], " ");
 
 const gateNotes =
@@ -370,7 +364,7 @@ const gateNotes =
       return notes;
     }
     return [
-      noteAs(gate)(Arr.join([`${commandOf(ran)} failed at the gate ${gate}.`, ...others], " ")),
+      noteAs(gate)(Arr.join([`${commandLineOf(ran)} failed at the gate ${gate}.`, ...others], " ")),
     ];
   };
 
@@ -378,7 +372,9 @@ const exitNotes = ({ gates }: Found, ran: Ran, { others }: Said): readonly Findi
   if (ran.code === PASSED || Arr.isReadonlyArrayNonEmpty(gates)) {
     return [];
   }
-  return [noteAs("exit-code")(Arr.join([`${commandOf(ran)} failed at no gate.`, ...others], " "))];
+  return [
+    noteAs("exit-code")(Arr.join([`${commandLineOf(ran)} failed at no gate.`, ...others], " ")),
+  ];
 };
 
 const holdsAfter =

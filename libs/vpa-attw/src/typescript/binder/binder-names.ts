@@ -1,4 +1,4 @@
-import { Option, Predicate, Function as Fn } from "effect";
+import { Option, Predicate } from "effect";
 import { ModifierFlags, SyntaxKind } from "tsrs/ast";
 import type { BinaryExpression, CallExpression, ModuleDeclaration, Node } from "tsrs/ast";
 import {
@@ -15,6 +15,7 @@ import {
   isVariableStatement,
 } from "tsrs/ast/is";
 
+import { dual2 } from "#/typescript/dual.ts";
 import { EMPTY, hasFlag, withFlags } from "#/typescript/flags.ts";
 
 import { AssignmentKind, getAssignmentDeclarationKind } from "./binder-assignment.ts";
@@ -26,9 +27,6 @@ import {
   nameText,
 } from "./binder-syntax.ts";
 import type { AccessExpression } from "./binder-syntax.ts";
-
-/** @hime5 vpa-attw.binder-names.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 export const isNodeValue = (value: unknown): value is Node =>
   Predicate.hasProperty(value, "kind") && Predicate.isNumber(value.kind);
@@ -47,10 +45,7 @@ const syntacticModifierFlags = (node: Node): number => {
   return EMPTY;
 };
 
-export const hasSyntacticModifier: {
-  (flag: number): (node: Node) => boolean;
-  (node: Node, flag: number): boolean;
-} = Fn.dual(DATA_FIRST_ARITY, (node: Node, flag: number): boolean =>
+export const hasSyntacticModifier = dual2((node: Node, flag: number): boolean =>
   hasFlag(syntacticModifierFlags(node), flag),
 );
 
@@ -157,10 +152,7 @@ const unnamedDeclarationName = (node: Node): Option.Option<string> => {
   return Option.none();
 };
 
-export const declarationName: {
-  (inJsFile: boolean): (node: Node) => Option.Option<string>;
-  (node: Node, inJsFile: boolean): Option.Option<string>;
-} = Fn.dual(DATA_FIRST_ARITY, (node: Node, inJsFile: boolean): Option.Option<string> => {
+export const declarationName = dual2((node: Node, inJsFile: boolean): Option.Option<string> => {
   if (isExportAssignment(node)) {
     return Option.liftPredicate(node, () => node.isExportEquals).pipe(
       Option.match({

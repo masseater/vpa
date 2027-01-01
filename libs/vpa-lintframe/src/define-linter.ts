@@ -1,10 +1,11 @@
-import type { defineTool, installAll } from "@r_masseater/vpa";
+import type { defineTool } from "@r_masseater/vpa";
 import type { Effect, Schema } from "effect";
 
+import type { NativeRule } from "./addon/index.ts";
 import type { Lint } from "./lint-file/index.ts";
 import { planBy, resolveBy } from "./plan.ts";
 import type { Plan, PlanRequest, ResolveRequest } from "./plan.ts";
-import type { ActiveRule, NativeRule } from "./resolve-rules/index.ts";
+import type { ActiveRule } from "./resolve-rules/index.ts";
 import type {
   Fields,
   LintSettings,
@@ -16,8 +17,7 @@ import type {
 } from "./settings/index.ts";
 import { settingsSchemaOf } from "./settings/index.ts";
 import { checkBy, rulesBy } from "./tool-runs.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
+import type { ToolError, ToolServices } from "./tool-types.ts";
 
 type ToolRun<Given> = NonNullable<
   Parameters<typeof defineTool<string, Given, unknown>>[0]["check"]
@@ -25,10 +25,6 @@ type ToolRun<Given> = NonNullable<
 
 type ToolRules<Given> = NonNullable<
   Parameters<typeof defineTool<string, Given, unknown>>[0]["rules"]
->;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
 >;
 
 /** @stability experimental */

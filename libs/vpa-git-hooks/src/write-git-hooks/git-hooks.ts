@@ -1,3 +1,4 @@
+import { replaceFile } from "@r_masseater/vpa/download";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -25,9 +26,6 @@ const ATTRIBUTES = ".gitattributes";
 
 /** @hime5 vpa-git-hooks.git-hooks.ignore-file */
 const IGNORE_FILE = ".gitignore";
-
-/** @hime5 vpa-git-hooks.git-hooks.draft-prefix */
-const DRAFT_PREFIX = ".draft-";
 
 /** @hime5 vpa-git-hooks.git-hooks.none */
 const NONE = 0;
@@ -68,38 +66,15 @@ const removeIfWritten = (file: string): Changed =>
     return written;
   });
 
-const takePlace = (
-  draft: string,
-  file: string,
-): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.gen(function* rename() {
-    const fs = yield* FileSystem.FileSystem;
-    const former = `${draft}-former`;
-    const take = fs.rename(draft, file);
-    const makeWayAndTake = Effect.gen(function* makeWay() {
-      yield* Effect.ignore(fs.rename(file, former));
-      yield* take.pipe(Effect.tapError(() => Effect.ignore(fs.rename(former, file))));
-      yield* Effect.ignore(fs.remove(former, { force: true }));
-    });
-    yield* take.pipe(Effect.catchReason("PlatformError", "PermissionDenied", () => makeWayAndTake));
-  });
-
 const replace = (file: string, text: string): Changed =>
   Effect.gen(function* replaceOne() {
     const current = yield* readIfPresent(file);
     if (Option.contains(current, text)) {
       return false;
     }
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const draft = yield* fs.makeTempFileScoped({
-      directory: path.dirname(file),
-      prefix: DRAFT_PREFIX,
-    });
-    yield* fs.writeFileString(draft, text);
-    yield* takePlace(draft, file);
+    yield* replaceFile(file, text);
     return true;
-  }).pipe(Effect.scoped);
+  });
 
 const writeOnce = (directory: string, scripts: readonly Script[]): Changed =>
   Effect.gen(function* once() {

@@ -186,13 +186,13 @@ const withoutClash = (planned: readonly Planned[]): Effect.Effect<readonly Plann
 
 /** @internal */
 export const planTools: {
-  (platform: string): (section: Settings) => Effect.Effect<readonly Planned[], VpaError>;
-  (section: Settings, platform: string): Effect.Effect<readonly Planned[], VpaError>;
+  (platform: string): (settings: Settings) => Effect.Effect<readonly Planned[], VpaError>;
+  (settings: Settings, platform: string): Effect.Effect<readonly Planned[], VpaError>;
 } = Fn.dual(
   DATA_FIRST_ARITY,
-  (section: Settings, platform: string): Effect.Effect<readonly Planned[], VpaError> =>
+  (settings: Settings, platform: string): Effect.Effect<readonly Planned[], VpaError> =>
     pipe(
-      Rec.toEntries(section),
+      Rec.toEntries(settings),
       Effect.forEach(planOne(platform), { concurrency: 1 }),
       Effect.map(Arr.getSomes),
       Effect.flatMap(withoutClash),

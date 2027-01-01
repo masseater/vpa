@@ -11,7 +11,7 @@ import {
 } from "effect";
 import { array, boolean, constantFrom, record } from "fast-check";
 
-import type { NativeRule } from "#/resolve-rules/index.ts";
+import type { NativeRule } from "#/addon/index.ts";
 import { fold, layersOf } from "#/settings/index.ts";
 import type {
   LintSettings,

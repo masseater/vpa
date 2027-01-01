@@ -1,4 +1,4 @@
-import { Array as Arr, Option, pipe, Function as Fn } from "effect";
+import { Array as Arr, Option, pipe } from "effect";
 import { escapeLeadingUnderscores as escapeSymbolName, getNameOfDeclaration } from "tsrs/ast";
 import type { Declaration, Expression, Node, SourceFile } from "tsrs/ast";
 import {
@@ -26,13 +26,11 @@ import type { Symbol as CheckerSymbol } from "tsrs/sync";
 
 import { bindingOf, escapeLeadingUnderscores } from "#/typescript/binder/index.ts";
 import type { BoundSymbol } from "#/typescript/binder/index.ts";
+import { dual2 } from "#/typescript/dual.ts";
 import { hasFlag } from "#/typescript/flags.ts";
 import { sourceFileOf } from "#/typescript/source-file.ts";
 
 import type { CheckerSession } from "./checker-session.ts";
-
-/** @hime5 vpa-attw.checker-symbols.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.checker-symbols.any-symbol */
 export type AnySymbol = BoundSymbol | CheckerSymbol;
@@ -140,15 +138,14 @@ const fromBound = (
   );
 };
 
-export const toCheckerSymbol: {
-  (symbol: AnySymbol): (session: CheckerSession) => CheckerSymbol;
-  (session: CheckerSession, symbol: AnySymbol): CheckerSymbol;
-} = Fn.dual(DATA_FIRST_ARITY, (session: CheckerSession, symbol: AnySymbol): CheckerSymbol => {
-  if (isCheckerSymbol(symbol)) {
-    return symbol;
-  }
-  return fromBound(session, symbol, toCheckerSymbol);
-});
+export const toCheckerSymbol = dual2(
+  (session: CheckerSession, symbol: AnySymbol): CheckerSymbol => {
+    if (isCheckerSymbol(symbol)) {
+      return symbol;
+    }
+    return fromBound(session, symbol, toCheckerSymbol);
+  },
+);
 
 const assignedIdentifier = (declaration: Node): Option.Option<Node> => {
   if (isBinaryExpression(declaration)) {

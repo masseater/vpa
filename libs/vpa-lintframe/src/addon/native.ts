@@ -1,9 +1,6 @@
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-import { packageJsonAbove } from "@r_masseater/pnpm-files/node";
 import { checksFailed, toolFailed } from "@r_masseater/vpa";
-import type { installAll, defineTool } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -17,17 +14,12 @@ import {
 } from "effect";
 
 import { buildCrate } from "#/cargo.ts";
+import type { ToolError, ToolServices } from "#/tool-types.ts";
 import manifest from "#package.json" with { type: "json" };
 
 import { exposes } from "./guard.ts";
+import { prebuiltOf } from "./prebuilt.ts";
 import { sharesReleaseLine } from "./release-line.ts";
-import { addonFileOf, platformTarget } from "./target.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /**
  * @hime5 vpa-lintframe.addon.native.native-addon
@@ -61,9 +53,6 @@ const DescribedRuleSchema = Schema.Struct({
   readsOtherFiles: Schema.Boolean,
   options: Schema.Array(Schema.String),
 });
-
-/** @hime5 vpa-lintframe.addon.native.package-name */
-const PackageNameSchema = Schema.fromJsonString(Schema.Struct({ name: Schema.String }));
 
 /** @hime5 vpa-lintframe.addon.native.described */
 const DescribedSchema = DescribedRuleSchema.pipe(Schema.Array, Schema.fromJsonString);
@@ -109,43 +98,6 @@ const refuseOtherLine =
           ),
       ),
     );
-
-const platformPackageOf = (
-  module: string,
-  manifestFile: string,
-): Effect.Effect<string, ToolError, FileSystem.FileSystem> =>
-  Effect.gen(function* platformPackage() {
-    const fs = yield* FileSystem.FileSystem;
-    const { name } = yield* fs
-      .readFileString(manifestFile)
-      .pipe(
-        Effect.flatMap(Schema.decodeEffect(PackageNameSchema)),
-        Effect.mapError(toolFailed(manifestFile)),
-      );
-    const specifier = `${name}-${platformTarget()}`;
-    return yield* Effect.try({
-      try: () => createRequire(module).resolve(specifier),
-      catch: toolFailed(specifier),
-    });
-  });
-
-const prebuiltOf = (
-  module: string,
-): Effect.Effect<string, ToolError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* prebuilt() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const found = yield* Effect.fromOption(packageJsonAbove(path.dirname(module))).pipe(
-      Effect.mapError(() => checksFailed(`${module} の上に package.json が無い`)),
-    );
-    const packageDir = path.dirname(found);
-    const inPackage = path.join(packageDir, "native", addonFileOf(path.basename(packageDir)));
-    const bundled = yield* fs.exists(inPackage).pipe(Effect.mapError(toolFailed(inPackage)));
-    if (bundled) {
-      return inPackage;
-    }
-    return yield* platformPackageOf(module, found);
-  });
 
 const builtFrom = (crate: string): Effect.Effect<string, ToolError, ToolServices> =>
   Effect.gen(function* built() {

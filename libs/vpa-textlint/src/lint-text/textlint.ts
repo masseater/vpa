@@ -1,18 +1,14 @@
 import { checksFailed, mergeOutcomes } from "@r_masseater/vpa";
-import type { installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, pipe } from "effect";
 import type { FileSystem, Path } from "effect";
 
 import type { PassSettings, Settings } from "#/settings.ts";
+import type { Outcome, ToolError } from "#/tool-types.ts";
 
 import { lintFile } from "./text-file.ts";
 import type { Linted } from "./text-file.ts";
 import { descriptorOf } from "./textlint-descriptor.ts";
 import { readsDirectives, unusedIn } from "./unused-directives.ts";
-
-type Outcome = ReturnType<typeof mergeOutcomes>;
-
-type ToolError = Effect.Error<typeof installAll>;
 
 /** @hime5 vpa-textlint.textlint.concurrency */
 const CONCURRENCY = 8;

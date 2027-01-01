@@ -1,6 +1,6 @@
 import { Array as Arr, Formatter, Predicate, pipe } from "effect";
 
-import type { ActiveRule, RulesFor } from "./active.ts";
+import type { ActiveRule, RulesFor } from "#/resolve-rules/index.ts";
 
 /** @internal */
 export interface RuleSet<Rule> {

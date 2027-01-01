@@ -4,7 +4,7 @@ import load from "@commitlint/load";
 import { RuleConfigSeverity } from "@commitlint/types";
 import type { LintOptions, LintOutcome, LintRuleOutcome, QualifiedConfig } from "@commitlint/types";
 import { attempt } from "@r_masseater/vpa";
-import type { mergeOutcomes, checksFailed } from "@r_masseater/vpa";
+import type { checksFailed } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -18,10 +18,7 @@ import {
 
 import type { CommitText } from "./read-commits/index.ts";
 import type { Settings } from "./settings.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type Outcome = ReturnType<typeof mergeOutcomes>;
+import type { Finding, Outcome } from "./tool-types.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
 

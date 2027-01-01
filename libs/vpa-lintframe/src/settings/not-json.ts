@@ -1,7 +1,7 @@
 import { Array as Arr, Formatter, Predicate, Record as Rec, pipe } from "effect";
 
-import type { Place } from "./layers.ts";
-import type { Misfit } from "./misfit.ts";
+import type { Misfit, Place } from "#/misfit/index.ts";
+
 import { isPlainObject } from "./plain-object.ts";
 
 const isWhole = (value: unknown): boolean =>

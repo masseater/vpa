@@ -1,7 +1,6 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
-import type { installAll } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -14,14 +13,14 @@ import {
   pipe,
 } from "effect";
 
+import type { ToolError } from "#/tool-types.ts";
+
 import { exposes } from "./guard.ts";
 import { callAddon } from "./load.ts";
 import { checkNative } from "./native-check.ts";
 import { loadNativePlugin } from "./native.ts";
 import type { NativeAddon } from "./native.ts";
 import type { Traced } from "./trace.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
 
 /** @hime5 vpa-lintframe.test.trace.plugin */
 const PLUGIN = new URL("../../test-plugin/Cargo.toml", import.meta.url).href;

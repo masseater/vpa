@@ -1,6 +1,7 @@
-import { Array as Arr, Option, Predicate, Record as Rec, Function as Fn } from "effect";
+import { Array as Arr, Option, Predicate, Record as Rec } from "effect";
 import semver from "semver";
 
+import { dual2 } from "#/typescript/dual.ts";
 import { Messages, traceMessage } from "#/typescript/resolution/index.ts";
 import type {
   PackageJsonContent,
@@ -10,9 +11,6 @@ import type {
 } from "#/typescript/resolution/index.ts";
 
 import { asRecord, resolvePackageJsonFieldWithTrace } from "./package-json-fields.ts";
-
-/** @hime5 vpa-attw.types-versions.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.types-versions.resolution-version */
 export const RESOLUTION_VERSION = "5.6.1-rc";
@@ -92,11 +90,7 @@ const resolveTypesVersionPathsWithTrace = (
     Option.flatMap((typesVersions) => selectVersionPathsWithTrace(asRecord(typesVersions), state)),
   );
 
-export const getVersionPaths: {
-  (state: ResolutionState): (info: PackageJsonInfo) => Option.Option<VersionPaths>;
-  (info: PackageJsonInfo, state: ResolutionState): Option.Option<VersionPaths>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const getVersionPaths = dual2(
   (info: PackageJsonInfo, state: ResolutionState): Option.Option<VersionPaths> =>
     info.contents.versionPaths(() =>
       resolveTypesVersionPathsWithTrace(info.contents.packageJsonContent, state),

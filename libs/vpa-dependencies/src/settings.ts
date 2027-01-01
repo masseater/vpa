@@ -1,10 +1,16 @@
-import { Schema } from "effect";
+import { Array as Arr, Schema } from "effect";
+
+import { PLATFORMS } from "./operating-system.ts";
 
 /** @hime5 vpa-dependencies.settings.tool-name */
 const ToolName = Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*(?:\/[\w.-]+)?$/u));
 
 /** @hime5 vpa-dependencies.settings.platform */
-const Platform = Schema.String.check(Schema.isPattern(/^(?:linux|darwin|win32)-(?:x64|arm64)$/u));
+const Platform = Schema.String.check(
+  Schema.makeFilter((name) => Arr.contains<string>(PLATFORMS, name), {
+    expected: `one of ${Arr.join(PLATFORMS, ", ")}`,
+  }),
+);
 
 /** @hime5 vpa-dependencies.settings.version */
 const Version = Schema.String.check(Schema.isPattern(/^\d[\w.+-]*$/u));

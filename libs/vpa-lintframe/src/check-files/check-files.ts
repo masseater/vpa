@@ -1,5 +1,4 @@
 import { givenFiles } from "@r_masseater/vpa";
-import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
 import { lintIn } from "#/lint-file/index.ts";
@@ -7,19 +6,10 @@ import type { FileCheck, ListedCheck } from "#/lint-file/index.ts";
 import { checkEachFile } from "#/remember/index.ts";
 import type { Planned } from "#/select-targets/index.ts";
 import { isTargetOf, plannedAmong } from "#/select-targets/index.ts";
+import type { Finding, Outcome, ToolError, ToolServices } from "#/tool-types.ts";
 
 import { inOrder } from "./order.ts";
 import { placesOf } from "./places.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type Outcome = ReturnType<typeof mergeOutcomes>;
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 const distinctRules = (planned: readonly Planned<unknown>[]): number => {
   const lists = new Set(

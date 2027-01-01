@@ -1,8 +1,10 @@
 import { Array as Arr, Option, Predicate, Record as Rec, pipe } from "effect";
 
+import type { Place } from "#/misfit/index.ts";
+
 import { overrideEntries, ruleEntries } from "./entries.ts";
 import type { WrittenEntry } from "./entries.ts";
-import type { Layer, Place } from "./layers.ts";
+import type { Layer } from "./layers.ts";
 import type { RuleOptions } from "./settings.ts";
 
 /**

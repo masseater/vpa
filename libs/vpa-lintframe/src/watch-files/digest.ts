@@ -7,7 +7,7 @@ import { Digest } from "effect/crypto";
  * @hime5 vpa-lintframe.digest.files
  * @internal
  */
-export type Files = Digest.Digest | FileSystem.FileSystem | Path.Path;
+export type FileServices = Digest.Digest | FileSystem.FileSystem | Path.Path;
 
 /** @hime5 vpa-lintframe.digest.node-digest */
 const nodeDigest = Layer.build(layerDigest).pipe(

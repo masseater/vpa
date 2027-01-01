@@ -1,4 +1,4 @@
-import { Option, Predicate, Function as Fn } from "effect";
+import { Option, Predicate } from "effect";
 import { ModifierFlags } from "tsrs/ast";
 import type { Node, SourceFile } from "tsrs/ast";
 import {
@@ -9,7 +9,7 @@ import {
 } from "tsrs/ast/is";
 import { SymbolFlags } from "tsrs/sync";
 
-import { dual3 } from "#/dual.ts";
+import { dual2, dual3 } from "#/typescript/dual.ts";
 import { hasFlag } from "#/typescript/flags.ts";
 
 import {
@@ -22,9 +22,6 @@ import { SymbolTable } from "./binder-symbol-table.ts";
 import { declareSymbol } from "./binder-symbols.ts";
 import type { BoundSymbol } from "./binder-symbols.ts";
 import { nameText } from "./binder-syntax.ts";
-
-/** @hime5 vpa-attw.binder-declarations.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.binder-declarations.file-facts */
 export interface FileFacts {
@@ -126,10 +123,7 @@ const isDefaultExport = (request: DeclareRequest): boolean =>
   (hasSyntacticModifier(request.node, ModifierFlags.Default) ||
     isExportSpecifierNamedDefault(request.node));
 
-export const declare: {
-  (request: DeclareRequest): (binding: FileBinding) => BoundSymbol;
-  (binding: FileBinding, request: DeclareRequest): BoundSymbol;
-} = Fn.dual(DATA_FIRST_ARITY, (binding: FileBinding, request: DeclareRequest): BoundSymbol => {
+export const declare = dual2((binding: FileBinding, request: DeclareRequest): BoundSymbol => {
   const name = Option.orElse(
     Option.liftPredicate(DEFAULT_NAME, () => isDefaultExport(request)),
     () => declarationName(request.node, binding.isJs),

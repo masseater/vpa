@@ -1,11 +1,20 @@
 import type { checksFailed } from "@r_masseater/vpa";
-import { Effect, Option } from "effect";
+import { Array as Arr, Config, Effect, Option, String as Str } from "effect";
 
 import type { Settings } from "#/settings.ts";
 
 import { planTools } from "./plan.ts";
 import type { Planned } from "./plan.ts";
-import { toolsEnabled } from "./section.ts";
+
+/** @hime5 vpa-dependencies.planned-tools.disabled-values */
+const DISABLED = ["false", "0", "off"];
+
+/** @hime5 vpa-dependencies.planned-tools.tools-enabled */
+const toolsEnabled: Effect.Effect<boolean> = Config.option(Config.String("VPA_TOOLS")).pipe(
+  Effect.map(Option.exists((value) => Arr.contains(DISABLED, Str.toLowerCase(value)))),
+  Effect.map((disabled) => !disabled),
+  Effect.orElseSucceed(() => true),
+);
 
 /** @internal */
 export const plannedTools = (

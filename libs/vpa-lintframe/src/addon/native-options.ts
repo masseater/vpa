@@ -1,13 +1,11 @@
 import { toolFailed } from "@r_masseater/vpa";
-import type { installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Schema } from "effect";
 
-import { MISSING, everyName, unknownName } from "#/settings/index.ts";
-import type { Misfit } from "#/settings/index.ts";
+import { MISSING, everyName, unknownName } from "#/misfit/index.ts";
+import type { Misfit } from "#/misfit/index.ts";
+import type { ToolError } from "#/tool-types.ts";
 
 import type { NativeRule } from "./native.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
 
 /** @hime5 vpa-lintframe.addon.native-options.place */
 const PlaceSchema = Schema.Array(Schema.Union([Schema.String, Schema.Finite]));

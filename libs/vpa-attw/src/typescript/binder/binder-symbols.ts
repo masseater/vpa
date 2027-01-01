@@ -1,15 +1,13 @@
-import { Option, Predicate, String as Str, Function as Fn } from "effect";
+import { Option, Predicate, String as Str } from "effect";
 import { NodeFlags, SyntaxKind } from "tsrs/ast";
 import type { Node } from "tsrs/ast";
 import { SymbolFlags } from "tsrs/sync";
 
+import { dual2 } from "#/typescript/dual.ts";
 import { EMPTY, combineFlags, hasFlag, withFlags } from "#/typescript/flags.ts";
 import { isSourceFileJS, sourceFileOf } from "#/typescript/source-file.ts";
 
 import { SymbolTable } from "./binder-symbol-table.ts";
-
-/** @hime5 vpa-attw.binder-symbols.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.binder-symbols.symbol-declaration */
 export interface SymbolDeclaration {
@@ -198,10 +196,7 @@ const symbolInTable = (
   return found;
 };
 
-export const exportOf: {
-  (name: string): (owner: BoundSymbol) => Option.Option<BoundSymbol>;
-  (owner: BoundSymbol, name: string): Option.Option<BoundSymbol>;
-} = Fn.dual(DATA_FIRST_ARITY, (owner: BoundSymbol, name: string): Option.Option<BoundSymbol> =>
+export const exportOf = dual2((owner: BoundSymbol, name: string): Option.Option<BoundSymbol> =>
   Option.flatMap(Option.fromNullishOr(owner.exports), (table) =>
     Option.fromNullishOr(table.get(name)),
   ),

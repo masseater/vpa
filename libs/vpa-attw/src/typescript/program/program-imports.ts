@@ -2,7 +2,7 @@ import { Option, Array as Arr, String as Str, pipe } from "effect";
 import type { Node, SourceFile } from "tsrs/ast";
 import { isStringLiteralLikeNode } from "tsrs/ast/is";
 
-import { dual3 } from "#/dual.ts";
+import { dual3 } from "#/typescript/dual.ts";
 import { Extension, JS_EXTENSIONS, TS_EXTENSIONS } from "#/typescript/resolution/index.ts";
 import type { ResolvedModule } from "#/typescript/resolution/index.ts";
 import {

@@ -1,20 +1,14 @@
-import type { installAll, defineTool } from "@r_masseater/vpa";
 import { Effect, Option, pipe } from "effect";
 
 import { addonFiles } from "#/addon/index.ts";
 import type { FileCheck, ListedCheck } from "#/lint-file/index.ts";
-import type { Files, Repository } from "#/watch-files/index.ts";
+import type { ToolError, ToolServices } from "#/tool-types.ts";
+import type { FileServices, Repository } from "#/watch-files/index.ts";
 import { listedIn } from "#/watch-files/index.ts";
 import manifest from "#package.json" with { type: "json" };
 
 import { openCache } from "./cache.ts";
 import type { Cache } from "./cache.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /**
  * @hime5 vpa-lintframe.known.known
@@ -43,7 +37,7 @@ const cacheOf = <Rule, Own>({
 /** @internal */
 export const knownBefore = <Rule, Own>(
   check: ListedCheck<Rule, Own>,
-): Effect.Effect<Option.Option<Known>, ToolError, Files | ToolServices> =>
+): Effect.Effect<Option.Option<Known>, ToolError, FileServices | ToolServices> =>
   Effect.gen(function* known() {
     const opened = yield* cacheOf(check);
     const entries = yield* check.all.listing;

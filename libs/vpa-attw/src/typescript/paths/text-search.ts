@@ -1,6 +1,6 @@
 import { Option, String as Str } from "effect";
 
-import { dual3 } from "#/dual.ts";
+import { dual3 } from "#/typescript/dual.ts";
 
 /** @hime5 vpa-attw.text-search.start */
 const START = 0;
