@@ -1,120 +1,116 @@
-import { Array as Arr, Effect, Option, Path, Record as Rec, pipe } from "effect";
-import type { FileSystem, PlatformError } from "effect";
+import { Array as Arr, Effect, Option, Record as Rec, pipe } from "effect";
+import type { Digest } from "effect/crypto";
 
-import { isSettled, saveCache } from "./cache.ts";
-import type { Cache, Draft, Entries } from "./cache.ts";
-import { digestOfFile } from "./digest.ts";
+import type { Cache } from "./cache.ts";
+import { digestOf } from "./digest.ts";
+import type { Files } from "./digest.ts";
 import type { Planned } from "./group.ts";
+import type { Known } from "./known.ts";
+import { looksBefore } from "./looks.ts";
+import type { Looks } from "./looks.ts";
 import type { Memory, Target } from "./remember.ts";
 import { ruleSetOf } from "./rule-set.ts";
-import type { RuleSet } from "./rule-set.ts";
-
-/** @hime5 vpa-lintframe.keyed-files.files */
-type Files = FileSystem.FileSystem | Path.Path;
 
 /** @hime5 vpa-lintframe.keyed-files.concurrency */
 const CONCURRENCY = 64;
 
 /** @internal */
 export interface KeyedFile<Rule> extends Target<Rule> {
-  readonly key: Option.Option<string>;
+  readonly rules: string;
 }
-
-const keyOf = (
-  file: string,
-  { digest }: RuleSet<unknown>,
-): Effect.Effect<string, PlatformError.PlatformError, FileSystem.FileSystem> =>
-  Effect.map(digestOfFile(file), (content) => `${digest}-${content}`);
-
-const keyedFile =
-  <Rule>({ root, entries }: Cache, ruleSet: RuleSet<Rule>) =>
-  ({ path: file }: Planned<Rule>): Effect.Effect<KeyedFile<Rule>, never, Files> =>
-    Effect.gen(function* keyed() {
-      const path = yield* Path.Path;
-      const key = yield* Effect.option(keyOf(path.join(root, file), ruleSet));
-      const memory = pipe(
-        Rec.get(entries, file),
-        Option.filter((entry) => Option.contains(key, entry.key)),
-      );
-      return { path: file, ruleSet, key, memory };
-    });
 
 /** @internal */
-export const keyedFiles = <Rule>(
-  cache: Cache,
-  planned: readonly Planned<Rule>[],
-): Effect.Effect<readonly KeyedFile<Rule>[], never, Files> =>
-  Effect.forEach(
-    Map.groupBy(planned, ({ rules }) => rules),
-    ([rules, files]) =>
-      Effect.gen(function* keyedAlike() {
-        const ruleSet = yield* ruleSetOf(rules);
-        return yield* Effect.forEach(files, keyedFile(cache, ruleSet), {
-          concurrency: CONCURRENCY,
-        });
-      }),
-    { concurrency: 1 },
-  ).pipe(Effect.map(Arr.flatten));
-
-/** @hime5 vpa-lintframe.keyed-files.storing */
-interface Storing {
-  readonly cache: Cache;
-  readonly draft: Draft;
-  readonly files: readonly KeyedFile<unknown>[];
-  readonly learned: ReadonlyMap<string, Memory>;
-  readonly keepsOthers: boolean;
+export interface Keyed<Rule> {
+  readonly files: readonly KeyedFile<Rule>[];
+  readonly looks: Looks;
 }
 
-const settledEntry =
-  ({ cache: { root }, draft, learned }: Storing) =>
-  ({
-    path: file,
-    ruleSet,
-    key: before,
-  }: KeyedFile<unknown>): Effect.Effect<
-    Option.Option<readonly [string, Entries[string]]>,
-    never,
-    Files
-  > =>
-    Effect.gen(function* settled() {
-      const path = yield* Path.Path;
-      const memory = yield* Effect.fromOption(Option.fromUndefinedOr(learned.get(file)));
-      const key = yield* keyOf(path.join(root, file), ruleSet);
-      const isUntouched = yield* isSettled(draft, path.join(root, file));
-      yield* Effect.succeed(key).pipe(
-        Effect.filterOrFail((after) => isUntouched && Option.contains(before, after)),
-      );
-      return [file, { key, findings: memory.findings }] as const;
-    }).pipe(Effect.option);
+/**
+ * @hime5 vpa-lintframe.keyed-files.answer
+ * @internal
+ */
+export interface Answer extends Pick<Memory, "reads"> {
+  readonly path: string;
+  readonly rules: string;
+}
 
-const keptEntries = ({ cache: { entries }, files, keepsOthers }: Storing): Entries => {
-  if (keepsOthers) {
-    return entries;
-  }
-  const paths = new Set(
-    pipe(
-      files,
-      Arr.map(({ path }) => path),
-    ),
+/** @internal */
+export const keyOf = (
+  looks: Looks,
+  { path, reads, rules }: Answer,
+): Effect.Effect<Option.Option<string>, never, Digest.Digest> => {
+  const others = pipe(
+    reads,
+    Option.getOrElse((): readonly string[] => []),
   );
-  return pipe(
-    entries,
-    Rec.filter((_entry, path) => paths.has(path)),
+  const seen = pipe(
+    [path, ...others],
+    Arr.map((place) => Option.fromUndefinedOr(looks.get(place))),
+    Option.all,
   );
+  return Option.match(seen, {
+    onNone: () => Effect.succeedNone,
+    onSome: (all) => {
+      const texts = pipe(
+        all,
+        Arr.map(({ text }) => text),
+      );
+      return Effect.asSome(digestOf(Arr.join([rules, ...texts], "\n")));
+    },
+  });
+};
+
+const keyedFile =
+  <Rule>({ entries }: Cache, looks: Looks, alike: Pick<KeyedFile<Rule>, "ruleSet" | "rules">) =>
+  ({ path }: Planned<Rule>): Effect.Effect<KeyedFile<Rule>, never, Digest.Digest> =>
+    Option.match(Rec.get(entries, path), {
+      onNone: () => Effect.succeed({ ...alike, path, memory: Option.none() }),
+      onSome: (entry) =>
+        Effect.map(keyOf(looks, { path, rules: alike.rules, reads: entry.reads }), (key) => ({
+          ...alike,
+          path,
+          memory: Option.liftPredicate(entry, () => Option.contains(key, entry.key)),
+        })),
+    });
+
+const pathsToLookAt = (
+  { entries }: Cache,
+  planned: readonly Planned<unknown>[],
+): readonly string[] => {
+  const paths = pipe(
+    planned,
+    Arr.map(({ path }) => path),
+  );
+  const read = pipe(
+    paths,
+    Arr.map((path) => Rec.get(entries, path)),
+    Arr.getSomes,
+    Arr.map(({ reads }) => reads),
+    Arr.getSomes,
+    Arr.flatten,
+  );
+  return [...paths, ...read];
 };
 
 /** @internal */
-export const storeLearned = (storing: Storing): Effect.Effect<void, never, Files> =>
-  Effect.forEach(storing.files, settledEntry(storing), { concurrency: CONCURRENCY }).pipe(
-    Effect.map(Arr.getSomes),
-    Effect.flatMap(
-      Arr.match({
-        onEmpty: () => Effect.void,
-        onNonEmpty: (settled) =>
-          saveCache(storing.cache, storing.draft, {
-            ...keptEntries(storing),
-            ...Rec.fromEntries(settled),
-          }),
-      }),
-    ),
-  );
+export const keyedFiles = <Rule>(
+  { cache, repository }: Known,
+  planned: readonly Planned<Rule>[],
+): Effect.Effect<Keyed<Rule>, never, Files> =>
+  Effect.gen(function* keyed() {
+    const looks = yield* looksBefore(repository, pathsToLookAt(cache, planned));
+    const files = yield* Effect.forEach(
+      Rec.values(Arr.groupBy(planned, ({ written }) => written)),
+      (alike) =>
+        Effect.gen(function* keyedAlike() {
+          const first = Arr.headNonEmpty(alike);
+          const rules = yield* digestOf(first.written);
+          const ruleSet = ruleSetOf(first);
+          return yield* Effect.forEach(alike, keyedFile(cache, looks, { ruleSet, rules }), {
+            concurrency: CONCURRENCY,
+          });
+        }),
+      { concurrency: 1 },
+    );
+    return { files: Arr.flatten(files), looks };
+  });

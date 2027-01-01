@@ -1,15 +1,19 @@
-use std::any::Any;
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::ops::Range;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::OnceLock;
 
 use memchr::memchr_iter;
-use serde::de::{DeserializeOwned, Error as _, IgnoredAny};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+mod answer;
+mod options;
 
 #[cfg(feature = "telemetry")]
 pub mod telemetry;
+
+pub use options::Options;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -19,6 +23,8 @@ const BLOCK: usize = 64;
 pub mod __private {
     pub use napi;
     pub use napi_derive;
+
+    pub use crate::answer::{answer, misfits};
 }
 
 fn utf16_units(block: &[u8]) -> usize {
@@ -173,6 +179,22 @@ pub struct Finding {
     pub fix: Option<Fix>,
 }
 
+#[derive(Debug, Default, Serialize)]
+pub struct Found {
+    pub findings: Vec<Vec<Finding>>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub reads: BTreeMap<String, Vec<String>>,
+}
+
+impl From<Vec<Vec<Finding>>> for Found {
+    fn from(findings: Vec<Vec<Finding>>) -> Self {
+        Self {
+            findings,
+            reads: BTreeMap::new(),
+        }
+    }
+}
+
 pub struct Context<'input, R: Rule + ?Sized> {
     input: &'input Input<R::Read>,
     options: R::Options,
@@ -219,18 +241,8 @@ impl Refused {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct NoOptions;
-
-impl<'de> Deserialize<'de> for NoOptions {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let options = std::collections::BTreeMap::<String, IgnoredAny>::deserialize(deserializer)?;
-        options
-            .into_keys()
-            .next()
-            .map_or(Ok(Self), |name| Err(D::Error::unknown_field(&name, &[])))
-    }
-}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+pub struct NoOptions {}
 
 pub trait Rule {
     type Read: DeserializeOwned;
@@ -242,12 +254,12 @@ pub trait Rule {
     fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused>;
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug)]
 pub struct Meta {
     pub name: Cow<'static, str>,
     pub description: Cow<'static, str>,
     pub reads_other_files: bool,
+    pub options: Options,
 }
 
 impl Meta {
@@ -257,26 +269,39 @@ impl Meta {
             name: Cow::Borrowed(R::NAME),
             description: Cow::Borrowed(R::DESCRIPTION),
             reads_other_files: R::READS_OTHER_FILES,
+            options: Options::of::<R::Options>(),
         }
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Described<'meta> {
+    name: &'meta str,
+    description: &'meta str,
+    reads_other_files: bool,
+    options: &'static [&'static str],
+}
+
+fn described(meta: &Meta) -> Result<Described<'_>, String> {
+    let options = meta.options.names().ok_or_else(|| {
+        format!(
+            "{} declares options that are not a struct with a field for each name",
+            meta.name
+        )
+    })?;
+    Ok(Described {
+        name: &meta.name,
+        description: &meta.description,
+        reads_other_files: meta.reads_other_files,
+        options,
+    })
+}
+
 #[doc(hidden)]
 pub fn describe(rules: &[Meta]) -> Result<String, String> {
-    serde_json::to_string(rules).map_err(|error| error.to_string())
-}
-
-fn said_by(panic: &(dyn Any + Send)) -> &str {
-    panic
-        .downcast_ref::<String>()
-        .map(String::as_str)
-        .or_else(|| panic.downcast_ref::<&str>().copied())
-        .unwrap_or("it gave no message")
-}
-
-fn caught<Found>(what: &str, check: impl FnOnce() -> Found) -> Result<Found, String> {
-    catch_unwind(AssertUnwindSafe(check))
-        .map_err(|panic| format!("{what} panicked: {}", said_by(&*panic)))
+    let rules = rules.iter().map(described).collect::<Result<Vec<_>, _>>()?;
+    serde_json::to_string(&rules).map_err(|error| error.to_string())
 }
 
 pub fn run<R: Rule>(
@@ -284,39 +309,16 @@ pub fn run<R: Rule>(
     input: &Input<R::Read>,
     options: &serde_json::Value,
 ) -> Result<Vec<Finding>, String> {
-    let options = R::Options::deserialize(options)
-        .map_err(|error| format!("{} failed: could not read the options: {error}", R::NAME))?;
+    let options = options::read(options)
+        .map_err(|misfits| format!("{} does not take these options: {misfits:?}", R::NAME))?;
     let mut context = Context::<R> {
         input,
         options,
         findings: Vec::new(),
     };
-    caught(R::NAME, || rule.check(&mut context))?
-        .map_err(|refused| format!("{} failed: {}", R::NAME, refused.message))?;
+    rule.check(&mut context)
+        .map_err(|refused| refused.message)?;
     Ok(context.findings)
-}
-
-#[doc(hidden)]
-pub fn answer<Read: DeserializeOwned>(
-    input: &[u8],
-    rules: &str,
-    check: impl FnOnce(&Input<Read>, &[Call]) -> Result<Vec<Vec<Finding>>, String>,
-) -> Result<String, String> {
-    let input: Input<Read> = std::str::from_utf8(input)
-        .map_err(|error| error.to_string())
-        .and_then(|text| serde_json::from_str(text).map_err(|error| error.to_string()))
-        .map_err(|error| format!("could not read the input: {error}"))?;
-    let calls: Vec<Call> = serde_json::from_str(rules)
-        .map_err(|error| format!("could not read the rules to run: {error}"))?;
-    let found = caught("the plugin", || check(&input, &calls))??;
-    if found.len() != calls.len() {
-        return Err(format!(
-            "the plugin answered {} of {} rules",
-            found.len(),
-            calls.len()
-        ));
-    }
-    serde_json::to_string(&found).map_err(|error| error.to_string())
 }
 
 #[macro_export]
@@ -338,11 +340,17 @@ macro_rules! plugin {
             }
 
             #[$crate::__private::napi_derive::napi]
+            pub fn misfits(rule: String, options: String) -> napi::Result<String> {
+                $crate::__private::misfits(&$rules(), &rule, &options)
+                    .map_err(napi::Error::from_reason)
+            }
+
+            #[$crate::__private::napi_derive::napi]
             pub fn check(
                 input: napi::bindgen_prelude::Buffer,
                 rules: String,
             ) -> napi::Result<String> {
-                $crate::answer(&input, &rules, $check).map_err(napi::Error::from_reason)
+                $crate::__private::answer(&input, &rules, $check).map_err(napi::Error::from_reason)
             }
         }
     };
@@ -377,75 +385,23 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        BLOCK, Call, Context, File, Finding, Input, Lines, Meta, NoOptions, Place, Refused, Rule,
-        answer, run, units_before_blocks,
+        BLOCK, Context, File, Input, Lines, Meta, Place, Refused, Rule, units_before_blocks,
     };
 
-    struct Shout;
-
     #[derive(Deserialize)]
-    #[serde(deny_unknown_fields, default)]
     struct Marks {
-        mark: String,
+        _mark: Option<String>,
     }
 
-    impl Default for Marks {
-        fn default() -> Self {
-            Self {
-                mark: "!".to_owned(),
-            }
-        }
-    }
+    struct Quiet;
 
-    impl Rule for Shout {
+    impl Rule for Quiet {
         type Read = Value;
         type Options = Marks;
-        const NAME: &'static str = "shout";
-        const DESCRIPTION: &'static str = "Leaves no exclamation mark";
+        const NAME: &'static str = "quiet";
+        const DESCRIPTION: &'static str = "Finds nothing";
 
-        fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused> {
-            let marks = context.options().mark.clone();
-            for file in context.files() {
-                for (at, _) in file.text.match_indices(&marks) {
-                    context.report(Finding {
-                        file: file.path.clone(),
-                        message: format!("{marks} in {}", context.root()),
-                        fix: Some(file.fix(at..at + marks.len(), ".")),
-                        ..Finding::default()
-                    });
-                }
-            }
-            Ok(())
-        }
-    }
-
-    struct Refuses;
-
-    impl Rule for Refuses {
-        type Read = Value;
-        type Options = NoOptions;
-        const NAME: &'static str = "refuses";
-        const DESCRIPTION: &'static str = "Refuses every file";
-
-        fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused> {
-            if context.files().is_empty() {
-                Ok(())
-            } else {
-                Err(Refused::new(format!("read {}", context.read())))
-            }
-        }
-    }
-
-    struct Breaks;
-
-    impl Rule for Breaks {
-        type Read = Value;
-        type Options = NoOptions;
-        const NAME: &'static str = "breaks";
-        const DESCRIPTION: &'static str = "Fails on every input";
-
-        fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused> {
-            assert!(context.files().is_empty(), "read {}", context.read());
+        fn check(&self, _: &mut Context<'_, Self>) -> Result<(), Refused> {
             Ok(())
         }
     }
@@ -460,29 +416,6 @@ mod tests {
         unmarked[..offset.saturating_sub(mark)]
             .encode_utf16()
             .count()
-    }
-
-    fn input(texts: &[&str]) -> Vec<u8> {
-        let files: Vec<Value> = texts
-            .iter()
-            .enumerate()
-            .map(|(index, text)| json!({ "path": format!("{index}.md"), "text": text }))
-            .collect();
-        json!({ "root": "/r", "files": files, "read": { "kind": "words" } })
-            .to_string()
-            .into_bytes()
-    }
-
-    fn check(input: &Input<Value>, calls: &[Call]) -> Result<Vec<Vec<Finding>>, String> {
-        calls
-            .iter()
-            .map(|call| match call.name.as_str() {
-                Shout::NAME => run(&Shout, input, &call.options),
-                Refuses::NAME => run(&Refuses, input, &call.options),
-                Breaks::NAME => run(&Breaks, input, &call.options),
-                name => Err(format!("no rule {name}")),
-            })
-            .collect()
     }
 
     #[test]
@@ -580,8 +513,12 @@ mod tests {
 
     #[test]
     fn a_finding_takes_the_file_and_the_place_of_its_range() {
-        let made: Input<Value> =
-            serde_json::from_slice(&input(&["\u{feff}one\r\n😀 TODO\r\n"])).expect("the input");
+        let made: Input<Value> = serde_json::from_value(json!({
+            "root": "/r",
+            "files": [{ "path": "0.md", "text": "\u{feff}one\r\n😀 TODO\r\n" }],
+            "read": null,
+        }))
+        .expect("the input");
         let at = made.files[0].text.find("TODO").expect("the word");
         let found = made.files[0].finding(at..at + 4, "TODO is left");
         assert_eq!(
@@ -591,85 +528,11 @@ mod tests {
     }
 
     #[test]
-    fn every_rule_is_answered_in_the_order_it_was_asked() {
-        let rules = json!([
-            { "name": "shout", "options": { "mark": "?" } },
-            { "name": "breaks", "options": {} },
-            { "name": "shout", "options": {} },
-        ])
-        .to_string();
-        assert_eq!(
-            answer(&input(&[]), &rules, check).as_deref(),
-            Ok("[[],[],[]]")
-        );
-        let asked = json!([
-            { "name": "shout", "options": { "mark": "?" } },
-            { "name": "shout", "options": {} },
-        ])
-        .to_string();
-        let answered = answer(&input(&["a?", "é!"]), &asked, check).expect("findings");
-        let found: Value = serde_json::from_str(&answered).expect("JSON");
-        assert_eq!(
-            found,
-            json!([
-                [{ "file": "0.md", "message": "? in /r", "fix": { "start": 1, "end": 2, "text": "." } }],
-                [{ "file": "1.md", "message": "! in /r", "fix": { "start": 1, "end": 2, "text": "." } }],
-            ])
-        );
-    }
-
-    #[test]
-    fn a_rule_that_refuses_fails_the_check_with_its_name() {
-        let rules = json!([{ "name": "refuses", "options": {} }]).to_string();
-        let failed = answer(&input(&["a"]), &rules, check).expect_err("a failure");
-        assert_eq!(failed, r#"refuses failed: read {"kind":"words"}"#);
-    }
-
-    #[test]
-    fn a_rule_without_options_takes_an_empty_object_only() {
-        let refused = json!([{ "name": "refuses", "options": {} }]).to_string();
-        let failed = answer(&input(&["a"]), &refused, check).expect_err("a failure");
-        assert!(failed.starts_with("refuses failed: read "), "{failed}");
-        let unknown = json!([{ "name": "refuses", "options": { "word": "x" } }]).to_string();
-        let failed = answer(&input(&["a"]), &unknown, check).expect_err("a failure");
-        assert!(
-            failed.starts_with("refuses failed: could not read the options: unknown field `word`"),
-            "{failed}"
-        );
-    }
-
-    #[test]
-    fn a_rule_that_cannot_read_its_options_fails_the_check_with_its_name() {
-        for options in [json!({ "mark": 1 }), json!({ "marks": "?" })] {
-            let rules = json!([{ "name": "shout", "options": options }]).to_string();
-            let failed = answer(&input(&["a"]), &rules, check).expect_err("a failure");
-            assert!(
-                failed.starts_with("shout failed: could not read the options: "),
-                "{failed}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_rule_that_panics_fails_the_check_with_its_name() {
-        let rules = json!([{ "name": "breaks", "options": {} }]).to_string();
-        let failed = answer(&input(&["a"]), &rules, check).expect_err("a failure");
-        assert_eq!(failed, r#"breaks panicked: read {"kind":"words"}"#);
-    }
-
-    #[test]
-    fn a_plugin_that_leaves_a_rule_unanswered_fails() {
-        let rules = json!([{ "name": "shout", "options": {} }]).to_string();
-        let failed = answer::<Value>(&input(&["a"]), &rules, |_, _| Ok(Vec::new()));
-        assert_eq!(failed, Err("the plugin answered 0 of 1 rules".to_owned()));
-    }
-
-    #[test]
     fn a_rule_is_described_by_its_constants() {
         assert_eq!(
-            super::describe(&[Meta::of::<Shout>()]).as_deref(),
+            super::describe(&[Meta::of::<Quiet>()]).as_deref(),
             Ok(
-                r#"[{"name":"shout","description":"Leaves no exclamation mark","readsOtherFiles":false}]"#
+                r#"[{"name":"quiet","description":"Finds nothing","readsOtherFiles":false,"options":["_mark"]}]"#
             )
         );
     }

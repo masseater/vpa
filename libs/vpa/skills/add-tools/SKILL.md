@@ -76,6 +76,8 @@ export const defineShared = () =>
   );
 ```
 
+`defineConfig` from `@r_masseater/vpa` takes the config as an object and returns a promise of it, so a shared `defineConfig` that calls it returns a promise too, which `export default` accepts.
+
 The key must come out the same either way, because a check tool whose key is absent runs with its default settings and says nothing. `loadConfig(root, "fallow")` loads the config as that tool does, so a test can compare its `values.fallow` with that of `loadConfig(root)`. Outside the loading of a config, `requestedKey()` holds nothing, so do not keep what was built for one key in a module and return it for another.
 
 ### Output

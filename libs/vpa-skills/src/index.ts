@@ -1,4 +1,4 @@
-import { defineTool } from "@r_masseater/vpa";
+import { defineInstaller } from "@r_masseater/vpa";
 
 import manifest from "#package.json" with { type: "json" };
 
@@ -12,10 +12,9 @@ declare module "vite" {
 }
 
 /** @hime5 vpa-skills.index.skills */
-const SKILLS = defineTool({
+const SKILLS = defineInstaller({
   key: "skills",
   manifest,
-  module: import.meta.url,
   settings: SettingsSchema,
   install,
 });

@@ -157,7 +157,7 @@ const answersAsCounted = Effect.gen(function* answersAsCounted() {
         Option.match({
           onNone: () => false,
           onSome: (answer) => {
-            deepStrictEqual(answer, wanted);
+            deepStrictEqual(answer, { findings: wanted });
             return true;
           },
         }),

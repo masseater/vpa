@@ -12,15 +12,26 @@ export interface Selection<Rule, Own> {
 }
 
 /** @internal */
+export const isTargetOf = <Rule, Own>({
+  files,
+  prepared: { folded },
+}: Selection<Rule, Own>): ((path: string) => boolean) => {
+  const isSelected = selects(files);
+  const isIgnored = selects(folded.ignores);
+  return (path) => isSelected(path) && !isIgnored(path);
+};
+
+/** @internal */
 export const plannedAmong =
-  <Rule, Own>({ files, prepared: { folded, plugins } }: Selection<Rule, Own>) =>
+  <Rule, Own>(selection: Selection<Rule, Own>) =>
   (listed: readonly string[]): readonly Planned<Rule | NativeRule>[] => {
-    const isSelected = selects(files);
-    const isIgnored = selects(folded.ignores);
-    const rulesFor = activeRules(folded, plugins);
+    const rulesFor = activeRules(selection.prepared);
     return pipe(
       listed,
-      Arr.filter((path) => isSelected(path) && !isIgnored(path)),
-      Arr.map((path) => ({ path, rules: rulesFor(path) })),
+      Arr.filter(isTargetOf(selection)),
+      Arr.map((path) => {
+        const { rules, written } = rulesFor(path);
+        return { path, rules, written };
+      }),
     );
   };

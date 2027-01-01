@@ -13,12 +13,11 @@ import {
 import type { PlatformError, Scope } from "effect";
 
 import { digestOf, digestOfFile } from "./digest.ts";
+import type { Files } from "./digest.ts";
 import { FixSchema } from "./fix-schema.ts";
+import { isWrittenBefore } from "./settled.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-/** @hime5 vpa-lintframe.cache.files */
-type Files = FileSystem.FileSystem | Path.Path;
 
 /** @hime5 vpa-lintframe.cache.concurrency */
 const CONCURRENCY = 8;
@@ -35,8 +34,8 @@ const LOCKFILES = ["node_modules/.pnpm/lock.yaml", "pnpm-lock.yaml"];
 /** @hime5 vpa-lintframe.cache.position */
 const PositionSchema = Schema.optional(Schema.Finite);
 
-/** @hime5 vpa-lintframe.cache.finding */
-const FindingSchema = Schema.Struct({
+/** @hime5 vpa-lintframe.cache.finding-fields */
+const FINDING_FIELDS = {
   rule: Schema.String,
   file: Schema.String,
   line: PositionSchema,
@@ -45,12 +44,13 @@ const FindingSchema = Schema.Struct({
   excerpt: Schema.optional(Schema.String),
   message: Schema.String,
   fix: Schema.optional(FixSchema),
-} satisfies Readonly<Record<keyof Finding, Schema.Top>>);
+} satisfies Readonly<Record<keyof Finding, Schema.Top>>;
 
 /** @hime5 vpa-lintframe.cache.entry-schema */
 const EntrySchema = Schema.Struct({
   key: Schema.String,
-  findings: FindingSchema.pipe(Schema.Array, Schema.OptionFromOptionalKey),
+  findings: Schema.Struct(FINDING_FIELDS).pipe(Schema.Array, Schema.OptionFromOptionalKey),
+  reads: Schema.String.pipe(Schema.Array, Schema.OptionFromOptionalKey),
 });
 
 /** @hime5 vpa-lintframe.cache.index-schema */
@@ -65,6 +65,7 @@ const IndexSchema = Schema.fromJsonString(
 interface Entry {
   readonly key: string;
   readonly findings: Option.Option<readonly Finding[]>;
+  readonly reads: Option.Option<readonly string[]>;
 }
 
 /**
@@ -94,9 +95,6 @@ export interface CacheRequest {
 
 /** @hime5 vpa-lintframe.cache.source */
 type Source = readonly [string, string];
-
-const isWrittenBefore = (time: number, { mtime }: FileSystem.File.Info): boolean =>
-  Option.exists(mtime, (written) => written.getTime() < time);
 
 const directoriesFrom = (path: Path.Path, start: string): readonly string[] =>
   Arr.unfold(
@@ -203,23 +201,6 @@ export const startDraft = ({
     const written = yield* Effect.fromOption(mtime);
     return { file, time: written.getTime() };
   }).pipe(Effect.option);
-
-/** @internal */
-export const isSettled = (
-  { time }: Draft,
-  file: string,
-): Effect.Effect<boolean, PlatformError.PlatformError, Files> =>
-  Effect.gen(function* settled() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const infos = yield* Effect.forEach([file, path.dirname(file)], (seen) => fs.stat(seen), {
-      concurrency: 1,
-    });
-    return pipe(
-      infos,
-      Arr.every((info) => isWrittenBefore(time, info)),
-    );
-  });
 
 /** @internal */
 export const saveCache = (

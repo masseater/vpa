@@ -1,6 +1,7 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import type { installAll } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -20,6 +21,8 @@ import { loadNativePlugin } from "./native.ts";
 import type { NativeAddon } from "./native.ts";
 import type { Traced } from "./trace.ts";
 
+type ToolError = Effect.Error<typeof installAll>;
+
 /** @hime5 vpa-lintframe.test.trace.plugin */
 const PLUGIN = new URL("../../test-plugin/Cargo.toml", import.meta.url).href;
 
@@ -38,7 +41,7 @@ const INPUT = Buffer.from(
 const CHECKED = '[{"name":"no-todo","options":{}}]';
 
 /** @hime5 vpa-lintframe.test.trace.refused */
-const REFUSED = '[{"name":"no-todo","options":{}},{"name":"breaks","options":{}}]';
+const REFUSED = "not the rules to run";
 
 /** @hime5 vpa-lintframe.test.trace.traced-addon */
 type TracedAddon = NativeAddon & Traced;
@@ -116,13 +119,19 @@ const shownIn =
     };
   };
 
-const check = (addon: Effect.Effect<TracedAddon>, rules: string): Effect.Effect<string, string> =>
+const check = (
+  addon: Effect.Effect<TracedAddon>,
+  asked: readonly string[],
+): Effect.Effect<readonly string[], ToolError> =>
   callAddon({
     addon,
     name: "probe",
     files: FILES,
-    call: (loaded) => loaded.check(INPUT, rules),
-    failWith: () => () => "refused",
+    call: (loaded) =>
+      pipe(
+        asked,
+        Arr.map((rules) => loaded.check(INPUT, rules)),
+      ),
   });
 
 const traced = <Result, Failure>(run: Effect.Effect<Result, Failure>): Effect.Effect<TracedRun> =>
@@ -150,14 +159,14 @@ layer(fixtureLayer, { excludeTestServices: true, timeout: TIMEOUT })(
   "the spans of an addon",
   (it) => {
     it.effect.each([
-      { rules: CHECKED, failed: false },
-      { rules: REFUSED, failed: true },
+      { asked: [CHECKED], failed: false },
+      { asked: [CHECKED, REFUSED], failed: true },
     ])(
       "are recorded under the span of the call, failed: $failed",
-      ({ rules, failed }) =>
+      ({ asked, failed }) =>
         Effect.gen(function* records() {
           const addon = yield* tracedAddon;
-          const run = yield* traced(check(Effect.succeed(addon), rules));
+          const run = yield* traced(check(Effect.succeed(addon), asked));
           const over = {
             name: "probe.native",
             under: "",
@@ -174,7 +183,7 @@ layer(fixtureLayer, { excludeTestServices: true, timeout: TIMEOUT })(
       () =>
         Effect.gen(function* collectsNothing() {
           const addon = yield* tracedAddon;
-          yield* check(Effect.succeed(addon), CHECKED);
+          yield* check(Effect.succeed(addon), [CHECKED]);
           strictEqual(addon.takeSpans(), "[]");
         }),
       TIMEOUT,

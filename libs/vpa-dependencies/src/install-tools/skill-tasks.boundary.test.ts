@@ -92,6 +92,15 @@ const BIN_AS_STRING = Arr.join(
   "\n",
 );
 
+/** @hime5 vpa-dependencies.test.install-tools-skill-tasks.sha256-length */
+const SHA256_LENGTH = 64;
+
+/** @hime5 vpa-dependencies.test.install-tools-skill-tasks.value-for-linux-only */
+const VALUE_FOR_LINUX_ONLY = Str.replace(
+  "      },\n    },\n",
+  `      },\n      sha256: { "linux-x64": "${Str.repeat(SHA256_LENGTH)("7")}" },\n    },\n`,
+)(CORRECT);
+
 const planOn = (
   tools: unknown,
   platform: string,
@@ -159,6 +168,15 @@ const failsWithStringBin = Effect.gen(function* failsWithStringBin() {
   assertFalse(Str.includes('needs "assets"')(result.error));
 });
 
+/** @hime5 vpa-dependencies.test.install-tools-skill-tasks.fails-without-a-value */
+const failsWithoutAValue = Effect.gen(function* failsWithoutAValue() {
+  const result = yield* grade(VALUE_FOR_LINUX_ONLY);
+  deepStrictEqual(result.linux, []);
+  assertTrue(
+    Str.includes('dotnet names darwin-arm64 in only one of "assets" and "sha256"')(result.error),
+  );
+});
+
 layer(fixtureLayer)("skill task: install-cli-tools", (it) => {
   it.effect(
     "plans the .NET SDK from its own download site and skips other platforms",
@@ -168,4 +186,6 @@ layer(fixtureLayer)("skill task: install-cli-tools", (it) => {
   it.effect("fails when a tool outside GitHub releases has no assets", () => failsWithoutAssets);
 
   it.effect("fails when bin is a string", () => failsWithStringBin);
+
+  it.effect("fails on Linux when sha256 leaves out a platform of assets", () => failsWithoutAValue);
 });

@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use vpa_lintframe::{Call, Finding, Input, Meta, plugin};
+use vpa_lintframe::{Call, Finding, Input, Meta, NoOptions, Options, plugin};
 
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -10,6 +10,7 @@ const fn named_twice(description: &'static str) -> Meta {
         name: Cow::Borrowed("twice"),
         description: Cow::Borrowed(description),
         reads_other_files: false,
+        options: Options::of::<NoOptions>(),
     }
 }
 

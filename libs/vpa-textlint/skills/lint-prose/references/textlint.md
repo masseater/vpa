@@ -25,7 +25,7 @@ export default defineConfig({
 
 - Options of a preset go under its name in `rules`, keyed by the rule inside the preset. `false` turns a rule off, and `true` turns on a rule that the preset has off. A rule that the preset does not have fails the run.
 - A plugin from `pluginModules` parses its extensions before the built-in Markdown and text plugins.
-- `reportUnusedDirectives: true` reports each `textlint-disable` comment that hides no message as `unused-directive`. It needs textlint-filter-rule-comments turned on in `filters`, registered as the module `comments` or named by its package. Under any other name its comments are never reported. When several entries lint one file, a comment is unused only if it hides nothing in all of them.
+- `reportUnusedDirectives: true` reports each `textlint-disable` comment that hides no message as `unused-directive`. It needs textlint-filter-rule-comments turned on in `filters`, registered as the module `comments` or named by its package. When neither the top level nor an entry of `sources` has a filter of that name, the run fails. When several entries lint one file, a comment is unused only if it hides nothing in all of them.
 
 ## Lint files other than Markdown
 

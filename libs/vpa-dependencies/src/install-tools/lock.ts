@@ -4,6 +4,7 @@ import {
   Array as Arr,
   Effect,
   FileSystem,
+  Option,
   Order,
   Path,
   Predicate,
@@ -14,12 +15,17 @@ import {
 } from "effect";
 import type { PlatformError } from "effect";
 
+import { Sha256 } from "#/settings.ts";
+
 import { replaceFile } from "./replace-file.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
 
-/** @hime5 vpa-dependencies.lock.lock-file */
-const LOCK_FILE = "vpa-lock.json";
+/**
+ * @hime5 vpa-dependencies.lock.lock-file
+ * @internal
+ */
+export const LOCK_FILE = "vpa-lock.json";
 
 /**
  * @hime5 vpa-dependencies.lock.lock
@@ -27,8 +33,14 @@ const LOCK_FILE = "vpa-lock.json";
  */
 export type Lock = Readonly<Record<string, string>>;
 
-/** @hime5 vpa-dependencies.lock.sha256 */
-const Sha256 = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/u));
+/**
+ * @hime5 vpa-dependencies.lock.change
+ * @internal
+ */
+export interface Change {
+  readonly pins: Lock;
+  readonly replaced: Lock;
+}
 
 /** @hime5 vpa-dependencies.lock.lock-file-schema */
 const LockFile = Schema.Record(Schema.String, Sha256).pipe(Schema.fromJsonString);
@@ -52,7 +64,7 @@ const isMissing = ({ reason }: PlatformError.PlatformError): boolean =>
 
 const unusable = (cause: unknown): VpaError =>
   checksFailed(
-    `${LOCK_FILE} cannot be read, so no download can be checked; resolve its conflict or restore it from Git: ${reasonOf(cause)}`,
+    `${LOCK_FILE} cannot be read, so its pins can be neither checked nor changed; resolve its conflict or restore it from Git: ${reasonOf(cause)}`,
   );
 
 /** @internal */
@@ -68,24 +80,44 @@ export const readLock = (
     return yield* Schema.decodeEffect(LockFile)(text);
   }).pipe(Effect.mapError(unusable));
 
+const withoutPins = (lock: Lock, replaced: Lock): Lock =>
+  pipe(
+    lock,
+    Rec.filter((sha256, url) => !Option.contains(sha256)(Rec.get(replaced, url))),
+  );
+
+const writeLock = (
+  root: string,
+  lock: Lock,
+): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* write() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const file = path.join(root, LOCK_FILE);
+    if (Rec.isEmptyReadonlyRecord(lock)) {
+      return yield* fs.remove(file, { force: true });
+    }
+    return yield* replaceFile(file, render(lock));
+  });
+
 /** @internal */
-export const recordPins =
+export const changeLock =
   (root: string) =>
-  (
-    pins: Lock,
-  ): Effect.Effect<
+  ({
+    pins,
+    replaced,
+  }: Change): Effect.Effect<
     void,
     PlatformError.PlatformError | VpaError,
     FileSystem.FileSystem | Path.Path
   > =>
-    Effect.gen(function* record() {
-      if (Rec.isEmptyReadonlyRecord(pins)) {
+    Effect.gen(function* change() {
+      if (Rec.isEmptyReadonlyRecord(pins) && Rec.isEmptyReadonlyRecord(replaced)) {
         return;
       }
-      const path = yield* Path.Path;
       const lock = yield* readLock(root);
-      const merged = { ...pins, ...lock };
-      if (Rec.size(merged) > Rec.size(lock)) {
-        yield* replaceFile(path.join(root, LOCK_FILE), render(merged));
+      const next = { ...pins, ...withoutPins(lock, replaced) };
+      if (render(next) !== render(lock)) {
+        yield* writeLock(root, next);
       }
     });

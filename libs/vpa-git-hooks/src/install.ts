@@ -1,12 +1,10 @@
-import type { defineTool } from "@r_masseater/vpa";
+import type { defineInstaller } from "@r_masseater/vpa";
 import { Console, Effect, Option } from "effect";
 
 import type { Settings } from "./settings.ts";
 import { writeGitHooks } from "./write-git-hooks/index.ts";
 
-type InstallRun = NonNullable<
-  Parameters<typeof defineTool<string, Settings, unknown>>[0]["install"]
->;
+type InstallRun = Parameters<typeof defineInstaller<string, Settings, unknown>>[0]["install"];
 
 /** @hime5 vpa-git-hooks.install.none */
 const NONE = 0;

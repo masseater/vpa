@@ -46,7 +46,7 @@ const globsWritten =
     );
 
 const globsOf =
-  (files: readonly string[], folded: Folded<unknown, unknown>) =>
+  (files: readonly string[], folded: Folded) =>
   (id: string): readonly string[] => {
     const base = pipe(
       Rec.get(folded.rules, id),

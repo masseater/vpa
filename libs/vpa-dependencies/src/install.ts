@@ -1,5 +1,5 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { defineTool } from "@r_masseater/vpa";
+import type { defineInstaller } from "@r_masseater/vpa";
 import { Array as Arr, Console, Effect, Function as Fn, Option, pipe } from "effect";
 
 import { installLinuxPackages } from "./install-linux-packages/index.ts";
@@ -7,9 +7,7 @@ import { installTools } from "./install-tools/index.ts";
 import type { InstallError, InstallServices } from "./install-tools/index.ts";
 import type { Settings } from "./settings.ts";
 
-type InstallRun = NonNullable<
-  Parameters<typeof defineTool<string, Settings, unknown>>[0]["install"]
->;
+type InstallRun = Parameters<typeof defineInstaller<string, Settings, unknown>>[0]["install"];
 
 /** @hime5 vpa-dependencies.install.part */
 type Part = Effect.Effect<void, InstallError, InstallServices>;

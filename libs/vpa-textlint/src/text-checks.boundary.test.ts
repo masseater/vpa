@@ -201,7 +201,7 @@ const NOTES: Files = {
 const lintsSources = Effect.gen(function* lintsSources() {
   const root = yield* projectWith(TWO_PASSES, NOTES);
   const outcomes = yield* Effect.forEach(
-    [[], ["notes/a.txt"], ["guide.md", "notes/none.md"], ["notes"]],
+    [[], ["notes/a.txt"], ["guide.md"], ["notes"]],
     (given) => checked(root, given),
     { concurrency: 1 },
   );
@@ -217,7 +217,7 @@ const lintsSources = Effect.gen(function* lintsSources() {
     inNotes,
   ]);
   const { message } = yield* Effect.flip(checked(root, ["none.md"]));
-  assertTrue(Str.includes("検査するファイルが 0 件")(message));
+  assertTrue(Str.includes("none.md に当たるファイルが Git の一覧に無い")(message));
 });
 
 /** @hime5 vpa-textlint.test.text-checks.sources-alone */
@@ -251,6 +251,43 @@ const lintsSourcesAlone = Effect.gen(function* lintsSourcesAlone() {
       { files: 2, places: [...inNotes, "unused-directive notes/b.md:1:1"] },
     ],
   );
+});
+
+/** @hime5 vpa-textlint.test.text-checks.refuses-other-paths */
+const refusesOtherPaths = Effect.gen(function* refusesOtherPaths() {
+  const root = yield* projectWith('ignores: ["notes/c.md"], rules: { one: true }', {
+    ...NOTES,
+    "notes/c.md": "foo\n",
+  });
+  const given = ["guide.md", "notes/none.md", "notes/a.txt", "notes/c.md"];
+  const { message } = yield* Effect.flip(checked(root, given));
+  deepStrictEqual(Str.split(message, "\n"), [
+    "渡したパスに検査するファイルが無い",
+    "  notes/none.md に当たるファイルが Git の一覧に無い",
+    "  notes/a.txt は textlint の対象ではない",
+    "  notes/c.md は textlint の対象ではない",
+  ]);
+});
+
+/** @hime5 vpa-textlint.test.text-checks.own-files */
+const OWN_FILES: Files = {
+  ".textlintignore": "",
+  ".textlintrc": "{}\n",
+  "docs/.textlintrc.json": "{}\n",
+  "package.json": toJson({ name: "fixture", textlint: {} }),
+};
+
+/** @hime5 vpa-textlint.test.text-checks.refuses-own-files */
+const refusesOwnFiles = Effect.gen(function* refusesOwnFiles() {
+  const root = yield* projectWith("rules: { one: true }", { ...NOTES, ...OWN_FILES });
+  const { message } = yield* Effect.flip(checked(root));
+  deepStrictEqual(Str.split(message, "\n"), [
+    "vite.config.ts の外に設定がある。必要なものを vite.config.ts の textlint に移して消す",
+    "  .textlintignore",
+    "  .textlintrc",
+    "  docs/.textlintrc.json",
+    "  package.json の textlint",
+  ]);
 });
 
 /** @hime5 vpa-textlint.test.text-checks.first-byte */
@@ -294,6 +331,9 @@ const NO_PRESET = "a textlint preset with rules and rulesConfig";
 /** @hime5 vpa-textlint.test.text-checks.no-plugin */
 const NO_PLUGIN = "a textlint plugin with a Processor";
 
+/** @hime5 vpa-textlint.test.text-checks.no-comments */
+const NO_COMMENTS = "filters の comments が有効でないと何も調べない";
+
 /** @hime5 vpa-textlint.test.text-checks.refused */
 const REFUSED: Files = {
   "rule: { one: true }": 'at ["rule"]',
@@ -302,6 +342,7 @@ const REFUSED: Files = {
   "rules: { one: true }, sources: [{ files: [], rules: { two: true } }]":
     'at ["sources"][0]["files"]',
   'rules: { one: true }, ignores: ["!guide.md"]': 'at ["ignores"][0]',
+  'rules: { one: true }, ignores: ["**"]': "検査するファイルが 0 件",
   "rules: { one: true }, presets: { one: {} }": 'at ["presets"]["one"]',
   "rules: { one: true }, presets: { one: { rules: 1, rulesConfig: {} } }": NO_PRESET,
   "rules: { one: true }, presets: { one: { rules: { foo: 1 }, rulesConfig: {} } }": NO_PRESET,
@@ -328,6 +369,9 @@ const REFUSED: Files = {
   'rules: { one: true }, sources: [{ files: ["notes/*"] }]': "sources[0] の有効なルールが 0 個",
   'rules: { one: true }, sources: [{ files: ["notes/*", "note/*"], rules: { two: true } }]':
     "sources[0].files の note/* に合うファイルが 0 件",
+  "rules: { one: true }, reportUnusedDirectives: true": NO_COMMENTS,
+  "rules: { one: true }, filterModules: { comments, notes: comments }, filters: { notes: true }, reportUnusedDirectives: true":
+    NO_COMMENTS,
 };
 
 /** @hime5 vpa-textlint.test.text-checks.refuses-what-cannot-take-effect */
@@ -482,7 +526,8 @@ const TYPESCRIPT_RULE = lines(
   "",
   "const rule: TextlintRuleModule = (context) => ({",
   "  [context.Syntax.Document](node): void {",
-  '    context.report(node, new context.RuleError("typed"));',
+  "    const told = [context.getConfigBaseDir(), context.getFilePath()];",
+  '    context.report(node, new context.RuleError(told.join(" ")));',
   "  },",
   "});",
   "",
@@ -491,6 +536,7 @@ const TYPESCRIPT_RULE = lines(
 
 /** @hime5 vpa-textlint.test.text-checks.runs-packages */
 const runsPackages = Effect.gen(function* runsPackages() {
+  const path = yield* Path.Path;
   const root = yield* projectWith(
     'rules: { "preset-first": { shared: false }, "preset-second": true, typed: true }',
     {
@@ -506,8 +552,13 @@ const runsPackages = Effect.gen(function* runsPackages() {
       "guide.md": DIRTY,
     },
   );
-  const outcome = yield* checked(root);
-  deepStrictEqual(placesOf(outcome), ["second/shared guide.md:1:1", "typed guide.md:1:1"]);
+  const { findings } = yield* checked(root);
+  const told = pipe(
+    findings,
+    Arr.map(({ rule, message }) => `${rule}: ${message}`),
+    sorted,
+  );
+  deepStrictEqual(told, ["second/shared: shared", `typed: ${root} ${path.join(root, "guide.md")}`]);
 });
 
 /** @hime5 vpa-textlint.test.text-checks.reports-unused-directives */
@@ -602,6 +653,22 @@ layer(nodeLayer)("textlintCheck", (it) => {
   it.effect("reports a file that no rule could read", () => reportsUnreadFiles);
 
   it.effect(
+    "reports once a comment that hides nothing in any pass over the file",
+    () => reportsUnusedDirectives,
+  );
+
+  it.effect(
+    "fixes the text of a file, never the text that a plugin made of it",
+    () => fixesOnlyItsOwnText,
+  );
+});
+
+layer(nodeLayer)("the settings of textlint", (it) => {
+  it.effect("names every given path that leads to no file to lint", () => refusesOtherPaths);
+
+  it.effect("refuses the settings that textlint reads by itself", () => refusesOwnFiles);
+
+  it.effect(
     "fails on settings that cannot take effect and says which",
     () => refusesWhatCannotTakeEffect,
   );
@@ -611,20 +678,13 @@ layer(nodeLayer)("textlintCheck", (it) => {
     () => composesLikeTextlint,
   );
 
-  it.effect("runs a rule that another preset has off, and rules in TypeScript", () => runsPackages);
-
   it.effect(
-    "reports once a comment that hides nothing in any pass over the file",
-    () => reportsUnusedDirectives,
+    "runs a rule that another preset has off, and rules in TypeScript that ask where they are",
+    () => runsPackages,
   );
 
   it.effect(
     "reads files with the given plugins first and reports what they cannot read",
     () => readsWithGivenPlugins,
-  );
-
-  it.effect(
-    "fixes the text of a file, never the text that a plugin made of it",
-    () => fixesOnlyItsOwnText,
   );
 });
