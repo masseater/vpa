@@ -4,7 +4,7 @@ Follow `mstyle`, a skill in the `mstyle` plugin of [masseater/agent-plugins](git
 
 Each workspace has its own AGENTS.md describing it and the rules that apply only there. Read it before changing that workspace.
 
-This repository holds the base package that puts tools in the `vite.config.ts` of a Vite+ repository, the packages of the tools it carries (commitlint, textlint, fallow, attw, git hooks, CLI and apt dependencies, agent skills), the presets that set several of these tools at once, and the frame that linters built as such tools share. [masseater/ecosystems](github:masseater/ecosystems) and the linter repositories use it only through npm.
+This repository holds the base package that puts tools in the `vite.config.ts` of a Vite+ repository, the packages of the tools it carries (commitlint, textlint, fallow, attw, git hooks, CLI and apt dependencies, agent skills), the presets that set several of these tools at once, the frame that linters built as such tools share, and the linter for JSON, YAML and Markdown whose readers other linters build on. [masseater/ecosystems](github:masseater/ecosystems) and the linter repositories use it only through npm.
 
 ## Tech stack
 
@@ -23,4 +23,4 @@ The base stack is TypeScript 7, Effect and Vite+.
 - Build every check of the repository into msch. Do not create checks anywhere else.
 - Do not write the owner's email address in this repository.
 - A directory under `libs/` is named after its npm package, so `libs/<name>` is `@r_masseater/<name>`.
-- The base package imports no tool. A tool package imports the base package and nothing from another tool. `vpa-presets` imports types from the tools whose keys its presets write, and nothing else from them.
+- The base package imports no tool. A tool package imports the base package and nothing from another tool, and a linter also imports `vpa-lintframe`. `vpa-presets` imports types from the tools whose keys its presets write, and nothing else from them.
