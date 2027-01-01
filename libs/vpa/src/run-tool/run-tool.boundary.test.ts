@@ -57,6 +57,7 @@ const words = defineTool({
   module: import.meta.url,
   settings: SettingsSchema,
   ownConfigFiles: [".wordsrc"],
+  ownManifestKeys: ["words"],
   takes: "pathspecs",
   fixes: false,
   check: checkWords,
@@ -136,6 +137,15 @@ const rejectsConfigFiles = Effect.gen(function* rejectsConfigFiles() {
   assertTrue(Str.includes(".wordsrc")(message));
 });
 
+/** @hime5 vpa.test.run-tool.rejects-manifest-keys */
+const rejectsManifestKeys = Effect.gen(function* rejectsManifestKeys() {
+  const config = { "vite.config.ts": configOf('{ words: ["good"] }') };
+  const message = yield* failureOf({ ...config, "package.json": '{ "words": {} }\n' });
+  const { findings } = yield* checkWith({ ...config, "package.json": '{ "name": "words" }\n' });
+  assertTrue(Str.includes("package.json の words")(message));
+  deepStrictEqual(findings, []);
+});
+
 /** @hime5 vpa.test.run-tool.counts */
 const COUNTS = ["files", "packages", "rules", "commits"] as const;
 
@@ -213,6 +223,10 @@ layer(fixtureLayer)("running a tool", (it) => {
 
   it.effect("fails when a config file of the tool sits outside vite.config.ts", () =>
     Effect.scoped(rejectsConfigFiles),
+  );
+
+  it.effect("fails when package.json has a key of the tool", () =>
+    rejectsManifestKeys.pipe(Effect.scoped, Effect.orDie),
   );
 
   it.effect("fails when the check looked at no file or package, or had no rule", () =>

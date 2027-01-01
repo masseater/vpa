@@ -90,6 +90,9 @@ const lintedIn = (
 /** @hime5 vpa-presets.test.compose-boundary.root */
 const ROOT = "vite.config.ts";
 
+/** @hime5 vpa-presets.test.presets-boundary.heading */
+const HEADING = 2;
+
 /** @hime5 vpa-presets.test.compose-boundary.strict-limit */
 const STRICT = 1;
 
@@ -217,6 +220,85 @@ const bansDependencies = Effect.gen(function* bans() {
   ]);
 });
 
+const refusalOf = (sources: Parameters<ReturnType<typeof composeFrom>>[0]): Effect.Effect<string> =>
+  composeFrom(BUILT_IN)(sources, Option.none()).pipe(
+    Effect.match({
+      onFailure: ({ message }) => pipe(Str.split(message, "\n"), Arr.drop(HEADING), Arr.join("\n")),
+      onSuccess: () => "composes",
+    }),
+  );
+
+const formatting = (stagedMemory: string): object => ({ presets: { "vp-fmt": { stagedMemory } } });
+
+/** @hime5 vpa-presets.test.presets-boundary.refuses-split-choices */
+const refusesSplitChoices = Effect.gen(function* refuses() {
+  const shared = { name: "msch", isDistributor: true, config: formatting("4GiB") };
+  const told = yield* Effect.forEach(
+    [formatting("4GiB"), { presets: { "vp-fmt": true } }],
+    (config) => refusalOf([shared, { name: ROOT, config }]),
+    { concurrency: 1 },
+  );
+  deepStrictEqual(told, [
+    "composes",
+    `1. presets › vp-fmt の引数が食い違う
+   msch は {"stagedMemory":"4GiB"}
+   vite.config.ts は true
+   どちらかを消すか、同じにする
+`,
+  ]);
+});
+
+/** @hime5 vpa-presets.test.presets-boundary.limits-go-takes */
+const LIMITS_OF_GO = {
+  "4GiB": true,
+  "1.5GiB": false,
+  "-1GiB": false,
+  "1e3MiB": false,
+  "0GiB": false,
+};
+
+/** @hime5 vpa-presets.test.presets-boundary.takes-limits-of-go */
+const takesLimitsOfGo = Effect.gen(function* takes() {
+  const told = yield* Effect.forEach(
+    Rec.keys(LIMITS_OF_GO),
+    (limit) => refusalOf([{ name: ROOT, config: formatting(limit) }]),
+    { concurrency: 1 },
+  );
+  deepStrictEqual(
+    pipe(
+      told,
+      Arr.map((text) => text === "composes"),
+    ),
+    Rec.values(LIMITS_OF_GO),
+  );
+});
+
+/** @hime5 vpa-presets.test.presets-boundary.directories */
+const DIRECTORIES = {
+  "": true,
+  "libs/a": true,
+  ".": false,
+  "./libs/a": false,
+  "libs/a/": false,
+  "apps/[id]": false,
+};
+
+/** @hime5 vpa-presets.test.presets-boundary.refuses-directories */
+const refusesDirectories = Effect.gen(function* refuses() {
+  const told = yield* Effect.forEach(
+    Rec.keys(DIRECTORIES),
+    (directory) => refusalOf([{ name: ROOT, directory, config: {} }]),
+    { concurrency: 1 },
+  );
+  deepStrictEqual(
+    pipe(
+      told,
+      Arr.map((text) => text === "composes"),
+    ),
+    Rec.values(DIRECTORIES),
+  );
+});
+
 /** @hime5 vpa-presets.test.presets-boundary.entry */
 const ENTRY = "src/index.ts";
 
@@ -255,4 +337,15 @@ layer(platformLayer)("the composed settings", (it) => {
   it.effect("are taken by Oxlint, Oxfmt and fallow when all presets are on", () =>
     takenByTheTools.pipe(Effect.scoped),
   );
+});
+
+layer(platformLayer)("what cannot be composed", (it) => {
+  it.effect(
+    "is one preset with two different choices for the same files",
+    () => refusesSplitChoices,
+  );
+
+  it.effect("is a memory limit that Go does not read", () => takesLimitsOfGo);
+
+  it.effect("is a directory that is no plain path from the root", () => refusesDirectories);
 });

@@ -265,6 +265,14 @@ const STYLED_PROJECT: Files = {
     "\n",
   ),
   "src/card.ts": 'export const card = { tag: "p", className: "framed" };\n',
+  "src/find.ts": Arr.join(
+    [
+      'export const find = (root: ParentNode) => [root.querySelector(".class-list"), root.closest("plainly")];',
+      'export const columnsOf = (className: string) => ({ [className]: "nowhere" });',
+      "",
+    ],
+    "\n",
+  ),
   "src/look.test.ts": 'import { html } from "effect/ui/html";\n\nhtml.p.class("tested")();\n',
   "src/look.css": pipe(
     [

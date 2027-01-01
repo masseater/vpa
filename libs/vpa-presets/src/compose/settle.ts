@@ -21,8 +21,14 @@ import { isHeardIn } from "./speaker.ts";
 import { writtenAmong } from "./topic.ts";
 import type { Line, Topic } from "./topic.ts";
 
-/** @hime5 vpa-presets.compose.shared-fields */
-const SHARED_FIELDS = ["ignoreDependencies", "jsPlugins", "plugins"];
+/** @hime5 vpa-presets.compose.shared-field */
+const SHARED_FIELD = "ignoreDependencies";
+
+/** @hime5 vpa-presets.compose.lowest-level */
+const LOWEST_LEVEL = 0;
+
+/** @hime5 vpa-presets.compose.turned-off */
+const TURNED_OFF: readonly unknown[] = ["allow", "off", LOWEST_LEVEL];
 
 const byRank = Arr.sortBy(
   Ord.mapInput(Ord.Boolean, ({ isWeak }: Line) => !isWeak),
@@ -77,7 +83,7 @@ const leaksIn = (topic: Topic): readonly Problem[] => {
     );
   return pipe(
     topic.lines,
-    Arr.filter(() => Arr.isReadonlyArrayEmpty(Arr.intersection(topic.path, SHARED_FIELDS))),
+    Arr.filter(() => !Arr.contains(topic.path, SHARED_FIELD)),
     Arr.filter(({ by, area }) => by.directory !== "" && isEverywhere(area)),
     Arr.filter(Predicate.not(isKnownAtRoot)),
     Arr.map((line) => leaking(topic, line)),
@@ -90,7 +96,7 @@ const isKeepingOptions =
     const values = pipe(Arr.intersection(covering, written), Arr.map(Struct.get("value")));
     const isBare = pipe(
       Arr.last(values),
-      Option.exists((value) => value !== "off" && !Arr.isArray(value)),
+      Option.exists((value) => !Arr.contains(TURNED_OFF, value) && !Arr.isArray(value)),
     );
     return isBare && pipe(values, Arr.some(Arr.isArray));
   };

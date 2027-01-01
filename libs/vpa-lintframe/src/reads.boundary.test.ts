@@ -321,6 +321,17 @@ const remembers = Effect.gen(function* remembers() {
   deepStrictEqual(fresh, first);
 });
 
+/** @hime5 vpa-lintframe.test.reads-boundary.keeps-what-did-not-change */
+const keepsWhatDidNotChange = Effect.gen(function* keepsWhatDidNotChange() {
+  const root = yield* repository;
+  const tree = yield* treeIn(root);
+  yield* checked(root);
+  yield* inTurn(written("b.md", "still nothing"), aged)(tree);
+  const second = yield* checked(root);
+  const third = yield* checked(root);
+  deepStrictEqual([second.linted, third.linted], [["b.md"], []]);
+});
+
 const looksAgainAfter = (
   change: Edit,
   note = "a.md",
@@ -394,6 +405,13 @@ const CHANGES: readonly Change[] = [
     change: inTurn(folder("lost/gone"), written("lost/gone/away.txt", "back")),
   },
   { name: "the names in a folder", change: written("parts/three.txt", "three") },
+  {
+    name: "the names that git ignores in a folder",
+    change: inTurn(
+      written(".git/info/exclude", "parts/hidden.txt\n"),
+      written("parts/hidden.txt", "hidden"),
+    ),
+  },
   { name: "what git lists", change: written(".git/info/exclude", "parts/two.txt\n") },
   {
     name: "what git lists below a folder",
@@ -426,6 +444,10 @@ const UNDONE: readonly (Edits & { readonly name: string })[] = [
 
 layer(fixtureLayer)("remembering what a rule found in other files", (it) => {
   it.effect("reads nothing again when nothing changed", () => Effect.scoped(remembers));
+
+  it.effect("keeps what it knows of the files that did not change", () =>
+    keepsWhatDidNotChange.pipe(Effect.scoped, Effect.orDie),
+  );
 
   it.effect.each(CHANGES)("checks again after a change of $name", ({ change, note }) =>
     Effect.scoped(looksAgainAfter(change, note)),

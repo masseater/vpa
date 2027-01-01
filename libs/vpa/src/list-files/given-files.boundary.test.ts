@@ -187,6 +187,7 @@ const agreesWithGit = Effect.gen(function* agreesWithGit() {
     ["a.md", "docs", "docs/deep", "日本/語 語.md"],
     Arr.flatMap((name) => formsOf(root, name)),
     Arr.appendAll([".", "./", root, `${root}/`, ":(literal)", ":(literal)app/[id]/page.md"]),
+    Arr.appendAll(["app/[id]/page.md", "app/?/page.md", "docs/*.md", ":(glob)**/*.md", ":/docs"]),
   );
   const found = yield* Effect.forEach(
     given,

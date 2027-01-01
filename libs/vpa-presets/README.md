@@ -12,7 +12,7 @@ This is a personal project by masseater. It is unofficial and has no affiliation
 - **Ban**: a part that names files (`bannedFiles`) or packages (`fallow.bannedDependencies`) that have no place beside the decision. The tool `bannedFiles` reports the files, `vpa-fallow` the packages.
 - **Exception**: a value that is wanted otherwise than a preset asks for, written under `except` with the name of that preset and a reason. An exception that changes nothing is an error.
 - **Distributor and repository**: the config that hands the presets out decides, and a repository adds to it. A repository cannot switch a rule off, take files out of a check or keep a banned file, not even with a reason. It can give a rule that stays on other options, and name packages that `fallow` must allow or ignore.
-- **Composition**: `composeWith` turns the `presets` of all configs into the settings of the tools. The order in which presets, exceptions and configs are written never matters. It builds only the keys that it is asked for: a part written as a function runs once, and only when its key is wanted.
+- **Composition**: `composeWith` turns the `presets` of all configs into the settings of the tools. The order in which presets, exceptions and configs are written never matters. It builds only the keys that it is asked for: a part written as a function runs only when its key is wanted, once for each directory in which its preset is on.
 
 ## Usage
 
@@ -50,6 +50,12 @@ const composed = composeWith({})(
 
 export default defineConfig(await Effect.runPromise(composed));
 ```
+
+```json
+{ "scripts": { "prepare": "vp config" } }
+```
+
+`fallow` counts the packages that `vite.config.ts` runs as used only when a script, a hook or a workflow runs `vp`.
 
 ```sh
 vp run verify

@@ -130,6 +130,11 @@ const pluginsIn = (sections: readonly Section[]): readonly string[] =>
     Arr.flatMap((plugin) => textsIn(recordOf(plugin)["name"] ?? plugin)),
   );
 
+const namingHint = (plugin: string): readonly string[] =>
+  Arr.liftPredicate(() => Str.isNonEmpty(plugin))(
+    `jsPlugins で読むなら、{ name: "${plugin}", specifier: "<読み込む場所>" } の形で名前を付ける`,
+  );
+
 const unloadedIn = (sections: readonly Section[]): readonly Problem[] => {
   const { plugins = [], jsPlugins = [], rules = [] } = fieldsIn(sections);
   const loaded = pluginsIn([...plugins, ...jsPlugins]);
@@ -145,6 +150,7 @@ const unloadedIn = (sections: readonly Section[]): readonly Problem[] => {
             `lint › rules › ${rule} のプラグインを読み込んでいない`,
             `${voiceText(by)}が求める`,
             `「${pluginOf(rule)}」が plugins にも jsPlugins にも無い。ルールは「eslint/max-lines」の形で書く`,
+            ...namingHint(pluginOf(rule)),
           ),
         ),
       ),

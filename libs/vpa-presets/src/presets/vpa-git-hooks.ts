@@ -13,8 +13,8 @@ export const vpaGitHooks = definePreset({
       files: [
         "**/.husky/**",
         "**/.lefthook/**",
-        "**/{lefthook,.lefthook}.*",
-        "**/{lefthook,.lefthook}-local.*",
+        "**/{lefthook,.lefthook}.{json,jsonc,toml,yaml,yml}",
+        "**/{lefthook,.lefthook}-local.{json,jsonc,toml,yaml,yml}",
       ],
     },
     fallow: { bannedDependencies: ["husky", "lefthook"] },
