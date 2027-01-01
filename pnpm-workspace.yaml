@@ -86,6 +86,8 @@ permissions:
     skills: true
   "@r_masseater/vpa-lintframe":
     skills: true
+  "@r_masseater/vpa-presets":
+    skills: true
   "@r_masseater/vpa-skills":
     skills: true
   "@r_masseater/vpa-textlint":
