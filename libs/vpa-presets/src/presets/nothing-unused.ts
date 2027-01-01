@@ -56,7 +56,6 @@ export const nothingUnused = definePreset({
         "css-dead-surface": "error",
         "css-broken-reference": "error",
         "stale-suppression": "error",
-        "missing-suppression-reason": "error",
       },
       bannedDependencies: ["knip"],
     },

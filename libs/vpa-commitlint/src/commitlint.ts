@@ -39,7 +39,7 @@ const parserOptionsOf = (loaded: QualifiedConfig): NonNullable<LintOptions["pars
 const lintOptionsOf = (loaded: QualifiedConfig): LintOptions => ({
   parserOpts: parserOptionsOf(loaded),
   plugins: loaded.plugins,
-  ignores: loaded.ignores ?? [],
+  ignores: [],
   defaultIgnores: loaded.defaultIgnores ?? true,
 });
 

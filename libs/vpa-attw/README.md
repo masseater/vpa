@@ -25,7 +25,7 @@ import { defineConfig } from "@r_masseater/vpa";
 import { attw } from "@r_masseater/vpa-attw";
 
 export default defineConfig({
-  attw: { ignoreResolutions: ["node10", "node16-cjs"] },
+  attw: {},
   run: {
     tasks: {
       attw: { ...attw().task, dependsOn: [{ task: "build", from: "dependencies" }] },

@@ -162,6 +162,48 @@ const reportsGivenFiles = Effect.gen(function* reportsGivenFiles() {
   deepStrictEqual(outcome.files, GIVEN.length);
 });
 
+/** @hime5 vpa-fallow.test.fallow-check.reports-suppressions */
+const reportsSuppressions = Effect.gen(function* reportsSuppressions() {
+  const root = yield* directoryWith({
+    ...CLEAN_PROJECT,
+    "src/orphan.ts": "// fallow-ignore-file\nexport const orphan = 1;\n",
+    "src/[x] spare.test.ts":
+      "\n// fallow-ignore-next-line unused-export -- kept\nexport const spare = 1;\n",
+  });
+  const settings = { production: true };
+  const outcomes = yield* Effect.forEach(
+    [[], ["src/orphan.ts"]],
+    (given) => checked(root, settings, given),
+    { concurrency: "unbounded" },
+  );
+  const [every = [], given = []] = pipe(
+    outcomes,
+    Arr.map(({ findings }) =>
+      pipe(
+        findings,
+        Arr.filter(({ rule }) => rule === "suppression-comment"),
+      ),
+    ),
+  );
+  const advice = "Remove the comment and fix what fallow reports.";
+  const orphan: Finding = {
+    rule: "suppression-comment",
+    file: "src/orphan.ts",
+    line: 1,
+    message: `A fallow-ignore comment hides results. ${advice}`,
+  };
+  deepStrictEqual(every, [
+    {
+      rule: "suppression-comment",
+      file: "src/[x] spare.test.ts",
+      line: 2,
+      message: `A fallow-ignore comment hides results of unused-export. ${advice}`,
+    },
+    orphan,
+  ]);
+  deepStrictEqual(given, [orphan]);
+});
+
 /** @hime5 vpa-fallow.test.fallow-check.unused-packages */
 const UNUSED_PACKAGES: Files = {
   ...CLEAN_PROJECT,
@@ -615,7 +657,7 @@ interface Printed {
 /** @hime5 vpa-fallow.test.fallow-check.nothing-found */
 const NOTHING_FOUND: Printed = {
   code: 0,
-  sarif: toJson({ runs: [] }),
+  sarif: toJson({ runs: [], files: [] }),
   report: toJson({ gate_outcomes: {} }),
 };
 
@@ -680,7 +722,7 @@ const TALKING_STAND_IN: Files = {
     'console.error("loading ".repeat(200000));',
     'console.error("0.1s WARN given " + told.join(" and "));',
     "fs.writeFileSync(process.argv.at(-1), JSON.stringify({ gate_outcomes: {} }));",
-    "console.log(JSON.stringify({ runs: [] }));",
+    "console.log(JSON.stringify({ runs: [], files: [] }));",
   ]),
 };
 
@@ -711,7 +753,7 @@ const hearsAHiddenLog = Effect.gen(function* hearsAHiddenLog() {
 const TIME_TO_ANSWER = "300 millis";
 
 /** @hime5 vpa-fallow.test.fallow-check.others */
-const OTHERS = 4;
+const OTHERS = 5;
 
 /** @hime5 vpa-fallow.test.fallow-check.slow-stand-in */
 const SLOW_STAND_IN: Files = {
@@ -815,6 +857,8 @@ layer(nodeLayer)("fallowCheck", (it) => {
   );
 
   it.effect("reports the results of the given files only", () => reportsGivenFiles);
+
+  it.effect("reports every comment that hides a result of fallow", () => reportsSuppressions);
 
   it.effect("reports unused packages at the files that name them", () => reportsPackages);
 

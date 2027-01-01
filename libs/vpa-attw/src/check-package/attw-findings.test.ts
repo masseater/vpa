@@ -13,7 +13,6 @@ import {
 } from "effect";
 import { array, boolean, constantFrom, nat, record, uniqueArray } from "fast-check";
 
-import type { Settings } from "#/settings.ts";
 import type {
   EntrypointInfo,
   EntrypointResolutionProblem,
@@ -70,7 +69,6 @@ interface Showing {
 interface Package {
   readonly problems: readonly Named[];
   readonly showings: readonly Showing[];
-  readonly settings: Settings;
   readonly offersNothing: boolean;
   readonly wildcards: readonly string[];
 }
@@ -116,8 +114,8 @@ const WRITTEN = `"${IMPORTED}"`;
 /** @hime5 vpa-attw.test.attw-findings.longest-shown-line */
 const LONGEST_SHOWN_LINE = 500;
 
-/** @hime5 vpa-attw.test.attw-findings.counts-by-default */
-const COUNTS_BY_DEFAULT: Readonly<Record<ResolutionKind, boolean>> = {
+/** @hime5 vpa-attw.test.attw-findings.counts */
+const COUNTS: Readonly<Record<ResolutionKind, boolean>> = {
   node10: false,
   "node16-cjs": false,
   "node16-esm": true,
@@ -125,7 +123,7 @@ const COUNTS_BY_DEFAULT: Readonly<Record<ResolutionKind, boolean>> = {
 };
 
 /** @hime5 vpa-attw.test.attw-findings.resolutions */
-const RESOLUTIONS = Rec.keys(COUNTS_BY_DEFAULT);
+const RESOLUTIONS = Rec.keys(COUNTS);
 
 /** @hime5 vpa-attw.test.attw-findings.wildcards */
 const WILDCARDS = ["./icons/*", "./parts/*.js"];
@@ -326,7 +324,6 @@ const shownBy = (
   {
     problems,
     showings,
-    settings,
     ...entryPoints
   }: Omit<Package, "problems"> & {
     readonly problems: readonly Problem[];
@@ -334,19 +331,16 @@ const shownBy = (
   textOf: (file: string) => string,
 ): readonly Shown[] =>
   pipe(
-    findingsOf(
-      {
-        analysis: {
-          packageName: PACKAGE,
-          entrypoints: { ".": entryOf(".", showings), "./other": entryOf("./other", showings) },
-          problems,
-        },
-        entryPoints: { ...entryPoints, withoutCode: [] },
-        explanations: EXPLANATIONS,
-        textOf,
+    findingsOf({
+      analysis: {
+        packageName: PACKAGE,
+        entrypoints: { ".": entryOf(".", showings), "./other": entryOf("./other", showings) },
+        problems,
       },
-      settings,
-    ),
+      entryPoints: { ...entryPoints, withoutCode: [] },
+      explanations: EXPLANATIONS,
+      textOf,
+    }),
     Arr.map(({ rule, message, place }) => ({
       ...Option.getOrElse(place, () => MANIFEST),
       rule,
@@ -378,21 +372,8 @@ const reportOf = ({ problems, ...given }: Package): readonly Shown[] =>
     () => textIn(spotOf("")),
   );
 
-const countsFor =
-  ({ ignoreResolutions }: Settings) =>
-  (resolution: ResolutionKind): boolean =>
-    Option.fromUndefinedOr(ignoreResolutions).pipe(
-      Option.match({
-        onNone: () => COUNTS_BY_DEFAULT[resolution],
-        onSome: (ignored) => !Arr.contains(ignored, resolution),
-      }),
-    );
-
 const expectedReport = (given: Package): readonly Shown[] => {
-  const { problems, showings, settings, offersNothing, wildcards } = given;
-  const ignoredKinds = Option.fromUndefinedOr(settings.ignoreProblems).pipe(
-    Option.getOrElse((): readonly string[] => []),
-  );
+  const { problems, showings, offersNothing, wildcards } = given;
   const isShownIn = (problem: Named, resolution: ResolutionKind): boolean =>
     pipe(
       showings,
@@ -402,11 +383,10 @@ const expectedReport = (given: Package): readonly Shown[] => {
   const resolutionsOf = (problem: Named): readonly ResolutionKind[] =>
     pipe(
       RESOLUTIONS,
-      Arr.filter(countsFor(settings)),
+      Arr.filter((resolution) => COUNTS[resolution]),
       Arr.filter((resolution) => isShownIn(problem, resolution)),
     );
-  const isExpected = ({ kind }: Named): boolean =>
-    !Arr.contains(ignoredKinds, kind) && (kind !== "NoResolution" || !offersNothing);
+  const isExpected = ({ kind }: Named): boolean => kind !== "NoResolution" || !offersNothing;
   const reported = pipe(
     Arr.dedupe(problems),
     Arr.filter(isExpected),
@@ -445,27 +425,17 @@ const showingArb = record({
   index: nat({ max: 2 }),
 });
 
-/** @hime5 vpa-attw.test.attw-findings.settings-arb */
-const settingsArb = record(
-  {
-    ignoreResolutions: uniqueArray(resolutionArb),
-    ignoreProblems: uniqueArray(kindArb, { maxLength: 4 }),
-  },
-  { requiredKeys: [] },
-);
-
 /** @hime5 vpa-attw.test.attw-findings.plain */
 const PLAIN: Package = {
   problems: [{ kind: "UntypedResolution", name: "one" }],
   showings: [{ entry: ".", resolution: "bundler", index: START }],
-  settings: {},
   offersNothing: false,
   wildcards: [],
 };
 
 /** @hime5 vpa-attw.test.attw-findings.package-cases */
 const PACKAGE_CASES: Readonly<Record<string, Package>> = {
-  "a problem that only an ignored resolution shows": {
+  "a problem that only the resolutions of CommonJS show": {
     ...PLAIN,
     showings: [
       { entry: ".", resolution: "node10", index: START },
@@ -480,19 +450,6 @@ const PACKAGE_CASES: Readonly<Record<string, Package>> = {
     ],
   },
   "a problem that no resolution shows": { ...PLAIN, showings: [] },
-  "a problem of an ignored kind": {
-    ...PLAIN,
-    settings: { ignoreProblems: ["UntypedResolution"] },
-  },
-  "a resolution that the settings ignore": {
-    ...PLAIN,
-    settings: { ignoreResolutions: ["bundler"] },
-  },
-  "no ignored resolution": {
-    ...PLAIN,
-    showings: [{ entry: ".", resolution: "node10", index: START }],
-    settings: { ignoreResolutions: [] },
-  },
   "one of two problems is shown": {
     ...PLAIN,
     problems: [
@@ -546,12 +503,11 @@ oracleProperty({
   owns: [
     "src/check-package/attw-findings.ts#findingsOf",
     "src/check-package/attw-findings.ts#shownIn",
-    "src/settings.ts#DEFAULT_IGNORED_RESOLUTIONS",
-    "src/settings.ts#RESOLUTIONS",
+    "src/check-package/attw-findings.ts#RESOLUTIONS",
   ],
   law: {
     statement:
-      "A problem of a package is one finding, which lists the resolutions that show it and are not ignored. It is none when no such resolution shows it, when its kind is ignored or when it is the missing entry point of a package that offers nothing to import. Every entry point with a wildcard that stands for code is a finding too.",
+      "A problem of a package is one finding, which lists the resolutions of ES modules and bundlers that show it. It is none when no such resolution shows it or when it is the missing entry point of a package that offers nothing to import. Every entry point with a wildcard that stands for code is a finding too.",
     authority: AUTHORITY,
     limits: "At most three problems of any kind, two entry points and two wildcards.",
   },
@@ -559,7 +515,6 @@ oracleProperty({
     arbitrary: record({
       problems: array(namedArb, { maxLength: 3 }),
       showings: array(showingArb, { maxLength: 5 }),
-      settings: settingsArb,
       offersNothing: boolean(),
       wildcards: uniqueArray(wildcardArb),
     }),

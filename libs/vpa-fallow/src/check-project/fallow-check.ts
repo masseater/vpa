@@ -11,6 +11,7 @@ import type { Finding, Outcome, ToolError, ToolServices } from "#/tool-types.ts"
 
 import { analyzedFiles } from "./fallow-files.ts";
 import { idleFindings } from "./fallow-idle.ts";
+import { suppressionFindings } from "./fallow-suppressions.ts";
 
 type ToolContext = Parameters<
   NonNullable<Parameters<typeof defineTool<string, Settings, unknown>>[0]["check"]>
@@ -98,12 +99,14 @@ const outcomeOf = (
   launch: Launch,
 ): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* outcome() {
-    const [reads, given] = yield* Effect.all([readsOf(launch, RUNS), givenIn(context, launch)], {
-      concurrency: "unbounded",
-    });
+    const [reads, given, suppressions] = yield* Effect.all(
+      [readsOf(launch, RUNS), givenIn(context, launch), suppressionFindings(launch)],
+      { concurrency: "unbounded" },
+    );
     const idle = yield* idleFindings(launch, reads);
     const findings = yield* withoutWrittenClasses(context.root, reads, findingsOf(reads, given));
-    return { findings: [...findings, ...idle], files: inspected(reads, given) };
+    const hidden = pipe(suppressions, Arr.filter(isAsked(given)));
+    return { findings: [...findings, ...hidden, ...idle], files: inspected(reads, given) };
   });
 
 /** @internal */

@@ -47,7 +47,6 @@ export interface TextlintSource extends TextlintSwitches {
 /** @hime5 vpa-textlint.settings.textlint-settings */
 export interface TextlintSettings extends PassSettings {
   readonly ignores?: readonly string[];
-  readonly reportUnusedDirectives?: boolean;
   readonly sources?: readonly TextlintSource[];
 }
 
@@ -157,7 +156,6 @@ export const SettingsSchema: Schema.Codec<TextlintSettings> = Schema.Struct({
     Schema.declare(isPlugin, { expected: "a textlint plugin with a Processor" }),
   ),
   ignores: IgnoredGlobSchema.pipe(Schema.Array, Schema.optionalKey),
-  reportUnusedDirectives: Schema.optionalKey(Schema.Boolean),
   sources: SourceSchema.pipe(Schema.Array, Schema.optionalKey),
 }).check(Schema.makeFilter(unnamedIn));
 

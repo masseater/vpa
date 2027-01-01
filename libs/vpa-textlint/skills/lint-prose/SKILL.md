@@ -1,6 +1,6 @@
 ---
 name: lint-prose
-description: Use when a Vite+ repository must lint Markdown or other prose with textlint configured in the textlint key of vite.config.ts, through @r_masseater/vpa-textlint, including presets, filters and plugins passed as modules, text files other than Markdown, and reporting textlint-disable comments that hide nothing. Also use when moving a .textlintrc or .textlintignore into vite.config.ts.
+description: Use when a Vite+ repository must lint Markdown or other prose with textlint configured in the textlint key of vite.config.ts, through @r_masseater/vpa-textlint, including presets, filters and plugins passed as modules, and text files other than Markdown. Also use when moving a .textlintrc or .textlintignore into vite.config.ts.
 ---
 
 # lint-prose
@@ -43,14 +43,15 @@ description: Use when a Vite+ repository must lint Markdown or other prose with 
 
 ## Core Patterns
 
-### Modules, other files and unused directives
+### Modules and other files
 
-Before adding `presets`, `filterModules`, `pluginModules`, `sources` or `reportUnusedDirectives`, read [textlint settings](references/textlint.md): a module given there must also be turned on by name, and `sources` entries do not inherit `rules`.
+Before adding `presets`, `filterModules`, `pluginModules` or `sources`, read [textlint settings](references/textlint.md): a module given there must also be turned on by name, and `sources` entries do not inherit `rules`.
 
 ## Common Mistakes
 
 - **No rule turned on.** A key without `rules` runs 0 rules, which fails the run.
 - **Rules from a package that is not installed.** textlint fails to load the rule; install it in the repository.
+- **Hiding a message with a comment.** `textlint-disable` comments hide nothing, and turning on textlint-filter-rule-comments in `filters` fails the run. Fix the sentence, or change the rule in `rules`.
 
 ## Completion
 
@@ -62,4 +63,3 @@ Before adding `presets`, `filterModules`, `pluginModules`, `sources` or `reportU
 - [textlint.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-textlint/src/textlint.ts)
 - [text-checks.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-textlint/src/text-checks.ts)
 - [settings.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-textlint/src/settings.ts)
-- [unused-directives.ts](https://github.com/masseater/vpa/blob/dd75d529de09cacdd0f9dd0ecc0402ab2d194a50/libs/vpa-textlint/src/unused-directives.ts)

@@ -26,7 +26,7 @@ const STAND_IN = Arr.join(
     'const fs = require("node:fs");',
     'const config = process.argv[process.argv.indexOf("--config") + 1];',
     "fs.writeFileSync(process.argv.at(-1), JSON.stringify({ gate_outcomes: {} }));",
-    "console.log(JSON.stringify({ runs: [] }));",
+    "console.log(JSON.stringify({ runs: [], files: [] }));",
     'console.error("0.1s WARN " + fs.readFileSync(config, "utf8"));',
     "",
   ],

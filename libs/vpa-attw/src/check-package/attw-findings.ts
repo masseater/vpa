@@ -1,8 +1,6 @@
 import { toJson, withoutPrefix } from "@r_masseater/quinvaro";
 import { Array as Arr, HashSet, Match, Option, Record as Rec, String as Str, pipe } from "effect";
 
-import { DEFAULT_IGNORED_RESOLUTIONS, RESOLUTIONS } from "#/settings.ts";
-import type { Settings } from "#/settings.ts";
 import type { Finding } from "#/tool-types.ts";
 import type { ProblemKindInfo } from "#attw-upstream/problems.js";
 import type {
@@ -48,6 +46,9 @@ const START = 0;
 
 /** @hime5 vpa-attw.attw-findings.first-column */
 const FIRST_COLUMN = 1;
+
+/** @hime5 vpa-attw.attw-findings.resolutions */
+const RESOLUTIONS: readonly ResolutionKind[] = ["node16-esm", "bundler"];
 
 /** @hime5 vpa-attw.attw-findings.longest-shown-line */
 const LONGEST_SHOWN_LINE = 500;
@@ -184,16 +185,13 @@ const findingOf =
   };
 
 /** @internal */
-export const findingsOf = (checked: Checked, settings: Settings): readonly Reported[] => {
+export const findingsOf = (checked: Checked): readonly Reported[] => {
   const { offersNothing, wildcards } = checked.entryPoints;
-  const { ignoreResolutions = DEFAULT_IGNORED_RESOLUTIONS, ignoreProblems = [] } = settings;
   const subjectOf = subjectIn(checked);
-  const isWanted = ({ kind }: ToldProblem): boolean =>
-    !Arr.contains(ignoreProblems, kind) && !(offersNothing && kind === "NoResolution");
+  const isWanted = ({ kind }: ToldProblem): boolean => !(offersNothing && kind === "NoResolution");
   return [
     ...pipe(
       RESOLUTIONS,
-      Arr.difference(ignoreResolutions),
       Arr.flatMap((resolution) =>
         pipe(
           shownIn(checked.analysis, resolution),

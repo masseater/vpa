@@ -1,9 +1,5 @@
 import { TextlintPluginDescriptor } from "@textlint/kernel";
-import type {
-  TextlintKernelFilterRule,
-  TextlintKernelPlugin,
-  TextlintMessage,
-} from "@textlint/kernel";
+import type { TextlintKernelFilterRule, TextlintKernelPlugin } from "@textlint/kernel";
 
 type Processing = ReturnType<TextlintPluginDescriptor["processor"]["processor"]>;
 
@@ -15,13 +11,11 @@ export interface Watching {
   readonly plugin: TextlintKernelPlugin;
   readonly filterRule: TextlintKernelFilterRule;
   readonly sources: readonly string[];
-  readonly raised: readonly (readonly TextlintMessage[])[];
 }
 
 /** @internal */
 export const watching = (given: TextlintPluginDescriptor, extension: string): Watching => {
   const sources: string[] = [];
-  const raised: (readonly TextlintMessage[])[] = [];
 
   class Watched {
     private readonly inner = new TextlintPluginDescriptor(given.toKernel()).processor;
@@ -36,10 +30,7 @@ export const watching = (given: TextlintPluginDescriptor, extension: string): Wa
       const processing = this.inner.processor(extension);
       return {
         preProcess: (text, file) => processing.preProcess(text, file),
-        postProcess: (messages, file): ReturnType<Processing["postProcess"]> => {
-          raised.push([...messages]);
-          return processing.postProcess(messages, file);
-        },
+        postProcess: (messages, file) => processing.postProcess(messages, file),
       };
     }
   }
@@ -55,6 +46,5 @@ export const watching = (given: TextlintPluginDescriptor, extension: string): Wa
       options: true,
     },
     sources,
-    raised,
   };
 };

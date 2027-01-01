@@ -62,11 +62,8 @@ const MODULES = lines(
   "};",
   'export const one = { rules: { foo: word("foo", "good") }, rulesConfig: { foo: true } };',
   'export const two = { rules: { bar: word("bar", "best") }, rulesConfig: {} };',
-  "export const comments = (context) => ({",
-  "  [context.Syntax.Html](node) {",
-  '    const [, , ruleId] = context.getSource(node).split(" ");',
-  "    context.shouldIgnore([node.range[0], context.getSource().length], { ruleId });",
-  "  },",
+  "export const links = (context) => ({",
+  "  [context.Syntax.Link](node) { context.shouldIgnore(node.range, {}); },",
   "});",
   "const treeOf = (text) => {",
   "  const start = { line: 1, column: 0 };",
@@ -89,9 +86,9 @@ const MODULES = lines(
 
 const configWith = (settings: string): string =>
   lines(
-    'import { broken, comments, one, remarks, two } from "./modules.mjs";',
+    'import { broken, links, one, remarks, two } from "./modules.mjs";',
     "const presets = { one, two };",
-    "const filterModules = { comments };",
+    "const filterModules = { links };",
     "const pluginModules = { broken, remarks };",
     "const offIn = (modules) => Object.fromEntries(Object.keys(modules).map((name) => [name, false]));",
     `const given = { ${settings} };`,
@@ -222,34 +219,18 @@ const lintsSources = Effect.gen(function* lintsSources() {
 
 /** @hime5 vpa-textlint.test.text-checks.sources-alone */
 const SOURCES_ALONE =
-  'sources: [{ files: ["notes/*"], rules: { two: true }, filters: { comments: true } }]';
+  'sources: [{ files: ["notes/*"], rules: { two: true }, filters: { links: true } }]';
 
 /** @hime5 vpa-textlint.test.text-checks.lints-sources-alone */
 const lintsSourcesAlone = Effect.gen(function* lintsSourcesAlone() {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const root = yield* projectWith("", {
+  const root = yield* projectWith(SOURCES_ALONE, {
     ...NOTES,
-    "notes/b.md": "<!-- textlint-disable one/foo -->\n\nbar\n",
+    "notes/b.md": "[bar](b.md)\n\nbar\n",
   });
-  const outcomes = yield* Effect.forEach(
-    [SOURCES_ALONE, `${SOURCES_ALONE}, reportUnusedDirectives: true`],
-    (settings) =>
-      fs
-        .writeFileString(path.join(root, "vite.config.ts"), configWith(settings))
-        .pipe(Effect.andThen(checked(root))),
-    { concurrency: 1 },
-  );
-  const inNotes = ["two/bar notes/a.txt:1:5", "two/bar notes/b.md:3:1"];
+  const outcome = yield* checked(root);
   deepStrictEqual(
-    pipe(
-      outcomes,
-      Arr.map((outcome) => ({ files: outcome.files, places: placesOf(outcome) })),
-    ),
-    [
-      { files: 2, places: inNotes },
-      { files: 2, places: [...inNotes, "unused-directive notes/b.md:1:1"] },
-    ],
+    { files: outcome.files, places: placesOf(outcome) },
+    { files: 2, places: ["two/bar notes/a.txt:1:5", "two/bar notes/b.md:3:1"] },
   );
 });
 
@@ -332,7 +313,7 @@ const NO_PRESET = "a textlint preset with rules and rulesConfig";
 const NO_PLUGIN = "a textlint plugin with a Processor";
 
 /** @hime5 vpa-textlint.test.text-checks.no-comments */
-const NO_COMMENTS = "filters の comments が有効でないと何も調べない";
+const NO_COMMENTS = "filters で comments は有効にできない";
 
 /** @hime5 vpa-textlint.test.text-checks.refused */
 const REFUSED: Files = {
@@ -350,13 +331,13 @@ const REFUSED: Files = {
     NO_PRESET,
   "rules: { one: true }, presets: { one: { rules: one.rules } }": NO_PRESET,
   "rules: { one: true }, presets: { one: { rules: one.rules, rulesConfig: 1 } }": NO_PRESET,
-  "rules: { one: true }, filterModules: { comments: {} }":
-    'a textlint filter rule, which is a function\n  at ["filterModules"]["comments"]',
+  "rules: { one: true }, filterModules: { links: {} }":
+    'a textlint filter rule, which is a function\n  at ["filterModules"]["links"]',
   "rules: { one: true }, pluginModules: { remarks: {} }": 'at ["pluginModules"]["remarks"]',
   "rules: { one: true }, pluginModules: { remarks: { Processor: 1 } }": NO_PLUGIN,
   "rules: { one: true }, presets: { one, other: two }":
     'a module that rules names, with false to keep it off\n  at ["presets"]["other"]',
-  "rules: { one: true }, filterModules: { comments, other: comments }":
+  "rules: { one: true }, filterModules: { links, other: links }":
     'a module that filters names, with false to keep it off\n  at ["filterModules"]["other"]',
   "rules: { one: true }, pluginModules: { remarks, other: remarks }":
     'a module that plugins names, with false to keep it off\n  at ["pluginModules"]["other"]',
@@ -369,8 +350,10 @@ const REFUSED: Files = {
   'rules: { one: true }, sources: [{ files: ["notes/*"] }]': "sources[0] の有効なルールが 0 個",
   'rules: { one: true }, sources: [{ files: ["notes/*", "note/*"], rules: { two: true } }]':
     "sources[0].files の note/* に合うファイルが 0 件",
-  "rules: { one: true }, reportUnusedDirectives: true": NO_COMMENTS,
-  "rules: { one: true }, filterModules: { comments, notes: comments }, filters: { notes: true }, reportUnusedDirectives: true":
+  "rules: { one: true }, reportUnusedDirectives: true": 'at ["reportUnusedDirectives"]',
+  "rules: { one: true }, filterModules: { links, comments: links }, filters: { comments: true }":
+    NO_COMMENTS,
+  'rules: { one: true }, filterModules: { links, "textlint-filter-rule-comments": links }, sources: [{ files: ["notes/*"], rules: { two: true }, filters: { "textlint-filter-rule-comments": {} } }]':
     NO_COMMENTS,
 };
 
@@ -561,28 +544,6 @@ const runsPackages = Effect.gen(function* runsPackages() {
   deepStrictEqual(told, ["second/shared: shared", `typed: ${root} ${path.join(root, "guide.md")}`]);
 });
 
-/** @hime5 vpa-textlint.test.text-checks.reports-unused-directives */
-const reportsUnusedDirectives = Effect.gen(function* reportsUnusedDirectives() {
-  const settings = [
-    "rules: { one: true }",
-    "filters: { comments: true }",
-    "reportUnusedDirectives: true",
-    'sources: [{ files: ["both.md", "neither.md"], rules: { two: true }, filters: { comments: true } }]',
-  ];
-  const root = yield* projectWith(Arr.join(settings, ", "), {
-    "both.md": "<!-- textlint-disable two/bar -->\n\nbar\n",
-    "neither.md": "<!-- textlint-disable two/bar -->\n\nfoo\n",
-    "unused.md": "First\r\n\r\n<!-- textlint-disable one/foo -->\r\n\r\nNothing.\r\n",
-    "used.md": "<!-- textlint-disable one/foo -->\n\nfoo\n",
-  });
-  const outcome = yield* checked(root);
-  deepStrictEqual(placesOf(outcome), [
-    "one/foo neither.md:3:1",
-    "unused-directive neither.md:1:1",
-    "unused-directive unused.md:3:1",
-  ]);
-});
-
 /** @hime5 vpa-textlint.test.text-checks.with-plugins */
 const WITH_PLUGINS = Arr.join(
   [
@@ -646,16 +607,11 @@ layer(nodeLayer)("textlintCheck", (it) => {
   );
 
   it.effect(
-    "lints the files of a source when the top level has no rule, and reports its unused comments when asked",
+    "lints the files of a source with its filters when the top level has no rule",
     () => lintsSourcesAlone,
   );
 
   it.effect("reports a file that no rule could read", () => reportsUnreadFiles);
-
-  it.effect(
-    "reports once a comment that hides nothing in any pass over the file",
-    () => reportsUnusedDirectives,
-  );
 
   it.effect(
     "fixes the text of a file, never the text that a plugin made of it",
