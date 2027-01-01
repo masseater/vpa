@@ -1,10 +1,10 @@
+import { DECLARATION_EXTENSION, JSON_EXTENSION, SCRIPT_EXTENSION } from "@r_masseater/glossary";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
 import { dual2, dual3 } from "#/typescript/dual.ts";
 import { getBaseFileName, getDirectoryPath } from "#/typescript/paths/index.ts";
 import {
   EXTENSION_KIND,
-  Extension,
   Messages,
   isDeclarationFileName,
   isTSFileExtensionForPackageField,
@@ -56,47 +56,51 @@ const family =
   };
 
 const esmAttempts = family(
-  [Extension.Mts, Extension.Dmts],
+  [SCRIPT_EXTENSION.mts, DECLARATION_EXTENSION.mts],
   [
-    [EXTENSION_KIND.TypeScript, Extension.Mts],
-    [EXTENSION_KIND.Declaration, Extension.Dmts],
+    [EXTENSION_KIND.TypeScript, SCRIPT_EXTENSION.mts],
+    [EXTENSION_KIND.Declaration, DECLARATION_EXTENSION.mts],
   ],
-  [[EXTENSION_KIND.JavaScript, Extension.Mjs]],
+  [[EXTENSION_KIND.JavaScript, SCRIPT_EXTENSION.mjs]],
 );
 
 const cjsAttempts = family(
-  [Extension.Cts, Extension.Dcts],
+  [SCRIPT_EXTENSION.cts, DECLARATION_EXTENSION.cts],
   [
-    [EXTENSION_KIND.TypeScript, Extension.Cts],
-    [EXTENSION_KIND.Declaration, Extension.Dcts],
+    [EXTENSION_KIND.TypeScript, SCRIPT_EXTENSION.cts],
+    [EXTENSION_KIND.Declaration, DECLARATION_EXTENSION.cts],
   ],
-  [[EXTENSION_KIND.JavaScript, Extension.Cjs]],
+  [[EXTENSION_KIND.JavaScript, SCRIPT_EXTENSION.cjs]],
 );
 
 const jsonAttempts = (): readonly ExtensionAttempt[] => [
   attempt(EXTENSION_KIND.Declaration, ".d.json.ts"),
-  attempt(EXTENSION_KIND.Json, Extension.Json),
+  attempt(EXTENSION_KIND.Json, JSON_EXTENSION),
 ];
 
 /** @hime5 vpa-attw.resolver-files.ts-file */
-const TS_FILE: Listed = [EXTENSION_KIND.TypeScript, Extension.Ts];
+const TS_FILE: Listed = [EXTENSION_KIND.TypeScript, SCRIPT_EXTENSION.ts];
 
 /** @hime5 vpa-attw.resolver-files.tsx-file */
-const TSX_FILE: Listed = [EXTENSION_KIND.TypeScript, Extension.Tsx];
+const TSX_FILE: Listed = [EXTENSION_KIND.TypeScript, SCRIPT_EXTENSION.tsx];
 
 /** @hime5 vpa-attw.resolver-files.dts-file */
-const DTS_FILE: Listed = [EXTENSION_KIND.Declaration, Extension.Dts];
+const DTS_FILE: Listed = [EXTENSION_KIND.Declaration, DECLARATION_EXTENSION.ts];
 
 /** @hime5 vpa-attw.resolver-files.js-file */
-const JS_FILE: Listed = [EXTENSION_KIND.JavaScript, Extension.Js];
+const JS_FILE: Listed = [EXTENSION_KIND.JavaScript, SCRIPT_EXTENSION.js];
 
 /** @hime5 vpa-attw.resolver-files.jsx-file */
-const JSX_FILE: Listed = [EXTENSION_KIND.JavaScript, Extension.Jsx];
+const JSX_FILE: Listed = [EXTENSION_KIND.JavaScript, SCRIPT_EXTENSION.jsx];
 
-const jsxAttempts = family([Extension.Tsx], [TSX_FILE, TS_FILE, DTS_FILE], [JSX_FILE, JS_FILE]);
+const jsxAttempts = family(
+  [SCRIPT_EXTENSION.tsx],
+  [TSX_FILE, TS_FILE, DTS_FILE],
+  [JSX_FILE, JS_FILE],
+);
 
 const defaultAttempts = family(
-  [Extension.Ts, Extension.Dts],
+  [SCRIPT_EXTENSION.ts, DECLARATION_EXTENSION.ts],
   [TS_FILE, TSX_FILE, DTS_FILE],
   [JS_FILE, JSX_FILE],
 );
@@ -113,18 +117,18 @@ const arbitraryAttempts = (candidate: string, original: string): readonly Extens
 const ATTEMPTS_BY_EXTENSION: Readonly<
   Record<string, (original: string) => readonly ExtensionAttempt[]>
 > = {
-  [Extension.Mjs]: esmAttempts,
-  [Extension.Mts]: esmAttempts,
-  [Extension.Dmts]: esmAttempts,
-  [Extension.Cjs]: cjsAttempts,
-  [Extension.Cts]: cjsAttempts,
-  [Extension.Dcts]: cjsAttempts,
-  [Extension.Json]: jsonAttempts,
-  [Extension.Tsx]: jsxAttempts,
-  [Extension.Jsx]: jsxAttempts,
-  [Extension.Ts]: defaultAttempts,
-  [Extension.Dts]: defaultAttempts,
-  [Extension.Js]: defaultAttempts,
+  [SCRIPT_EXTENSION.mjs]: esmAttempts,
+  [SCRIPT_EXTENSION.mts]: esmAttempts,
+  [DECLARATION_EXTENSION.mts]: esmAttempts,
+  [SCRIPT_EXTENSION.cjs]: cjsAttempts,
+  [SCRIPT_EXTENSION.cts]: cjsAttempts,
+  [DECLARATION_EXTENSION.cts]: cjsAttempts,
+  [JSON_EXTENSION]: jsonAttempts,
+  [SCRIPT_EXTENSION.tsx]: jsxAttempts,
+  [SCRIPT_EXTENSION.jsx]: jsxAttempts,
+  [SCRIPT_EXTENSION.ts]: defaultAttempts,
+  [DECLARATION_EXTENSION.ts]: defaultAttempts,
+  [SCRIPT_EXTENSION.js]: defaultAttempts,
   "": defaultAttempts,
 };
 

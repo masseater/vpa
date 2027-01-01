@@ -1,33 +1,9 @@
-import { JSON_EXTENSION, SCRIPT_EXTENSIONS } from "@r_masseater/glossary";
+import { DECLARATION_EXTENSION, JSON_EXTENSION, SCRIPT_EXTENSION } from "@r_masseater/glossary";
 import { Array as Arr, Option, pipe, String as Str } from "effect";
 
 import { dual2 } from "#/typescript/dual.ts";
 import type { Dual2 } from "#/typescript/dual.ts";
 import { getBaseFileName } from "#/typescript/paths/index.ts";
-
-const [TS, TSX, MTS, CTS, JS, JSX, MJS, CJS] = SCRIPT_EXTENSIONS;
-
-/** @hime5 vpa-attw.extensions.script */
-const SCRIPT = {
-  Ts: TS,
-  Tsx: TSX,
-  Mts: MTS,
-  Cts: CTS,
-  Js: JS,
-  Jsx: JSX,
-  Mjs: MJS,
-  Cjs: CJS,
-} as const;
-
-/** @hime5 vpa-attw.extensions.extension */
-export const Extension = {
-  ...SCRIPT,
-  Dts: `.d${TS}`,
-  Dmts: `.d${MTS}`,
-  Dcts: `.d${CTS}`,
-  Json: JSON_EXTENSION,
-  TsBuildInfo: ".tsbuildinfo",
-} as const;
 
 /** @hime5 vpa-attw.extensions.extension-kind-by-name */
 export const EXTENSION_KIND = {
@@ -80,59 +56,63 @@ export const formatExtensions = (extensions: Extensions): string =>
 
 /** @hime5 vpa-attw.extensions.ts-extensions */
 export const TS_EXTENSIONS: readonly string[] = [
-  Extension.Ts,
-  Extension.Tsx,
-  Extension.Dts,
-  Extension.Cts,
-  Extension.Dcts,
-  Extension.Mts,
-  Extension.Dmts,
+  SCRIPT_EXTENSION.ts,
+  SCRIPT_EXTENSION.tsx,
+  DECLARATION_EXTENSION.ts,
+  SCRIPT_EXTENSION.cts,
+  DECLARATION_EXTENSION.cts,
+  SCRIPT_EXTENSION.mts,
+  DECLARATION_EXTENSION.mts,
 ];
 
 /** @hime5 vpa-attw.extensions.js-extensions */
 export const JS_EXTENSIONS: readonly string[] = [
-  Extension.Js,
-  Extension.Jsx,
-  Extension.Mjs,
-  Extension.Cjs,
+  SCRIPT_EXTENSION.js,
+  SCRIPT_EXTENSION.jsx,
+  SCRIPT_EXTENSION.mjs,
+  SCRIPT_EXTENSION.cjs,
 ];
 
 /** @hime5 vpa-attw.extensions.supported-declaration */
-const SUPPORTED_DECLARATION: readonly string[] = [Extension.Dts, Extension.Dcts, Extension.Dmts];
+const SUPPORTED_DECLARATION: readonly string[] = [
+  DECLARATION_EXTENSION.ts,
+  DECLARATION_EXTENSION.cts,
+  DECLARATION_EXTENSION.mts,
+];
 
 /** @hime5 vpa-attw.extensions.supported-ts-implementation */
 const SUPPORTED_TS_IMPLEMENTATION: readonly string[] = [
-  Extension.Ts,
-  Extension.Cts,
-  Extension.Mts,
-  Extension.Tsx,
+  SCRIPT_EXTENSION.ts,
+  SCRIPT_EXTENSION.cts,
+  SCRIPT_EXTENSION.mts,
+  SCRIPT_EXTENSION.tsx,
 ];
 
 /** @hime5 vpa-attw.extensions.extractable-ts */
 const EXTRACTABLE_TS: readonly string[] = [
-  Extension.Dts,
-  Extension.Dcts,
-  Extension.Dmts,
-  Extension.Cts,
-  Extension.Mts,
-  Extension.Ts,
-  Extension.Tsx,
+  DECLARATION_EXTENSION.ts,
+  DECLARATION_EXTENSION.cts,
+  DECLARATION_EXTENSION.mts,
+  SCRIPT_EXTENSION.cts,
+  SCRIPT_EXTENSION.mts,
+  SCRIPT_EXTENSION.ts,
+  SCRIPT_EXTENSION.tsx,
 ];
 
 /** @hime5 vpa-attw.extensions.removable */
 const REMOVABLE: readonly string[] = [
-  Extension.Dts,
-  Extension.Dmts,
-  Extension.Dcts,
-  Extension.Mjs,
-  Extension.Mts,
-  Extension.Cjs,
-  Extension.Cts,
-  Extension.Ts,
-  Extension.Js,
-  Extension.Tsx,
-  Extension.Jsx,
-  Extension.Json,
+  DECLARATION_EXTENSION.ts,
+  DECLARATION_EXTENSION.mts,
+  DECLARATION_EXTENSION.cts,
+  SCRIPT_EXTENSION.mjs,
+  SCRIPT_EXTENSION.mts,
+  SCRIPT_EXTENSION.cjs,
+  SCRIPT_EXTENSION.cts,
+  SCRIPT_EXTENSION.ts,
+  SCRIPT_EXTENSION.js,
+  SCRIPT_EXTENSION.tsx,
+  SCRIPT_EXTENSION.jsx,
+  JSON_EXTENSION,
 ];
 
 /** @hime5 vpa-attw.extensions.zero */
@@ -163,7 +143,7 @@ const ARBITRARY_DECLARATION = ".d.";
 const getDeclarationFileExtension = (fileName: string): Option.Option<string> =>
   Arr.findFirst(SUPPORTED_DECLARATION, (extension) => Str.endsWith(extension)(fileName)).pipe(
     Option.orElse(() =>
-      Option.liftPredicate(fileName, (name) => fileExtensionIs(name, Extension.Ts)).pipe(
+      Option.liftPredicate(fileName, (name) => fileExtensionIs(name, SCRIPT_EXTENSION.ts)).pipe(
         Option.flatMap((name) =>
           Str.lastIndexOf(ARBITRARY_DECLARATION)(getBaseFileName(name)).pipe(
             Option.map((index) =>
@@ -209,10 +189,20 @@ export const isTSFileExtensionForPackageField = dual2(
 
 /** @hime5 vpa-attw.extensions.for-kind */
 const EXTENSIONS_FOR_KIND: Readonly<Record<ExtensionKind, readonly string[]>> = {
-  TypeScript: [Extension.Ts, Extension.Tsx, Extension.Mts, Extension.Cts],
-  JavaScript: [Extension.Js, Extension.Jsx, Extension.Mjs, Extension.Cjs],
-  Declaration: [Extension.Dts, Extension.Dmts, Extension.Dcts],
-  Json: [Extension.Json],
+  TypeScript: [
+    SCRIPT_EXTENSION.ts,
+    SCRIPT_EXTENSION.tsx,
+    SCRIPT_EXTENSION.mts,
+    SCRIPT_EXTENSION.cts,
+  ],
+  JavaScript: [
+    SCRIPT_EXTENSION.js,
+    SCRIPT_EXTENSION.jsx,
+    SCRIPT_EXTENSION.mjs,
+    SCRIPT_EXTENSION.cjs,
+  ],
+  Declaration: [DECLARATION_EXTENSION.ts, DECLARATION_EXTENSION.mts, DECLARATION_EXTENSION.cts],
+  Json: [JSON_EXTENSION],
 };
 
 export const extensionIsOk = dual2((extensions: Extensions, extension: string): boolean =>
