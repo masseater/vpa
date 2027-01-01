@@ -8,4 +8,4 @@ declare module "vite" {
   }
 }
 
-export { definePlugin, defineRule, nativePlugin, treelint } from "./linter.ts";
+export { definePlugin, nativePlugin, treelint } from "./linter.ts";

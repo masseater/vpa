@@ -1,7 +1,9 @@
 import { Effect, Option, pipe } from "effect";
 
 import { addonFiles } from "#/addon/index.ts";
+import { languageFilesOf } from "#/languages/index.ts";
 import type { FileCheck, ListedCheck } from "#/lint-file/index.ts";
+import { rulesIn } from "#/resolve-rules/index.ts";
 import type { ToolError, ToolServices } from "#/tool-types.ts";
 import type { FileServices, Repository } from "#/watch-files/index.ts";
 import { listedIn } from "#/watch-files/index.ts";
@@ -30,7 +32,11 @@ const cacheOf = <Rule, Own>({
     root: context.root,
     key: context.key,
     identity: [manifest.version, process.versions, prepared.own],
-    sources: [...context.configFiles, ...addonFiles(prepared.plugins)],
+    sources: [
+      ...context.configFiles,
+      ...addonFiles(prepared.plugins),
+      ...languageFilesOf(rulesIn(prepared.plugins)),
+    ],
   });
 };
 

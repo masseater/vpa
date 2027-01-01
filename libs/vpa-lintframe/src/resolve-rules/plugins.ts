@@ -3,11 +3,13 @@ import { Array as Arr, Effect, Predicate, Record as Rec, pipe } from "effect";
 
 import { loadNativePlugin } from "#/addon/index.ts";
 import type { NativeRule } from "#/addon/index.ts";
+import { loadLanguagesOf } from "#/languages/index.ts";
 import type { Place } from "#/misfit/index.ts";
 import { placeText } from "#/misfit/index.ts";
 import type { Layer, NativePlugin, Plugin } from "#/settings/index.ts";
 import type { ToolError, ToolServices } from "#/tool-types.ts";
 
+import { rulesIn } from "./active.ts";
 import type { Plugins } from "./active.ts";
 
 interface WrittenPlugin<Rule> {
@@ -89,5 +91,7 @@ export const pluginsOf = <Rule, Own>(
     }
     const named = pipe(byName(layers), Arr.map(Arr.headNonEmpty));
     const found = yield* Effect.forEach(named, loaded, { concurrency: 1 });
-    return Rec.fromEntries(found);
+    const all = Rec.fromEntries(found);
+    yield* loadLanguagesOf(rulesIn(all));
+    return all;
   });

@@ -7,8 +7,7 @@ use super::depth::{MAX_DEPTH, TOO_DEEP};
 use super::parser::{Event, Parser, Properties};
 use super::scanner::ScanError;
 use crate::data::{Document, Kind, Style, SyntaxError, unlike_source};
-use crate::source::Source;
-use crate::tree::{Builder, Tree};
+use vpa_lintframe::tree::{self, Builder, Language, NodeId, Shape, Shaped as _, Source, Tree};
 
 const BYTES_PER_NODE: usize = 12;
 
@@ -78,10 +77,14 @@ impl<'t> Reading<'t> {
     fn add(&mut self, event: Event<'t>, end: usize) -> Result<(), SyntaxError> {
         match event {
             Event::Alias { at, name } => {
-                let target = *self.anchors.get(name).ok_or_else(|| SyntaxError {
-                    at: at.byte,
-                    message: format!("no anchor is named {name}"),
-                })?;
+                let target = self
+                    .anchors
+                    .get(name)
+                    .map(|id| NodeId(*id))
+                    .ok_or_else(|| SyntaxError {
+                        at: at.byte,
+                        message: format!("no anchor is named {name}"),
+                    })?;
                 let name = name.to_owned();
                 self.leaf(Kind::Alias { name, target }, at.byte..end, None);
             }
@@ -137,7 +140,23 @@ fn tree_of(text: &str) -> Result<Tree<Kind>, SyntaxError> {
 pub fn read(raw: &str) -> Result<Document, SyntaxError> {
     let source = Source::new(raw);
     let tree = tree_of(&source.text)?;
-    Ok(Document { source, tree })
+    Ok(Document(tree::Document { source, tree }))
+}
+
+pub struct Yaml;
+
+impl Language for Yaml {
+    const NAME: &'static str = "yaml";
+    const EXTENSIONS: &'static [&'static str] = &["yaml", "yml"];
+    type Document = Document;
+
+    fn kinds() -> Vec<Shape> {
+        Kind::shapes()
+    }
+
+    fn read(raw: &str) -> Result<Document, SyntaxError> {
+        read(raw)
+    }
 }
 
 #[cfg(test)]
@@ -158,7 +177,7 @@ mod tests {
             Kind::Pair => parts.join(": "),
             Kind::Sequence => format!("[{}]", parts.join(", ")),
             Kind::Scalar { .. } => document.value(id).expect("a scalar").to_owned(),
-            Kind::Alias { target, .. } => format!("*{}", shown(document, *target)),
+            Kind::Alias { target, .. } => format!("*{}", shown(document, target.0)),
             Kind::Missing => "~".to_owned(),
         }
     }

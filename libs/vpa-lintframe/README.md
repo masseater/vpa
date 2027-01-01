@@ -12,6 +12,7 @@ This is a personal project by masseater. It is unofficial and has no affiliation
 - **Reader and rule shape**: the two parts a linter supplies, how it reads a file and what a rule receives.
 - **Cache**: findings are remembered per file, so a file that did not change is not linted again.
 - **Native rule**: a rule written in Rust and loaded beside the TypeScript ones.
+- **Language**: a parser that gives a linter the syntax trees of its files. A linter that takes one writes no walk, places or fixes of its own.
 
 ## Usage
 
@@ -26,3 +27,4 @@ vp add @r_masseater/vpa-lintframe
 Add `permissions: { "@r_masseater/vpa-lintframe": { skills: true } }` to `pnpm-workspace.yaml`, and `vp install` links the agent skills of the package into the skill directories of your agents.
 
 - [write-linter](skills/write-linter/SKILL.md)
+- [read-language](skills/read-language/SKILL.md)

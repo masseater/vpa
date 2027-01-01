@@ -1,6 +1,6 @@
 ---
 name: check-data-files
-description: Use when a repository must check what stands in its JSON, JSON with comments, YAML or Markdown files, such as a value that wrangler.jsonc must have, a key that a workflow must not use or a heading that a document needs, or must ban packages, ask for exact versions or compare versions across the package.json files of a pnpm workspace; or when treelint reports treelint/syntax. Covers writing a rule with defineRule from @r_masseater/vpa-treelint, its plugins in vite.config.ts and the dependencies plugin. Not for TypeScript files, which Oxlint checks.
+description: Use when a repository must check what stands in its JSON, JSON with comments, YAML or Markdown files, such as a value that wrangler.jsonc must have, a key that a workflow must not use or a heading that a document needs, or must ban packages, ask for exact versions or compare versions across the package.json files of a pnpm workspace; or when treelint reports treelint/syntax. Covers the json, yaml and markdown languages for defineRule, its plugins in vite.config.ts and the dependencies plugin. Not for TypeScript files, which Oxlint checks, and not for adding a language.
 ---
 
 # check-data-files
@@ -13,25 +13,26 @@ A check of a data file that searches its text finds what stands in a comment and
 
 ## Setup
 
-Put the rules in the `treelint` key of `vite.config.ts` and the task `treelint().task` under `verify`, as in [the usage](../../README.md). `rules`, `overrides`, `ignores` and `extends` work as in every linter on the frame.
+Put the rules in the `treelint` key of `vite.config.ts` and the task `treelint().task` under `verify`, as in [the usage](../../README.md). A package with rules also takes `@r_masseater/vpa-lintframe` as a dependency. `rules`, `overrides`, `ignores` and `extends` work as in every linter on the frame.
 
 ## Core Patterns
 
 ### Write a rule
 
 ```ts
-import { definePlugin, defineRule } from "@r_masseater/vpa-treelint";
-import { contentOf, fieldIn } from "@r_masseater/vpa-treelint/tree";
+import { defineRule } from "@r_masseater/vpa-lintframe/tree";
+import { definePlugin } from "@r_masseater/vpa-treelint";
+import { contentOf, fieldIn, json } from "@r_masseater/vpa-treelint/tree";
 import { Option, pipe } from "effect";
 
 const compatibilityDate = defineRule({
   meta: { description: "A Worker gives its compatibility date" },
-  reads: "data",
-  create: ({ root, report }) => ({
-    document: () => {
-      const date = pipe(contentOf(root), Option.flatMap(fieldIn("compatibility_date")));
+  language: json(),
+  createOnce: (context) => ({
+    document: (document) => {
+      const date = pipe(contentOf(document), Option.flatMap(fieldIn("compatibility_date")));
       if (Option.isNone(date)) {
-        report({ message: "Give a compatibility_date" });
+        context.report({ message: "Give a compatibility_date" });
       }
     },
   }),
@@ -49,18 +50,18 @@ export default defineConfig({
 });
 ```
 
-- `reads` chooses the tree. `"data"` is for JSON and YAML, `"markdown"` for Markdown, and a rule runs only on the files of its tree.
-- `create` returns functions by node type. treelint calls `pair` on the way into a pair and `"pair:exit"` on the way out, and the type completes the names.
-- `report` takes the message, the `node` that it is about, and a `fix` of `start`, `end` and `text`.
+- `language` takes `json()`, `yaml()`, both in a list, or `markdown()`, and a rule runs only on the files of its languages. JSON and YAML have the same kinds of nodes.
+- `createOnce` returns functions by node type, and `context` holds the open file while they run. treelint calls `pair` on the way into a pair and `"pair:exit"` on the way out, and the type completes the names.
+- `report` takes the message, the `node` that it is about, and a `fix` that gets a `fixer`, as <skill:@r_masseater/vpa-lintframe#read-language> describes.
 - `options` takes a `Schema.Struct`, and `context.options` holds the decoded value.
 
 ### Read a value
 
-`contentOf(root)` is the value of the first document of the file, `fieldIn(name)` the value under a key, `pairsIn` the keys with their values, and `scalarIn` the text of a scalar. They follow YAML aliases. A scalar also has `data.style`, which tells `1` from `"1"`.
+`contentOf(context.sourceCode.ast)` is the value of the first document of the file, `fieldIn(name)` the value under a key, `pairsIn` the keys with their values, and `scalarIn` the text of a scalar. They follow YAML aliases. A scalar also has `data.style`, which tells `1` from `"1"`.
 
 ### Compare files
 
-A rule with `readsOtherFiles: true` in its `meta` calls `context.filesIn(globs)` and gets the trees of the other files, which treelint reads once for all rules.
+A rule with `readsOtherFiles: true` in its `meta` calls `context.filesIn(globs)` and gets the other files, each with its `sourceCode.ast`, which treelint reads once for all rules.
 
 ### Check dependencies
 

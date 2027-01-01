@@ -1,8 +1,9 @@
 import { DEPENDENCY_SECTIONS } from "@r_masseater/glossary";
 import { selects } from "@r_masseater/quinvaro/glob";
+import { defineRule } from "@r_masseater/vpa-lintframe/tree";
 import { Array as Arr, Option, Record as Rec, Schema, pipe } from "effect";
 
-import { defineRule } from "#/linter.ts";
+import { json, yaml } from "#/tree/index.ts";
 
 import type { Dependency } from "./declared.ts";
 import { reportingIn } from "./reporting.ts";
@@ -54,15 +55,17 @@ const bannedAmong =
     );
   };
 
-/** @hime5 vpa-treelint.banned.rule */
-export const banned = defineRule({
+/**
+ * @hime5 vpa-treelint.banned.rule
+ */
+export const banned: ReturnType<typeof defineRule> = defineRule({
   meta: {
     description: "A workspace does not depend on a banned package",
     readsOtherFiles: true,
   },
-  reads: "data",
+  language: [json(), yaml()],
   options: OptionsSchema,
-  create: (context) =>
+  createOnce: (context) =>
     reportingIn(context, (own) =>
       pipe(Rec.toEntries(context.options.bans), Arr.flatMap(bannedAmong(own))),
     ),

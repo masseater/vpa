@@ -1,11 +1,10 @@
 export {
   contentOf,
-  data,
-  documentOf,
   fieldIn,
+  json,
   markdown,
   pairsIn,
   resolved,
   scalarIn,
-  treeView,
+  yaml,
 } from "#/tree/index.ts";

@@ -3,9 +3,8 @@ import { trimSlashes } from "@r_masseater/quinvaro";
 import { selects } from "@r_masseater/quinvaro/glob";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
-import type { OpenFile, RuleContext } from "#/run-rules/index.ts";
 import { contentOf, fieldIn, pairsIn, resolved, scalarIn } from "#/tree/index.ts";
-import type { DataNode, DataTree } from "#/tree/index.ts";
+import type { DataContext, DataFile, DataNode } from "#/tree/index.ts";
 
 export type Section = (typeof DEPENDENCY_SECTIONS)[number];
 
@@ -47,9 +46,9 @@ const dependenciesIn =
       ),
     );
 
-export const declaredIn = ({ filename, root }: OpenFile<DataTree>): readonly Dependency[] =>
+export const declaredIn = ({ filename, sourceCode }: DataFile): readonly Dependency[] =>
   pipe(
-    contentOf(root),
+    contentOf(sourceCode.ast),
     Option.match({
       onNone: () => [],
       onSome: (content) =>
@@ -57,12 +56,11 @@ export const declaredIn = ({ filename, root }: OpenFile<DataTree>): readonly Dep
     }),
   );
 
-/** @hime5 vpa-treelint.declared.files */
-type Files = Pick<RuleContext<DataTree, unknown>, "filesIn">;
+type Files = Pick<DataContext, "filesIn">;
 
-const packagesIn = ({ root }: OpenFile<DataTree>): readonly string[] =>
+const packagesIn = ({ sourceCode }: DataFile): readonly string[] =>
   pipe(
-    contentOf(root),
+    contentOf(sourceCode.ast),
     Option.flatMap(fieldIn("packages")),
     Option.match({
       onNone: () => [],
@@ -80,7 +78,7 @@ const manifestGlobs = ({ filesIn }: Files): readonly string[] => [
   `${EXCLUDING}**/node_modules/**`,
 ];
 
-export const isWorkspaceManifest = (context: RuleContext<DataTree, unknown>): boolean =>
+export const isWorkspaceManifest = (context: DataContext): boolean =>
   pipe(context.filename, Str.endsWith(PACKAGE_JSON_FILE)) &&
   selects(manifestGlobs(context))(context.filename);
 
