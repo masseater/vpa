@@ -5,6 +5,7 @@ import { Array as Arr, Effect, Layer, Option, Record as Rec, Schema, pipe } from
 import { ModuleResolutionKind } from "tsrs/sync";
 
 import { Package, checkPackage } from "#attw-upstream/index.js";
+import type { Analysis, CheckResult } from "#attw-upstream/index.js";
 
 import { createCompilerHostWrapperWith } from "./compiler-hosts.ts";
 import expectedJson from "./differential.expected.json" with { type: "json" };
@@ -71,6 +72,8 @@ const asJson = (value: object): unknown =>
     undecodable,
   );
 
+const isAnalysis = (result: CheckResult): result is Analysis => "problems" in result;
+
 const packageOf = (fixture: FixtureData): Package =>
   new Package(
     { ...fixture.files },
@@ -90,6 +93,31 @@ const matchesCheckPackage = (fixture: FixtureData): Effect.Effect<void> =>
     const result = yield* Effect.promise(() => checkPackage(packageOf(fixture)));
     deepStrictEqual(Option.some(asJson(result)), Rec.get(expected.packages, fixture.name));
   });
+
+/** @hime5 vpa-attw.test.differential.declaring-package */
+const DECLARING_PACKAGE: Readonly<Record<string, string>> = {
+  "/node_modules/kit/package.json": toJson({
+    name: "kit",
+    version: "1.0.0",
+    main: "./index.js",
+    types: "./index.d.ts",
+  }),
+  "/node_modules/kit/index.js": "exports.start = 1;",
+  "/node_modules/kit/index.d.ts": `declare module "kit/node" { export type Port = number; }
+declare module "kit" { import type { Port } from "kit/node"; export const start: Port; }
+`,
+};
+
+/** @hime5 vpa-attw.test.differential.reports-nothing-for-declared-modules */
+const reportsNothingForDeclaredModules = Effect.gen(function* test() {
+  const kit = new Package({ ...DECLARING_PACKAGE }, "kit", "1.0.0");
+  const result = yield* Effect.promise(() => checkPackage(kit));
+  const unresolved = Option.liftPredicate(result, isAnalysis).pipe(
+    Option.map(({ problems }) => problems),
+    Option.map(Arr.filter(({ kind }) => kind === "InternalResolutionError")),
+  );
+  deepStrictEqual(unresolved, Option.some([]));
+});
 
 const matchesLookup = (lookup: ExpectedLookupData): Effect.Effect<void> =>
   Effect.sync(() => {
@@ -146,5 +174,12 @@ layer(Layer.empty)("module resolution through a compiler host matches TypeScript
   it.effect(
     "covers every lookup in the fixtures and rejects classic resolution",
     () => rejectsClassicResolutionAndCoversLookups,
+  );
+});
+
+layer(Layer.empty)("checkPackage differs from @arethetypeswrong/core", (it) => {
+  it.effect(
+    "reports no unresolved import of a module that the same file declares",
+    () => reportsNothingForDeclaredModules,
   );
 });

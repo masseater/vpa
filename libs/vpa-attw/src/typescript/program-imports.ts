@@ -81,10 +81,14 @@ const literalSites = (nodes: readonly Node[], isImport: boolean): readonly Modul
     }),
   );
 
-const moduleNameSitesOf = (sourceFile: SourceFile): readonly ModuleNameSite[] => [
-  ...literalSites(importsOf(sourceFile), true),
-  ...literalSites(moduleAugmentationsOf(sourceFile), false),
-];
+const moduleNameSitesOf = (sourceFile: SourceFile): readonly ModuleNameSite[] =>
+  pipe(
+    [
+      ...literalSites(importsOf(sourceFile), true),
+      ...literalSites(moduleAugmentationsOf(sourceFile), false),
+    ],
+    Arr.filter(({ text }) => !Arr.contains(sourceFile.ambientModuleNames, text)),
+  );
 
 const resolveSite = (
   build: ProgramBuild,

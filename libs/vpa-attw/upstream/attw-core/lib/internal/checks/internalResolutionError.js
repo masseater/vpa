@@ -23,6 +23,9 @@ export default defineCheck({
                     // graph for now.
                     continue;
                 }
+                if (sourceFile.ambientModuleNames.includes(reference)) {
+                    continue;
+                }
                 const resolutionMode = ts.getModeForUsageLocation(sourceFile, moduleSpecifier, host.getCompilerOptions());
                 const resolution = host.getResolvedModule(sourceFile, moduleSpecifier.text, resolutionMode);
                 if (!resolution) {

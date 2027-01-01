@@ -3687,6 +3687,382 @@
         "bundler": {}
       },
       "problems": []
+    },
+    "cjs-instance-default": {
+      "packageName": "cjs-instance-default",
+      "packageVersion": "1.0.0",
+      "types": {
+        "kind": "included"
+      },
+      "buildTools": {},
+      "entrypoints": {
+        ".": {
+          "subpath": ".",
+          "resolutions": {
+            "node10": {
+              "name": ".",
+              "resolutionKind": "node10",
+              "resolution": {
+                "fileName": "/node_modules/cjs-instance-default/index.d.ts",
+                "isJson": false,
+                "isTypeScript": true,
+                "trace": [
+                  "======== Resolving module 'cjs-instance-default' from '/index.ts'. ========",
+                  "Explicitly specified module resolution kind: 'Node10'.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript, Declaration.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript, Declaration.",
+                  "Found 'package.json' at '/node_modules/cjs-instance-default/package.json'.",
+                  "File '/node_modules/cjs-instance-default.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default.tsx' does not exist.",
+                  "File '/node_modules/cjs-instance-default.d.ts' does not exist.",
+                  "'package.json' does not have a 'typesVersions' field.",
+                  "'package.json' does not have a 'typings' field.",
+                  "'package.json' has 'types' field './index.d.ts' that references '/node_modules/cjs-instance-default/index.d.ts'.",
+                  "File '/node_modules/cjs-instance-default/index.d.ts' exists - use it as a name resolution result.",
+                  "'package.json' does not have a 'peerDependencies' field.",
+                  "======== Module name 'cjs-instance-default' was successfully resolved to '/node_modules/cjs-instance-default/index.d.ts' with Package ID 'cjs-instance-default/index.d.ts@1.0.0'. ========"
+                ]
+              },
+              "implementationResolution": {
+                "fileName": "/node_modules/cjs-instance-default/index.js",
+                "isJson": false,
+                "isTypeScript": false,
+                "trace": [
+                  "======== Resolving module 'cjs-instance-default' from '/index.ts'. ========",
+                  "Explicitly specified module resolution kind: 'Node10'.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript.",
+                  "Found 'package.json' at '/node_modules/cjs-instance-default/package.json'.",
+                  "File '/node_modules/cjs-instance-default.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default.tsx' does not exist.",
+                  "'package.json' does not have a 'typesVersions' field.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Loading module as file / folder, candidate module location '/node_modules/cjs-instance-default/index.js', target file types: TypeScript.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.tsx' does not exist.",
+                  "Directory '/node_modules/cjs-instance-default/index.js' does not exist, skipping all lookups in it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: JavaScript, JSON.",
+                  "Searching all ancestor node_modules directories for fallback extensions: JavaScript, JSON.",
+                  "File '/node_modules/cjs-instance-default/package.json' exists according to earlier cached lookups.",
+                  "File '/node_modules/cjs-instance-default.js' does not exist.",
+                  "File '/node_modules/cjs-instance-default.jsx' does not exist.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.js' exists - use it as a name resolution result.",
+                  "'package.json' does not have a 'peerDependencies' field.",
+                  "Resolution of non-relative name failed; trying with '--moduleResolution bundler' to see if project may need configuration update.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript.",
+                  "File '/node_modules/cjs-instance-default/package.json' exists according to earlier cached lookups.",
+                  "File '/node_modules/cjs-instance-default.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default.tsx' does not exist.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Loading module as file / folder, candidate module location '/node_modules/cjs-instance-default/index.js', target file types: TypeScript.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.tsx' does not exist.",
+                  "Directory '/node_modules/cjs-instance-default/index.js' does not exist, skipping all lookups in it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "======== Module name 'cjs-instance-default' was successfully resolved to '/node_modules/cjs-instance-default/index.js' with Package ID 'cjs-instance-default/index.js@1.0.0'. ========"
+                ]
+              },
+              "files": [
+                "/node_modules/typescript/lib/lib.d.ts",
+                "/node_modules/cjs-instance-default/index.d.ts"
+              ],
+              "visibleProblems": [0]
+            },
+            "node16-cjs": {
+              "name": ".",
+              "resolutionKind": "node16-cjs",
+              "resolution": {
+                "fileName": "/node_modules/cjs-instance-default/index.d.ts",
+                "isJson": false,
+                "isTypeScript": true,
+                "trace": [
+                  "======== Resolving module 'cjs-instance-default' from '/index.ts'. ========",
+                  "Explicitly specified module resolution kind: 'Node16'.",
+                  "Resolving in CJS mode with conditions 'require', 'types', 'node'.",
+                  "File '/package.json' does not exist.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript, JavaScript, Declaration, JSON.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript, Declaration.",
+                  "Found 'package.json' at '/node_modules/cjs-instance-default/package.json'.",
+                  "File '/node_modules/cjs-instance-default.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default.tsx' does not exist.",
+                  "File '/node_modules/cjs-instance-default.d.ts' does not exist.",
+                  "'package.json' does not have a 'typesVersions' field.",
+                  "'package.json' does not have a 'typings' field.",
+                  "'package.json' has 'types' field './index.d.ts' that references '/node_modules/cjs-instance-default/index.d.ts'.",
+                  "File '/node_modules/cjs-instance-default/index.d.ts' exists - use it as a name resolution result.",
+                  "'package.json' does not have a 'peerDependencies' field.",
+                  "======== Module name 'cjs-instance-default' was successfully resolved to '/node_modules/cjs-instance-default/index.d.ts' with Package ID 'cjs-instance-default/index.d.ts@1.0.0'. ========"
+                ]
+              },
+              "implementationResolution": {
+                "fileName": "/node_modules/cjs-instance-default/index.js",
+                "isJson": false,
+                "isTypeScript": false,
+                "trace": [
+                  "======== Resolving module 'cjs-instance-default' from '/index.ts'. ========",
+                  "Explicitly specified module resolution kind: 'Node16'.",
+                  "Resolving in CJS mode with conditions 'require', 'node'.",
+                  "File '/package.json' does not exist.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript, JavaScript, JSON.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript.",
+                  "Found 'package.json' at '/node_modules/cjs-instance-default/package.json'.",
+                  "File '/node_modules/cjs-instance-default.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default.tsx' does not exist.",
+                  "'package.json' does not have a 'typesVersions' field.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Loading module as file / folder, candidate module location '/node_modules/cjs-instance-default/index.js', target file types: TypeScript.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.tsx' does not exist.",
+                  "Directory '/node_modules/cjs-instance-default/index.js' does not exist, skipping all lookups in it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Searching all ancestor node_modules directories for fallback extensions: JavaScript, JSON.",
+                  "File '/node_modules/cjs-instance-default/package.json' exists according to earlier cached lookups.",
+                  "File '/node_modules/cjs-instance-default.js' does not exist.",
+                  "File '/node_modules/cjs-instance-default.jsx' does not exist.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.js' exists - use it as a name resolution result.",
+                  "'package.json' does not have a 'peerDependencies' field.",
+                  "======== Module name 'cjs-instance-default' was successfully resolved to '/node_modules/cjs-instance-default/index.js' with Package ID 'cjs-instance-default/index.js@1.0.0'. ========"
+                ]
+              },
+              "files": [
+                "/node_modules/typescript/lib/lib.d.ts",
+                "/node_modules/cjs-instance-default/index.d.ts"
+              ],
+              "visibleProblems": [0]
+            },
+            "node16-esm": {
+              "name": ".",
+              "resolutionKind": "node16-esm",
+              "resolution": {
+                "fileName": "/node_modules/cjs-instance-default/index.d.ts",
+                "isJson": false,
+                "isTypeScript": true,
+                "trace": [
+                  "======== Resolving module 'cjs-instance-default' from '/index.mts'. ========",
+                  "Explicitly specified module resolution kind: 'Node16'.",
+                  "Resolving in ESM mode with conditions 'import', 'types', 'node'.",
+                  "File '/package.json' does not exist according to earlier cached lookups.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript, JavaScript, Declaration, JSON.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript, Declaration.",
+                  "File '/node_modules/cjs-instance-default/package.json' exists according to earlier cached lookups.",
+                  "'package.json' does not have a 'typings' field.",
+                  "'package.json' has 'types' field './index.d.ts' that references '/node_modules/cjs-instance-default/index.d.ts'.",
+                  "File '/node_modules/cjs-instance-default/index.d.ts' exists - use it as a name resolution result.",
+                  "======== Module name 'cjs-instance-default' was successfully resolved to '/node_modules/cjs-instance-default/index.d.ts' with Package ID 'cjs-instance-default/index.d.ts@1.0.0'. ========"
+                ]
+              },
+              "implementationResolution": {
+                "fileName": "/node_modules/cjs-instance-default/index.js",
+                "isJson": false,
+                "isTypeScript": false,
+                "trace": [
+                  "======== Resolving module 'cjs-instance-default' from '/index.mts'. ========",
+                  "Explicitly specified module resolution kind: 'Node16'.",
+                  "Resolving in ESM mode with conditions 'import', 'node'.",
+                  "File '/package.json' does not exist according to earlier cached lookups.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript, JavaScript, JSON.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript.",
+                  "File '/node_modules/cjs-instance-default/package.json' exists according to earlier cached lookups.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Loading module as file / folder, candidate module location '/node_modules/cjs-instance-default/index.js', target file types: TypeScript.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.tsx' does not exist.",
+                  "Directory '/node_modules/cjs-instance-default/index.js' does not exist, skipping all lookups in it.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Searching all ancestor node_modules directories for fallback extensions: JavaScript, JSON.",
+                  "File '/node_modules/cjs-instance-default/package.json' exists according to earlier cached lookups.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.js' exists - use it as a name resolution result.",
+                  "Resolution of non-relative name failed; trying with modern Node resolution features disabled to see if npm library needs configuration update.",
+                  "File '/package.json' does not exist according to earlier cached lookups.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript.",
+                  "File '/node_modules/cjs-instance-default/package.json' exists according to earlier cached lookups.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Loading module as file / folder, candidate module location '/node_modules/cjs-instance-default/index.js', target file types: TypeScript.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.tsx' does not exist.",
+                  "Directory '/node_modules/cjs-instance-default/index.js' does not exist, skipping all lookups in it.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "======== Module name 'cjs-instance-default' was successfully resolved to '/node_modules/cjs-instance-default/index.js' with Package ID 'cjs-instance-default/index.js@1.0.0'. ========"
+                ]
+              },
+              "files": [
+                "/node_modules/typescript/lib/lib.d.ts",
+                "/node_modules/cjs-instance-default/index.d.ts"
+              ],
+              "visibleProblems": [0]
+            },
+            "bundler": {
+              "name": ".",
+              "resolutionKind": "bundler",
+              "resolution": {
+                "fileName": "/node_modules/cjs-instance-default/index.d.ts",
+                "isJson": false,
+                "isTypeScript": true,
+                "trace": [
+                  "======== Resolving module 'cjs-instance-default' from '/index.ts'. ========",
+                  "Explicitly specified module resolution kind: 'Bundler'.",
+                  "Resolving in CJS mode with conditions 'import', 'types'.",
+                  "File '/package.json' does not exist.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript, JavaScript, Declaration, JSON.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript, Declaration.",
+                  "Found 'package.json' at '/node_modules/cjs-instance-default/package.json'.",
+                  "File '/node_modules/cjs-instance-default.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default.tsx' does not exist.",
+                  "File '/node_modules/cjs-instance-default.d.ts' does not exist.",
+                  "'package.json' does not have a 'typesVersions' field.",
+                  "'package.json' does not have a 'typings' field.",
+                  "'package.json' has 'types' field './index.d.ts' that references '/node_modules/cjs-instance-default/index.d.ts'.",
+                  "File '/node_modules/cjs-instance-default/index.d.ts' exists - use it as a name resolution result.",
+                  "'package.json' does not have a 'peerDependencies' field.",
+                  "======== Module name 'cjs-instance-default' was successfully resolved to '/node_modules/cjs-instance-default/index.d.ts' with Package ID 'cjs-instance-default/index.d.ts@1.0.0'. ========"
+                ]
+              },
+              "implementationResolution": {
+                "fileName": "/node_modules/cjs-instance-default/index.js",
+                "isJson": false,
+                "isTypeScript": false,
+                "trace": [
+                  "======== Resolving module 'cjs-instance-default' from '/index.ts'. ========",
+                  "Explicitly specified module resolution kind: 'Bundler'.",
+                  "Resolving in CJS mode with conditions 'import'.",
+                  "File '/package.json' does not exist.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript, JavaScript, JSON.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript.",
+                  "Found 'package.json' at '/node_modules/cjs-instance-default/package.json'.",
+                  "File '/node_modules/cjs-instance-default.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default.tsx' does not exist.",
+                  "'package.json' does not have a 'typesVersions' field.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Loading module as file / folder, candidate module location '/node_modules/cjs-instance-default/index.js', target file types: TypeScript.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.tsx' does not exist.",
+                  "Directory '/node_modules/cjs-instance-default/index.js' does not exist, skipping all lookups in it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Searching all ancestor node_modules directories for fallback extensions: JavaScript, JSON.",
+                  "File '/node_modules/cjs-instance-default/package.json' exists according to earlier cached lookups.",
+                  "File '/node_modules/cjs-instance-default.js' does not exist.",
+                  "File '/node_modules/cjs-instance-default.jsx' does not exist.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.js' exists - use it as a name resolution result.",
+                  "'package.json' does not have a 'peerDependencies' field.",
+                  "Resolution of non-relative name failed; trying with modern Node resolution features disabled to see if npm library needs configuration update.",
+                  "File '/package.json' does not exist according to earlier cached lookups.",
+                  "Loading module 'cjs-instance-default' from 'node_modules' folder, target file types: TypeScript.",
+                  "Searching all ancestor node_modules directories for preferred extensions: TypeScript.",
+                  "File '/node_modules/cjs-instance-default/package.json' exists according to earlier cached lookups.",
+                  "File '/node_modules/cjs-instance-default.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default.tsx' does not exist.",
+                  "'package.json' has 'main' field './index.js' that references '/node_modules/cjs-instance-default/index.js'.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "Loading module as file / folder, candidate module location '/node_modules/cjs-instance-default/index.js', target file types: TypeScript.",
+                  "File name '/node_modules/cjs-instance-default/index.js' has a '.js' extension - stripping it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.js.tsx' does not exist.",
+                  "Directory '/node_modules/cjs-instance-default/index.js' does not exist, skipping all lookups in it.",
+                  "File '/node_modules/cjs-instance-default/index.ts' does not exist.",
+                  "File '/node_modules/cjs-instance-default/index.tsx' does not exist.",
+                  "======== Module name 'cjs-instance-default' was successfully resolved to '/node_modules/cjs-instance-default/index.js' with Package ID 'cjs-instance-default/index.js@1.0.0'. ========"
+                ]
+              },
+              "files": [
+                "/node_modules/typescript/lib/lib.d.ts",
+                "/node_modules/cjs-instance-default/index.d.ts"
+              ],
+              "visibleProblems": [0]
+            }
+          },
+          "hasTypes": true,
+          "isWildcard": false
+        }
+      },
+      "programInfo": {
+        "node10": {},
+        "node16": {
+          "moduleKinds": {
+            "/node_modules/typescript/lib/lib.d.ts": {
+              "detectedKind": 1,
+              "detectedReason": "no:type",
+              "reasonFileName": "/node_modules/typescript/lib/lib.d.ts"
+            },
+            "/node_modules/cjs-instance-default/index.d.ts": {
+              "detectedKind": 1,
+              "detectedReason": "no:type",
+              "reasonFileName": "/node_modules/cjs-instance-default/package.json"
+            },
+            "/node_modules/cjs-instance-default/index.js": {
+              "detectedKind": 1,
+              "detectedReason": "no:type",
+              "reasonFileName": "/node_modules/cjs-instance-default/package.json"
+            }
+          }
+        },
+        "bundler": {}
+      },
+      "problems": [
+        {
+          "kind": "MissingExportEquals",
+          "typesFileName": "/node_modules/cjs-instance-default/index.d.ts",
+          "implementationFileName": "/node_modules/cjs-instance-default/index.js"
+        }
+      ]
     }
   },
   "paths": [
