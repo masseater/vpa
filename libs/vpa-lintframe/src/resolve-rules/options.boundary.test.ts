@@ -27,9 +27,6 @@ interface Answer {
 /** @hime5 vpa-lintframe.test.options-in-both.plugin */
 const PLUGIN = new URL("../../test-plugin/Cargo.toml", import.meta.url).href;
 
-/** @hime5 vpa-lintframe.test.options-in-both.timeout */
-const TIMEOUT = 600_000;
-
 /** @hime5 vpa-lintframe.test.options-in-both.name */
 const NAME = "says-options";
 
@@ -234,6 +231,5 @@ layer(fixtureLayer)("the options of a rule written in Rust", (it) => {
         );
         assertTrue(taken > ENOUGH && RUNS - taken > ENOUGH);
       }),
-    { timeout: TIMEOUT },
   );
 });
