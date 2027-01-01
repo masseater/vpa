@@ -1,17 +1,7 @@
 import { toJson } from "@r_masseater/quinvaro";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { GeneratedHistories, Observation } from "@tanstack/oracles";
-import {
-  Array as Arr,
-  Effect,
-  Equal,
-  Option,
-  Order,
-  Predicate,
-  Record as Rec,
-  String as Str,
-  pipe,
-} from "effect";
+import { Array as Arr, Effect, Equal, Option, Order, Predicate, Record as Rec, pipe } from "effect";
 import {
   array,
   boolean,
@@ -253,7 +243,7 @@ const SELDOM = 1;
 const resultArb = record({
   rule: constantFrom("fallow/unused-file", CLONE, "fallow/refactoring-target", ...UNTESTED),
   level: constantFrom(ABSENT, "error", "warning", "note"),
-  file: constantFrom(ABSENT, "src/a.ts", "src/[id]/b.ts"),
+  file: constantFrom(ABSENT, "src/a.ts", "src/[id]/b.ts", "src/日本 100%5B.ts"),
   place: constantFrom(ABSENT, LINE, COLUMN),
 });
 
@@ -310,9 +300,7 @@ const REGIONS: Readonly<Record<string, object>> = {
 const locatedAt = ({ file, place }: Result): object => {
   const artifactLocation = pipe(
     written(file),
-    Option.map((path) => ({
-      uri: pipe(path, Str.replaceAll("[", "%5B"), Str.replaceAll("]", "%5D")),
-    })),
+    Option.map((path) => ({ uri: encodeURI(path) })),
   );
   const region = Rec.get(REGIONS, place);
   if (Option.isNone(artifactLocation) && Option.isNone(region)) {
