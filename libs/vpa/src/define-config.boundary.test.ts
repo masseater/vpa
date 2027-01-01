@@ -6,7 +6,7 @@ import { groupOf } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, FileSystem, Option, Path, String as Str, pipe } from "effect";
 import type { Scope } from "effect";
 
-import type { ToolServices } from "./tool.ts";
+import type { ToolServices } from "./define-tool/index.ts";
 
 /** @hime5 vpa.test.define-config.package */
 const PACKAGE = new URL("../", import.meta.url);

@@ -3,12 +3,11 @@ import { ScriptKind } from "tsrs/ast";
 import type { Node, SourceFile } from "tsrs/ast";
 import { ModuleKind, ModuleResolutionKind } from "tsrs/sync";
 
-import { bindSourceFile } from "./binder.ts";
-import { getModeForUsageLocation as modeForUsage } from "./module-mode.ts";
-import type { ModeOptions } from "./module-mode.ts";
-import { getNormalizedAbsolutePath } from "./paths.ts";
-import { modeToNumber } from "./resolution-mode-numbers.ts";
-import { EMIT_MODULE_KIND } from "./resolution-types.ts";
+import { bindSourceFile } from "./binder/index.ts";
+import { getNormalizedAbsolutePath } from "./paths/index.ts";
+import { getModeForUsageLocation as modeForUsage } from "./program/index.ts";
+import type { ModeOptions } from "./program/index.ts";
+import { EMIT_MODULE_KIND, modeToNumber } from "./resolution/index.ts";
 import { parseSourceFile } from "./ts-api.ts";
 
 /**

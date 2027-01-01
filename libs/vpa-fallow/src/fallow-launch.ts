@@ -15,8 +15,8 @@ import {
 import type { PlatformError, Scope } from "effect";
 import { ChildProcess } from "effect/process";
 
-import { EVERY_FILE, commandOf, readRan } from "./fallow-report.ts";
-import type { Ran, Read } from "./fallow-report.ts";
+import { EVERY_FILE, commandOf, readRan } from "./read-report/index.ts";
+import type { Ran, Read } from "./read-report/index.ts";
 import type { Settings } from "./settings.ts";
 
 type ToolError = Effect.Error<typeof installAll>;

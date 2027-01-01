@@ -22,13 +22,13 @@ import {
   isVariableDeclaration,
 } from "tsrs/ast/is";
 
-import { isFunctionLike } from "./binder-scopes.ts";
 import {
   isAccessExpression,
+  isFunctionLike,
   isStringOrNumericLiteralLike,
   skipParentheses,
-} from "./binder-syntax.ts";
-import type { AccessExpression } from "./binder-syntax.ts";
+} from "./binder/index.ts";
+import type { AccessExpression } from "./binder/index.ts";
 
 /**
  * @hime5 vpa-attw.typescript-guards.ancestor-verdict

@@ -2,8 +2,8 @@ import { attempt, listGitFiles, listTargets, checksFailed } from "@r_masseater/v
 import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Effect, HashSet, Option, pipe } from "effect";
 
+import type { Pass } from "./lint-text/index.ts";
 import type { Settings, TextlintSource } from "./settings.ts";
-import type { Pass } from "./textlint.ts";
 
 type Outcome = ReturnType<typeof mergeOutcomes>;
 
@@ -120,7 +120,7 @@ export const textlintCheck = (
     if (!Arr.isReadonlyArrayNonEmpty(passes)) {
       return NOTHING;
     }
-    const { lintPasses } = yield* attempt("textlint")(() => import("./textlint.ts"));
+    const { lintPasses } = yield* attempt("textlint")(() => import("./lint-text/index.ts"));
     return yield* lintPasses({
       root,
       configured,

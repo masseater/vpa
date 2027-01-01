@@ -2,8 +2,8 @@ import { toolFailed } from "@r_masseater/vpa";
 import type { installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Schema } from "effect";
 
-import { MISSING, everyName, unknownName } from "#/misfit.ts";
-import type { Misfit } from "#/misfit.ts";
+import { MISSING, everyName, unknownName } from "#/settings/index.ts";
+import type { Misfit } from "#/settings/index.ts";
 
 import type { NativeRule } from "./native.ts";
 

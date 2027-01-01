@@ -7,7 +7,7 @@ import { ModuleResolutionKind } from "tsrs/sync";
 import { Package, checkPackage } from "#attw-upstream/index.js";
 import type { Analysis, CheckResult } from "#attw-upstream/index.js";
 
-import { createCompilerHostWrapperWith } from "./compiler-hosts.ts";
+import { createCompilerHostWrapperWith } from "./compiler-host/index.ts";
 import expectedJson from "./differential.expected.json" with { type: "json" };
 import fixturesJson from "./differential.fixtures.json" with { type: "json" };
 

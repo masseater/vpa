@@ -1,9 +1,12 @@
 import { InternalSymbolName, ModifierFlags, ScriptKind, ScriptTarget, SyntaxKind } from "tsrs/ast";
 import { ModuleKind, ModuleResolutionKind, SymbolFlags, TypeFlags } from "tsrs/sync";
 
-import { hasSyntacticModifier } from "./binder-names.ts";
-import { escapeLeadingUnderscores, unescapeLeadingUnderscores } from "./binder-symbols.ts";
-import { RESOLUTION_VERSION } from "./types-versions.ts";
+import {
+  escapeLeadingUnderscores,
+  hasSyntacticModifier,
+  unescapeLeadingUnderscores,
+} from "./binder/index.ts";
+import { RESOLUTION_VERSION } from "./package-json/index.ts";
 import { fileFunctions } from "./typescript-files.ts";
 import { nodeFunctions } from "./typescript-guards.ts";
 import { pathFunctions } from "./typescript-paths.ts";

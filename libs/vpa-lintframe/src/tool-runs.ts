@@ -2,12 +2,12 @@ import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
 import { Effect } from "effect";
 
 import { allFilesIn } from "./all-files.ts";
-import { checkFiles } from "./check-files.ts";
-import type { FileCheck } from "./file-check.ts";
-import { listedRules } from "./listed-rules.ts";
-import { preparedOf } from "./prepare.ts";
-import type { PrepareRequest } from "./prepare.ts";
-import type { LintSettings, RuleMeta } from "./settings.ts";
+import { checkFiles } from "./check-files/index.ts";
+import type { FileCheck } from "./lint-file/index.ts";
+import { preparedOf } from "./resolve-rules/index.ts";
+import type { PrepareRequest } from "./resolve-rules/index.ts";
+import { listedRules } from "./select-targets/index.ts";
+import type { LintSettings, RuleMeta } from "./settings/index.ts";
 
 type Outcome = ReturnType<typeof mergeOutcomes>;
 

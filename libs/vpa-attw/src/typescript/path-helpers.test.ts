@@ -7,15 +7,14 @@ import {
   getTypesPackageName,
   mangleScopedPackageName,
   unmangleScopedPackageName,
-} from "./package-names.ts";
-import { getRootLength } from "./path-roots.ts";
+} from "./package-json/index.ts";
 import {
   combinePaths,
   getDirectoryPath,
   getNormalizedAbsolutePath,
   getPathComponents,
   normalizePath,
-} from "./paths.ts";
+} from "./paths/index.ts";
 
 /** @hime5 vpa-attw.test.path-helpers.runs */
 const RUNS = 100;
@@ -154,7 +153,8 @@ const observePath = (
   observe: (checkpoint: string, value: unknown) => void,
 ): void => {
   const normalized = normalizePath(input);
-  observe("rootLength", getRootLength(input));
+  const [root = ""] = getPathComponents(input);
+  observe("rootLength", root.length);
   observe("normalized", normalized);
   observe("idempotent", normalizePath(normalized));
   observe("directory", getDirectoryPath(normalized));
@@ -166,9 +166,9 @@ const observePath = (
 oracleProperty({
   id: "vpa-attw.typescript.package-names",
   owns: [
-    "src/typescript/package-names.ts#mangleScopedPackageName",
-    "src/typescript/package-names.ts#unmangleScopedPackageName",
-    "src/typescript/package-names.ts#getTypesPackageName",
+    "src/typescript/package-json/package-names.ts#mangleScopedPackageName",
+    "src/typescript/package-json/package-names.ts#unmangleScopedPackageName",
+    "src/typescript/package-json/package-names.ts#getTypesPackageName",
   ],
   law: {
     statement:
@@ -227,12 +227,12 @@ oracleProperty({
 oracleProperty({
   id: "vpa-attw.typescript.path-roots-and-components",
   owns: [
-    "src/typescript/path-roots.ts#getRootLength",
-    "src/typescript/paths.ts#normalizePath",
-    "src/typescript/paths.ts#getDirectoryPath",
-    "src/typescript/paths.ts#combinePaths",
-    "src/typescript/paths.ts#getNormalizedAbsolutePath",
-    "src/typescript/paths.ts#getPathComponents",
+    "src/typescript/paths/path-roots.ts#getRootLength",
+    "src/typescript/paths/paths.ts#normalizePath",
+    "src/typescript/paths/paths.ts#getDirectoryPath",
+    "src/typescript/paths/paths.ts#combinePaths",
+    "src/typescript/paths/paths.ts#getNormalizedAbsolutePath",
+    "src/typescript/paths/paths.ts#getPathComponents",
   ],
   law: {
     statement:

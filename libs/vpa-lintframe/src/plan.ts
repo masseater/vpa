@@ -1,16 +1,12 @@
 import type { defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect } from "effect";
 
-import { activeRules, enabledIds } from "./active.ts";
-import type { ActiveRule } from "./active.ts";
 import { allFilesIn } from "./all-files.ts";
-import { filesIn, grouped } from "./group.ts";
-import type { LintCall } from "./lint-call.ts";
-import type { NativeRule } from "./native-rule.ts";
-import { preparedOf } from "./prepare.ts";
-import type { PrepareRequest } from "./prepare.ts";
-import type { LintSettings, RuleMeta } from "./settings.ts";
-import { plannedAmong } from "./targets.ts";
+import type { LintCall } from "./lint-file/index.ts";
+import { activeRules, enabledIds, preparedOf } from "./resolve-rules/index.ts";
+import type { ActiveRule, NativeRule, PrepareRequest } from "./resolve-rules/index.ts";
+import { filesIn, grouped, plannedAmong } from "./select-targets/index.ts";
+import type { LintSettings, RuleMeta } from "./settings/index.ts";
 
 type ToolError = Effect.Error<typeof installAll>;
 
