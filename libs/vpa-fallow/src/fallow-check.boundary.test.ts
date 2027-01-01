@@ -124,7 +124,7 @@ const BROKEN_PROJECT: Files = {
   ),
   "src/cart.ts": totalOf("cart"),
   "src/order.ts": totalOf("order"),
-  "src/[id]/orphan.ts": "export const orphan = 2;\n",
+  "src/[id]/孤児 50%.ts": "export const orphan = 2;\n",
   "src/cut.ts": "export const = 3;\n",
   "src/build/hidden.ts": "export const hidden = 4;\n",
 };
@@ -140,7 +140,7 @@ const reportsEachOnce = Effect.gen(function* reportsEachOnce() {
     "excluded-by-default-ignore src/build",
     "fallow/code-duplication src/cart.ts",
     "fallow/code-duplication src/order.ts",
-    "fallow/unused-file src/[id]/orphan.ts",
+    "fallow/unused-file src/[id]/孤児 50%.ts",
     "source-parse-degraded src/cut.ts",
     "warning .",
   ]);

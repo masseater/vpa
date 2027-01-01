@@ -66,6 +66,17 @@ const shouldTreatPropertiesAsExports = (checker: Checker, type: Type): boolean =
   !isClassInstanceType(type) &&
   !isListType(checker, type);
 
+const propertiesAsExports = (
+  session: CheckerSession,
+  exportEquals: CheckerSymbol,
+): readonly CheckerSymbol[] => {
+  const type = session.checker.getTypeOfSymbol(exportEquals);
+  if (!shouldTreatPropertiesAsExports(session.checker, type)) {
+    return [];
+  }
+  return session.checker.getPropertiesOfType(type);
+};
+
 const expandosOf = (
   symbol: AnySymbol,
   properties: readonly CheckerSymbol[],
@@ -85,19 +96,6 @@ const expandosOf = (
   );
 };
 
-const propertiesAsExports = (
-  session: CheckerSession,
-  symbol: AnySymbol,
-  exportEquals: CheckerSymbol,
-): readonly AnySymbol[] => {
-  const type = session.checker.getTypeOfSymbol(exportEquals);
-  if (!shouldTreatPropertiesAsExports(session.checker, type)) {
-    return [];
-  }
-  const properties = session.checker.getPropertiesOfType(type);
-  return [...properties, ...expandosOf(symbol, properties)];
-};
-
 const exportsAndPropertiesOf = (
   session: CheckerSession,
   symbol: AnySymbol,
@@ -108,7 +106,8 @@ const exportsAndPropertiesOf = (
   if (exportEquals.id === moduleSymbol.id) {
     return exports;
   }
-  return [...exports, ...propertiesAsExports(session, symbol, exportEquals)];
+  const properties = propertiesAsExports(session, exportEquals);
+  return [...exports, ...properties, ...expandosOf(symbol, properties)];
 };
 
 const aliasHasTypeOnlyDeclaration = (session: CheckerSession, symbol: CheckerSymbol): boolean =>

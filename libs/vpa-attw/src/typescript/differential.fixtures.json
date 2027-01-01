@@ -81,6 +81,17 @@
         "/node_modules/tv-dep/ts4/feature.d.ts": "export declare const feature: number;\n"
       },
       "resolvedUrl": "https://registry.npmjs.org/types-versions/-/types-versions-1.0.0.tgz"
+    },
+    {
+      "name": "cjs-instance-default",
+      "packageName": "cjs-instance-default",
+      "packageVersion": "1.0.0",
+      "resolvedUrl": "https://registry.npmjs.org/cjs-instance-default/-/cjs-instance-default-1.0.0.tgz",
+      "files": {
+        "/node_modules/cjs-instance-default/package.json": "{\n  \"name\": \"cjs-instance-default\",\n  \"version\": \"1.0.0\",\n  \"main\": \"./index.js\",\n  \"types\": \"./index.d.ts\"\n}\n",
+        "/node_modules/cjs-instance-default/index.js": "class Client {\n  constructor() {\n    this.q = 1;\n  }\n}\nconst client = new Client();\nclient.default = client;\nmodule.exports = client;\n",
+        "/node_modules/cjs-instance-default/index.d.ts": "declare class Client {\n  q: number;\n}\ndeclare const client: Client;\nexport default client;\n"
+      }
     }
   ],
   "paths": [

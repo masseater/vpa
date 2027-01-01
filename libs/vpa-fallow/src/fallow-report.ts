@@ -207,8 +207,13 @@ const physicalOf = (result: SarifResult): Physical =>
     Option.getOrElse((): Physical => ({})),
   );
 
+const decoded = Option.liftThrowable(decodeURIComponent);
+
 const pathOf = (uri: string): string =>
-  pipe(uri, Str.replaceAll("%5B", "["), Str.replaceAll("%5D", "]"));
+  pipe(
+    decoded(uri),
+    Option.getOrElse(() => uri),
+  );
 
 const findingOf = (result: SarifResult): Finding => {
   const { artifactLocation, region = {} } = physicalOf(result);

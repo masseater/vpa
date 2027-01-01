@@ -1,3 +1,17 @@
+diff --git a/dist/internal/checks/internalResolutionError.js b/dist/internal/checks/internalResolutionError.js
+index 32f00e5..8b47039 100644
+--- a/dist/internal/checks/internalResolutionError.js
++++ b/dist/internal/checks/internalResolutionError.js
+@@ -23,6 +23,9 @@ export default defineCheck({
+                     // graph for now.
+                     continue;
+                 }
++                if (sourceFile.ambientModuleNames.includes(reference)) {
++                    continue;
++                }
+                 const resolutionMode = ts.getModeForUsageLocation(sourceFile, moduleSpecifier, host.getCompilerOptions());
+                 const resolution = host.getResolvedModule(sourceFile, moduleSpecifier.text, resolutionMode);
+                 if (!resolution) {
 diff --git a/dist/internal/getProbableExports.js b/dist/internal/getProbableExports.js
 index 8070b92b51fa315648c0f368fd6dc210bcfdf4e3..ccd399c48d7dcaff0b5c698ff5d27fbd4f4a4f07 100644
 --- a/dist/internal/getProbableExports.js
