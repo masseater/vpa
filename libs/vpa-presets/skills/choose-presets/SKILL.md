@@ -32,7 +32,7 @@ export default defineConfig({
 });
 ```
 
-The type of `presets` completes the names and the parameters. In the `vite.config.ts` of a workspace, a preset covers the files of that workspace.
+The type of `presets` completes the names and the parameters. Switch a preset on in the `vite.config.ts` of the root: nearly all of them ban packages or set a value that counts for the whole repository, and a workspace cannot ask for that. In a workspace a preset can stand that only sets rules, such as `named-exports`, and it covers the files of that workspace.
 
 ### Deviate from a preset
 
@@ -80,7 +80,7 @@ export default defineConfig({
     "local/one-logger": definePreset({
       reason: "logs go through our logger, which removes secrets",
       parts: {
-        lint: { plugins: ["eslint"], rules: { "eslint/no-console": "error" } },
+        lint: { rules: { "eslint/no-console": ["error", { allow: ["error"] }] } },
         fallow: { bannedDependencies: ["pino", "winston"] },
         bannedFiles: { files: ["**/log4js.json"] },
       },
@@ -89,7 +89,7 @@ export default defineConfig({
 });
 ```
 
-Write the settings of `fmt`, and of every key in which a preset sets rules, in such a preset instead of the key itself, so that each has a reason. Load the plugin of each rule in `plugins`, and write the rule with the name of its plugin. A glob has a slash and uses only names, `*`, `**` and `{a,b}`.
+Write the settings of `fmt`, and of every key in which a preset sets rules, in such a preset instead of the key itself, so that each has a reason. Write a rule with the name of its plugin. `vp-lint` loads the plugins of Oxlint; without it, or for another plugin, load it in the same preset with `plugins`, or with `jsPlugins: [{ name: "own", specifier: "./own.js" }]`, where the rule is then `own/<rule>`. A plugin counts for the whole repository, so load it in the root. A `local/` preset takes no parameters. A glob has a slash and uses only names, `*`, `**` and `{a,b}`.
 
 ## Common Mistakes
 

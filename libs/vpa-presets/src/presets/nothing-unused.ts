@@ -60,6 +60,6 @@ export const nothingUnused = definePreset({
       },
       bannedDependencies: ["knip"],
     },
-    bannedFiles: { files: ["**/{knip,.knip}.*"] },
+    bannedFiles: { files: ["**/{knip,.knip}.{json,jsonc}", "**/knip.config.{js,ts}"] },
   },
 });

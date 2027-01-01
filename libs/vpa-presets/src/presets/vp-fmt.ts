@@ -3,7 +3,9 @@ import { Option, Schema, pipe } from "effect";
 import { definePreset } from "#/define-preset.ts";
 
 /** @hime5 vpa-presets.presets.staged-memory */
-const StagedMemory = Schema.TemplateLiteral([Schema.Finite, Schema.Literals(["GiB", "MiB"])]);
+const StagedMemory = Schema.TemplateLiteral([Schema.Finite, Schema.Literals(["GiB", "MiB"])]).check(
+  Schema.isPattern(/^[1-9]\d*[GM]iB$/u),
+);
 
 /** @hime5 vpa-presets.presets.staged-command */
 const STAGED_COMMAND = "vp staged";

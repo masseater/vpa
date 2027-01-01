@@ -12,7 +12,10 @@ import type { UserConfig } from "vite-plus";
 
 import { isPreset } from "#/define-preset.ts";
 import type { Preset, PresetBody } from "#/define-preset.ts";
+import { ANYTHING, inDirectory, isGlob } from "#/overlapping-globs/index.ts";
 
+import { disagreedAmong } from "./disagreed.ts";
+import type { Choice } from "./disagreed.ts";
 import { REASON_BLANK, listed, misfit, problem, voiceText } from "./problem.ts";
 import type { Problem } from "./problem.ts";
 import { isNothing, isRecord, recordOf, wholeOf } from "./section.ts";
@@ -67,6 +70,25 @@ const misshapenIn = ({ name, config }: Given): readonly Problem[] => {
     ),
   ];
 };
+
+const misplacedIn = ({ name, directory = "" }: Given): readonly Problem[] =>
+  Arr.liftPredicate(() => !isGlob(inDirectory(directory, ANYTHING)))(
+    problem(
+      `${name} のディレクトリー ${directory} は使えない`,
+      "リポジトリのルートから libs/a の形で渡す。記号は使えない。ルートは空にする",
+    ),
+  );
+
+const catalogChoicesIn =
+  (catalog: Catalog) =>
+  (source: Given): readonly Choice[] => {
+    const { name: file, directory = "" } = source;
+    return pipe(
+      Rec.toEntries(choicesIn(source)),
+      Arr.filter(([name]) => Rec.has(catalog, name)),
+      Arr.map(([name, value]) => ({ file, directory, name, value })),
+    );
+  };
 
 const bodyOf = (
   catalog: Catalog,
@@ -150,7 +172,9 @@ export const readSources = (
     ),
   );
   const problems = [
+    ...pipe(sources, Arr.flatMap(misplacedIn)),
     ...pipe(sources, Arr.flatMap(misshapenIn)),
+    ...pipe(sources, Arr.flatMap(catalogChoicesIn(catalog)), disagreedAmong),
     ...unread,
     ...unreasoned,
     ...misshapen,

@@ -18,7 +18,6 @@ export const openfeature = definePreset({
           { function: "getBoolean", nameArg: 0, provider: "OpenFeature (Effect service)" },
         ],
       },
-      rules: { "feature-flag": "error" },
       bannedDependencies: [
         "launchdarkly-js-client-sdk",
         "launchdarkly-node-client-sdk",

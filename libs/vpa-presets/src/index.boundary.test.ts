@@ -46,6 +46,8 @@ const REFUSED = [
   'defineConfig({ presets: { house: definePreset({ reason: "why" }) } })',
   'defineConfig({ presets: { except: { "effect-tsr": { why: {} } } } })',
   'defineConfig({ presets: { except: { "effect-tar": { why: { fallwo: {} } } } } })',
+  'defineConfig({ presets: { "local/house": definePreset({ reason: "why", parameters: Schema.Struct({ size: Schema.String }), parts: () => ({}) }) } })',
+  'definePreset({ reason: "why", parameters: Schema.Struct({ size: Schema.String }), parts: {} })',
   "definePreset({ parts: {} })",
   'definePreset({ reason: "why", part: {} })',
   'definePreset({ reason: "why", parts: { lnit: {} } })',
@@ -86,7 +88,7 @@ const CHECK_TYPES = [
 ];
 
 const headFor = (module: string): string =>
-  `import { defineConfig } from "vite-plus"; import { composeWith, definePreset } from "${module}"; declare module "vite" { interface PresetCatalog { readonly added: ReturnType<typeof definePreset<unknown, { readonly size: number }>>; } } declare const composedFrom: (source: Parameters<ReturnType<typeof composeWith>>[0][number]) => void;`;
+  `import { Schema } from "effect"; import { defineConfig } from "vite-plus"; import { composeWith, definePreset } from "${module}"; declare module "vite" { interface PresetCatalog { readonly added: ReturnType<typeof definePreset<unknown, { readonly size: number }>>; } } declare const composedFrom: (source: Parameters<ReturnType<typeof composeWith>>[0][number]) => void;`;
 
 /** @hime5 vpa-presets.test.index.samples */
 const SAMPLES = pipe(

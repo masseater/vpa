@@ -31,6 +31,7 @@ export type Exceptions = Readonly<
 /** @hime5 vpa-presets.define-preset.body */
 export interface PresetBody {
   readonly reason: string;
+  readonly parameters?: never;
   readonly parts?: Parts;
   readonly except?: Exceptions;
 }
@@ -51,6 +52,10 @@ export interface Preset<Parameters = unknown> {
   readonly parameters?: Parameters;
 }
 
+const isPlain = <Decoded, Encoded>(
+  definition: ParameterizedPreset<Decoded, Encoded> | PresetBody,
+): definition is PresetBody => Predicate.isUndefined(definition.parameters);
+
 /** @hime5 vpa-presets.define-preset.without-parameters */
 const withoutParameters = Schema.decodeUnknownResult(Schema.Literal(true), { reportInput: true });
 
@@ -59,7 +64,7 @@ export const definePreset = <Decoded, Encoded = true>(
 ): Preset<Encoded> => ({
   reason: definition.reason,
   bodyFor: (choice): ReturnType<BodyFor> => {
-    if (!("parameters" in definition)) {
+    if (isPlain(definition)) {
       return pipe(
         withoutParameters(choice),
         Result.map(() => definition),
@@ -85,7 +90,7 @@ type ParametersOf<Given> = Given extends Preset<infer Parameters> ? Parameters :
 /** @hime5 vpa-presets.define-preset.local-name */
 type LocalName = `local/${string}`;
 
-export type SelectionOf<Presets> = Readonly<Record<LocalName, Preset>> & {
+export type SelectionOf<Presets> = Readonly<Record<LocalName, Preset<true>>> & {
   readonly [Name in keyof Presets]?: Choice<ParametersOf<Presets[Name]>>;
 } & {
   readonly except?: Readonly<Record<LocalName, Exceptions>> & {

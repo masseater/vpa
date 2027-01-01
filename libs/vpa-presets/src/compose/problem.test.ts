@@ -548,6 +548,17 @@ const REFUSALS: Readonly<Record<string, Example>> = {
       ],
     ],
   },
+  "a plugin that only a workspace loads": {
+    presets: { short: SHORT },
+    workspace: { local: own({ lint: { plugins: ["nextjs"] } }) },
+    told: [
+      [
+        "lint › plugins は、リポジトリ全体に効く",
+        `["nextjs"] … ${OWN}「${OWN_REASON}」が求める`,
+        `${WORKSPACE_CONFIG} から消し、ルートの ${CONFIG} に書く`,
+      ],
+    ],
+  },
   "a bare error over options": {
     presets: {
       short: SHORT,
@@ -632,6 +643,7 @@ const REFUSALS: Readonly<Record<string, Example>> = {
         "lint › rules › react/keys のプラグインを読み込んでいない",
         `${WORKSPACE_CONFIG} が求める`,
         "「react」が plugins にも jsPlugins にも無い。ルールは「eslint/max-lines」の形で書く",
+        `jsPlugins で読むなら、{ name: "react", specifier: "<読み込む場所>" } の形で名前を付ける`,
       ],
     ],
   },
