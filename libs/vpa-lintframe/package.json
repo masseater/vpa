@@ -36,6 +36,7 @@
     ".": "./src/index.ts",
     "./addon": "./src/addon.ts",
     "./testing": "./src/testing.ts",
+    "./tree": "./src/tree.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -46,6 +47,7 @@
       ".": "./dist/index.mjs",
       "./addon": "./dist/addon.mjs",
       "./testing": "./dist/testing.mjs",
+      "./tree": "./dist/tree.mjs",
       "./package.json": "./package.json"
     },
     "access": "public",

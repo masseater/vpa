@@ -3,8 +3,7 @@ use jsonc_parser::common::Ranged;
 use jsonc_parser::{CollectOptions, ParseOptions, parse_to_ast};
 
 use crate::data::{Document, Kind, Style, SyntaxError, unlike_source};
-use crate::source::Source;
-use crate::tree::Builder;
+use vpa_lintframe::tree::{self, Builder, Language, Shape, Shaped as _, Source};
 
 const BYTES_PER_NODE: usize = 12;
 
@@ -91,7 +90,23 @@ pub fn read(raw: &str) -> Result<Document, SyntaxError> {
     reading.value(&value);
     drop(value);
     let tree = reading.made.finish();
-    Ok(Document { source, tree })
+    Ok(Document(tree::Document { source, tree }))
+}
+
+pub struct Json;
+
+impl Language for Json {
+    const NAME: &'static str = "json";
+    const EXTENSIONS: &'static [&'static str] = &["json", "jsonc"];
+    type Document = Document;
+
+    fn kinds() -> Vec<Shape> {
+        Kind::shapes()
+    }
+
+    fn read(raw: &str) -> Result<Document, SyntaxError> {
+        read(raw)
+    }
 }
 
 #[cfg(test)]

@@ -2,17 +2,17 @@ use std::ops::Deref;
 
 use memchr::memchr_iter;
 
-use crate::source::{self, normalized};
+use vpa_lintframe::tree::{self, normalized};
 
 pub struct Source {
-    whole: source::Source,
+    whole: tree::Source,
     pub yaml: Option<(usize, usize)>,
     pub body_start: usize,
     pub body_line: usize,
 }
 
 impl Deref for Source {
-    type Target = source::Source;
+    type Target = tree::Source;
 
     fn deref(&self) -> &Self::Target {
         &self.whole
@@ -35,7 +35,7 @@ impl Source {
     }
 
     fn divided(text: String, yaml: Option<(usize, usize)>, body_start: usize) -> Self {
-        let source = source::Source::of(text);
+        let source = tree::Source::of(text);
         let line = source
             .line_starts
             .partition_point(|&start| start < body_start);

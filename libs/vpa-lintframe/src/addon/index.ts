@@ -7,3 +7,5 @@ export type { NativeRule } from "./native.ts";
 export { checkNative } from "./native-check.ts";
 export { nativeMisfits } from "./native-options.ts";
 export { addonFiles } from "./files.ts";
+export { addonFileFor, openAddon, refuseOtherLine } from "./open.ts";
+export { withSpans } from "./trace.ts";

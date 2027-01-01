@@ -1,27 +1,31 @@
 import { defineTool } from "@r_masseater/vpa";
 import { defineLinter } from "@r_masseater/vpa-lintframe";
+import { lintTrees } from "@r_masseater/vpa-lintframe/tree";
+import type { defineRule } from "@r_masseater/vpa-lintframe/tree";
 
-import type { Languages } from "#/read-trees/index.ts";
-import type { OptionFields, Rule, WrittenRule } from "#/run-rules/index.ts";
 import manifest from "#package.json" with { type: "json" };
 
-import { lint } from "./lint.ts";
 import { OwnSchema } from "./settings.ts";
 
-type Frame = ReturnType<typeof defineLinter<Rule, typeof OwnSchema.fields>>;
+/** @hime5 vpa-treelint.linter.key */
+const KEY = "treelint";
+
+type Frame = ReturnType<
+  typeof defineLinter<ReturnType<typeof defineRule>, typeof OwnSchema.fields>
+>;
 
 /** @hime5 vpa-treelint.linter.linter */
 const LINTER: Frame = defineLinter({
-  files: ["**/*.json", "**/*.jsonc", "**/*.yaml", "**/*.yml", "**/*.md"],
+  files: ["**/*"],
   scope: "file",
   settings: OwnSchema,
-  lint,
+  lint: lintTrees({ name: KEY }),
 });
 
 /** @hime5 vpa-treelint.linter.treelint */
-const TREELINT: ReturnType<typeof defineTool<"treelint", Frame["settings"]["Type"], unknown>> =
+const TREELINT: ReturnType<typeof defineTool<typeof KEY, Frame["settings"]["Type"], unknown>> =
   defineTool({
-    key: "treelint",
+    key: KEY,
     manifest,
     module: import.meta.url,
     settings: LINTER.settings,
@@ -34,10 +38,7 @@ const TREELINT: ReturnType<typeof defineTool<"treelint", Frame["settings"]["Type
 /** @stability experimental */
 export const treelint = (): typeof TREELINT => TREELINT;
 
-export const defineRule = <Reads extends keyof Languages, Own extends OptionFields>(
-  rule: WrittenRule<Reads, Own>,
-): WrittenRule<Reads, Own> => rule;
-
+/** @stability experimental */
 export const definePlugin: Frame["definePlugin"] = LINTER.definePlugin;
 
 export const nativePlugin: Frame["nativePlugin"] = LINTER.nativePlugin;

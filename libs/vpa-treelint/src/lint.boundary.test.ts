@@ -1,11 +1,12 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { lintFiles } from "@r_masseater/vpa-lintframe/testing";
+import { defineRule } from "@r_masseater/vpa-lintframe/tree";
 import { Array as Arr, Effect, Option, Schema, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
-import { definePlugin, defineRule, treelint } from "./index.ts";
-import { fieldIn, scalarIn } from "./tree/index.ts";
+import { definePlugin, treelint } from "./index.ts";
+import { fieldIn, json, markdown, scalarIn, yaml } from "./tree/index.ts";
 
 type Rules = NonNullable<ReturnType<typeof treelint>["settings"]["Type"]["rules"]>;
 
@@ -18,8 +19,8 @@ const KEY = 1;
 /** @hime5 vpa-treelint.test.lint.scalars */
 const scalars = defineRule({
   meta: { description: "Names every scalar" },
-  reads: "data",
-  create: ({ report }) => ({
+  language: [json(), yaml()],
+  createOnce: ({ report }) => ({
     scalar: (node): void => {
       report({ node, message: `${node.data.style} ${node.data.value}` });
     },
@@ -29,8 +30,8 @@ const scalars = defineRule({
 /** @hime5 vpa-treelint.test.lint.aliases */
 const aliases = defineRule({
   meta: { description: "Follows every alias" },
-  reads: "data",
-  create: ({ report }) => ({
+  language: [json(), yaml()],
+  createOnce: ({ report }) => ({
     alias: (node): void => {
       const target = pipe(
         scalarIn(node),
@@ -44,10 +45,13 @@ const aliases = defineRule({
 /** @hime5 vpa-treelint.test.lint.headings */
 const headings = defineRule({
   meta: { description: "Gives the level of every heading" },
-  reads: "markdown",
-  create: ({ report, textOf }) => ({
+  language: markdown(),
+  createOnce: (context) => ({
     "heading:exit": (node): void => {
-      report({ node, message: `${String(node.data.level)} ${textOf(node)}` });
+      context.report({
+        node,
+        message: `${String(node.data.level)} ${context.sourceCode.getText(node)}`,
+      });
     },
   }),
 });
@@ -55,14 +59,14 @@ const headings = defineRule({
 /** @hime5 vpa-treelint.test.lint.renamed */
 const renamed = defineRule({
   meta: { description: "Renames a key" },
-  reads: "data",
+  language: [json(), yaml()],
   options: Schema.Struct({ from: Schema.String, to: Schema.String }),
-  create: ({ options: { from, to }, report }) => ({
+  createOnce: ({ options: { from, to }, report }) => ({
     pair: ({ children }): void => {
       for (const key of pipe(children, Arr.take(KEY))) {
         if (pipe(scalarIn(key), Option.contains(from))) {
           const { start, end } = key;
-          report({ node: key, message: `Write ${to}`, fix: { start, end, text: to } });
+          report({ node: key, message: `Write ${to}`, fix: () => ({ start, end, text: to }) });
         }
       }
     },
@@ -72,14 +76,14 @@ const renamed = defineRule({
 /** @hime5 vpa-treelint.test.lint.others */
 const others = defineRule({
   meta: { description: "Reads the names in other files", readsOtherFiles: true },
-  reads: "data",
-  create: ({ filesIn, report }) => ({
+  language: [json(), yaml()],
+  createOnce: ({ filesIn, report }) => ({
     document: (): void => {
       const names = pipe(
         filesIn(["other/*.json"]),
-        Arr.flatMap(({ filename, root }) =>
+        Arr.flatMap(({ filename, sourceCode }) =>
           pipe(
-            Arr.head(root.children),
+            Arr.head(sourceCode.ast.children),
             Option.flatMap(fieldIn("name")),
             Option.flatMap(scalarIn),
             Option.map((name) => `${filename} ${name}`),
@@ -95,11 +99,12 @@ const others = defineRule({
 /** @hime5 vpa-treelint.test.lint.undeclared */
 const undeclared = defineRule({
   meta: { description: "Reads other files and does not say so" },
-  reads: "data",
-  create: ({ filesIn }) => {
-    filesIn(["**"]);
-    return {};
-  },
+  language: [json(), yaml()],
+  createOnce: ({ filesIn }) => ({
+    document: (): void => {
+      filesIn(["**"]);
+    },
+  }),
 });
 
 /** @hime5 vpa-treelint.test.lint.local */
@@ -139,12 +144,12 @@ layer(nodeServices)("treelint and files", (it) => {
       const problems = yield* found(files, { "local/scalars": "error" });
 
       expect(problems).toStrictEqual([
-        "a.json:2:3 double-quoted é",
+        "a.json:2:3 doubleQuoted é",
         "a.json:2:9 plain 1",
-        "a.json:2:12 double-quoted x\n",
+        "a.json:2:12 doubleQuoted x\n",
         "b.jsonc:2:2 plain true",
         "c.yaml:2:1 plain key",
-        "c.yaml:2:6 single-quoted it's",
+        "c.yaml:2:6 singleQuoted it's",
         "c.yaml:4:1 plain more",
         "d.yml:1:3 plain é",
         "d.yml:1:6 literal text\n",
@@ -164,7 +169,7 @@ layer(nodeServices)("treelint and files", (it) => {
 
 layer(nodeServices)("treelint and places", (it) => {
   it.effect("runs Markdown rules on Markdown only", () =>
-    Effect.gen(function* markdown() {
+    Effect.gen(function* markdownOnly() {
       const files = { "a.md": "---\ntitle: x\n---\n\n# One\n\n## Two\n", "b.json": "{}" };
       const problems = yield* found(files, { "local/headings": "error", "local/scalars": "error" });
 
@@ -185,7 +190,7 @@ layer(nodeServices)("treelint and places", (it) => {
         [
           "a.json:2:7 Expected colon after the string or word in object property",
           "b.yaml:2:1 expected ',' or ']'",
-          "c.json:1:1 The file is not valid UTF-8, so treelint cannot read it",
+          "c.json:1:1 The file is not valid UTF-8, so it cannot be read",
         ]
       `);
     }),
@@ -240,7 +245,7 @@ layer(nodeServices)("treelint and other files", (it) => {
         found({ "a.json": "{}" }, { "local/undeclared": "error" }),
       );
 
-      expect(String(failure)).toContain("Set readsOtherFiles: true");
+      expect(String(failure)).toContain("readsOtherFiles: true を書く");
     }),
   );
 });

@@ -1,7 +1,6 @@
 import { Array as Arr, pipe } from "effect";
 
-import type { RuleContext, Visitors } from "#/run-rules/index.ts";
-import type { DataTree } from "#/tree/index.ts";
+import type { DataContext } from "#/tree/index.ts";
 
 import { declaredIn, isWorkspaceManifest } from "./declared.ts";
 import type { Dependency } from "./declared.ts";
@@ -12,21 +11,23 @@ export interface Problem {
   readonly message: string;
 }
 
+/** @hime5 vpa-treelint.reporting.reporting */
+interface Reporting {
+  readonly before: () => boolean;
+  readonly document: () => void;
+}
+
 export const reportingIn = (
-  context: RuleContext<DataTree, unknown>,
+  context: DataContext,
   problemsOf: (own: readonly Dependency[]) => readonly Problem[],
-): Visitors<DataTree> => {
-  if (isWorkspaceManifest(context)) {
-    return {
-      document: (): void => {
-        for (const { dependency, message } of problemsOf(declaredIn(context))) {
-          context.report({ node: dependency.node, message });
-        }
-      },
-    };
-  }
-  return {};
-};
+): Reporting => ({
+  before: () => isWorkspaceManifest(context),
+  document: (): void => {
+    for (const { dependency, message } of problemsOf(declaredIn(context))) {
+      context.report({ node: dependency.node, message });
+    }
+  },
+});
 
 /** @hime5 vpa-treelint.reporting.comparison */
 export interface Comparison {

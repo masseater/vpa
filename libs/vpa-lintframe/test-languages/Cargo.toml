@@ -1,0 +1,23 @@
+[package]
+name = "vpa-lintframe-test-languages"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+vpa-lintframe = { path = "../crate", features = ["telemetry", "tree-sitter"] }
+mimalloc = { version = "=3.7.3", features = ["local_dynamic_tls"] }
+oxc_allocator = "=0.165.1"
+oxc_ast = "=0.165.1"
+oxc_ast_visit = "=0.165.1"
+oxc_parser = "=0.165.1"
+oxc_span = "=0.165.1"
+serde = { version = "=1.0.230", features = ["derive"] }
+tree-sitter-toml-ng = "=0.7.0"
+
+[lints]
+workspace = true

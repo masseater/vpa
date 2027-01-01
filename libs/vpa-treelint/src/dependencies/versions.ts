@@ -1,4 +1,6 @@
 import { DEPENDENCY_SECTION } from "@r_masseater/glossary";
+import { once } from "@r_masseater/quinvaro";
+import { defineRule } from "@r_masseater/vpa-lintframe/tree";
 import {
   Array as Arr,
   Option,
@@ -10,7 +12,7 @@ import {
 } from "effect";
 import { valid } from "semver";
 
-import { defineRule } from "#/linter.ts";
+import { json, yaml } from "#/tree/index.ts";
 
 import { declaredEverywhere, inWorkspaces } from "./declared.ts";
 import type { Dependency } from "./declared.ts";
@@ -48,17 +50,20 @@ const looseAmong =
       })),
     );
 
-/** @hime5 vpa-treelint.versions.rule */
-export const versions = defineRule({
+/**
+ * @hime5 vpa-treelint.versions.rule
+ */
+export const versions: ReturnType<typeof defineRule> = defineRule({
   meta: {
     description:
       "The chosen workspaces pin their dependencies, and all others give one specifier for a package",
     readsOtherFiles: true,
   },
-  reads: "data",
+  language: [json(), yaml()],
   options: OptionsSchema,
-  create: (context) => {
+  createOnce: (context) => {
     const { exact = {} } = context.options;
+    const everywhere = once(() => declaredEverywhere(context));
     const isExact = Predicate.some(pipe(Rec.values(exact), Arr.map(exactIn)));
     return reportingIn(context, (own) => [
       ...pipe(Rec.toEntries(exact), Arr.flatMap(looseAmong(own))),
@@ -71,7 +76,7 @@ export const versions = defineRule({
             !isExact(dependency),
           disagree: (specifiers) => new Set(specifiers).size > SINGLE,
         },
-        declaredEverywhere(context),
+        everywhere(),
       )(own),
     ]);
   },

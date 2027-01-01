@@ -1,0 +1,1 @@
+Our repository has many TOML files, and no linter we have reads them. Write a linter on vpa-lintframe that reports every string with an `http://` address at its place and replaces the scheme with `--fix`. A later rule in TypeScript must be able to look at the same files.

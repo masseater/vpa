@@ -9,6 +9,7 @@ import {
   pipe,
 } from "effect";
 
+import { extensionsOf, readsPath } from "#/languages/index.ts";
 import { foldRules } from "#/settings/index.ts";
 import type { Folded, FoldedRules, Plugin, RuleOptions } from "#/settings/index.ts";
 
@@ -45,6 +46,37 @@ const START = 0;
 
 /** @hime5 vpa-lintframe.active.after-separator */
 const AFTER_SEPARATOR = 1;
+
+/** @internal */
+export const rulesIn = <Rule>(plugins: Plugins<Rule>): readonly Rule[] =>
+  pipe(
+    Rec.values(plugins),
+    Arr.flatMap(({ rules }) => Rec.values(rules)),
+  );
+
+/** @hime5 vpa-lintframe.active.every-file */
+const EVERY_FILE = "";
+
+const readByName = (rule: unknown): string => Arr.join(extensionsOf(rule), " ");
+
+const readingOf = (plugins: Plugins<unknown>): ((path: string) => ReadonlySet<string>) => {
+  const kinds = pipe(
+    rulesIn(plugins),
+    Arr.map(readByName),
+    Arr.filter(Str.isNonEmpty),
+    Arr.dedupe,
+    Arr.map((name) => ({ name, reads: readsPath(Str.split(name, " ")) })),
+  );
+  return (path) =>
+    new Set([
+      EVERY_FILE,
+      ...pipe(
+        kinds,
+        Arr.filter(({ reads }) => reads(path)),
+        Arr.map(({ name }) => name),
+      ),
+    ]);
+};
 
 /** @internal */
 export const ruleOf =
@@ -108,21 +140,31 @@ export const activeRules = <Rule>({
       Option.map(([rule, read]) => ({ id, rule, options: read })),
     );
   };
-  const rulesUnder = (covering: readonly boolean[]): RulesFor<Rule> => {
+  const rulesUnder = (
+    covering: readonly boolean[],
+    reading: ReadonlySet<string>,
+  ): RulesFor<Rule> => {
+    const isRead = (rule: Rule): boolean => reading.has(readByName(rule));
     const layers = pipe(
       overrides,
       Arr.filter((_override, index) => covering[index] === true),
       Arr.map(({ rules }) => rules),
     );
-    const on = onAmong(foldRules(folded.rules, layers));
+    const on = pipe(
+      onAmong(foldRules(folded.rules, layers)),
+      Arr.filter(([id]) => pipe(ruleIn(id), Option.exists(isRead))),
+    );
     return { written: Formatter.format(on), rules: pipe(on, Arr.map(activeAs), Arr.getSomes) };
   };
+  const readingAt = readingOf(plugins);
   const known = new Map<string, RulesFor<Rule>>();
   return (path) => {
     const covering = pipe(
       overrides,
       Arr.map(({ covers }) => covers(path)),
     );
-    return known.getOrInsertComputed(String(covering), () => rulesUnder(covering));
+    const reading = readingAt(path);
+    const key = `${String(covering)} ${Arr.join(reading, ",")}`;
+    return known.getOrInsertComputed(key, () => rulesUnder(covering, reading));
   };
 };

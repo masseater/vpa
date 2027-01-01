@@ -18,6 +18,7 @@ export interface RuleMeta {
   readonly meta: {
     readonly description: string;
     readonly readsOtherFiles?: boolean;
+    readonly extensions?: readonly string[];
   };
   readonly options?: Schema.Struct<Fields>;
 }

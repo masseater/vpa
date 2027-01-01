@@ -10,6 +10,7 @@ const fn named_twice(description: &'static str) -> Meta {
         name: Cow::Borrowed("twice"),
         description: Cow::Borrowed(description),
         reads_other_files: false,
+        extensions: &[],
         options: Options::of::<NoOptions>(),
     }
 }

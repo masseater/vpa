@@ -12,6 +12,8 @@ mod options;
 
 #[cfg(feature = "telemetry")]
 pub mod telemetry;
+#[cfg(feature = "tree")]
+pub mod tree;
 
 pub use options::Options;
 
@@ -114,6 +116,9 @@ pub struct File {
     pub text: String,
     #[serde(skip)]
     index: Index,
+    #[cfg(feature = "tree")]
+    #[serde(skip)]
+    reads: tree::KeptReads,
 }
 
 impl File {
@@ -250,6 +255,7 @@ pub trait Rule {
     const NAME: &'static str;
     const DESCRIPTION: &'static str;
     const READS_OTHER_FILES: bool = false;
+    const EXTENSIONS: &'static [&'static str] = &[];
 
     fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused>;
 }
@@ -259,6 +265,7 @@ pub struct Meta {
     pub name: Cow<'static, str>,
     pub description: Cow<'static, str>,
     pub reads_other_files: bool,
+    pub extensions: &'static [&'static str],
     pub options: Options,
 }
 
@@ -269,6 +276,7 @@ impl Meta {
             name: Cow::Borrowed(R::NAME),
             description: Cow::Borrowed(R::DESCRIPTION),
             reads_other_files: R::READS_OTHER_FILES,
+            extensions: R::EXTENSIONS,
             options: Options::of::<R::Options>(),
         }
     }
@@ -280,6 +288,8 @@ struct Described<'meta> {
     name: &'meta str,
     description: &'meta str,
     reads_other_files: bool,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    extensions: &'static [&'static str],
     options: &'static [&'static str],
 }
 
@@ -294,6 +304,7 @@ fn described(meta: &Meta) -> Result<Described<'_>, String> {
         name: &meta.name,
         description: &meta.description,
         reads_other_files: meta.reads_other_files,
+        extensions: meta.extensions,
         options,
     })
 }
