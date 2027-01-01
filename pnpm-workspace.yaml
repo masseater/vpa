@@ -92,6 +92,8 @@ permissions:
     skills: true
   "@r_masseater/vpa-textlint":
     skills: true
+  "@r_masseater/vpa-treelint":
+    skills: true
 audit:
   ignorePrune: true
 minimumReleaseAgeExcludePrune: true

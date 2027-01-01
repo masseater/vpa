@@ -18,6 +18,7 @@ This is a personal project by masseater. It is unofficial and has no affiliation
 - [`@r_masseater/vpa-skills`](https://www.npmjs.com/package/@r_masseater/vpa-skills): agent skills from pinned GitHub commits or local folders
 - [`@r_masseater/vpa-presets`](https://www.npmjs.com/package/@r_masseater/vpa-presets): presets that set several tools at once for one goal, with contradictions reported instead of overwritten
 - [`@r_masseater/vpa-lintframe`](https://www.npmjs.com/package/@r_masseater/vpa-lintframe): the frame for writing a linter as a tool, with rules in TypeScript or Rust
+- [`@r_masseater/vpa-treelint`](https://www.npmjs.com/package/@r_masseater/vpa-treelint): rules for JSON, YAML and Markdown files that it reads into syntax trees, and rules for the dependencies of `package.json` files
 
 ## Getting started
 
