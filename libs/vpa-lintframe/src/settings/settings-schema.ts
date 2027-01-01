@@ -1,7 +1,7 @@
 import { Array as Arr, Effect, Option, Predicate, Schema, SchemaIssue, SchemaParser } from "effect";
 import type { SchemaAST } from "effect";
 
-import { IgnoresSchema, OverridesSchema, RulesSchema, pluginsSchemaOf } from "./settings.ts";
+import { sharedFieldsOf } from "./settings.ts";
 import type { Fields, LintSettings, RuleMeta } from "./settings.ts";
 
 const basesOf = (input: unknown): readonly unknown[] => {
@@ -17,11 +17,7 @@ export const settingsSchemaOf = <Rule extends RuleMeta, Own extends Fields>(
 ): Schema.Codec<LintSettings<Rule, Schema.Struct.Type<Own>>, unknown> => {
   const layer = Schema.Struct({
     ...own.fields,
-    extends: Schema.Unknown.pipe(Schema.Array, Schema.optionalKey),
-    plugins: Schema.optionalKey(pluginsSchemaOf<Rule>()),
-    rules: Schema.optionalKey(RulesSchema),
-    overrides: Schema.optionalKey(OverridesSchema),
-    ignores: Schema.optionalKey(IgnoresSchema),
+    ...sharedFieldsOf<Rule>(),
   });
   const isLayer = Schema.is(layer);
   const isSettings = (value: unknown): value is LintSettings<Rule, Schema.Struct.Type<Own>> =>

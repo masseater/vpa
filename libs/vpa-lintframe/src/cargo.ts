@@ -1,6 +1,5 @@
 import { run } from "@r_masseater/node-repo/process";
 import { toolFailed } from "@r_masseater/vpa";
-import type { installAll } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -13,7 +12,7 @@ import {
 } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
-type ToolError = Effect.Error<typeof installAll>;
+import type { ToolError } from "./tool-types.ts";
 
 /** @hime5 vpa-lintframe.cargo.artifact */
 const ArtifactSchema = Schema.Struct({

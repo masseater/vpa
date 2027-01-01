@@ -15,9 +15,8 @@ import {
 } from "effect";
 import { array, constantFrom, record } from "fast-check";
 
-import { ruleSetOf } from "#/resolve-rules/index.ts";
-
 import { checkRemembering, isLeftToLint } from "./remember.ts";
+import { ruleSetOf } from "./rule-set.ts";
 
 /** @hime5 vpa-lintframe.test.remember.rule */
 type Rule = Readonly<{ meta: Readonly<{ readsOtherFiles: boolean }> }>;
@@ -623,7 +622,7 @@ const ranAgain = (world: World): readonly string[] =>
 
 oracleProperty({
   id: "vpa-lintframe.remember.little-work",
-  owns: ["src/remember/remember.ts#checkRemembering", "src/resolve-rules/rule-set.ts#ruleSetOf"],
+  owns: ["src/remember/remember.ts#checkRemembering", "src/remember/rule-set.ts#ruleSetOf"],
   law: {
     statement:
       "A check repeated without an edit runs no rule on a file for which the linter named what it read. On the other files it runs the rules that read other files, and beside them the rules that read their own file only where the linter reports something of its own. It runs every rule on every file when the linter reports a file it was not given. From the next check on, no rule runs twice on a file.",

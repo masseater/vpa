@@ -1,11 +1,9 @@
-import { Option, String as Str, Function as Fn } from "effect";
+import { Option, String as Str } from "effect";
 
+import { dual2 } from "#/typescript/dual.ts";
 import { indexFrom } from "#/typescript/paths/index.ts";
 import { Messages, traceMessage } from "#/typescript/resolution/index.ts";
 import type { ResolutionState } from "#/typescript/resolution/index.ts";
-
-/** @hime5 vpa-attw.package-names.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.package-names.package-name-parts */
 export interface PackageNameParts {
@@ -62,13 +60,12 @@ export const unmangleScopedPackageName = rewrittenWhen(
 export const getTypesPackageName = (packageName: string): string =>
   `@types/${mangleScopedPackageName(packageName)}`;
 
-export const mangleScopedPackageNameWithTrace: {
-  (state: ResolutionState): (packageName: string) => string;
-  (packageName: string, state: ResolutionState): string;
-} = Fn.dual(DATA_FIRST_ARITY, (packageName: string, state: ResolutionState): string => {
-  const mangled = mangleScopedPackageName(packageName);
-  if (mangled !== packageName) {
-    traceMessage(state, Messages.scopedPackageDetected, mangled);
-  }
-  return mangled;
-});
+export const mangleScopedPackageNameWithTrace = dual2(
+  (packageName: string, state: ResolutionState): string => {
+    const mangled = mangleScopedPackageName(packageName);
+    if (mangled !== packageName) {
+      traceMessage(state, Messages.scopedPackageDetected, mangled);
+    }
+    return mangled;
+  },
+);

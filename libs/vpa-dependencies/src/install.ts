@@ -1,4 +1,4 @@
-import { checksFailed } from "@r_masseater/vpa";
+import { failWithAll } from "@r_masseater/vpa";
 import type { defineInstaller } from "@r_masseater/vpa";
 import { Array as Arr, Console, Effect, Function as Fn, Option, pipe } from "effect";
 
@@ -13,16 +13,11 @@ type InstallRun = Parameters<typeof defineInstaller<string, Settings, unknown>>[
 type Part = Effect.Effect<void, InstallError, InstallServices>;
 
 const unlessAnyFailed = (failures: readonly InstallError[]): Part =>
-  Arr.match(failures, {
-    onEmpty: () => Effect.void,
-    onNonEmpty: (found) => {
-      const messages = pipe(
-        found,
-        Arr.map(({ message }) => message),
-      );
-      return Effect.fail(checksFailed(Arr.join(messages, "\n")));
-    },
-  });
+  pipe(
+    failures,
+    Arr.map(({ message }) => message),
+    failWithAll,
+  );
 
 const packages = (root: string): Part =>
   installLinuxPackages(root).pipe(

@@ -1,14 +1,14 @@
 import { Array as Arr, Effect, Option, Record as Rec, pipe } from "effect";
 import type { Digest } from "effect/crypto";
 
-import { ruleSetOf } from "#/resolve-rules/index.ts";
 import type { Planned } from "#/select-targets/index.ts";
 import { digestOf, looksBefore } from "#/watch-files/index.ts";
-import type { Files, Looks } from "#/watch-files/index.ts";
+import type { FileServices, Looks } from "#/watch-files/index.ts";
 
 import type { Cache } from "./cache.ts";
 import type { Known } from "./known.ts";
 import type { Memory, Target } from "./remember.ts";
+import { ruleSetOf } from "./rule-set.ts";
 
 /** @hime5 vpa-lintframe.keyed-files.concurrency */
 const CONCURRENCY = 64;
@@ -95,7 +95,7 @@ const pathsToLookAt = (
 export const keyedFiles = <Rule>(
   { cache, repository }: Known,
   planned: readonly Planned<Rule>[],
-): Effect.Effect<Keyed<Rule>, never, Files> =>
+): Effect.Effect<Keyed<Rule>, never, FileServices> =>
   Effect.gen(function* keyed() {
     const looks = yield* looksBefore(repository, pathsToLookAt(cache, planned));
     const files = yield* Effect.forEach(

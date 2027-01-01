@@ -1,12 +1,9 @@
-import { Array as Arr, Option, String as Str, Function as Fn } from "effect";
+import { Array as Arr, Option, String as Str } from "effect";
 
-import { dual3 } from "#/dual.ts";
+import { dual2, dual3 } from "#/typescript/dual.ts";
 import type { ResolutionState } from "#/typescript/resolution/index.ts";
 
 import type { TargetRequest } from "./resolver-target.ts";
-
-/** @hime5 vpa-attw.resolver-patterns.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolver-patterns.drop-last-char */
 const NOT_FOUND = -1;
@@ -47,10 +44,7 @@ const KEY_ORDER_RULES: readonly ((pair: KeyPair) => Option.Option<number>)[] = [
     Option.liftPredicate(BEFORE, () => !Str.includes("*")(right)),
 ];
 
-export const comparePatternKeys: {
-  (right: string): (left: string) => number;
-  (left: string, right: string): number;
-} = Fn.dual(DATA_FIRST_ARITY, (left: string, right: string): number =>
+export const comparePatternKeys = dual2((left: string, right: string): number =>
   Arr.findFirst(KEY_ORDER_RULES, (rule) => rule({ left, right })).pipe(
     Option.getOrElse(() => Math.sign(right.length - left.length)),
   ),

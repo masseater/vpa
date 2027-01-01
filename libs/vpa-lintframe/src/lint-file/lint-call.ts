@@ -1,16 +1,9 @@
-import type { defineTool, installAll, listGitEntries, mergeOutcomes } from "@r_masseater/vpa";
+import type { listGitEntries } from "@r_masseater/vpa";
 import type { Effect } from "effect";
 
-import type { NativeRule } from "#/resolve-rules/index.ts";
+import type { NativeRule } from "#/addon/index.ts";
 import type { LintGroup } from "#/select-targets/index.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import type { Finding, ToolError, ToolServices } from "#/tool-types.ts";
 
 /** @stability experimental */
 export interface LintCall<Rule, Own> {

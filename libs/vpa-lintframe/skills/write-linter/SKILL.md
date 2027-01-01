@@ -43,12 +43,16 @@ description: Use when writing a linter that is a vpa tool with @r_masseater/vpa-
      manifest,
      module: import.meta.url,
      settings: linter.settings,
+     takes: "pathspecs",
+     fixes: false,
      check: linter.check,
      rules: linter.rules,
    });
 
    export const words = (): typeof WORDS => WORDS;
    ```
+
+   Set `fixes` to `true` when a rule returns a `fix`.
 
 3. Write the official rules in a `<linter>-rules` package with `defineRule` and `definePlugin`, and give it a `recommended()` that returns settings for `extends`.
 

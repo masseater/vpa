@@ -1,38 +1,26 @@
 import { givenFiles, listGitFiles } from "@r_masseater/vpa";
-import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
-import { Array as Arr, Effect, FileSystem, HashSet, Option, Path, pipe } from "effect";
+import type { defineTool } from "@r_masseater/vpa";
+import { Array as Arr, Effect, HashSet, Option, pipe } from "effect";
 
-import { RUNS, readsOf } from "#/fallow-launch.ts";
+import { RUNS, launchIn, readsOf } from "#/fallow-launch.ts";
 import type { Launch } from "#/fallow-launch.ts";
 import type { Read } from "#/read-report/index.ts";
 import { withoutWrittenClasses } from "#/read-report/index.ts";
 import type { Settings } from "#/settings.ts";
+import type { Finding, Outcome, ToolError, ToolServices } from "#/tool-types.ts";
 
 import { analyzedFiles } from "./fallow-files.ts";
 import { idleFindings } from "./fallow-idle.ts";
 
-type Outcome = ReturnType<typeof mergeOutcomes>;
-
-type Finding = Outcome["findings"][number];
-
 type ToolContext = Parameters<
   NonNullable<Parameters<typeof defineTool<string, Settings, unknown>>[0]["check"]>
 >[0];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /** @hime5 vpa-fallow.fallow-check.given */
 interface Given {
   readonly files: HashSet.HashSet<string>;
   readonly count: number;
 }
-
-/** @hime5 vpa-fallow.fallow-check.launcher */
-export const LAUNCHER = "node_modules/fallow/bin/fallow";
 
 /** @hime5 vpa-fallow.fallow-check.root */
 const ROOT = ".";
@@ -123,13 +111,9 @@ export const fallowCheck = (
   context: ToolContext,
 ): Effect.Effect<Outcome, ToolError, ToolServices> =>
   Effect.gen(function* check() {
-    const { root, settings } = context;
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const launcher = path.join(root, LAUNCHER);
-    const isInstalled = yield* fs.exists(launcher);
-    if (!isInstalled) {
-      return NOT_INSTALLED;
-    }
-    return yield* outcomeOf(context, { root, launcher, settings });
+    const launch = yield* launchIn(context.root, context.settings);
+    return yield* Option.match(launch, {
+      onNone: () => Effect.succeed(NOT_INSTALLED),
+      onSome: (installed) => outcomeOf(context, installed),
+    });
   });

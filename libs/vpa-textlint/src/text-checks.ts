@@ -1,21 +1,14 @@
 import { attempt, listGitFiles, listTargets, checksFailed } from "@r_masseater/vpa";
-import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
+import type { defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, HashSet, Option, pipe } from "effect";
 
 import type { Pass } from "./lint-text/index.ts";
 import type { Settings, TextlintSource } from "./settings.ts";
-
-type Outcome = ReturnType<typeof mergeOutcomes>;
+import type { Outcome, ToolError, ToolServices } from "./tool-types.ts";
 
 type ToolContext = Parameters<
   NonNullable<Parameters<typeof defineTool<string, Settings, unknown>>[0]["check"]>
 >[0];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /** @hime5 vpa-textlint.text-checks.markdown */
 const MARKDOWN = "*.md";

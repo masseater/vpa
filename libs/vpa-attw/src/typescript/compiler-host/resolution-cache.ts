@@ -1,5 +1,6 @@
-import { Option, String as Str, Function as Fn } from "effect";
+import { Option, String as Str } from "effect";
 
+import { dual2 } from "#/typescript/dual.ts";
 import { createPackageJsonCache } from "#/typescript/package-json/index.ts";
 import { getDirectoryPath, lastIndexUpTo, toPath } from "#/typescript/paths/index.ts";
 import type {
@@ -7,9 +8,6 @@ import type {
   ResolutionMode,
   ResolutionResult,
 } from "#/typescript/resolution/index.ts";
-
-/** @hime5 vpa-attw.resolution-cache.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolution-cache.next */
 const NEXT = 1;
@@ -20,11 +18,7 @@ const START = 0;
 /** @hime5 vpa-attw.resolution-cache.root-length */
 const ROOT_LENGTH = 1;
 
-export const modeKey: {
-  (mode: Option.Option<ResolutionMode>): (name: string) => string;
-  (name: string, mode: Option.Option<ResolutionMode>): string;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const modeKey = dual2(
   (name: string, mode: Option.Option<ResolutionMode>): string =>
     `${Option.getOrElse(mode, () => "")}|${name}`,
 );

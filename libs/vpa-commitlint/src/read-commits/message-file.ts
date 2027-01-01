@@ -1,5 +1,4 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { installAll } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Config,
@@ -13,6 +12,8 @@ import {
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
+import type { ToolError } from "#/tool-types.ts";
+
 /** @hime5 vpa-commitlint.message-file.scissors */
 const SCISSORS = " ------------------------ >8 ------------------------";
 
@@ -21,8 +22,6 @@ const NO_EDITOR = ":";
 
 /** @hime5 vpa-commitlint.message-file.success */
 const SUCCESS = 0;
-
-type ToolError = Effect.Error<typeof installAll>;
 
 /** @hime5 vpa-commitlint.message-file.services */
 type Services = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem;

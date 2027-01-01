@@ -6,7 +6,7 @@ import { wayTo } from "./way.ts";
 import type { Ground } from "./way.ts";
 
 /** @hime5 vpa-lintframe.settled.files */
-type Files = FileSystem.FileSystem | Path.Path;
+type FileServices = FileSystem.FileSystem | Path.Path;
 
 /** @hime5 vpa-lintframe.settled.concurrency */
 const CONCURRENCY = 64;
@@ -21,7 +21,7 @@ export interface Since {
 type WayOf = (place: string) => readonly string[];
 
 /** @hime5 vpa-lintframe.settled.settled */
-type Settled = Effect.Effect<ReadonlySet<string>, never, Files>;
+type Settled = Effect.Effect<ReadonlySet<string>, never, FileServices>;
 
 /** @internal */
 export const isWrittenBefore = (time: number, { mtime }: FileSystem.File.Info): boolean =>
@@ -52,7 +52,7 @@ const isYoung =
 const youngAmong = (
   since: Since,
   places: readonly string[],
-): Effect.Effect<ReadonlySet<string>, never, Files> =>
+): Effect.Effect<ReadonlySet<string>, never, FileServices> =>
   Effect.gen(function* young() {
     const path = yield* Path.Path;
     const depthOf = (place: string): number =>

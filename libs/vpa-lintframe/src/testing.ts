@@ -1,16 +1,12 @@
-import type { defineTool, installAll, mergeOutcomes } from "@r_masseater/vpa";
+import { run } from "@r_masseater/node-repo/process";
+import type { defineTool, installAll } from "@r_masseater/vpa";
 import { checkSettings } from "@r_masseater/vpa/run";
 import { Effect, FileSystem, Match, Path, Record as Rec } from "effect";
 import type { Scope } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+import type { Finding, ToolServices } from "./tool-types.ts";
 
 type LinterTool<Settings> = ReturnType<typeof defineTool<string, Settings, unknown>>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /** @hime5 vpa-lintframe.testing.failure */
 type Failure =
@@ -70,11 +66,10 @@ export const testRepository = <Settings>(
 ): Effect.Effect<TestRepository<Settings>, Failure, ToolServices | Scope.Scope> =>
   Effect.gen(function* repository() {
     const fs = yield* FileSystem.FileSystem;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const root = yield* fs.makeTempDirectoryScoped();
     const write = writeIn(root);
     yield* write(files);
-    yield* spawner.exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }));
+    yield* run("git", ["init", "-q"], { cwd: root });
     return {
       root,
       write,

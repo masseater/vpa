@@ -1,9 +1,8 @@
-import { Array as Arr, Option, String as Str, Function as Fn, pipe } from "effect";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
+
+import { dual2 } from "#/typescript/dual.ts";
 
 import type { ResolutionState, TraceSink } from "./resolution-types.ts";
-
-/** @hime5 vpa-attw.messages.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.messages.trace-templates */
 export const Messages = {
@@ -102,10 +101,7 @@ const filled =
 export const formatMessage = (message: Message, ...args: readonly string[]): string =>
   pipe(Str.split(message, PLACEHOLDER), Arr.map(filled(args)), Arr.join(""));
 
-export const emitTrace: {
-  (message: string): (trace: Option.Option<TraceSink>) => void;
-  (trace: Option.Option<TraceSink>, message: string): void;
-} = Fn.dual(DATA_FIRST_ARITY, (trace: Option.Option<TraceSink>, message: string): void => {
+export const emitTrace = dual2((trace: Option.Option<TraceSink>, message: string): void => {
   for (const sink of Option.toArray(trace)) {
     sink(message);
   }

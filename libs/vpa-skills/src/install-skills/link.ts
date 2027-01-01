@@ -1,7 +1,7 @@
 import { isInside, toPosix } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
 import { placeLink } from "@r_masseater/vpa/download";
-import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, pipe } from "effect";
+import { Array as Arr, Effect, FileSystem, Option, Path, pipe } from "effect";
 import type { PlatformError } from "effect";
 
 import type { FileServices } from "./cached.ts";
@@ -52,9 +52,6 @@ export const readLinks = (root: string): Effect.Effect<SkillLinks, never, FileSe
     return { directory, entries, pnpm };
   });
 
-const isMissing = ({ reason }: PlatformError.PlatformError): boolean =>
-  Predicate.isTagged(reason, "NotFound");
-
 const targetOf = (link: string): Effect.Effect<Option.Option<string>, VpaError, FileServices> =>
   Effect.gen(function* target() {
     const fs = yield* FileSystem.FileSystem;
@@ -62,7 +59,7 @@ const targetOf = (link: string): Effect.Effect<Option.Option<string>, VpaError, 
     const found = yield* fs.readLink(link);
     return Option.some(path.resolve(path.dirname(link), found));
   }).pipe(
-    Effect.catchIf(isMissing, () => Effect.succeedNone),
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
     Effect.mapError(() =>
       checksFailed(
         `${link} is no link, so "skills" cannot replace it; move it away or take its name out of "skills"`,

@@ -1,6 +1,6 @@
-import { Array as Arr, Option, String as Str, pipe, Function as Fn } from "effect";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
 
-import { dual3 } from "#/dual.ts";
+import { dual2, dual3 } from "#/typescript/dual.ts";
 import { getBaseFileName, getDirectoryPath } from "#/typescript/paths/index.ts";
 import {
   EXTENSION_KIND,
@@ -18,9 +18,6 @@ import type {
   PathAndExtension,
   ResolutionState,
 } from "#/typescript/resolution/index.ts";
-
-/** @hime5 vpa-attw.resolver-files.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolver-files.extension-attempt */
 interface ExtensionAttempt {
@@ -222,11 +219,7 @@ const resolveBySwappingExtensionWithTrace = (
   );
 };
 
-export const loadModuleFromFile: {
-  (state: ResolutionState): (request: CandidateRequest) => Option.Option<PathAndExtension>;
-  (request: CandidateRequest, state: ResolutionState): Option.Option<PathAndExtension>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const loadModuleFromFile = dual2(
   (request: CandidateRequest, state: ResolutionState): Option.Option<PathAndExtension> =>
     resolveBySwappingExtensionWithTrace(request, state).pipe(
       Option.orElse(() =>
@@ -237,11 +230,7 @@ export const loadModuleFromFile: {
     ),
 );
 
-export const loadFileNameFromPackageJsonField: {
-  (state: ResolutionState): (request: CandidateRequest) => Option.Option<PathAndExtension>;
-  (request: CandidateRequest, state: ResolutionState): Option.Option<PathAndExtension>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const loadFileNameFromPackageJsonField = dual2(
   (request: CandidateRequest, state: ResolutionState): Option.Option<PathAndExtension> => {
     const { candidate } = request;
     if (!isTSFileExtensionForPackageField(request.extensions, candidate)) {

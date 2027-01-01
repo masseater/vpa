@@ -1,10 +1,9 @@
-import { Array as Arr, Option, String as Str, pipe, Function as Fn } from "effect";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
+
+import { dual2 } from "#/typescript/dual.ts";
 
 import { getRootLength } from "./path-roots.ts";
 import { getPathComponents, hasRelativeSegment, reducePathComponents } from "./paths.ts";
-
-/** @hime5 vpa-attw.path-compare.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.path-compare.first */
 const FIRST = 0;
@@ -39,10 +38,7 @@ const compareRests = (left: string, right: string): number => {
   );
 };
 
-export const comparePathsCaseInsensitive: {
-  (right: string): (left: string) => number;
-  (left: string, right: string): number;
-} = Fn.dual(DATA_FIRST_ARITY, (left: string, right: string): number => {
+export const comparePathsCaseInsensitive = dual2((left: string, right: string): number => {
   const leftRoot = Str.slice(FIRST, getRootLength(left))(left);
   const rightRoot = Str.slice(FIRST, getRootLength(right))(right);
   return Option.liftPredicate(

@@ -2,7 +2,6 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual, notDeepStrictEqual } from "@effect/vitest/utils";
 import { run } from "@r_masseater/node-repo/process";
-import type { defineTool, installAll } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -18,15 +17,11 @@ import type { PlatformError, Scope } from "effect";
 
 import { defineLinter } from "./index.ts";
 import type { Lint as LintFiles } from "./lint-file/index.ts";
+import { LOCKFILE } from "./lockfile.test.fixture.ts";
+import type { ToolError, ToolServices } from "./tool-types.ts";
 
 /** @hime5 vpa-lintframe.test.reads.linted */
 type Linted = Effect.Success<ReturnType<LintFiles<never, unknown>>>;
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
 
@@ -236,7 +231,7 @@ const aged: Edit = ({ fs, at }) =>
     const places = pipe(
       names,
       Arr.filter((name) => !Str.startsWith("node_modules")(name)),
-      Arr.append("."),
+      Arr.appendAll([LOCKFILE, "."]),
     );
     yield* Effect.forEach(places, (place) => fs.utimes(at(place), LONG_AGO, LONG_AGO), {
       concurrency: 1,
@@ -246,6 +241,8 @@ const aged: Edit = ({ fs, at }) =>
 /** @hime5 vpa-lintframe.test.reads-boundary.fixture */
 const fixture = inTurn(
   folder("node_modules"),
+  folder("node_modules/.pnpm"),
+  written(LOCKFILE, ""),
   folder("parts"),
   folder("kept"),
   folder("lost"),

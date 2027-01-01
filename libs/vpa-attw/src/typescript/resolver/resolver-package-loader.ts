@@ -1,5 +1,6 @@
-import { Option, Predicate, Function as Fn } from "effect";
+import { Option, Predicate } from "effect";
 
+import { dual2 } from "#/typescript/dual.ts";
 import {
   RESOLUTION_VERSION,
   getVersionPaths,
@@ -20,9 +21,6 @@ import type { Loader } from "./paths-mapping.ts";
 import { loadNodeModuleFromDirectoryWorker } from "./resolver-directory.ts";
 import { loadModuleFromFile } from "./resolver-files.ts";
 import { nodeLoadModuleByRelativeName } from "./resolver-relative.ts";
-
-/** @hime5 vpa-attw.resolver-package-loader.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolver-package-loader.specific-request */
 export interface SpecificRequest {
@@ -91,11 +89,7 @@ const loadFileFirst = (
   return Option.none();
 };
 
-export const specificLoader: {
-  (rest: string): (packageInfo: Option.Option<PackageJsonInfo>) => Loader<Resolved>;
-  (packageInfo: Option.Option<PackageJsonInfo>, rest: string): Loader<Resolved>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const specificLoader = dual2(
   (packageInfo: Option.Option<PackageJsonInfo>, rest: string): Loader<Resolved> =>
     (request, state) => {
       const pathAndExtension = loadFileFirst(request, rest, state).pipe(

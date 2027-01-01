@@ -1,0 +1,17 @@
+export {
+  addonFileOf,
+  aligned,
+  callAddon,
+  checkNative,
+  exposes,
+  fieldsOf,
+  isNativeRule,
+  loadAddon,
+  loadNativePlugin,
+  platformTarget,
+  spanText,
+  stringWords,
+  wordAt,
+  wordBytes,
+  wordsOf,
+} from "./addon/index.ts";

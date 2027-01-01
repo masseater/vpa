@@ -1,8 +1,8 @@
 import { run } from "@r_masseater/node-repo/process";
 import { afterFirstSegment } from "@r_masseater/quinvaro";
 import { toolFailed } from "@r_masseater/vpa";
-import { fetchBytes, readTarGz } from "@r_masseater/vpa/download";
-import { Array as Arr, Config, Effect, FileSystem, Option, Path, Redacted } from "effect";
+import { fetchBytes, githubToken, readTarGz } from "@r_masseater/vpa/download";
+import { Array as Arr, Effect, FileSystem, Path } from "effect";
 import type { Cause, PlatformError } from "effect";
 import { HttpClientRequest } from "effect/http";
 import type { HttpClient, HttpClientError } from "effect/http";
@@ -39,11 +39,6 @@ const NEVER_ASK = { GIT_TERMINAL_PROMPT: "0" };
 /** @hime5 vpa-skills.download.as-committed */
 const AS_COMMITTED = ["-c", "core.autocrlf=false", "-c", "core.eol=lf"];
 
-/** @hime5 vpa-skills.download.github-token */
-const githubToken: Effect.Effect<Option.Option<Redacted.Redacted>> = Config.option(
-  Config.Redacted("GITHUB_TOKEN"),
-).pipe(Effect.orElseSucceed(Option.none));
-
 const fromCodeload = ({
   repository,
   commit,
@@ -63,7 +58,7 @@ const fromApi = ({
     const token = yield* Effect.fromOption(found);
     return yield* HttpClientRequest.get(
       `https://api.github.com/repos/${repository}/tarball/${commit}`,
-    ).pipe(HttpClientRequest.bearerToken(Redacted.value(token)), fetchBytes);
+    ).pipe(HttpClientRequest.bearerToken(token), fetchBytes);
   });
 
 const fromGit = ({ repository, commit }: Pin): Effect.Effect<Uint8Array, GitError, GitServices> =>

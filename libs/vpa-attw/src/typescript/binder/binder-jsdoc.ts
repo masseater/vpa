@@ -1,14 +1,13 @@
-import { Array as Arr, Predicate, pipe, Function as Fn } from "effect";
+import { Array as Arr, Predicate, pipe } from "effect";
 import type { JSDocCallbackTag, JSDocTag, JSDocTypedefTag, Node } from "tsrs/ast";
 import { isIdentifier, isJSDoc, isJSDocCallbackTag, isJSDocTypedefTag } from "tsrs/ast/is";
 import { SymbolFlags } from "tsrs/sync";
 
+import { dual2 } from "#/typescript/dual.ts";
+
 import { declareBlockScoped } from "./binder-declarations.ts";
 import type { FileBinding, SymbolFlagPair } from "./binder-declarations.ts";
 import { blockScopeIsFile, containerIsFile } from "./binder-scopes.ts";
-
-/** @hime5 vpa-attw.binder-jsdoc.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.binder-jsdoc.type-alias-tag */
 type TypeAliasTag = JSDocCallbackTag | JSDocTypedefTag;
@@ -58,10 +57,7 @@ const declaresFileTypeAlias = (site: TypeAliasTagSite): boolean =>
   containerIsFile(site.host) &&
   blockScopeIsFile(site.host);
 
-export const bindJSDocTypeAliases: {
-  (hosts: readonly Node[]): (binding: FileBinding) => void;
-  (binding: FileBinding, hosts: readonly Node[]): void;
-} = Fn.dual(DATA_FIRST_ARITY, (binding: FileBinding, hosts: readonly Node[]): void => {
+export const bindJSDocTypeAliases = dual2((binding: FileBinding, hosts: readonly Node[]): void => {
   for (const site of typeAliasTagSites(hosts)) {
     if (declaresFileTypeAlias(site)) {
       declareBlockScoped(binding, site.tag, TYPE_ALIAS);

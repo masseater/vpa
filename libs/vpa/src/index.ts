@@ -2,7 +2,7 @@ export { attempt } from "./attempt.ts";
 export { defineConfig } from "./define-config.ts";
 export { defineInstaller, defineTool } from "./define-tool/index.ts";
 export { mergeOutcomes } from "./diagnostic.ts";
-export { checksFailed, configMissing, toolFailed } from "./errors.ts";
+export { checksFailed, configMissing, failWithAll, toolFailed } from "./errors.ts";
 export {
   filesAmong,
   givenFiles,

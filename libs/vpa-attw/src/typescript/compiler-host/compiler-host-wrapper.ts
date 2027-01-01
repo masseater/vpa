@@ -1,6 +1,7 @@
-import { Array as Arr, Option, Function as Fn } from "effect";
+import { Array as Arr, Option } from "effect";
 import type { SourceFile } from "tsrs/ast";
 
+import { dual2 } from "#/typescript/dual.ts";
 import { toPath } from "#/typescript/paths/index.ts";
 import type { ProgramOptions, ResolvedModuleEntry } from "#/typescript/program/index.ts";
 import { modeFromNumber } from "#/typescript/resolution/index.ts";
@@ -11,9 +12,6 @@ import type { CachedProgram, Program, ProgramSite } from "./compiler-program.ts"
 import { toTsResolution } from "./host-resolutions.ts";
 import type { ExtraOptions, HostWrapperCore, ModuleKindInfo, TsResolution } from "./host-types.ts";
 import { modeKey } from "./resolution-cache.ts";
-
-/** @hime5 vpa-attw.compiler-host-wrapper.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.compiler-host-wrapper.module-name-resolution */
 export interface ModuleNameResolution {
@@ -132,11 +130,7 @@ const resolveModuleNameWith =
     return { resolution: entry.resolution, trace: entry.trace };
   };
 
-export const wrapHost: {
-  (site: Omit<ProgramSite, "core" | "options">): (core: HostWrapperCore) => CompilerHostWrapper;
-  (core: HostWrapperCore, site: Omit<ProgramSite, "core" | "options">): CompilerHostWrapper;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const wrapHost = dual2(
   (core: HostWrapperCore, site: Omit<ProgramSite, "core" | "options">): CompilerHostWrapper => {
     const getProgram = createProgramCache({ ...site, core });
     const resolvedModules = createResolvedModuleTable();

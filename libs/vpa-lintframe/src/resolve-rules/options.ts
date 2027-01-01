@@ -1,5 +1,4 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { installAll } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -12,20 +11,12 @@ import {
 } from "effect";
 
 import { isNativeRule, nativeMisfits } from "#/addon/index.ts";
-import type { Layer, Misfit, RuleMeta, RuleOptions, WrittenOptions } from "#/settings/index.ts";
-import {
-  STRICTLY,
-  everyName,
-  lineOf,
-  misfitsOf,
-  notJsonIn,
-  placed,
-  writtenOptions,
-} from "#/settings/index.ts";
-
-import type { NativeRule } from "./native-rule.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
+import type { NativeRule } from "#/addon/index.ts";
+import type { Misfit } from "#/misfit/index.ts";
+import { STRICTLY, everyName, lineOf, misfitsOf, placed } from "#/misfit/index.ts";
+import type { Layer, RuleMeta, RuleOptions, WrittenOptions } from "#/settings/index.ts";
+import { notJsonIn, writtenOptions } from "#/settings/index.ts";
+import type { ToolError } from "#/tool-types.ts";
 
 /** @hime5 vpa-lintframe.options.reading */
 type Reading = Result.Result<RuleOptions, readonly Misfit[]>;

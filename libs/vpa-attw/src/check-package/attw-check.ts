@@ -2,27 +2,20 @@ import { PACKAGE_JSON_FILE } from "@r_masseater/glossary";
 import { readRawPackageJson } from "@r_masseater/pnpm-files/npm";
 import { baseName, isInside, parent } from "@r_masseater/quinvaro";
 import { checksFailed, givenFiles, listGitFiles } from "@r_masseater/vpa";
-import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
+import type { defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, HashSet, Path, Predicate, Result, pipe } from "effect";
 
 import type { Settings } from "#/settings.ts";
+import type { Outcome, ToolError, ToolServices } from "#/tool-types.ts";
 
 import { findingsOf } from "./attw-findings.ts";
 import { checkedTarball, onDisk, packedDirectoryOf, tarballOf } from "./packed-package.ts";
-
-type Outcome = ReturnType<typeof mergeOutcomes>;
 
 type Findings = Outcome["findings"];
 
 type ToolContext = Parameters<
   NonNullable<Parameters<typeof defineTool<string, Settings, unknown>>[0]["check"]>
 >[0];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /** @hime5 vpa-attw.attw-check.concurrency */
 const CONCURRENCY = 8;

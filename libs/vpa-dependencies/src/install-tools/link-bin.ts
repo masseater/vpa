@@ -1,5 +1,5 @@
 import { isInside, toPosix } from "@r_masseater/quinvaro";
-import { placeLink } from "@r_masseater/vpa/download";
+import { placeLink, replaceFile } from "@r_masseater/vpa/download";
 import { Array as Arr, Effect, FileSystem, Option, Path, pipe } from "effect";
 import type { PlatformError } from "effect";
 
@@ -8,7 +8,6 @@ import { OS } from "#/operating-system.ts";
 import { binDirectory, entryNameOf, launcherOf, targetOf } from "./bin-entry.ts";
 import type { ExtractError, ExtractServices } from "./extract.ts";
 import type { Executable } from "./find-executable.ts";
-import { replaceFile } from "./replace-file.ts";
 
 /** @hime5 vpa-dependencies.link-bin.concurrency */
 const CONCURRENCY = 8;

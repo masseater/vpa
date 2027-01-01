@@ -1,6 +1,6 @@
-import { Option, String as Str, Function as Fn } from "effect";
+import { Option, String as Str } from "effect";
 
-import { dual3 } from "#/dual.ts";
+import { dual2, dual3 } from "#/typescript/dual.ts";
 import { isExternalModuleNameRelative } from "#/typescript/paths/index.ts";
 import {
   EXTENSION_KIND,
@@ -30,9 +30,6 @@ import { loadModuleFromNearestNodeModulesDirectory } from "./resolver-node-modul
 import { loadRelativeModule } from "./resolver-relative.ts";
 import { ALL_FEATURES, createOutcome, getConditions } from "./resolver-state.ts";
 import type { WorkerRequest } from "./resolver-state.ts";
-
-/** @hime5 vpa-attw.resolver-attempt.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolver-attempt.found */
 export interface Found {
@@ -118,19 +115,22 @@ const tryNonEmpty = (
   return tryResolve(extensions, request, state);
 };
 
-export const resolveWithPriority: {
-  (state: ResolutionState): (request: WorkerRequest) => FoundResult;
-  (request: WorkerRequest, state: ResolutionState): FoundResult;
-} = Fn.dual(DATA_FIRST_ARITY, (request: WorkerRequest, state: ResolutionState): FoundResult => {
-  if (request.options.moduleResolution !== "Node10") {
-    return tryResolve(request.extensions, request, state);
-  }
-  return tryNonEmpty(intersectExtensions(request.extensions, PRIORITY_KINDS), request, state).pipe(
-    Option.orElse(() =>
-      tryNonEmpty(subtractExtensions(request.extensions, PRIORITY_KINDS), request, state),
-    ),
-  );
-});
+export const resolveWithPriority = dual2(
+  (request: WorkerRequest, state: ResolutionState): FoundResult => {
+    if (request.options.moduleResolution !== "Node10") {
+      return tryResolve(request.extensions, request, state);
+    }
+    return tryNonEmpty(
+      intersectExtensions(request.extensions, PRIORITY_KINDS),
+      request,
+      state,
+    ).pipe(
+      Option.orElse(() =>
+        tryNonEmpty(subtractExtensions(request.extensions, PRIORITY_KINDS), request, state),
+      ),
+    );
+  },
+);
 
 const diagnosticPath = (request: WorkerRequest, state: ResolutionState): Option.Option<string> =>
   tryResolve(intersectExtensions(request.extensions, PRIORITY_KINDS), request, state).pipe(

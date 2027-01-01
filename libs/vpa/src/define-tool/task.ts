@@ -80,5 +80,5 @@ export const taskOf = (module: string): Task => {
     Result.flatMap(commandIn),
     Result.getOrThrowWith((failure) => failure),
   );
-  return { command: `node ${command}` };
+  return { command: `node "${command}"` };
 };

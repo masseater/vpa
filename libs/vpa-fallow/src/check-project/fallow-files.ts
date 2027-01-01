@@ -1,16 +1,10 @@
 import { PACKAGE_JSON_FILE, PNPM_WORKSPACE_FILE } from "@r_masseater/glossary";
-import type { defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Schema, pipe } from "effect";
 
+import { EVERY_FILE } from "#/every-file.ts";
 import { launched, placeFor, unreadable } from "#/fallow-launch.ts";
 import type { Launch } from "#/fallow-launch.ts";
-import { EVERY_FILE } from "#/read-report/index.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import type { ToolError, ToolServices } from "#/tool-types.ts";
 
 /** @hime5 vpa-fallow.fallow-files.file-list */
 const FileList = Schema.Struct({ files: Schema.Array(Schema.String) });

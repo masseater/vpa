@@ -1,13 +1,9 @@
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
+import { BRANCHES } from "#/remote.ts";
+
 /** @hime5 vpa-git-hooks.remote-tips.head */
 const HEAD = "HEAD";
-
-/**
- * @hime5 vpa-git-hooks.remote-tips.branches
- * @internal
- */
-export const BRANCHES = "refs/heads/";
 
 /** @hime5 vpa-git-hooks.remote-tips.symbolic */
 const SYMBOLIC = "ref: ";

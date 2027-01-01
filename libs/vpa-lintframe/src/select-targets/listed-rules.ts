@@ -1,23 +1,20 @@
-import { listGitFiles } from "@r_masseater/vpa";
-import type { defineTool, installAll } from "@r_masseater/vpa";
+import { givenFiles } from "@r_masseater/vpa";
+import type { defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, Record as Rec, String as Str, pipe } from "effect";
 
+import type { NativeRule } from "#/addon/index.ts";
 import { enabledIds, ruleOf } from "#/resolve-rules/index.ts";
-import type { NativeRule } from "#/resolve-rules/index.ts";
 import type { Folded, Override, RuleMeta } from "#/settings/index.ts";
+import type { ToolError, ToolServices } from "#/tool-types.ts";
 
-import { plannedAmong } from "./targets.ts";
+import { isTargetOf, plannedAmong } from "./targets.ts";
 import type { Selection } from "./targets.ts";
 
 type ListedRule = Effect.Success<
   ReturnType<NonNullable<Parameters<typeof defineTool>[0]["rules"]>>
 >[number];
 
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+type GivenPaths = Parameters<typeof givenFiles>[0];
 
 /** @hime5 vpa-lintframe.listed-rules.negation */
 const NEGATION = "!";
@@ -61,12 +58,16 @@ const globsOf =
 export const listedRules =
   <Rule extends RuleMeta, Own>(selection: Selection<Rule, Own>) =>
   (
-    root: string,
-    given: readonly string[],
+    context: GivenPaths["context"],
+    all: GivenPaths["listed"],
   ): Effect.Effect<readonly ListedRule[], ToolError, ToolServices> =>
     Effect.gen(function* listed() {
       const { folded, plugins } = selection.prepared;
-      const files = yield* listGitFiles(root, given);
+      const files = yield* givenFiles({
+        context,
+        listed: all,
+        isTarget: isTargetOf(selection),
+      });
       const uses = pipe(
         plannedAmong(selection)(files),
         Arr.flatMap(({ rules }) => rules),
@@ -88,6 +89,6 @@ export const listedRules =
         Arr.sortWith((id) => id, Str.Order),
         Arr.map(describe),
         Arr.getSomes,
-        Arr.filter(({ count }) => Arr.isReadonlyArrayEmpty(given) || count > NO_FILES),
+        Arr.filter(({ count }) => Arr.isReadonlyArrayEmpty(context.arguments) || count > NO_FILES),
       );
     });

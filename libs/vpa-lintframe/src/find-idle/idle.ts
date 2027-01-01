@@ -1,19 +1,14 @@
 import { selects } from "@r_masseater/quinvaro/glob";
 import { checksFailed } from "@r_masseater/vpa";
-import type { defineTool, installAll } from "@r_masseater/vpa";
 import { Array as Arr, Effect, pipe } from "effect";
 
-import type { Layer, Misfit } from "#/settings/index.ts";
-import { lineOf } from "#/settings/index.ts";
+import type { Misfit } from "#/misfit/index.ts";
+import { lineOf } from "#/misfit/index.ts";
+import type { Layer } from "#/settings/index.ts";
+import type { ToolError, ToolServices } from "#/tool-types.ts";
 
 import { idleGlobs } from "./idle-globs.ts";
 import { contestedOffs, lostOff } from "./lost-offs.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /** @internal */
 export interface Selected<Rule, Own> {

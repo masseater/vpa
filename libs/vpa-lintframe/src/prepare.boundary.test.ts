@@ -2,7 +2,6 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { run } from "@r_masseater/node-repo/process";
-import type { defineTool, installAll } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -18,12 +17,7 @@ import type { Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
 import { defineLinter } from "./index.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import type { ToolError, ToolServices } from "./tool-types.ts";
 
 /** @hime5 vpa-lintframe.test.prepare.fixture-services */
 type FixtureServices = Scope.Scope | ToolServices;

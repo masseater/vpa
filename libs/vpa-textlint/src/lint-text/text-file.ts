@@ -1,17 +1,14 @@
 import { attempt } from "@r_masseater/vpa";
-import type { installAll, mergeOutcomes } from "@r_masseater/vpa";
 import { TextlintKernel } from "@textlint/kernel";
 import type { TextlintKernelDescriptor, TextlintMessage } from "@textlint/kernel";
 import { Array as Arr, Effect, FileSystem, Option, Path, Predicate, pipe } from "effect";
+
+import type { Finding, ToolError } from "#/tool-types.ts";
 
 import { directivesIn } from "./unused-directives.ts";
 import type { Directives } from "./unused-directives.ts";
 import { watching } from "./watched-plugin.ts";
 import type { Watching } from "./watched-plugin.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type ToolError = Effect.Error<typeof installAll>;
 
 type Plugin = NonNullable<ReturnType<TextlintKernelDescriptor["findPluginDescriptorWithExt"]>>;
 

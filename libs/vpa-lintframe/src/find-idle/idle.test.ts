@@ -3,7 +3,8 @@ import type { Observation } from "@tanstack/oracles";
 import { Array as Arr, Effect, Option, Record as Rec, String as Str, pipe } from "effect";
 import { array, boolean, constantFrom, record, uniqueArray } from "fast-check";
 
-import { layersOf, lineOf } from "#/settings/index.ts";
+import { lineOf } from "#/misfit/index.ts";
+import { layersOf } from "#/settings/index.ts";
 import type { LintSettings, Override as RuleOverride, RuleMeta } from "#/settings/index.ts";
 
 import { idleIn } from "./idle.ts";

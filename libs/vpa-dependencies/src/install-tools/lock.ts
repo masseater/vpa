@@ -1,5 +1,6 @@
 import { reasonOf, toJson } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
+import { replaceFile } from "@r_masseater/vpa/download";
 import {
   Array as Arr,
   Effect,
@@ -7,7 +8,6 @@ import {
   Option,
   Order,
   Path,
-  Predicate,
   Record as Rec,
   Schema,
   String as Str,
@@ -16,8 +16,6 @@ import {
 import type { PlatformError } from "effect";
 
 import { Sha256 } from "#/settings.ts";
-
-import { replaceFile } from "./replace-file.ts";
 
 type VpaError = ReturnType<typeof checksFailed>;
 
@@ -59,9 +57,6 @@ const render = (lock: Lock): string =>
     (body) => `{\n${body}\n}\n`,
   );
 
-const isMissing = ({ reason }: PlatformError.PlatformError): boolean =>
-  Predicate.isTagged(reason, "NotFound");
-
 const unusable = (cause: unknown): VpaError =>
   checksFailed(
     `${LOCK_FILE} cannot be read, so its pins can be neither checked nor changed; resolve its conflict or restore it from Git: ${reasonOf(cause)}`,
@@ -76,7 +71,7 @@ export const readLock = (
     const path = yield* Path.Path;
     const text = yield* fs
       .readFileString(path.join(root, LOCK_FILE))
-      .pipe(Effect.catchIf(isMissing, () => Effect.succeed("{}")));
+      .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("{}")));
     return yield* Schema.decodeEffect(LockFile)(text);
   }).pipe(Effect.mapError(unusable));
 

@@ -1,5 +1,6 @@
-import { Option, Function as Fn } from "effect";
+import { Option } from "effect";
 
+import { dual2 } from "#/typescript/dual.ts";
 import { mangleScopedPackageName } from "#/typescript/package-json/index.ts";
 import {
   combinePaths,
@@ -20,9 +21,6 @@ import { loadModuleFromNearestNodeModulesDirectory } from "./resolver-node-modul
 import { loadRelativeModule, nodeLoadModuleByRelativeName } from "./resolver-relative.ts";
 import { stateFor } from "./type-reference-state.ts";
 import type { TypeReferenceRequest } from "./type-reference-state.ts";
-
-/** @hime5 vpa-attw.type-reference.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.type-reference.resolved-type-reference */
 export interface ResolvedTypeReference {
@@ -72,11 +70,7 @@ const secondaryLookup = (
     .resolved;
 };
 
-export const resolveTypeReferenceDirective: {
-  (host: ResolverHost): (request: TypeReferenceRequest) => Option.Option<ResolvedTypeReference>;
-  (request: TypeReferenceRequest, host: ResolverHost): Option.Option<ResolvedTypeReference>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const resolveTypeReferenceDirective = dual2(
   (request: TypeReferenceRequest, host: ResolverHost): Option.Option<ResolvedTypeReference> => {
     const state = stateFor(request, host);
     return primaryLookup(request, state).pipe(

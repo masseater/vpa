@@ -1,5 +1,6 @@
-import { Option, Function as Fn } from "effect";
+import { Option } from "effect";
 
+import { dual2 } from "#/typescript/dual.ts";
 import {
   RESOLUTION_VERSION,
   getVersionPaths,
@@ -34,9 +35,6 @@ import type {
 import { tryLoadModuleUsingPaths } from "./paths-mapping.ts";
 import type { Loader } from "./paths-mapping.ts";
 import { loadFileNameFromPackageJsonField, loadModuleFromFile } from "./resolver-files.ts";
-
-/** @hime5 vpa-attw.resolver-directory.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolver-directory.relative-request */
 export interface RelativeRequest extends CandidateRequest {
@@ -256,11 +254,7 @@ const fromPackageFileOrIndex = (
     Option.orElse(() => fromIndexFile(request, entry, state)),
   );
 
-export const loadNodeModuleFromDirectoryWorker: {
-  (state: ResolutionState): (request: DirectoryWorkerRequest) => Option.Option<PathAndExtension>;
-  (request: DirectoryWorkerRequest, state: ResolutionState): Option.Option<PathAndExtension>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const loadNodeModuleFromDirectoryWorker = dual2(
   (request: DirectoryWorkerRequest, state: ResolutionState): Option.Option<PathAndExtension> => {
     const entry = packageEntryOf(request, state);
     return fromVersionPaths(request, entry, state).pipe(
@@ -269,11 +263,7 @@ export const loadNodeModuleFromDirectoryWorker: {
   },
 );
 
-export const loadNodeModuleFromDirectory: {
-  (state: ResolutionState): (request: DirectoryLoadRequest) => Option.Option<Resolved>;
-  (request: DirectoryLoadRequest, state: ResolutionState): Option.Option<Resolved>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const loadNodeModuleFromDirectory = dual2(
   (request: DirectoryLoadRequest, state: ResolutionState): Option.Option<Resolved> => {
     const info = Option.liftPredicate(request.considerPackageJson, (consider) => consider).pipe(
       Option.flatMap(() =>

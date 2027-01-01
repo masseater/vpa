@@ -1,5 +1,7 @@
 import { Array as Arr, Option, String as Str, pipe, Function as Fn } from "effect";
 
+import { dual2 } from "#/typescript/dual.ts";
+
 import { getRootLength, isRootedDiskPath } from "./path-roots.ts";
 
 /** @hime5 vpa-attw.paths.data-first-arity */
@@ -189,10 +191,7 @@ export const getBaseFileName = (path: string): string => {
   return Str.slice(start)(trimmed);
 };
 
-export const getNormalizedAbsolutePath: {
-  (currentDirectory: string): (path: string) => string;
-  (path: string, currentDirectory: string): string;
-} = Fn.dual(DATA_FIRST_ARITY, (path: string, currentDirectory: string): string => {
+export const getNormalizedAbsolutePath = dual2((path: string, currentDirectory: string): string => {
   const components = getPathComponents(combinePaths(currentDirectory, path));
   return getPathFromPathComponents(reducePathComponents(components));
 });
@@ -251,10 +250,7 @@ const sharedPrefixLength = (from: readonly string[], to: readonly string[]): num
   return index;
 };
 
-export const getRelativePathFromDirectory: {
-  (to: string): (fromDirectory: string) => string;
-  (fromDirectory: string, to: string): string;
-} = Fn.dual(DATA_FIRST_ARITY, (fromDirectory: string, to: string): string => {
+export const getRelativePathFromDirectory = dual2((fromDirectory: string, to: string): string => {
   const from = reducePathComponents(getPathComponents(fromDirectory));
   const target = reducePathComponents(getPathComponents(to));
   const start = sharedPrefixLength(from, target);
@@ -268,10 +264,7 @@ export const getRelativePathFromDirectory: {
   ]);
 });
 
-export const containsPath: {
-  (child: string): (parent: string) => boolean;
-  (parent: string, child: string): boolean;
-} = Fn.dual(DATA_FIRST_ARITY, (parent: string, child: string): boolean => {
+export const containsPath = dual2((parent: string, child: string): boolean => {
   const parentComponents = reducePathComponents(getPathComponents(parent));
   const childComponents = reducePathComponents(getPathComponents(child));
   return (

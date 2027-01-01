@@ -1,9 +1,9 @@
 import { toJson, withoutPrefix } from "@r_masseater/quinvaro";
-import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, HashSet, Match, Option, Record as Rec, String as Str, pipe } from "effect";
 
 import { DEFAULT_IGNORED_RESOLUTIONS, RESOLUTIONS } from "#/settings.ts";
 import type { Settings } from "#/settings.ts";
+import type { Finding } from "#/tool-types.ts";
 import type { ProblemKindInfo } from "#attw-upstream/problems.js";
 import type {
   Analysis,
@@ -16,8 +16,6 @@ import type {
 } from "#attw-upstream/types.js";
 
 import type { EntryPoints } from "./entry-points.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
 
 type Explanation = Pick<ProblemKindInfo, "description" | "docsUrl">;
 

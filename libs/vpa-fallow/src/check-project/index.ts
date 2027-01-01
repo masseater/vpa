@@ -1,1 +1,1 @@
-export { LAUNCHER, fallowCheck } from "./fallow-check.ts";
+export { fallowCheck } from "./fallow-check.ts";

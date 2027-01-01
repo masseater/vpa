@@ -5,7 +5,7 @@ import type { FileSystemCallbacks, FileSystemEntries } from "tsrs/fs";
 import { API } from "tsrs/sync";
 import type { ScriptKind } from "tsrs/sync";
 
-import { dual3 } from "#/dual.ts";
+import { dual3 } from "#/typescript/dual.ts";
 
 import { ensureTrailingDirectorySeparator } from "./paths/index.ts";
 import type { ResolverHost } from "./resolution/index.ts";

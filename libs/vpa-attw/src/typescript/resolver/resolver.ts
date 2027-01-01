@@ -1,5 +1,6 @@
-import { Option, Array as Arr, pipe, Function as Fn } from "effect";
+import { Option, Array as Arr, pipe } from "effect";
 
+import { dual2 } from "#/typescript/dual.ts";
 import { packageIdToString } from "#/typescript/package-json/index.ts";
 import { getDirectoryPath, isExternalModuleNameRelative } from "#/typescript/paths/index.ts";
 import {
@@ -36,9 +37,6 @@ import {
   workerMode,
 } from "./resolver-state.ts";
 import type { WorkerContext, WorkerRequest } from "./resolver-state.ts";
-
-/** @hime5 vpa-attw.resolver.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolver.resolve-module-name-request */
 export interface ResolveModuleNameRequest {
@@ -133,11 +131,7 @@ const nodeModuleNameResolverWorker = (
     .pipe(Option.getOrElse(() => toResolutionResult(result, alternateResult)));
 };
 
-export const resolveNestedModule: {
-  (nested: NestedResolution): (state: ResolutionState) => ResolutionResult;
-  (state: ResolutionState, nested: NestedResolution): ResolutionResult;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const resolveNestedModule = dual2(
   (state: ResolutionState, nested: NestedResolution): ResolutionResult =>
     nodeModuleNameResolverWorker(nestedRequest(state, nested), nestedContext(state)),
 );
@@ -171,11 +165,7 @@ const conditionsFor = (request: DirectoryRequest): Option.Option<readonly string
   return request.mode.pipe(Option.map((mode) => getConditions(request.options, Option.some(mode))));
 };
 
-export const resolveInDirectory: {
-  (context: WorkerContext): (request: DirectoryRequest) => ResolutionResult;
-  (request: DirectoryRequest, context: WorkerContext): ResolutionResult;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const resolveInDirectory = dual2(
   (request: DirectoryRequest, context: WorkerContext): ResolutionResult =>
     nodeModuleNameResolverWorker(
       {
@@ -254,11 +244,7 @@ const reuseCachedWithTrace = (
   );
 };
 
-export const resolveModuleName: {
-  (context: WorkerContext): (request: ResolveModuleNameRequest) => ResolutionResult;
-  (request: ResolveModuleNameRequest, context: WorkerContext): ResolutionResult;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const resolveModuleName = dual2(
   (request: ResolveModuleNameRequest, context: WorkerContext): ResolutionResult => {
     traceMessage(context, Messages.resolvingModule, request.moduleName, request.containingFile);
     const result = reuseCachedWithTrace(request, context).pipe(

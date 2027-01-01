@@ -2,7 +2,6 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { run } from "@r_masseater/node-repo/process";
-import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -19,14 +18,7 @@ import {
 import type { Scope } from "effect";
 
 import { defineLinter } from "./index.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import type { Finding, ToolError, ToolServices } from "./tool-types.ts";
 
 type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
 
@@ -190,10 +182,15 @@ const write = (file: string, text: string): Effect.Effect<void, never, FileSyste
     Effect.orDie,
   );
 
+/** @hime5 vpa-lintframe.test.each-file.lockfile */
+const LOCKFILE = "pnpm-lock.yaml";
+
 const repository = (
-  files: Readonly<Record<string, string>>,
+  given: Readonly<Record<string, string>>,
+  lockfiles: readonly string[] = [LOCKFILE],
 ): Effect.Effect<string, never, FixtureServices> =>
   Effect.gen(function* directory() {
+    const files = { ...given, ...Rec.fromIterableWith(lockfiles, (name) => [name, "first\n"]) };
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
@@ -379,6 +376,35 @@ const noticesConfigChanges = Effect.gen(function* noticesConfigChanges() {
   deepStrictEqual([first, same, changed, again], [[NOTE], [], [NOTE], []]);
 });
 
+const rewritten = (
+  root: string,
+  file: string,
+  text: string,
+): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* rewrite() {
+    const path = yield* Path.Path;
+    yield* write(path.join(root, file), text);
+    yield* age([path.join(root, file)]);
+  });
+
+/** @hime5 vpa-lintframe.test.each-file.notices-lockfile-changes */
+const noticesLockfileChanges = Effect.gen(function* noticesLockfileChanges() {
+  const root = yield* repository({ [NOTE]: "TODO\n" });
+  const first = yield* checked(root, TODO);
+  const same = yield* checked(root, TODO);
+  yield* rewritten(root, LOCKFILE, "second\n");
+  const changed = yield* checked(root, TODO);
+  deepStrictEqual([first.linted, same.linted, changed.linted], [[NOTE], [], [NOTE]]);
+});
+
+/** @hime5 vpa-lintframe.test.each-file.distrusts-missing-lockfile */
+const distrustsMissingLockfile = Effect.gen(function* distrustsMissingLockfile() {
+  const root = yield* repository({ [NOTE]: "TODO\n" }, []);
+  const first = yield* checked(root, TODO);
+  const again = yield* checked(root, TODO);
+  deepStrictEqual([first.linted, again.linted], [[NOTE], [NOTE]]);
+});
+
 /** @hime5 vpa-lintframe.test.each-file.distrusts-fresh-config */
 const distrustsFreshConfig = Effect.gen(function* distrustsFreshConfig() {
   const { config, lintedNow } = yield* configured();
@@ -398,17 +424,6 @@ const checksWithoutCache = Effect.gen(function* checksWithoutCache() {
   const { found } = yield* checked(root, TODO);
   deepStrictEqual(found, ["a.md notes/todo"]);
 });
-
-const rewritten = (
-  root: string,
-  file: string,
-  text: string,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* rewrite() {
-    const path = yield* Path.Path;
-    yield* write(path.join(root, file), text);
-    yield* age([path.join(root, file)]);
-  });
 
 /** @hime5 vpa-lintframe.test.each-file.keeps-the-rest */
 const keepsTheRest = Effect.gen(function* keepsTheRest() {
@@ -509,6 +524,12 @@ layer(fixtureLayer)("trusting what is remembered", (it) => {
 
   it.effect("lints again after a config file outside the repository changed", () =>
     Effect.scoped(noticesConfigChanges),
+  );
+
+  it.effect("lints again after the lockfile changed", () => Effect.scoped(noticesLockfileChanges));
+
+  it.effect("remembers nothing without a lockfile, which tells the version of the linter", () =>
+    Effect.scoped(distrustsMissingLockfile),
   );
 
   it.effect("remembers nothing while a config file may have changed since it was loaded", () =>

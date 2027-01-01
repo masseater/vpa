@@ -1,5 +1,4 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect } from "effect";
 import type { Schema } from "effect";
 
@@ -7,15 +6,10 @@ import type { AllFiles } from "#/all-files.ts";
 import { refuseIdle } from "#/find-idle/index.ts";
 import { fold, layersOf, ownFrom } from "#/settings/index.ts";
 import type { Folded, LintSettings, Merge, RuleMeta, Scope } from "#/settings/index.ts";
+import type { ToolError, ToolServices } from "#/tool-types.ts";
 
 import { ruledBy } from "./ruled.ts";
 import type { Ruled } from "./ruled.ts";
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /** @internal */
 export interface Prepared<Rule, Own> extends Ruled<Rule> {

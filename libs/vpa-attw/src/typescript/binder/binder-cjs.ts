@@ -1,10 +1,10 @@
 import { withoutExtension } from "@r_masseater/quinvaro";
-import { Option, Predicate, Function as Fn } from "effect";
+import { Option, Predicate } from "effect";
 import type { BinaryExpression, CallExpression, Node } from "tsrs/ast";
 import { isIdentifier, isPropertyAccessExpression, isVariableDeclaration } from "tsrs/ast/is";
 import { SymbolFlags } from "tsrs/sync";
 
-import { dual3 } from "#/dual.ts";
+import { dual2, dual3 } from "#/typescript/dual.ts";
 import { EMPTY, combineFlags } from "#/typescript/flags.ts";
 
 import { declare, exportsOf } from "./binder-declarations.ts";
@@ -19,9 +19,6 @@ import {
   isModuleExportsAccessExpression,
 } from "./binder-syntax.ts";
 import type { AccessExpression } from "./binder-syntax.ts";
-
-/** @hime5 vpa-attw.binder-cjs.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.binder-cjs.entity-name-walk */
 export interface EntityNameWalk {
@@ -58,33 +55,27 @@ export const createFileSymbol = (binding: FileBinding): void => {
   binding.attach(symbol);
 };
 
-export const lookupSymbolForName: {
-  (name: string): (binding: FileBinding) => Option.Option<BoundSymbol>;
-  (binding: FileBinding, name: string): Option.Option<BoundSymbol>;
-} = Fn.dual(DATA_FIRST_ARITY, (binding: FileBinding, name: string): Option.Option<BoundSymbol> => {
-  const local = Option.fromNullishOr(binding.locals.entries.get(name)).pipe(
-    Option.map((found: BoundSymbol) => found.exportSymbol ?? found),
-  );
-  return local.pipe(
-    Option.orElse(() =>
-      Option.fromNullishOr(binding.symbol).pipe(Option.flatMap((file) => exportOf(file, name))),
-    ),
-  );
-});
-
-export const lookupIdentifier: {
-  (node: Node): (binding: FileBinding) => Option.Option<BoundSymbol>;
-  (binding: FileBinding, node: Node): Option.Option<BoundSymbol>;
-} = Fn.dual(DATA_FIRST_ARITY, (binding: FileBinding, node: Node): Option.Option<BoundSymbol> =>
-  Option.flatMap(Option.liftPredicate(node, isIdentifier), (identifier) =>
-    lookupSymbolForName(binding, escapeLeadingUnderscores(identifier.text)),
-  ),
+export const lookupSymbolForName = dual2(
+  (binding: FileBinding, name: string): Option.Option<BoundSymbol> => {
+    const local = Option.fromNullishOr(binding.locals.entries.get(name)).pipe(
+      Option.map((found: BoundSymbol) => found.exportSymbol ?? found),
+    );
+    return local.pipe(
+      Option.orElse(() =>
+        Option.fromNullishOr(binding.symbol).pipe(Option.flatMap((file) => exportOf(file, name))),
+      ),
+    );
+  },
 );
 
-export const variableInitializer: {
-  (node: Node): (binding: FileBinding) => Option.Option<Node>;
-  (binding: FileBinding, node: Node): Option.Option<Node>;
-} = Fn.dual(DATA_FIRST_ARITY, (binding: FileBinding, node: Node): Option.Option<Node> =>
+export const lookupIdentifier = dual2(
+  (binding: FileBinding, node: Node): Option.Option<BoundSymbol> =>
+    Option.flatMap(Option.liftPredicate(node, isIdentifier), (identifier) =>
+      lookupSymbolForName(binding, escapeLeadingUnderscores(identifier.text)),
+    ),
+);
+
+export const variableInitializer = dual2((binding: FileBinding, node: Node): Option.Option<Node> =>
   lookupIdentifier(binding, node).pipe(
     Option.flatMap((symbol) => Option.fromNullishOr(symbol.valueDeclaration)),
     Option.filter(isVariableDeclaration),
@@ -121,17 +112,11 @@ const searchExportsAlias = (
   );
 };
 
-export const isExportsOrModuleExportsOrAlias: {
-  (node: Node): (binding: FileBinding) => boolean;
-  (binding: FileBinding, node: Node): boolean;
-} = Fn.dual(DATA_FIRST_ARITY, (binding: FileBinding, node: Node): boolean =>
+export const isExportsOrModuleExportsOrAlias = dual2((binding: FileBinding, node: Node): boolean =>
   searchExportsAlias(binding, [node], EMPTY),
 );
 
-export const setCommonJsModuleIndicator: {
-  (node: Node): (binding: FileBinding) => boolean;
-  (binding: FileBinding, node: Node): boolean;
-} = Fn.dual(DATA_FIRST_ARITY, (binding: FileBinding, node: Node): boolean => {
+export const setCommonJsModuleIndicator = dual2((binding: FileBinding, node: Node): boolean => {
   if (binding.isExternalModule) {
     return false;
   }
@@ -164,11 +149,7 @@ export const memberOfAccess =
       Option.flatMap((key) => parent.pipe(Option.flatMap((symbol) => exportOf(symbol, key)))),
     );
 
-export const forEachIdentifierInEntityName: {
-  (walk: EntityNameWalk): (binding: FileBinding) => Option.Option<BoundSymbol>;
-  (binding: FileBinding, walk: EntityNameWalk): Option.Option<BoundSymbol>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const forEachIdentifierInEntityName = dual2(
   (binding: FileBinding, walk: EntityNameWalk): Option.Option<BoundSymbol> => {
     const { node } = walk;
     if (isExportsOrModuleExportsOrAlias(binding, node)) {

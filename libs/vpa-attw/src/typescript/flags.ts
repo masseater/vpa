@@ -1,8 +1,6 @@
-import { Array as Arr, Function as Fn } from "effect";
+import { Array as Arr } from "effect";
 
-/** @hime5 vpa-attw.flags.data-first-arity */
-const DATA_FIRST_ARITY = 2;
-
+import { dual2 } from "#/typescript/dual.ts";
 /** @hime5 vpa-attw.flags.empty */
 export const EMPTY = 0;
 
@@ -20,27 +18,15 @@ const sharedFlags = (left: number, right: number): number => {
   return lowest + BINARY * sharedFlags(Math.floor(left / BINARY), Math.floor(right / BINARY));
 };
 
-export const hasFlag: {
-  (mask: number): (flags: number) => boolean;
-  (flags: number, mask: number): boolean;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const hasFlag = dual2(
   (flags: number, mask: number): boolean => sharedFlags(flags, mask) !== EMPTY,
 );
 
-export const withFlags: {
-  (mask: number): (flags: number) => number;
-  (flags: number, mask: number): number;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const withFlags = dual2(
   (flags: number, mask: number): number => flags + mask - sharedFlags(flags, mask),
 );
 
-export const withoutFlags: {
-  (mask: number): (flags: number) => number;
-  (flags: number, mask: number): number;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const withoutFlags = dual2(
   (flags: number, mask: number): number => flags - sharedFlags(flags, mask),
 );
 

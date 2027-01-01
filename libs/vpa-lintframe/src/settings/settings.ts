@@ -72,11 +72,8 @@ const ErrorWithOptionsSchema = Schema.Tuple([Schema.Literal("error"), RuleOption
 /** @hime5 vpa-lintframe.settings.rule-entry-schema */
 const RuleEntrySchema = Schema.Union([Schema.Literals(["off", "error"]), ErrorWithOptionsSchema]);
 
-/**
- * @hime5 vpa-lintframe.settings.rules-schema
- * @internal
- */
-export const RulesSchema = Schema.Record(Schema.String, RuleEntrySchema);
+/** @hime5 vpa-lintframe.settings.rules-schema */
+const RulesSchema = Schema.Record(Schema.String, RuleEntrySchema);
 
 /** @hime5 vpa-lintframe.settings.globs */
 const GlobsSchema = Schema.Array(Schema.String);
@@ -84,17 +81,8 @@ const GlobsSchema = Schema.Array(Schema.String);
 /** @hime5 vpa-lintframe.settings.override-schema */
 const OverrideSchema = Schema.Struct({ files: GlobsSchema, rules: RulesSchema });
 
-/**
- * @hime5 vpa-lintframe.settings.overrides-schema
- * @internal
- */
-export const OverridesSchema = Schema.Array(OverrideSchema);
-
-/**
- * @hime5 vpa-lintframe.settings.ignores-schema
- * @internal
- */
-export const IgnoresSchema = GlobsSchema;
+/** @hime5 vpa-lintframe.settings.overrides-schema */
+const OverridesSchema = Schema.Array(OverrideSchema);
 
 /** @hime5 vpa-lintframe.settings.native-plugin-schema */
 const NativePluginSchema = Schema.Struct({ native: Schema.String });
@@ -122,3 +110,16 @@ export const pluginsSchemaOf = <Rule extends RuleMeta>(): Schema.Codec<
   );
   return Schema.Record(Schema.String, either);
 };
+
+/** @hime5 vpa-lintframe.settings.shared-fields */
+const SHARED_FIELDS = {
+  extends: Schema.Unknown.pipe(Schema.Array, Schema.optionalKey),
+  rules: Schema.optionalKey(RulesSchema),
+  overrides: Schema.optionalKey(OverridesSchema),
+  ignores: Schema.optionalKey(GlobsSchema),
+};
+
+/** @internal */
+export const sharedFieldsOf = <Rule extends RuleMeta>(): typeof SHARED_FIELDS & {
+  readonly plugins: Schema.optionalKey<ReturnType<typeof pluginsSchemaOf<Rule>>>;
+} => ({ ...SHARED_FIELDS, plugins: Schema.optionalKey(pluginsSchemaOf<Rule>()) });

@@ -1,10 +1,10 @@
-import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, Option, pipe } from "effect";
 
+import type { NativeRule } from "#/addon/index.ts";
 import { lintIn } from "#/lint-file/index.ts";
 import type { ListedCheck } from "#/lint-file/index.ts";
-import type { NativeRule } from "#/resolve-rules/index.ts";
 import type { Planned } from "#/select-targets/index.ts";
+import type { Finding, ToolError, ToolServices } from "#/tool-types.ts";
 
 import { startDraft } from "./cache.ts";
 import type { Cache } from "./cache.ts";
@@ -13,15 +13,7 @@ import type { Known } from "./known.ts";
 import { checkRemembering, isLeftToLint } from "./remember.ts";
 import { storeLearned } from "./store-learned.ts";
 
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
-
-type Files = Effect.Services<ReturnType<typeof keyedFiles>>;
+type FileServices = Effect.Services<ReturnType<typeof keyedFiles>>;
 
 const draftFor = (cache: Cache, left: readonly unknown[]): ReturnType<typeof startDraft> => {
   if (Arr.isReadonlyArrayEmpty(left)) {
@@ -33,7 +25,7 @@ const draftFor = (cache: Cache, left: readonly unknown[]): ReturnType<typeof sta
 /** @internal */
 export const checkLeft =
   <Rule, Own>(check: ListedCheck<Rule, Own>, planned: readonly Planned<Rule | NativeRule>[]) =>
-  (known: Known): Effect.Effect<readonly Finding[], ToolError, Files | ToolServices> =>
+  (known: Known): Effect.Effect<readonly Finding[], ToolError, FileServices | ToolServices> =>
     Effect.gen(function* checking() {
       const keyed = yield* keyedFiles(known, planned);
       const left = pipe(keyed.files, Arr.filter(isLeftToLint));

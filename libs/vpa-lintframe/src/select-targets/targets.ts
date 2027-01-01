@@ -1,8 +1,9 @@
 import { selects } from "@r_masseater/quinvaro/glob";
 import { Array as Arr, pipe } from "effect";
 
+import type { NativeRule } from "#/addon/index.ts";
 import { activeRules } from "#/resolve-rules/index.ts";
-import type { NativeRule, Prepared } from "#/resolve-rules/index.ts";
+import type { Prepared } from "#/resolve-rules/index.ts";
 
 import type { Planned } from "./group.ts";
 

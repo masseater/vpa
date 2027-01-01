@@ -3,7 +3,6 @@ import { pathToFileURL } from "node:url";
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
-import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -28,16 +27,8 @@ import {
   platformTarget,
 } from "./addon/index.ts";
 import { defineLinter } from "./index.ts";
-
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
-
-type Outcome = ReturnType<typeof mergeOutcomes>;
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
+import { LOCKFILE } from "./lockfile.test.fixture.ts";
+import type { Finding, Outcome, ToolError, ToolServices } from "./tool-types.ts";
 
 type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
 
@@ -218,7 +209,7 @@ const repository = (): Effect.Effect<string, never, FixtureServices> =>
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" }).pipe(Effect.orDie);
     yield* Effect.forEach(
-      Rec.toEntries(FILES),
+      Rec.toEntries<string, string>({ ...FILES, [LOCKFILE]: "" }),
       ([file, text]) => {
         const target = path.join(root, file);
         return fs
@@ -230,9 +221,8 @@ const repository = (): Effect.Effect<string, never, FixtureServices> =>
     yield* spawner
       .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
       .pipe(Effect.orDie);
-    yield* fs.makeDirectory(path.join(root, "node_modules")).pipe(Effect.orDie);
     yield* Effect.forEach(
-      [...Rec.keys(FILES), "docs", "."],
+      [...Rec.keys(FILES), LOCKFILE, "docs", "."],
       (file) => fs.utimes(path.join(root, file), LONG_AGO, LONG_AGO),
       { concurrency: 1 },
     ).pipe(Effect.orDie);
@@ -344,7 +334,7 @@ const plans = Effect.gen(function* plans() {
   deepStrictEqual(
     { ...planned, groups, listing: pathsOf(listed) },
     {
-      listing: sortedText(Rec.keys(FILES)),
+      listing: sortedText([...Rec.keys(FILES), LOCKFILE]),
       root,
       groups: [
         { files: ["docs/d.md", "docs/gone.md"], rules: ["words/sibling", "words/todo"] },
@@ -382,6 +372,8 @@ const lists = Effect.gen(function* lists() {
     },
   ]);
   deepStrictEqual(idsOf(top), ["words/todo"]);
+  const { message } = yield* words.rules({ ...run, arguments: ["typo.md"] }).pipe(Effect.flip);
+  assertTrue(Str.includes("typo.md")(message));
 });
 
 /** @hime5 vpa-lintframe.test.define-linter.warn */
@@ -630,6 +622,36 @@ const platformPackage = Effect.gen(function* platformPackage() {
   );
 });
 
+const bundledIn = (
+  entry: string,
+  built: string,
+): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
+  Effect.gen(function* bundle() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const main = path.resolve(path.dirname(entry), "..");
+    const addonFile = addonFileOf(path.basename(main));
+    const bundled = path.join(main, "native", addonFile);
+    yield* fs.makeDirectory(path.dirname(bundled));
+    yield* fs.copyFile(built, bundled);
+    return bundled;
+  }).pipe(Effect.orDie);
+
+/** @hime5 vpa-lintframe.test.define-linter.bundled-addon */
+const bundledAddon = Effect.gen(function* bundledAddon() {
+  const built = yield* loadNativePlugin(RUST_PLUGIN);
+  const source = Option.getOrThrow(Rec.get(built.rules, "no-todo")).native.file;
+  const { entry } = yield* published(source);
+  const bundled = yield* bundledIn(entry, source);
+  const loaded = yield* loadNativePlugin(pathToFileURL(entry).href);
+  const files = pipe(
+    Rec.values(loaded.rules),
+    Arr.map((rule) => rule.native.file),
+    Arr.dedupe,
+  );
+  deepStrictEqual(files, [bundled]);
+});
+
 /** @hime5 vpa-lintframe.test.define-linter.named-twice-refused */
 const namedTwice = Effect.gen(function* namedTwice() {
   const error = yield* loadNativePlugin(NAMED_TWICE).pipe(Effect.flip);
@@ -686,6 +708,12 @@ layer(fixtureLayer)("a rule written in Rust", (it) => {
   it.effect(
     "is loaded from the platform package of a published plugin, with its metadata",
     () => platformPackage,
+    { timeout: NATIVE_TIMEOUT },
+  );
+
+  it.effect(
+    "is loaded from the published plugin itself before its platform package",
+    () => bundledAddon,
     { timeout: NATIVE_TIMEOUT },
   );
 

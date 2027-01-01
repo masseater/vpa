@@ -1,7 +1,7 @@
 import { matcher } from "@r_masseater/quinvaro/glob";
 import { Array as Arr, Option, Result, String as Str, pipe } from "effect";
 
-import type { Misfit, Place } from "#/settings/index.ts";
+import type { Misfit, Place } from "#/misfit/index.ts";
 
 /** @hime5 vpa-lintframe.idle-globs.is-met */
 type IsMet = (path: string) => boolean;

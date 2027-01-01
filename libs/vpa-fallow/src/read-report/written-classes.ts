@@ -1,7 +1,6 @@
 import { SCRIPT_EXTENSIONS } from "@r_masseater/glossary";
 import { isTestFile } from "@r_masseater/quinvaro";
 import { listGitFiles } from "@r_masseater/vpa";
-import type { defineTool, installAll } from "@r_masseater/vpa";
 import {
   Array as Arr,
   Effect,
@@ -13,6 +12,8 @@ import {
   pipe,
 } from "effect";
 import { Visitor, parse } from "vite-plus";
+
+import type { ToolError, ToolServices } from "#/tool-types.ts";
 
 import type { Read } from "./fallow-report.ts";
 
@@ -29,12 +30,6 @@ type CallExpression = Parameters<
 type ObjectProperty = Parameters<
   NonNullable<ConstructorParameters<typeof Visitor>[0]["Property"]>
 >[0];
-
-type ToolError = Effect.Error<typeof installAll>;
-
-type ToolServices = Effect.Services<
-  ReturnType<NonNullable<Parameters<typeof defineTool>[0]["check"]>>
->;
 
 /** @hime5 vpa-fallow.written-classes.html-module */
 const HTML_MODULE = "effect/ui/html";

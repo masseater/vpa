@@ -149,8 +149,13 @@ const archived: Effect.Effect<Uint8Array<ArrayBuffer>, never, FixtureServices> =
 
 const notFound = (): Response => new Response("", { status: NOT_FOUND });
 
-/** @hime5 vpa-skills.test.download.signs-in */
-const signsIn = Effect.gen(function* signsIn() {
+/** @hime5 vpa-skills.test.download.environments */
+const ENVIRONMENTS: readonly Readonly<Record<string, string>>[] = [
+  { GITHUB_TOKEN: "secret", GH_TOKEN: "other" },
+  { GITHUB_TOKEN: "", GH_TOKEN: "secret" },
+];
+
+const signsInFrom = Effect.fn(function* signsIn(environment: Readonly<Record<string, string>>) {
   const bytes = yield* archived;
   const commit = Str.repeat(COMMIT_LENGTH)("a");
   const tarball = `https://api.github.com/repos/owner/skills/tarball/${commit}`;
@@ -164,10 +169,7 @@ const signsIn = Effect.gen(function* signsIn() {
   });
   const files = yield* downloadEntries({ repository: "owner/skills", commit }).pipe(
     Effect.provideService(HttpClient.HttpClient, client),
-    Effect.provideService(
-      ConfigProvider.ConfigProvider,
-      ConfigProvider.fromEnvRecord({ GITHUB_TOKEN: "secret" }),
-    ),
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(environment)),
     Effect.map(textsIn),
   );
   deepStrictEqual(files, { "notes.md": "notes\n" });
@@ -179,5 +181,7 @@ layer(fixtureLayer)("a commit whose archive cannot be downloaded", (it) => {
     () => goesOnWithGit,
   );
 
-  it.effect("comes from the API with the token when there is one", () => signsIn);
+  it.effect("comes from the API with the token of GITHUB_TOKEN or GH_TOKEN", () =>
+    Effect.forEach(ENVIRONMENTS, signsInFrom, { concurrency: 1 }),
+  );
 });

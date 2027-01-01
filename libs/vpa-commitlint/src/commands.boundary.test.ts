@@ -3,16 +3,14 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { run } from "@r_masseater/node-repo/process";
-import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, ConfigProvider, Effect, FileSystem, pipe } from "effect";
 import type { Path, Scope } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
 import { COMMANDS, commitlintCheck } from "./commands.ts";
+import type { Outcome } from "./tool-types.ts";
 
 type Run = typeof commitlintCheck;
-
-type Outcome = ReturnType<typeof mergeOutcomes>;
 
 /** @hime5 vpa-commitlint.test.commands.services */
 type Services =

@@ -23,18 +23,6 @@ interface Candidate {
   readonly formatRank: number;
 }
 
-/**
- * @hime5 vpa-dependencies.pick-asset.platforms
- * @internal
- */
-export const PLATFORMS: readonly string[] = [
-  "linux-x64",
-  "linux-arm64",
-  "darwin-x64",
-  "darwin-arm64",
-  "win32-x64",
-];
-
 /** @hime5 vpa-dependencies.pick-asset.other-kind */
 const OTHER = "other";
 

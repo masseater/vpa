@@ -1,4 +1,4 @@
-import { Array as Arr, Option, Function as Fn } from "effect";
+import { Array as Arr, Option } from "effect";
 import { SyntaxKind } from "tsrs/ast";
 import type {
   ExportDeclaration,
@@ -21,7 +21,7 @@ import {
   isStringLiteralLikeNode,
 } from "tsrs/ast/is";
 
-import { dual3 } from "#/dual.ts";
+import { dual2, dual3 } from "#/typescript/dual.ts";
 import {
   EMIT_MODULE_KIND,
   Extension,
@@ -33,9 +33,6 @@ import type {
   ResolutionMode,
 } from "#/typescript/resolution/index.ts";
 import { impliedNodeFormatOf, packageJsonScopeOf } from "#/typescript/source-file.ts";
-
-/** @hime5 vpa-attw.module-mode.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.module-mode.mode-options */
 export interface ModeOptions {
@@ -222,11 +219,7 @@ export const getModeForUsageLocation = dual3(
     ),
 );
 
-export const getDefaultResolutionModeForFile: {
-  (options: ModeOptions): (sourceFile: SourceFile) => Option.Option<ResolutionMode>;
-  (sourceFile: SourceFile, options: ModeOptions): Option.Option<ResolutionMode>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const getDefaultResolutionModeForFile = dual2(
   (sourceFile: SourceFile, options: ModeOptions): Option.Option<ResolutionMode> =>
     Option.liftPredicate(options, importSyntaxAffectsModuleResolution).pipe(
       Option.flatMap(() => impliedNodeFormatForEmit(sourceFile, options)),

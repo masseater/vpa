@@ -1,6 +1,8 @@
 import { Array as Arr, Record as Rec, pipe } from "effect";
 
-import type { Layer, Place } from "./layers.ts";
+import type { Place } from "#/misfit/index.ts";
+
+import type { Layer } from "./layers.ts";
 import type { Override, RuleEntry } from "./settings.ts";
 
 /**

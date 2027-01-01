@@ -1,7 +1,6 @@
-import type { mergeOutcomes } from "@r_masseater/vpa";
 import { Array as Arr, Order } from "effect";
 
-type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
+import type { Finding } from "#/tool-types.ts";
 
 /** @hime5 vpa-lintframe.order.whole-file */
 const WHOLE_FILE = 0;

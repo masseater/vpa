@@ -1,11 +1,9 @@
 import { JSON_EXTENSION, SCRIPT_EXTENSIONS } from "@r_masseater/glossary";
-import { Array as Arr, Option, pipe, String as Str, Function as Fn } from "effect";
+import { Array as Arr, Option, pipe, String as Str } from "effect";
 
-import type { Dual2 } from "#/dual.ts";
+import { dual2 } from "#/typescript/dual.ts";
+import type { Dual2 } from "#/typescript/dual.ts";
 import { getBaseFileName } from "#/typescript/paths/index.ts";
-
-/** @hime5 vpa-attw.extensions.data-first-arity */
-const DATA_FIRST_ARITY = 2;
 
 const [TS, TSX, MTS, CTS, JS, JSX, MJS, CJS] = SCRIPT_EXTENSIONS;
 
@@ -143,10 +141,7 @@ const ZERO = 0;
 const fileExtensionIs = (path: string, extension: string): boolean =>
   path.length > extension.length && Str.endsWith(extension)(path);
 
-export const fileExtensionIsOneOf: {
-  (extensions: readonly string[]): (path: string) => boolean;
-  (path: string, extensions: readonly string[]): boolean;
-} = Fn.dual(DATA_FIRST_ARITY, (path: string, extensions: readonly string[]): boolean =>
+export const fileExtensionIsOneOf = dual2((path: string, extensions: readonly string[]): boolean =>
   pipe(
     extensions,
     Arr.some((extension) => fileExtensionIs(path, extension)),
@@ -204,11 +199,7 @@ export const tryGetExtensionFromPath = (path: string): Option.Option<string> =>
 export const tryExtractTSExtension = (fileName: string): Option.Option<string> =>
   findExtension(fileName, EXTRACTABLE_TS);
 
-export const isTSFileExtensionForPackageField: {
-  (candidate: string): (extensions: Extensions) => boolean;
-  (extensions: Extensions, candidate: string): boolean;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
+export const isTSFileExtensionForPackageField = dual2(
   (extensions: Extensions, candidate: string): boolean =>
     (extensions.includes(EXTENSION_KIND.TypeScript) &&
       fileExtensionIsOneOf(candidate, SUPPORTED_TS_IMPLEMENTATION)) ||
@@ -224,10 +215,7 @@ const EXTENSIONS_FOR_KIND: Readonly<Record<ExtensionKind, readonly string[]>> = 
   Json: [Extension.Json],
 };
 
-export const extensionIsOk: {
-  (extension: string): (extensions: Extensions) => boolean;
-  (extensions: Extensions, extension: string): boolean;
-} = Fn.dual(DATA_FIRST_ARITY, (extensions: Extensions, extension: string): boolean =>
+export const extensionIsOk = dual2((extensions: Extensions, extension: string): boolean =>
   pipe(
     EXTENSION_KIND_ORDER,
     Arr.some((kind) => extensions.includes(kind) && EXTENSIONS_FOR_KIND[kind].includes(extension)),

@@ -1,8 +1,7 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { installAll } from "@r_masseater/vpa";
 import { Cause, Effect, Option, pipe } from "effect";
 
-type ToolError = Effect.Error<typeof installAll>;
+import type { ToolError } from "./tool-types.ts";
 
 /** @hime5 vpa-lintframe.running-rule.rule-place */
 export interface RulePlace {
