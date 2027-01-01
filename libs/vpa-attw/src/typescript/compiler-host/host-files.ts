@@ -1,3 +1,4 @@
+import { DECLARATION_EXTENSION, SCRIPT_EXTENSION } from "@r_masseater/glossary";
 import { Option, Predicate } from "effect";
 import { ModuleKind } from "tsrs/sync";
 
@@ -11,7 +12,6 @@ import {
 } from "#/typescript/paths/index.ts";
 import {
   EMIT_MODULE_KIND,
-  Extension,
   fileExtensionIsOneOf,
   getAnyExtensionFromPath,
 } from "#/typescript/resolution/index.ts";
@@ -41,13 +41,19 @@ export interface FileFormats {
   readonly packageJsonScopeFor: (fileName: string) => Option.Option<PackageJsonInfo>;
 }
 
-const ESM_EXTENSIONS = [Extension.Dmts, Extension.Mts, Extension.Mjs];
+const ESM_EXTENSIONS = [DECLARATION_EXTENSION.mts, SCRIPT_EXTENSION.mts, SCRIPT_EXTENSION.mjs];
 
-const CJS_EXTENSIONS = [Extension.Dcts, Extension.Cts, Extension.Cjs];
+const CJS_EXTENSIONS = [DECLARATION_EXTENSION.cts, SCRIPT_EXTENSION.cts, SCRIPT_EXTENSION.cjs];
 
 const EXPLICIT_FORMAT_EXTENSIONS = [...ESM_EXTENSIONS, ...CJS_EXTENSIONS];
 
-const LOOKUP_EXTENSIONS = [Extension.Dts, Extension.Ts, Extension.Tsx, Extension.Js, Extension.Jsx];
+const LOOKUP_EXTENSIONS = [
+  DECLARATION_EXTENSION.ts,
+  SCRIPT_EXTENSION.ts,
+  SCRIPT_EXTENSION.tsx,
+  SCRIPT_EXTENSION.js,
+  SCRIPT_EXTENSION.jsx,
+];
 
 /** @hime5 vpa-attw.host-files.module-syntax-extensions */
 const MODULE_SYNTAX_EXTENSIONS: ReadonlySet<string> = new Set(EXPLICIT_FORMAT_EXTENSIONS);

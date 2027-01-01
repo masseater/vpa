@@ -1,3 +1,4 @@
+import { DECLARATION_EXTENSION, JSON_EXTENSION, SCRIPT_EXTENSION } from "@r_masseater/glossary";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 import type { SourceFile } from "tsrs/ast";
 
@@ -9,7 +10,6 @@ import {
   normalizePath,
 } from "#/typescript/paths/index.ts";
 import {
-  Extension,
   JS_EXTENSIONS,
   TS_EXTENSIONS,
   fileExtensionIsOneOf,
@@ -37,7 +37,7 @@ interface ReferenceWalk {
   readonly isDefaultLib: boolean;
 }
 
-const IMPLICIT_EXTENSIONS = [Extension.Ts, Extension.Tsx, Extension.Dts];
+const IMPLICIT_EXTENSIONS = [SCRIPT_EXTENSION.ts, SCRIPT_EXTENSION.tsx, DECLARATION_EXTENSION.ts];
 
 /** @hime5 vpa-attw.program.outside-node-modules */
 const OUTSIDE_NODE_MODULES = 0;
@@ -50,9 +50,9 @@ const MAX_NODE_MODULE_JS_DEPTH = 0;
 
 const supportedExtensions = (options: ProgramOptions): readonly string[] => {
   if (options.allowJs) {
-    return [...TS_EXTENSIONS, ...JS_EXTENSIONS, Extension.Json];
+    return [...TS_EXTENSIONS, ...JS_EXTENSIONS, JSON_EXTENSION];
   }
-  return [...TS_EXTENSIONS, Extension.Json];
+  return [...TS_EXTENSIONS, JSON_EXTENSION];
 };
 
 const processSourceFile = (

@@ -1,3 +1,4 @@
+import { SCRIPT_EXTENSION } from "@r_masseater/glossary";
 import { Array as Arr, Option } from "effect";
 import { SyntaxKind } from "tsrs/ast";
 import type {
@@ -22,11 +23,7 @@ import {
 } from "tsrs/ast/is";
 
 import { dual2, dual3 } from "#/typescript/dual.ts";
-import {
-  EMIT_MODULE_KIND,
-  Extension,
-  fileExtensionIsOneOf,
-} from "#/typescript/resolution/index.ts";
+import { EMIT_MODULE_KIND, fileExtensionIsOneOf } from "#/typescript/resolution/index.ts";
 import type {
   EmitModuleKind,
   ResolutionKind,
@@ -114,12 +111,12 @@ const EXPLICIT_FORMATS: readonly ExplicitFormat[] = [
   {
     format: EMIT_MODULE_KIND.CommonJS,
     scopeType: "commonjs",
-    extensions: [Extension.Cjs, Extension.Cts],
+    extensions: [SCRIPT_EXTENSION.cjs, SCRIPT_EXTENSION.cts],
   },
   {
     format: EMIT_MODULE_KIND.ESNext,
     scopeType: "module",
-    extensions: [Extension.Mjs, Extension.Mts],
+    extensions: [SCRIPT_EXTENSION.mjs, SCRIPT_EXTENSION.mts],
   },
 ];
 

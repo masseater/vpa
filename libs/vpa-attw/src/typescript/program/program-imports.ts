@@ -1,9 +1,10 @@
+import { JSON_EXTENSION, SCRIPT_EXTENSION } from "@r_masseater/glossary";
 import { Option, Array as Arr, String as Str, pipe } from "effect";
 import type { Node, SourceFile } from "tsrs/ast";
 import { isStringLiteralLikeNode } from "tsrs/ast/is";
 
 import { dual3 } from "#/typescript/dual.ts";
-import { Extension, JS_EXTENSIONS, TS_EXTENSIONS } from "#/typescript/resolution/index.ts";
+import { JS_EXTENSIONS, TS_EXTENSIONS } from "#/typescript/resolution/index.ts";
 import type { ResolvedModule } from "#/typescript/resolution/index.ts";
 import {
   collectExternalModuleReferences,
@@ -49,15 +50,15 @@ const TS_RESOLUTIONS: ReadonlySet<string> = new Set(TS_EXTENSIONS);
 const JS_RESOLUTIONS: ReadonlySet<string> = new Set(JS_EXTENSIONS);
 
 /** @hime5 vpa-attw.program-imports.jsx-extensions */
-const JSX_EXTENSIONS: ReadonlySet<string> = new Set([Extension.Tsx, Extension.Jsx]);
+const JSX_EXTENSIONS: ReadonlySet<string> = new Set([SCRIPT_EXTENSION.tsx, SCRIPT_EXTENSION.jsx]);
 
 const isTsOrJsonResolution = (extension: string): boolean =>
   TS_RESOLUTIONS.has(extension) ||
-  extension === Extension.Json ||
-  (Str.startsWith(".d.")(extension) && Str.endsWith(Extension.Ts)(extension));
+  extension === JSON_EXTENSION ||
+  (Str.startsWith(".d.")(extension) && Str.endsWith(SCRIPT_EXTENSION.ts)(extension));
 
 const isKnownExtension = (extension: string): boolean =>
-  TS_RESOLUTIONS.has(extension) || JS_RESOLUTIONS.has(extension) || extension === Extension.Json;
+  TS_RESOLUTIONS.has(extension) || JS_RESOLUTIONS.has(extension) || extension === JSON_EXTENSION;
 
 const hasResolutionDiagnostic = (module: ResolvedModule, importer: SourceFile): boolean =>
   JSX_EXTENSIONS.has(module.extension) ||

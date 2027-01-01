@@ -1,6 +1,5 @@
 export {
   EXTENSION_KIND,
-  Extension,
   JS_EXTENSIONS,
   PRIORITY_KINDS,
   TS_EXTENSIONS,
