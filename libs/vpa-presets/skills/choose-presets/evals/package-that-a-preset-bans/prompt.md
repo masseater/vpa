@@ -1,0 +1,1 @@
+The repository reads and writes tar archives with `effect` and lints with `vp lint`. Switch both decisions on for every tool. Also write down for the whole repository that `pino` must not be used, because logs go through its own logger. The workspace `libs/a` still imports the package `tar`, and the config should load and the checks should pass.

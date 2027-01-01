@@ -10,8 +10,8 @@ This is a personal project by masseater. It is unofficial and has no affiliation
 
 - **Preset**: one decision, with a name, a reason and its parts, which are values for the keys of `vite.config.ts`. `true` switches it on; a preset with parameters takes an object that its schema accepts. Any presets of this package can be on together, and each gives beside the others what it gives alone.
 - **Ban**: a part that names files (`bannedFiles`) or packages (`fallow.bannedDependencies`) that have no place beside the decision. The tool `bannedFiles` reports the files, `vpa-fallow` the packages.
-- **Exception**: a value that is wanted otherwise than a preset asks for, written under `except` with the name of that preset and a reason. An exception that changes nothing is an error.
-- **Distributor and repository**: the config that hands the presets out decides, and a repository adds to it. A repository cannot switch a rule off, take files out of a check or keep a banned file, not even with a reason. It can give a rule that stays on other options, and name packages that `fallow` must allow or ignore.
+- **Exception**: a value that one preset wants otherwise than another asks for, written in `definePreset` under `except` with the name of that other preset. Only a preset that is handed out has exceptions; a repository has none.
+- **Distributor and repository**: the config that hands the presets out decides, and a repository adds to it. A repository cannot change what a preset asks for, not even with a reason: change the preset or the code. It can turn on rules that no preset speaks of, ban more, and name packages that `fallow` must ignore.
 - **Composition**: `composeWith` turns the `presets` of all configs into the settings of the tools. The order in which presets, exceptions and configs are written never matters. It builds only the keys that it is asked for: a part written as a function runs only when its key is wanted, once for each directory in which its preset is on.
 
 ## Usage

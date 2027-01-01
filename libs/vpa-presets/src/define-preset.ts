@@ -92,8 +92,4 @@ type LocalName = `local/${string}`;
 
 export type SelectionOf<Presets> = Readonly<Record<LocalName, Preset<true>>> & {
   readonly [Name in keyof Presets]?: Choice<ParametersOf<Presets[Name]>>;
-} & {
-  readonly except?: Readonly<Record<LocalName, Exceptions>> & {
-    readonly [Name in keyof Presets]?: Exceptions;
-  };
 };

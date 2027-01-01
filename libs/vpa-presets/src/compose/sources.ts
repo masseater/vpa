@@ -18,9 +18,9 @@ import { disagreedAmong } from "./disagreed.ts";
 import type { Choice } from "./disagreed.ts";
 import { REASON_BLANK, listed, misfit, problem, voiceText } from "./problem.ts";
 import type { Problem } from "./problem.ts";
-import { isNothing, isRecord, recordOf, wholeOf } from "./section.ts";
+import { isRecord, recordOf, wholeOf } from "./section.ts";
 import type { Fields, Section } from "./section.ts";
-import { isDirect, isHeardIn } from "./speaker.ts";
+import { isDirect, isHeardIn, isPart } from "./speaker.ts";
 import type { Speaker } from "./speaker.ts";
 
 /** @hime5 vpa-presets.compose.given */
@@ -45,29 +45,18 @@ const isBlank = (reason: string): boolean => Arr.contains(["", REASON_BLANK], St
 
 const choicesIn = ({ config }: Given): Fields => recordOf(recordOf(config)["presets"]);
 
-const complaintsAt = (place: string, value: unknown, isLine: boolean): readonly Problem[] => {
-  if (!isRecord(value)) {
-    const [written] = Str.split(Formatter.format(value), "\n");
-    return [problem(`${place}は、ふつうのオブジェクトで書く`, `書いてあるのは ${written}`)];
-  }
-  return Arr.liftPredicate(() => isLine && isNothing(value))(
-    problem(`${place}は空で、何も変えない`, "消す"),
+const complaintsAt = (place: string, value: unknown): readonly Problem[] => {
+  const [written] = Str.split(Formatter.format(value), "\n");
+  return Arr.liftPredicate(() => !isRecord(value))(
+    problem(`${place}は、ふつうのオブジェクトで書く`, `書いてあるのは ${written}`),
   );
 };
 
 const misshapenIn = ({ name, config }: Given): readonly Problem[] => {
   const { presets = {} } = recordOf(config);
-  const { except = {} } = recordOf(presets);
   return [
-    ...complaintsAt(`${name} の設定`, config, false),
-    ...complaintsAt(`${name} の presets `, presets, false),
-    ...complaintsAt(`${name} の except `, except, false),
-    ...pipe(
-      Rec.toEntries(recordOf(except)),
-      Arr.flatMap(([target, reasons]) =>
-        complaintsAt(`${name} の except › ${target} `, reasons, true),
-      ),
-    ),
+    ...complaintsAt(`${name} の設定`, config),
+    ...complaintsAt(`${name} の presets `, presets),
   ];
 };
 
@@ -128,20 +117,9 @@ const presetSections =
     );
   };
 
-const ownSections = (source: Given): readonly Section[] => {
-  const { name, directory = "", config } = source;
+const ownSection = ({ name, directory = "", config }: Given): Section => {
   const by = { isRepository: true, name, directory, target: "", reason: "" };
-  const { except } = choicesIn(source);
-  const excepted = pipe(
-    Rec.toEntries(recordOf(except)),
-    Arr.flatMap(([target, reasons]) =>
-      pipe(
-        Rec.toEntries(recordOf(reasons)),
-        Arr.map(([reason, value]) => sectionBy({ ...by, target, reason }, value)),
-      ),
-    ),
-  );
-  return [sectionBy(by, Rec.remove(recordOf(config), "presets")), ...excepted];
+  return sectionBy(by, Rec.remove(recordOf(config), "presets"));
 };
 
 export const readSources = (
@@ -150,42 +128,36 @@ export const readSources = (
 ): Result.Result<readonly Section[], readonly Problem[]> => {
   const [given, unread] = pipe(
     sources,
-    Arr.flatMap((source) => {
-      const chosen = Rec.remove(choicesIn(source), "except");
-      return pipe(Rec.toEntries(chosen), Arr.map(presetSections(catalog, source)));
-    }),
+    Arr.flatMap((source) =>
+      pipe(Rec.toEntries(choicesIn(source)), Arr.map(presetSections(catalog, source))),
+    ),
     Arr.separate,
   );
   const spoken = Arr.flatten(given);
-  const own = pipe(sources, Arr.flatMap(ownSections));
-  const unreasoned = pipe(
-    own,
-    Arr.filter(({ by }) => by.target !== "" && isBlank(by.reason)),
+  const own = pipe(sources, Arr.map(ownSection));
+  const excepting = pipe(
+    spoken,
+    Arr.filter(({ by }) => by.isRepository && !isPart(by)),
     Arr.map(({ by }) =>
-      problem(`${voiceText({ ...by, reason: REASON_BLANK })}に理由が無い`, "そう決めた理由を書く"),
+      problem(`${voiceText(by)}は、リポジトリからは書けない`, "消す。変えるなら、プリセットを直す"),
     ),
   );
   const misshapen = pipe(
     [...spoken, ...own],
-    Arr.flatMap(({ by, value }) =>
-      complaintsAt(voiceText(by), value, by.isRepository && by.target !== ""),
-    ),
+    Arr.flatMap(({ by, value }) => complaintsAt(voiceText(by), value)),
   );
   const problems = [
     ...pipe(sources, Arr.flatMap(misplacedIn)),
     ...pipe(sources, Arr.flatMap(misshapenIn)),
     ...pipe(sources, Arr.flatMap(catalogChoicesIn(catalog)), disagreedAmong),
     ...unread,
-    ...unreasoned,
+    ...excepting,
     ...misshapen,
   ];
   if (Arr.isReadonlyArrayNonEmpty(problems)) {
     return Result.fail(problems);
   }
-  const heard = pipe(
-    spoken,
-    Arr.filter((section) => section.by.isRepository || isHeardIn(spoken)(section)),
-  );
+  const heard = pipe(spoken, Arr.filter(isHeardIn(spoken)));
   return Result.succeed(
     pipe(
       [...heard, ...own],

@@ -57,7 +57,6 @@ const REASON = "because";
 /** @hime5 vpa-presets.test.topics.voices */
 const VOICES: Readonly<Record<Way, string>> = {
   direct: `${CONFIG} `,
-  except: `${CONFIG} の except › base「${REASON}」`,
   local: `local/own「${REASON}」`,
 };
 
@@ -148,17 +147,6 @@ const PLACES: Readonly<Record<string, Place>> = {
     partWith: (presets) => ({ presets }),
     toldOf: objectAt(`${CONFIG} の presets `, [OBJECT, ABSENT]),
   },
-  exceptions: {
-    ...NOWHERE,
-    partWith: (except) => ({ presets: { except } }),
-    toldOf: objectAt(`${CONFIG} の except `, [OBJECT, ABSENT]),
-  },
-  "exceptions from one preset": {
-    ...NOWHERE,
-    partWith: (base) => ({ presets: { except: { base } } }),
-    toldOf: objectAt(`${CONFIG} の except › base `),
-  },
-  "one exception": { ...NOWHERE, way: "except", toldOf: objectAt(VOICES.except) },
   "the parts of a preset": {
     ...NOWHERE,
     way: "local",
@@ -183,11 +171,6 @@ const PLACES: Readonly<Record<string, Place>> = {
     OBJECT,
     (rules) => ({ lint: { extends: [{ rules }] } }),
     '["extends"][0]["rules"]',
-  ),
-  "rules of an exception": shapeAt("lint", "except")(
-    OBJECT,
-    (rules) => ({ lint: { rules } }),
-    '["rules"]',
   ),
   "rules of a preset": shapeAt("lint", "local")(
     OBJECT,
@@ -240,7 +223,6 @@ const PLACES: Readonly<Record<string, Place>> = {
 /** @hime5 vpa-presets.test.topics.configs */
 const CONFIGS: Readonly<Record<Way, (part: unknown) => unknown>> = {
   direct: (part) => part,
-  except: (part) => ({ presets: { except: { base: { [REASON]: part } } } }),
   local: (part) => {
     const parts = Rec.fromIterableWith(["parts"], (name) => [name, part]);
     return { presets: { "local/own": definePreset({ reason: REASON, ...parts }) } };
@@ -295,7 +277,7 @@ oracleProperty({
   ],
   law: {
     statement:
-      "Where the composition reads an object, a list or a text and finds another kind of value, no settings come out, and the error names the place and what is written there. An exception that is an empty object fails with its place as well. An empty config, presets, exceptions and parts say nothing, and neither do undefined presets, exceptions and parts.",
+      "Where the composition reads an object, a list or a text and finds another kind of value, no settings come out, and the error names the place and what is written there. An empty config, presets and parts say nothing, and neither do undefined presets and parts.",
     authority: "libs/vpa-presets/skills/choose-presets/references/composition.md",
     limits: "The places and the values of this file, each pair alone.",
   },
@@ -376,7 +358,7 @@ const emptyOf = ({ empty }: Plan): Empty =>
   EMPTIES[empty] ?? { path: empty, text: empty, part: {} };
 
 /** @hime5 vpa-presets.test.topics.told */
-const TOLD = "a line without content is told to go where a preset writes or is named";
+const TOLD = "a line without content is told to go where a preset writes";
 
 oracleProperty({
   id: "vpa-presets.topics.empties",
@@ -387,7 +369,7 @@ oracleProperty({
   ],
   law: {
     statement:
-      "A line of a repository without content fails as a line that changes nothing, when it is an exception or stands beside what a preset writes in the same place. Where no preset writes, it comes out as it is written, except for an override, which has nothing to say without rules.",
+      "A line of a repository without content fails as a line that changes nothing, when it stands beside what a preset writes in the same place. Where no preset writes, it comes out as it is written, except for an override, which has nothing to say without rules.",
     authority: "libs/vpa-presets/skills/choose-presets/references/composition.md",
     limits: "The empty values of this file, each alone, beside one preset or none.",
   },
@@ -398,7 +380,7 @@ oracleProperty({
   model: (plan) => {
     const { path, text, part, alone = part } = emptyOf(plan);
     const voice = VOICES[plan.way];
-    if (plan.isBeside || plan.way === "except") {
+    if (plan.isBeside) {
       return messageOf([
         `${path} に、何も変えない行がある`,
         `${text} … ${voice}が求める`,

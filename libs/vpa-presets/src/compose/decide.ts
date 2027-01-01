@@ -1,11 +1,11 @@
-import { Array as Arr, Equal, Option, Predicate, Record as Rec, pipe } from "effect";
+import { Array as Arr, Equal, Option, Predicate, pipe } from "effect";
 
 import { isDirect, relaxes } from "./speaker.ts";
 import type { Speaker } from "./speaker.ts";
 import type { Line, Topic } from "./topic.ts";
 
 /** @hime5 vpa-presets.compose.kind */
-export type Kind = "refused" | "except" | "local" | "idle";
+export type Kind = "refused" | "local" | "idle";
 
 /** @hime5 vpa-presets.compose.verdict */
 export interface Verdict {
@@ -13,7 +13,6 @@ export interface Verdict {
   readonly by: Speaker;
   readonly lines: readonly Line[];
   readonly against: readonly Line[];
-  readonly exceptions: Readonly<Record<string, readonly Line[]>>;
 }
 
 /** @hime5 vpa-presets.compose.cell */
@@ -33,11 +32,8 @@ const LOWEST_ERROR_LEVEL = 2;
 /** @hime5 vpa-presets.compose.switching-fields */
 const SWITCHING_FIELDS = ["categories", "rules"];
 
-/** @hime5 vpa-presets.compose.negotiable-fields */
-const NEGOTIABLE_FIELDS = ["bannedDependencies", "ignoreDependencies", "rules"];
-
-const isAmong = ({ path }: Topic, fields: readonly string[]): boolean =>
-  Arr.isArrayNonEmpty(Arr.intersection(path, fields));
+const isSwitching = ({ path }: Topic): boolean =>
+  Arr.isArrayNonEmpty(Arr.intersection(path, SWITCHING_FIELDS));
 
 const isSwitchedOff = ({ value }: Line): boolean => {
   const [level] = Arr.ensure(value);
@@ -69,62 +65,17 @@ export const standingIn = (lines: readonly Line[]): readonly Line[] => {
   return pipe(lines, Arr.filter(Predicate.not(isBeaten)));
 };
 
-const isUnnamedIn =
-  (line: Line) =>
-  ({ own, presets }: Cell): boolean => {
-    const standing = standingIn([...presets, ...own]);
-    const asked = pipe(
-      standing,
-      Arr.filter(({ by }) => !by.isRepository),
-    );
-    return Arr.contains(standing, line) && pipe(asked, Arr.some(isOther(line)));
-  };
-
 const isNewIn =
   (line: Line) =>
-  ({ covering, own, presets }: Cell): boolean => {
-    const relaxed = pipe(
-      own,
-      Arr.filter(({ by }) => relaxes(line.by, by)),
-    );
+  ({ covering, presets }: Cell): boolean => {
     const under = pipe(
       covering,
       Arr.filter((one) => Equal.equals(one.by, line.by) && !Equal.equals(one, line)),
       Arr.last,
-      Option.match({ onNone: () => [...presets, ...relaxed], onSome: Arr.of }),
+      Option.match({ onNone: () => presets, onSome: Arr.of }),
     );
     return Arr.isReadonlyArrayEmpty(under) || pipe(under, Arr.some(isOther(line)));
   };
-
-const exceptionsOf = (
-  together: readonly Line[],
-  against: readonly Line[],
-  metBy: (line: Line) => readonly Cell[],
-): Verdict["exceptions"] => {
-  const beaten = pipe(
-    together,
-    Arr.flatMap((line) =>
-      pipe(
-        metBy(line),
-        Arr.flatMap(({ own }) => own),
-        Arr.filter((other) => relaxes(line.by, other.by) && isOther(line)(other)),
-      ),
-    ),
-  );
-  const fresh = pipe(
-    together,
-    Arr.filter((line) =>
-      pipe(
-        metBy(line),
-        Arr.some((cell) => isNewIn(line)({ ...cell, own: [] })),
-      ),
-    ),
-  );
-  return {
-    ...Rec.fromIterableWith(beaten, ({ by }) => [by.name, together]),
-    ...Rec.fromIterableWith(against, ({ by }) => [by.name, fresh]),
-  };
-};
 
 export const verdictIn = (
   topic: Topic,
@@ -143,35 +94,28 @@ export const verdictIn = (
     );
   return (line) => {
     const { by } = line;
-    const met = metBy(line);
+    const against = differingFrom(line);
+    const isAgainstPresets = pipe(
+      against,
+      Arr.some(({ isWeak }) => !isWeak),
+    );
+    const isLoosening = topic.isRuled && isSwitching(topic) && isSwitchedOff(line);
     const together = pipe(
       topic.lines,
       Arr.filter((one) => Equal.equals(one.by, by)),
     );
-    const against = pipe(
-      together,
-      Arr.flatMap(differingFrom),
-      Arr.filter(({ isWeak }) => !isWeak),
-    );
-    const isLoosening = topic.isRuled && isAmong(topic, SWITCHING_FIELDS) && isSwitchedOff(line);
-    const isFixed = Arr.isArrayNonEmpty(against) && !isAmong(topic, NEGOTIABLE_FIELDS);
-    const isMisplaced = (topic.isRuled && isDirect(by)) || pipe(met, Arr.some(isUnnamedIn(line)));
-    const verdicts: readonly (readonly [boolean, Kind, readonly Line[], readonly Line[]])[] = [
-      [!pipe(met, Arr.some(isNewIn(line))), "idle", [line], []],
-      [isLoosening || isFixed, "refused", [line], differingFrom(line)],
-      [isMisplaced && Arr.isArrayNonEmpty(against), "except", together, against],
-      [isMisplaced, "local", together, []],
+    const verdicts: readonly (readonly [boolean, Verdict])[] = [
+      [
+        !pipe(metBy(line), Arr.some(isNewIn(line))),
+        { kind: "idle", by, lines: [line], against: [] },
+      ],
+      [isLoosening || isAgainstPresets, { kind: "refused", by, lines: [line], against }],
+      [topic.isRuled && isDirect(by), { kind: "local", by, lines: together, against: [] }],
     ];
     return pipe(
       verdicts,
       Arr.findFirst(([isSo]) => isSo),
-      Option.map(([, kind, lines, sides]) => ({
-        kind,
-        by,
-        lines,
-        against: sides,
-        exceptions: exceptionsOf(lines, sides, metBy),
-      })),
+      Option.map(([, verdict]) => verdict),
     );
   };
 };

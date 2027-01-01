@@ -15,14 +15,12 @@ import type { Overlap } from "#/overlapping-globs/index.ts";
 
 import { latestIn, standingIn, verdictIn } from "./decide.ts";
 import type { Cell, Kind } from "./decide.ts";
+import { SHARED_FIELD } from "./fields.ts";
 import { clash, leaking, problemOf, unwritable } from "./problem.ts";
 import type { Problem } from "./problem.ts";
 import { isHeardIn } from "./speaker.ts";
 import { writtenAmong } from "./topic.ts";
 import type { Line, Topic } from "./topic.ts";
-
-/** @hime5 vpa-presets.compose.shared-field */
-const SHARED_FIELD = "ignoreDependencies";
 
 /** @hime5 vpa-presets.compose.lowest-level */
 const LOWEST_LEVEL = 0;
@@ -127,7 +125,7 @@ export const settled = (topic: Topic): Result.Result<readonly unknown[], readonl
     clashesIn(topic, cells, "own"),
     told("idle"),
     leaksIn(topic),
-    told("except", "local"),
+    told("local"),
     pipe(
       [unwritable(topic, "は、オプションを消せない", "オプションも書く")],
       Arr.filter(() => pipe(cells, Arr.some(isKeepingOptions(written)))),

@@ -2,7 +2,6 @@ import {
   Array as Arr,
   Formatter,
   Number as Num,
-  Record as Rec,
   Schema,
   String as Str,
   identity,
@@ -96,36 +95,24 @@ const configFor = ({ directory }: Speaker): string => inDirectory(directory, CON
 
 const removal = (by: Speaker): string => `${voiceText(by)}の行を消`;
 
-const rewriting = (by: Speaker, presets: string): readonly string[] => [
-  `${removal(by)}し、${configFor(by)} に次を書く`,
-  `  presets: { ${presets} }`,
-];
-
 /** @hime5 vpa-presets.compose.told */
 const TOLD: Readonly<Record<Kind, (topic: Topic, verdict: Verdict) => Problem>> = {
   refused: (topic, { by, lines, against }) =>
     about(topic, [...lines, ...against])(
-      "は、リポジトリからは緩められない",
+      "は、リポジトリからは変えられない",
       ...Arr.liftPredicate(() => Arr.isReadonlyArrayEmpty(against))(
         "求めるプリセットは無いので、道具の既定を切るか、何も変えないかになる",
       ),
       `${removal(by)}す。変えるなら、プリセットを直す`,
     ),
-  except: (topic, { by, lines, against, exceptions }) => {
-    const written = pipe(
-      exceptions,
-      Rec.map((moved) => ({ [REASON_BLANK]: topic.adviceFor(moved) })),
-    );
-    const presets = `except: ${Formatter.format(written)}`;
-    return about(topic, [...lines, ...against])(
-      "は、理由を付けて except に書く",
-      ...rewriting(by, presets),
-    );
-  },
   local: (topic, { by, lines }) => {
     const definition = Formatter.format({ reason: REASON_BLANK, parts: topic.adviceFor(lines) });
     const presets = `"local/<名前>": definePreset(${definition})`;
-    return about(topic, lines)("は、理由を付けて presets に書く", ...rewriting(by, presets));
+    return about(topic, lines)(
+      "は、理由を付けて presets に書く",
+      `${removal(by)}し、${configFor(by)} に次を書く`,
+      `  presets: { ${presets} }`,
+    );
   },
   idle: (topic, { by, lines }) =>
     about(topic, lines)(
@@ -154,9 +141,16 @@ export const clash = (
     examples,
     Arr.map((path) => `。例: ${path}`),
   );
+  const isAmongPresets = pipe(
+    sides,
+    Arr.every(({ by }) => !by.isRepository),
+  );
+  const ranking = Arr.liftPredicate(() => isAmongPresets)(
+    "。または、勝たせる側の except に相手を書く",
+  );
   return about(topic, sides)(
     `が食い違う${Arr.join(shown, "")}`,
-    "1 つに揃える。プリセット同士なら、勝たせる側の except に相手を書く",
+    `1 つに揃える${Arr.join(ranking, "")}`,
   );
 };
 

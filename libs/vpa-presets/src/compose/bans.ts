@@ -2,7 +2,7 @@ import { Array as Arr, Equal, Option, Record as Rec, Struct, pipe } from "effect
 
 import { ANYTHING } from "#/overlapping-globs/index.ts";
 
-import { CONFIG_FILE, listed, voiceText } from "./problem.ts";
+import { listed, voiceText } from "./problem.ts";
 import { areaIn, nested, textsIn, wholeOf } from "./section.ts";
 import type { Section } from "./section.ts";
 import { isPart, names } from "./speaker.ts";
@@ -21,9 +21,8 @@ export const isDependencyBan = (place: readonly string[]): boolean =>
 
 const banFrom = (lines: readonly Line[], written: readonly Line[]): Option.Option<object> => {
   const banning = pipe(lines, Arr.map(Struct.get("by")), Arr.filter(isPart));
-  const askers = pipe(banning, Arr.map(Struct.get("name")), listed);
   const voices = pipe(banning, Arr.map(voiceText), listed);
-  const reason = `${voices}。残すなら、${CONFIG_FILE} の presets › except › ${askers} に理由を付けて書く`;
+  const reason = `${voices}。使うなら、プリセットを直す`;
   const exclude = pipe(
     written,
     Arr.filter(({ value }) => value === false),

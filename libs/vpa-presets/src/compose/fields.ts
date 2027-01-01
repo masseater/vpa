@@ -24,6 +24,9 @@ export interface Known extends Spot {
   readonly weakFor: (rule: string) => readonly Line[];
 }
 
+/** @hime5 vpa-presets.compose.shared-field */
+export const SHARED_FIELD = "ignoreDependencies";
+
 /** @hime5 vpa-presets.compose.file-hiding-fields */
 const FILE_HIDING_FIELDS = ["ignore", "ignorePatterns", "ignores"];
 
@@ -64,7 +67,7 @@ const claimantsOf = (
   sections: readonly Section[],
   speaking: readonly Speaker[],
 ): readonly Speaker[] => {
-  if (!Str.startsWith("ignore")(field)) {
+  if (!Str.startsWith("ignore")(field) || field === SHARED_FIELD) {
     return [];
   }
   if (Arr.contains(FILE_HIDING_FIELDS, field)) {

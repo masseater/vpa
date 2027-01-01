@@ -1,13 +1,13 @@
 ---
 name: choose-presets
-description: Use when the presets key of a vite.config.ts is to be written or changed, such as switching a decision on in every tool at once, giving a preset its parameters, allowing a banned package in one workspace, giving a rule other options than a preset does, or adding a decision of one repository as local/<name> with definePreset; or when loading the config fails with プリセットから設定を組み立てられない, or vpa-presets reports a file that may not exist. Covers what a repository can and cannot set against a preset. Not for a tool whose settings no preset touches.
+description: Use when the presets key of a vite.config.ts is to be written or changed, such as switching a decision on in every tool at once, giving a preset its parameters, or adding a decision of one repository as local/<name> with definePreset; or when loading the config fails with プリセットから設定を組み立てられない, or vpa-presets reports a file that may not exist. Covers what a repository can and cannot set against a preset. Not for a tool whose settings no preset touches.
 ---
 
 # choose-presets
 
 A decision such as "format with `vp fmt` only" needs settings in several tools. Written one by one, one of them is forgotten, or is switched off for a single file and never comes back, and later nobody can tell which settings belong together and why.
 
-With presets, `vite.config.ts` names its decisions. A setting that deviates from one says from which preset and for what reason, and the config does not load as long as two demands contradict each other or a line changes nothing.
+With presets, `vite.config.ts` names its decisions. The config does not load as long as two demands contradict each other, a repository sets something against a preset, or a line changes nothing.
 
 ## 前提
 
@@ -34,41 +34,13 @@ export default defineConfig({
 
 The type of `presets` completes the names and the parameters. Switch a preset on in the `vite.config.ts` of the root: nearly all of them ban packages or set a value that counts for the whole repository, and a workspace cannot ask for that. In a workspace a preset can stand that only sets rules, such as `named-exports`, and it covers the files of that workspace.
 
-### Deviate from a preset
+### When a preset does not fit
 
-Name the preset under `except`, then give the reason, then the value in the shape of the config. A workspace writes the exceptions for its own files.
+A repository cannot set anything against a preset, whatever the reason: not another value or other options for a rule, no file left out of a check, no banned file or package. Change the code. When the decision itself is wrong, or does not hold for some kind of file, change the preset in the package that holds it, for every repository.
 
-```ts
-export default defineConfig({
-  presets: {
-    except: {
-      "effect-tar": {
-        "customers still send archives that effect cannot read": {
-          fallow: { bannedDependencies: ["tar"] },
-        },
-      },
-      "vp-lint": {
-        "unpdf has no named exports": {
-          lint: {
-            overrides: [
-              {
-                files: ["src/**/*.ts"],
-                rules: { "import/no-namespace": ["error", { ignore: ["unpdf"] }] },
-              },
-            ],
-          },
-        },
-      },
-    },
-  },
-});
-```
-
-A repository can deviate in three places only: the options of a rule, which is also how it turns on a rule that a preset leaves off, `fallow.bannedDependencies` and `fallow.ignoreDependencies`.
+What a repository can do is add: turn on a rule that no preset speaks of, give options to a rule that only a category asks for, ban more files and packages, and name under `fallow.ignoreDependencies` the packages that `fallow` cannot see. Each of these goes into a preset of the repository, as below.
 
 What wins over what, and what each line of a repository comes to, is in [how presets are composed](references/composition.md).
-
-It cannot switch a rule off, take files out of a check, change another value of a preset or keep a banned file, whatever the reason. Change the code. When the decision itself is wrong, change the preset in the package that holds it, for every repository.
 
 ### Add a decision of one repository
 
@@ -94,8 +66,8 @@ Write the settings of `fmt`, and of every key in which a preset sets rules, in s
 ## Common Mistakes
 
 - **Writing down what a preset already sets.** The line changes nothing, so the config does not load. Remove it.
-- **Pasting the text of an error as it is.** The error prints the exception or the preset to write with `<理由>` in place of the reason. The config does not load until a real reason stands there.
-- **Naming one of two presets that ask for the same value.** Both still ask for it. The error lists all of them; put the exception under each.
+- **Pasting the text of an error as it is.** The error prints the preset to write with `<理由>` in place of the reason. The config does not load until a real reason stands there.
+- **Looking for a way around a preset.** There is no `except` in the config of a repository, and a `local/` preset cannot have one either. Change the code, or the preset.
 - **Splitting an ordered list between presets.** A list such as `gitHooks["pre-push"]` is the union of what everyone lists, in an order that nobody chose. Commands that depend on their order belong in one string, or in one preset.
 
 ## Completion

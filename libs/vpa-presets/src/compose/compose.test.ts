@@ -16,7 +16,7 @@ import {
   identity,
   pipe,
 } from "effect";
-import { array, boolean, constantFrom, record } from "fast-check";
+import { boolean, constantFrom, record } from "fast-check";
 
 import { definePreset } from "#/define-preset.ts";
 
@@ -35,7 +35,6 @@ import {
   ABSENT,
   COMPOSED,
   RULES,
-  MOST_EXCEPTIONS,
   SILENT_SHARE,
   RUNS,
   ONE,
@@ -146,12 +145,6 @@ const Lint = Schema.Struct({
 /** @hime5 vpa-presets.test.compose.part */
 const Part = Schema.Struct({ lint: Lint });
 
-/** @hime5 vpa-presets.test.compose.exceptions */
-const Exceptions = Schema.Record(Schema.String, Schema.Record(Schema.String, Part));
-
-/** @hime5 vpa-presets.test.compose.pasted */
-const Pasted = Schema.fromJsonString(Exceptions);
-
 /** @hime5 vpa-presets.test.compose.defined */
 const Defined = Schema.fromJsonString(Schema.Struct({ parts: Part }));
 
@@ -164,8 +157,6 @@ const Walked = Schema.Struct({ end: Schema.String, complaints: Globs, missed: Gl
 type LintValue = typeof Lint.Type;
 
 type SeenValue = typeof Seen.Type;
-
-type Excepted = typeof Exceptions.Type;
 
 /** @hime5 vpa-presets.test.compose.written-preset */
 interface WrittenPreset {
@@ -183,7 +174,6 @@ interface WrittenSource {
   readonly isDistributor: boolean;
   readonly enabled: readonly string[];
   readonly locals: WrittenPresets;
-  readonly except: Excepted;
   readonly direct: LintValue;
 }
 
@@ -273,7 +263,7 @@ const wantedArb = record(WANTED_MODEL);
 /** @hime5 vpa-presets.test.compose.aimed-arb */
 const aimedArb = record({
   ...WANTED_MODEL,
-  target: constantFrom("alpha", "beta", DISTRIBUTED, OWN, EVERY_PRESET),
+  target: constantFrom("alpha", "beta", DISTRIBUTED, EVERY_PRESET),
   isOpposite: boolean(),
 });
 
@@ -287,9 +277,8 @@ const seldomArb = constantFrom(false, false, true);
 const sourceArb = record({
   isAlpha: boolean(),
   isBeta: boolean(),
-  own: array(aimedArb, { maxLength: MOST_EXCEPTIONS }),
   isLocal: seldomArb,
-  local: presetArb,
+  local: wantedArb,
   isDirect: seldomArb,
   direct: wantedArb,
 });
@@ -373,7 +362,7 @@ const writtenAs =
     const lint = againstTarget(plan, made);
     return {
       lint: {
-        ...(name !== OWN && { plugins: ["eslint"] }),
+        plugins: ["eslint"],
         ...(plan.isStrict && name === "alpha" && { categories: EVERY_CATEGORY }),
         ...lintFor(part),
       },
@@ -381,34 +370,20 @@ const writtenAs =
     };
   };
 
-const sourceFor =
-  (plan: Plan) =>
-  (start: string, given: SourcePlan): WrittenSource => {
-    const { isAlpha, isBeta, isLocal, isDirect } = given;
-    const except = pipe(
-      given.own,
-      Arr.map((aimed, index) => ({
-        target: aimed.target,
-        index,
-        lint: againstTarget(plan, aimed),
-      })),
-      Arr.filter(({ lint }) => !isBlank(lint)),
-      Arr.groupBy(({ target }) => target),
-      Rec.map(Rec.fromIterableWith(({ index, lint }) => [`case ${index}`, { lint }])),
-    );
-    return {
-      name: `${start}${CONFIG}`,
-      start,
-      isDistributor: false,
-      enabled: [
-        ...Arr.liftPredicate(() => isAlpha)("alpha"),
-        ...Arr.liftPredicate(() => isBeta)("beta"),
-      ],
-      locals: { ...(isLocal && { [OWN]: writtenAs(plan, OWN)(given.local) }) },
-      except,
-      direct: { ...(isDirect && lintFor(given.direct)) },
-    };
+const sourceFor = (start: string, given: SourcePlan): WrittenSource => {
+  const { isAlpha, isBeta, isLocal, isDirect } = given;
+  return {
+    name: `${start}${CONFIG}`,
+    start,
+    isDistributor: false,
+    enabled: [
+      ...Arr.liftPredicate(() => isAlpha)("alpha"),
+      ...Arr.liftPredicate(() => isBeta)("beta"),
+    ],
+    locals: { ...(isLocal && { [OWN]: { lint: lintFor(given.local), except: {} } }) },
+    direct: { ...(isDirect && lintFor(given.direct)) },
   };
+};
 
 const setupOf = (plan: Plan): Setup => {
   const distributor = {
@@ -417,10 +392,8 @@ const setupOf = (plan: Plan): Setup => {
     isDistributor: true,
     enabled: [],
     locals: { [DISTRIBUTED]: writtenAs(plan, DISTRIBUTED)(plan.gamma) },
-    except: {},
     direct: {},
   };
-  const written = sourceFor(plan);
   return {
     presets: {
       alpha: writtenAs(plan, "alpha")(plan.alpha),
@@ -428,16 +401,16 @@ const setupOf = (plan: Plan): Setup => {
     },
     sources: [
       distributor,
-      written("", { ...plan.root, isAlpha: true }),
-      written(WORKSPACE, plan.workspace),
+      sourceFor("", { ...plan.root, isAlpha: true }),
+      sourceFor(WORKSPACE, plan.workspace),
     ],
   };
 };
 
 const partVoice = (name: string): string => `${name}「${reasonOf(name)}」`;
 
-const exceptionVoice = (by: string, target: string, reason: string): string =>
-  `${by} の except › ${target}「${reason}」`;
+const exceptionVoice = (by: string, target: string): string =>
+  `${by} の except › ${target}「${reasonOf(by)}」`;
 
 const directVoice = (by: string): string => `${by} `;
 
@@ -448,27 +421,20 @@ const presetSpeakers =
     ...pipe(
       Rec.toEntries(except),
       Arr.map(([target, made]) => {
-        const voice = exceptionVoice(by, target, reasonOf(by));
+        const voice = exceptionVoice(by, target);
         return { isRepository, by, target, voice, start, lint: made.lint };
       }),
     ),
   ];
 
-const ownSpeakers = ({ name: by, start, except, direct }: WrittenSource): readonly Speaker[] => [
-  { isRepository: true, by, target: "", voice: directVoice(by), start, lint: direct },
-  ...pipe(
-    Rec.toEntries(except),
-    Arr.flatMap(([target, reasons]) =>
-      pipe(
-        Rec.toEntries(reasons),
-        Arr.map(([reason, { lint }]) => {
-          const voice = exceptionVoice(by, target, reason);
-          return { isRepository: true, by, target, voice, start, lint };
-        }),
-      ),
-    ),
-  ),
-];
+const ownSpeaker = ({ name: by, start, direct }: WrittenSource): Speaker => ({
+  isRepository: true,
+  by,
+  target: "",
+  voice: directVoice(by),
+  start,
+  lint: direct,
+});
 
 const speakersIn = ({ presets, sources }: Setup): readonly Speaker[] =>
   pipe(
@@ -482,7 +448,7 @@ const speakersIn = ({ presets, sources }: Setup): readonly Speaker[] =>
       return [
         ...pipe(enabled, Arr.flatMap(presetSpeakers(false, start))),
         ...pipe(Rec.toEntries(locals), Arr.flatMap(presetSpeakers(!isDistributor, start))),
-        ...ownSpeakers(source),
+        ownSpeaker(source),
       ];
     }),
   );
@@ -543,8 +509,8 @@ const replaces =
   (one: Speaker) =>
   (other: Speaker): boolean =>
     Arr.contains([other.by, EVERY_PRESET], one.target) &&
-    ((one.isRepository && !other.isRepository) ||
-      (one.isRepository === other.isRepository && isPresetPart(other)));
+    !other.isRepository &&
+    isPresetPart(other);
 
 const heardOn = (speakers: readonly Speaker[], rule: Rule): readonly Speaker[] => {
   const speaking = pipe(
@@ -624,25 +590,9 @@ interface JudgedRule {
   readonly isRuled: boolean;
 }
 
-const isUnnamedBy =
-  (one: Said) =>
-  ({ asked, own }: Cell): boolean =>
-    Arr.contains(sidesOf(standing(own)), one.side) &&
-    pipe(
-      asked,
-      Arr.filter(({ value, isWeak }) => value !== one.value && !isWeak),
-      Arr.some(
-        (side) =>
-          !pipe(
-            own,
-            Arr.some((mine) => replaces(mine)(side)),
-          ),
-      ),
-    );
-
 const isRepeatedBy =
   (speaker: Speaker, rule: Rule) =>
-  ({ path, asked, own }: Cell): boolean => {
+  ({ path, asked }: Cell): boolean => {
     const [value = "", earlier] = pipe(
       linesOf(speaker, rule),
       Arr.filter(isIn(path)),
@@ -650,10 +600,9 @@ const isRepeatedBy =
       Arr.dedupe,
       Arr.map(({ entry }) => Formatter.format(entry)),
     );
-    const relaxed = pipe(own, Arr.filter(replaces(speaker)));
     const under = pipe(
       Option.fromUndefinedOr(earlier),
-      Option.match({ onNone: () => valuesOf([...asked, ...relaxed]), onSome: Arr.of }),
+      Option.match({ onNone: () => valuesOf(asked), onSome: Arr.of }),
     );
     return Equal.equals(under, [value]);
   };
@@ -679,21 +628,19 @@ const judgedIn =
   ({ rule, cells, isRuled }: JudgedRule) =>
   (speaker: Speaker): readonly string[] => {
     const all = saidOn(rule)(speaker);
-    const naming = pipe(
-      all,
-      Arr.flatMap(differingIn(cells)),
-      Arr.filter(({ isWeak }) => !isWeak),
-    );
     const isUnreasoned = isRuled && speaker.voice === directVoice(speaker.by);
     const kindsOf = (one: Said): readonly (readonly [string, boolean, readonly Said[]])[] => {
       const met = metIn(cells)(one);
       const differing = differingIn(cells)(one);
-      const isMisplaced = isUnreasoned || pipe(met, Arr.some(isUnnamedBy(one)));
+      const isAgainstPresets = pipe(
+        differing,
+        Arr.some(({ isWeak }) => !isWeak),
+      );
+      const isLoosening = isRuled && Arr.contains(SWITCHED_OFF, one.value);
       return [
         ["idle", pipe(met, Arr.every(isRepeatedBy(speaker, rule))), [one]],
-        ["refused", isRuled && Arr.contains(SWITCHED_OFF, one.value), [one, ...differing]],
-        ["except", isMisplaced && Arr.isReadonlyArrayNonEmpty(naming), [...all, ...naming]],
-        ["local", isMisplaced, all],
+        ["refused", isLoosening || isAgainstPresets, [one, ...differing]],
+        ["local", isUnreasoned, all],
       ];
     };
     return pipe(
@@ -763,8 +710,7 @@ const valueText = ({ asked, own }: Cell): string => {
 /** @hime5 vpa-presets.test.compose.kinds */
 const KINDS: Readonly<Record<string, string>> = {
   が食い違う: "clash",
-  "は、リポジトリからは緩められない": "refused",
-  "は、理由を付けて except に書く": "except",
+  "は、リポジトリからは変えられない": "refused",
   "は、理由を付けて presets に書く": "local",
   "に、何も変えない行がある": "idle",
   "は、オプションを消せない": "options",
@@ -883,7 +829,7 @@ const filled = (given: Readonly<Record<string, object>>): Readonly<Record<string
 
 const partsOf = ({ lint }: typeof Part.Type): object => filled({ lint: filled(lint) });
 
-const configOf = ({ enabled, locals, except, direct }: WrittenSource): object => ({
+const configOf = ({ enabled, locals, direct }: WrittenSource): object => ({
   presets: {
     ...Rec.fromIterableWith(enabled, (name) => [name, true]),
     ...pipe(
@@ -895,11 +841,6 @@ const configOf = ({ enabled, locals, except, direct }: WrittenSource): object =>
           except: pipe(made, Rec.map(partsOf), filled),
         }),
       ),
-    ),
-    except: pipe(
-      except,
-      Rec.map((reasons) => pipe(reasons, Rec.map(partsOf), filled)),
-      filled,
     ),
   },
   ...partsOf({ lint: direct }),
@@ -974,22 +915,16 @@ const against = (target: string, wanted: Wanted): Aimed => ({
   isOpposite: false,
 });
 
-const naming = (target: string, word: string, files?: string): Aimed =>
-  against(target, wanting(word, files));
-
 const presetWith = (part: Wanted, made: Wanted = SILENT): PresetPlan => ({
   part,
   made: against("alpha", made),
 });
 
-const asking = (word: string, files: string): PresetPlan => presetWith(wanting(word, files));
-
 const sourceWith = (given: Partial<SourcePlan>): SourcePlan => ({
   isAlpha: false,
   isBeta: false,
-  own: [],
   isLocal: "local" in given,
-  local: presetWith(SILENT),
+  local: SILENT,
   isDirect: "direct" in given,
   direct: SILENT,
   ...given,
@@ -1011,15 +946,6 @@ const FEW = Formatter.format(["error", { max: "few" }]);
 /** @hime5 vpa-presets.test.compose.many */
 const MANY = Formatter.format(["error", { max: "many" }]);
 
-/** @hime5 vpa-presets.test.compose.own-few */
-const OWN_FEW = presetWith(wanting("few"));
-
-/** @hime5 vpa-presets.test.compose.over-own */
-const OVER_OWN = against(OWN, {
-  ...wanting("many", SOURCE),
-  everywhere: { one: "error", other: ABSENT },
-});
-
 /** @hime5 vpa-presets.test.compose.refusals */
 const REFUSALS: Readonly<Record<string, Scene>> = {
   "two presets that contradict each other where their files meet": {
@@ -1036,10 +962,10 @@ const REFUSALS: Readonly<Record<string, Scene>> = {
   "a workspace that switches off what a preset asks for": {
     plan: planWith({
       alpha: presetWith(wanting("error")),
-      workspace: sourceWith({ own: [naming("alpha", "off")] }),
+      workspace: sourceWith({ local: wanting("off") }),
     }),
     claims: [
-      `refused one: "error" … alpha「alpha thinks so」が求める; "off" … ${WORKSPACE}${CONFIG} の except › alpha「case 0」が ${WORKSPACE}** に求める`,
+      `refused one: "error" … alpha「alpha thinks so」が求める; "off" … ${OWN}「${OWN} thinks so」が ${WORKSPACE}** に求める`,
     ],
     path: "libs/a/b.ts",
     value: `"off"`,
@@ -1047,7 +973,7 @@ const REFUSALS: Readonly<Record<string, Scene>> = {
   "a preset of the repository that switches off what no preset asks for": {
     plan: planWith({
       alpha: presetWith(wanting("error", "**/a.ts")),
-      root: sourceWith({ local: asking("warn", TESTS) }),
+      root: sourceWith({ local: wanting("warn", TESTS) }),
     }),
     claims: [`refused one: "warn" … ${OWN}「${OWN} thinks so」が ${TESTS} に求める`],
     path: "b.test.ts",
@@ -1062,43 +988,26 @@ const REFUSALS: Readonly<Record<string, Scene>> = {
     path: "b.test.ts",
     value: FEW,
   },
-  "an exception that names one of two presets": {
+  "a preset of the repository that asks for other options": {
     plan: planWith({
       alpha: presetWith(wanting("error")),
-      beta: presetWith(wanting("error")),
-      root: sourceWith({ isBeta: true, own: [naming("alpha", "few", SOURCE)] }),
+      root: sourceWith({ local: wanting("few", SOURCE) }),
     }),
     claims: [
-      `except one: "error" … alpha「alpha thinks so」が求める; "error" … beta「beta thinks so」が求める; ${FEW} … ${CONFIG} の except › alpha「case 0」が ${SOURCE} に求める`,
+      `refused one: "error" … alpha「alpha thinks so」が求める; ${FEW} … ${OWN}「${OWN} thinks so」が ${SOURCE} に求める`,
     ],
     path: "src/a.ts",
     value: FEW,
   },
-  "an exception that is needed for a preset of the repository too": {
+  "two presets of the repository that contradict each other": {
     plan: planWith({
-      isStrict: true,
-      gamma: asking("warn", SOURCE),
-      root: sourceWith({
-        local: OWN_FEW,
-        own: [OVER_OWN],
-      }),
+      root: sourceWith({ local: wanting("few") }),
+      workspace: sourceWith({ local: wanting("many") }),
     }),
     claims: [
-      `except one: "error" … ${CONFIG} の except › ${OWN}「case 0」が求める; "warn" … ${DISTRIBUTED}「${DISTRIBUTED} thinks so」が ${SOURCE} に求める; ${MANY} … ${CONFIG} の except › ${OWN}「case 0」が ${SOURCE} に求める`,
+      `clash one: ${FEW} … ${OWN}「${OWN} thinks so」が求める; ${MANY} … ${OWN}「${OWN} thinks so」が ${WORKSPACE}** に求める`,
     ],
-    path: "b.ts",
-    value: ON,
-  },
-  "two exceptions that contradict each other": {
-    plan: planWith({
-      alpha: presetWith(wanting("error")),
-      beta: presetWith(wanting("error")),
-      root: sourceWith({ isBeta: true, own: [naming("alpha", "few"), naming("beta", "many")] }),
-    }),
-    claims: [
-      `clash one: ${FEW} … ${CONFIG} の except › alpha「case 0」が求める; ${MANY} … ${CONFIG} の except › beta「case 1」が求める`,
-    ],
-    path: "b.ts",
+    path: "libs/a/b.ts",
     value: `${FEW} ${MANY}`,
   },
 };
@@ -1123,28 +1032,10 @@ const SETTLEMENTS: Readonly<Record<string, Scene>> = {
     path: "src/b.test.ts",
     value: `"off"`,
   },
-  "an exception of a workspace": {
-    plan: planWith({
-      alpha: presetWith(wanting("error")),
-      workspace: sourceWith({ own: [naming("alpha", "few")] }),
-    }),
-    claims: [],
-    path: "libs/a/b.ts",
-    value: FEW,
-  },
-  "an exception from a preset of the distributor": {
-    plan: planWith({
-      gamma: presetWith(wanting("off")),
-      root: sourceWith({ own: [naming(DISTRIBUTED, "error", SOURCE)] }),
-    }),
-    claims: [],
-    path: "src/a.ts",
-    value: ON,
-  },
   "a rule that the repository adds": {
     plan: planWith({
       alpha: presetWith(wanting("error", "**/a.ts")),
-      root: sourceWith({ local: asking("few", TESTS) }),
+      root: sourceWith({ local: wanting("few", TESTS) }),
     }),
     claims: [],
     path: "b.test.ts",
@@ -1278,9 +1169,9 @@ oracleProperty({
       ],
     },
     {
-      name: "forgets the exception of a workspace",
+      name: "forgets the exception of a preset",
       law: HOLDS,
-      history: { constructed: "an exception of a workspace" },
+      history: { constructed: "an exception that a preset makes" },
       corrupt: (): readonly Observation[] => [
         {
           checkpoint: COMPOSED,
@@ -1301,13 +1192,12 @@ const reversed = ({ presets, sources }: Setup): Setup => ({
   presets: backwards(turned(presets)),
   sources: pipe(
     sources,
-    Arr.map(({ name, start, isDistributor, enabled, locals, except, direct }) => ({
+    Arr.map(({ name, start, isDistributor, enabled, locals, direct }) => ({
       name,
       start,
       isDistributor,
       enabled: Arr.reverse(enabled),
       locals: backwards(turned(locals)),
-      except: pipe(except, Rec.map(backwards), backwards),
       direct,
     })),
     Arr.reverse,
@@ -1364,7 +1254,6 @@ interface Moved {
   readonly name: string;
   readonly dropped: readonly string[];
   readonly rules: readonly Rule[];
-  readonly except: Excepted;
   readonly local: LintValue;
 }
 
@@ -1384,7 +1273,7 @@ const NO_END = "no end";
 const LEADS_OUT = "doing what the errors say, one after the other, comes to an end";
 
 /** @hime5 vpa-presets.test.compose.moving */
-const MOVING = ["except", "local"];
+const MOVING = ["local"];
 
 /** @hime5 vpa-presets.test.compose.right-at-once */
 const RIGHT_AT_ONCE = "what an error says to write is right at once";
@@ -1430,11 +1319,6 @@ const droppedFor = ({ kind, sides, lines }: Told, pasted: readonly string[]): re
 const movedBy = (told: Told, pasted: readonly string[]): Moved => {
   const { rules, lines } = told;
   const steps = Arr.join(lines, "\n");
-  const except = pipe(
-    between("except: ", " }\n")(`${steps}\n`),
-    Option.flatMap(Schema.decodeUnknownOption(Pasted)),
-    Option.getOrElse(() => ({})),
-  );
   const local = pipe(
     between("definePreset(", ") }")(steps),
     Option.flatMap(Schema.decodeUnknownOption(Defined)),
@@ -1444,7 +1328,7 @@ const movedBy = (told: Told, pasted: readonly string[]): Moved => {
     between("し、", " に次を書く")(steps),
     Option.getOrElse(() => ""),
   );
-  return { name, dropped: droppedFor(told, pasted), rules, except, local };
+  return { name, dropped: droppedFor(told, pasted), rules, local };
 };
 
 const withoutDropped =
@@ -1481,7 +1365,7 @@ const joined = (one: LintValue, other: LintValue): LintValue => ({
 const relieved =
   (moved: Moved) =>
   (source: WrittenSource): WrittenSource => {
-    const { name: by, start, locals, except, direct } = source;
+    const { name: by, start, locals, direct } = source;
     const left = withoutDropped(moved);
     const speaker = { isRepository: true, by, target: "", start };
     return {
@@ -1489,47 +1373,25 @@ const relieved =
       direct: left({ ...speaker, voice: directVoice(by), lint: direct }),
       locals: pipe(
         locals,
-        Rec.map(({ lint, except: made }, name) => ({
+        Rec.map(({ lint, except }, name) => ({
           lint: left({ ...speaker, voice: partVoice(name), lint }),
-          except: pipe(
-            made,
-            Rec.map((part, target) => {
-              const voice = exceptionVoice(name, target, reasonOf(name));
-              return { lint: left({ ...speaker, voice, lint: part.lint }) };
-            }),
-          ),
+          except,
         })),
-      ),
-      except: pipe(
-        except,
-        Rec.map((reasons, target) =>
-          pipe(
-            reasons,
-            Rec.map(({ lint }, reason) => ({
-              lint: left({ ...speaker, voice: exceptionVoice(by, target, reason), lint }),
-            })),
-          ),
-        ),
       ),
     };
   };
 
 const written =
-  ({ name, dropped, except, local }: Moved) =>
+  ({ name, local }: Moved) =>
   (source: WrittenSource): WrittenSource => {
     if (source.name !== name) {
       return source;
     }
-    const [, reason = "moved"] = Str.split(Arr.join(dropped, ""), /[「」]/u);
-    const added = pipe(except, Rec.map(Rec.mapKeys(() => reason)));
     const { lint: before } = source.locals[PASTED] ?? { lint: {} };
     const lint = joined(before, local);
     return {
       ...source,
       locals: { ...source.locals, ...(!isBlank(lint) && { [PASTED]: { lint, except: {} } }) },
-      except: Rec.union(source.except, added, (one, other) =>
-        Rec.union(one, other, (part, more) => ({ lint: joined(part.lint, more.lint) })),
-      ),
     };
   };
 
@@ -1703,7 +1565,7 @@ oracleProperty({
     {
       name: "never comes to an end",
       law: LEADS_OUT,
-      history: { constructed: "an exception that names one of two presets" },
+      history: { constructed: "a value that no preset asks for, written without a reason" },
       corrupt: (): readonly Observation[] => [
         { checkpoint: COMPOSED, value: { end: NO_END, complaints: [], missed: [] } },
       ],
@@ -1711,7 +1573,7 @@ oracleProperty({
     {
       name: "complains about what it said",
       law: RIGHT_AT_ONCE,
-      history: { constructed: "an exception that names one of two presets" },
+      history: { constructed: "a value that no preset asks for, written without a reason" },
       corrupt: (): readonly Observation[] => [
         {
           checkpoint: COMPOSED,

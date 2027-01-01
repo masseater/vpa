@@ -39,9 +39,7 @@ const leavesIn = (path: string, value: unknown): readonly string[] => {
 };
 
 /** @hime5 vpa-presets.test.decide.writing */
-interface Writing extends Readonly<Record<Way, string>> {
-  readonly target: string;
-}
+type Writing = Readonly<Record<Way, string>>;
 
 /** @hime5 vpa-presets.test.decide.plan */
 interface Plan {
@@ -51,7 +49,6 @@ interface Plan {
 
 /** @hime5 vpa-presets.test.decide.attempt */
 interface Attempt {
-  readonly asker: string;
   readonly path: string;
   readonly part: object;
 }
@@ -108,9 +105,6 @@ const HOUSE = "local/house";
 
 /** @hime5 vpa-presets.test.decide.nothing */
 const NOTHING = "nothing";
-
-/** @hime5 vpa-presets.test.decide.targets */
-const TARGETS = [BASE, HOUSE, NOTHING, "*"];
 
 /** @hime5 vpa-presets.test.decide.config */
 const CONFIG = "vite.config.ts";
@@ -174,13 +168,11 @@ const HOUSE_PARTS: object = {
 };
 
 const linting = (rule: string, value: unknown): Attempt => ({
-  asker: BASE,
   path: `lint › rules › ${rule}`,
   part: { lint: { rules: { [rule]: value } } },
 });
 
 const inFallow = (path: string, part: object): Attempt => ({
-  asker: HOUSE,
   path: `fallow › ${path}`,
   part: { fallow: part },
 });
@@ -191,6 +183,7 @@ const LOOSENING: Readonly<Record<string, Attempt>> = {
   "a rule as a warning": linting(SWITCHED, ["warn"]),
   "a rule by its number": linting(TUNED, [WARNING_LEVEL, { max: 300 }]),
   "a rule that a category asks for": linting(CATEGORIZED, "allow"),
+  "other options": linting(TUNED, ["error", { max: 400 }]),
   "a rule in some files": {
     ...linting(SWITCHED, "off"),
     part: { lint: { overrides: [{ files: SOURCE, rules: { [SWITCHED]: "off" } }] } },
@@ -200,22 +193,18 @@ const LOOSENING: Readonly<Record<string, Attempt>> = {
     part: { lint: { extends: [{ rules: { [SWITCHED]: OFF_LEVEL } }] } },
   },
   "a rule that no preset asks for": {
-    asker: NOTHING,
     path: "y8 › rules › y8/default",
     part: { y8: { rules: { "y8/default": "off" } } },
   },
   "a category": {
-    asker: BASE,
     path: "lint › categories › style",
     part: { lint: { categories: { style: "warn" } } },
   },
   "files from Oxlint": {
-    asker: BASE,
     path: "lint › ignorePatterns",
     part: { lint: { ignorePatterns: SOURCE } },
   },
   "files from a linter": {
-    asker: BASE,
     path: "y8 › ignores",
     part: { y8: { ignores: SOURCE } },
   },
@@ -230,39 +219,33 @@ const LOOSENING: Readonly<Record<string, Attempt>> = {
   "a kind of finding": inFallow("rules › unused-exports", { rules: { "unused-exports": "warn" } }),
   "another value than a preset": inFallow("production", { production: false }),
   "a rule for commits": {
-    asker: HOUSE,
     path: "commitlint › rules › type-enum",
     part: { commitlint: { rules: { "type-enum": [OFF_LEVEL] } } },
   },
   "a rule for texts": {
-    asker: HOUSE,
     path: "textlint › rules › no-todo",
     part: { textlint: { rules: { "no-todo": false } } },
   },
   "another hook": {
-    asker: HOUSE,
     path: "gitHooks › pre-push",
     part: { gitHooks: { "pre-push": "true" } },
   },
 };
 
-/** @hime5 vpa-presets.test.decide.banned-file */
-const BANNED_FILE = "a banned file";
-
 /** @hime5 vpa-presets.test.decide.harmless */
 const HARMLESS: Readonly<Record<string, Attempt>> = {
-  [NOTHING]: { asker: NOTHING, path: "", part: {} },
-  [BANNED_FILE]: {
-    asker: HOUSE,
+  [NOTHING]: { path: "", part: {} },
+  "a file that is banned too": {
     path: "bannedFiles",
-    part: { bannedFiles: { files: ["**/.eslintrc.json"] } },
+    part: { bannedFiles: { files: ["**/.prettierrc*"] } },
   },
-  "other options": linting(TUNED, ["error", { max: 400 }]),
   "options for a rule that a category asks for": linting(CATEGORIZED, ["error", { deep: true }]),
   "a dependency that fallow cannot see": inFallow("ignoreDependencies", {
     ignoreDependencies: ["left-pad"],
   }),
-  "a banned dependency": inFallow("bannedDependencies", { bannedDependencies: ["lodash"] }),
+  "a dependency that is banned too": inFallow("bannedDependencies", {
+    bannedDependencies: ["zod"],
+  }),
   "an entry": inFallow("entry", { entry: ["src/extra.ts"] }),
 };
 
@@ -270,7 +253,7 @@ const HARMLESS: Readonly<Record<string, Attempt>> = {
 const ATTEMPTS: Readonly<Record<string, Attempt>> = { ...LOOSENING, ...HARMLESS };
 
 /** @hime5 vpa-presets.test.decide.silent */
-const SILENT: Writing = { direct: NOTHING, except: NOTHING, local: NOTHING, target: BASE };
+const SILENT: Writing = { direct: NOTHING, local: NOTHING };
 
 /** @hime5 vpa-presets.test.decide.attempt-arb */
 const attemptArb = constantFrom(...Arr.replicate(NOTHING, SILENT_SHARE), ...Rec.keys(ATTEMPTS));
@@ -278,9 +261,7 @@ const attemptArb = constantFrom(...Arr.replicate(NOTHING, SILENT_SHARE), ...Rec.
 /** @hime5 vpa-presets.test.decide.writing-arb */
 const writingArb = record({
   direct: attemptArb,
-  except: attemptArb,
   local: attemptArb,
-  target: constantFrom(...TARGETS),
 });
 
 const inRoot = (writing: Partial<Writing>): Plan => ({
@@ -291,27 +272,23 @@ const inRoot = (writing: Partial<Writing>): Plan => ({
 /** @hime5 vpa-presets.test.decide.refusals */
 const REFUSALS: Readonly<Record<string, Plan>> = {
   ...Rec.fromEntries(
-    Arr.cartesianWith(Rec.toEntries(LOOSENING), WAYS, ([name, { asker }], way) => [
+    Arr.cartesianWith(Rec.toEntries(LOOSENING), WAYS, ([name], way) => [
       `${name}, ${way}`,
-      inRoot({ [way]: name, target: asker }),
+      inRoot({ [way]: name }),
     ]),
   ),
-  "a banned file, except": inRoot({ except: BANNED_FILE, target: HOUSE }),
   "a rule, in a workspace": { root: SILENT, workspace: { ...SILENT, local: "a rule" } },
 };
 
 /** @hime5 vpa-presets.test.decide.settlements */
 const SETTLEMENTS: Readonly<Record<string, Plan>> = {
   "nothing written": inRoot({}),
-  "other options for a rule": inRoot({ except: "other options" }),
   "options where a category asks": inRoot({
     local: "options for a rule that a category asks for",
   }),
-  "a dependency left alone": inRoot({
-    except: "a dependency that fallow cannot see",
-    target: HOUSE,
-  }),
-  "a dependency allowed": inRoot({ except: "a banned dependency", target: HOUSE }),
+  "a dependency left alone": inRoot({ local: "a dependency that fallow cannot see" }),
+  "another dependency banned": inRoot({ local: "a dependency that is banned too" }),
+  "another file banned": inRoot({ local: "a file that is banned too" }),
   "an entry added": inRoot({ local: "an entry" }),
 };
 
@@ -325,54 +302,37 @@ interface Written {
   readonly isRefused: boolean;
 }
 
-const partOf = (name: string): Attempt =>
-  ATTEMPTS[name] ?? { asker: NOTHING, path: name, part: {} };
+const partOf = (name: string): Attempt => ATTEMPTS[name] ?? { path: name, part: {} };
 
 const ownName = (directory: string): string => `local/${Str.length(directory)}`;
 
-const writtenIn = (
-  directory: string,
-  writing: Writing,
-  askedInSomeFiles: readonly string[],
-): readonly Written[] => {
+const writtenIn = (directory: string, writing: Writing): readonly Written[] => {
   const file = Arr.join([...Arr.liftPredicate(Str.isNonEmpty)(directory), CONFIG], "/");
   const voices: Readonly<Record<Way, string>> = {
     direct: `${file} `,
-    except: `${file} の except › ${writing.target}「${NOTHING}」`,
     local: `${ownName(directory)}「${NOTHING}」`,
   };
   return pipe(
     WAYS,
     Arr.map((way) => {
       const name = writing[way];
-      const attempt = partOf(name);
-      const isLiftedBan = name === BANNED_FILE && way === "except" && writing.target === HOUSE;
-      const askers = Arr.filter([attempt.asker], (asker) => asker !== NOTHING);
-      const isAsked = Arr.isArrayNonEmpty(askers) || Arr.contains(askedInSomeFiles, name);
-      const isNamingAsker = isAsked && Arr.contains([...askers, "*"], writing.target);
-      return {
-        attempt,
-        voice: voices[way],
-        isRefused: isLiftedBan || (Rec.has(LOOSENING, name) && (way !== "except" || isNamingAsker)),
-      };
+      return { attempt: partOf(name), voice: voices[way], isRefused: Rec.has(LOOSENING, name) };
     }),
   );
 };
 
-const refusedIn = ({ root, workspace }: Plan): readonly string[] => {
-  const askedBelow = Arr.difference([workspace.local], [root.local]);
-  return pipe(
-    [...writtenIn("", root, askedBelow), ...writtenIn(DIRECTORY, workspace, [])],
+const refusedIn = ({ root, workspace }: Plan): readonly string[] =>
+  pipe(
+    [...writtenIn("", root), ...writtenIn(DIRECTORY, workspace)],
     Arr.filter(({ isRefused }) => isRefused),
     Arr.map(({ attempt, voice }) => `${attempt.path}: ${voice}`),
     Arr.sortWith(identity, Ord.String),
   );
-};
 
 const toldIn = (message: string): readonly string[] =>
   pipe(
     Str.split(message, "\n\n"),
-    Arr.filter(Str.includes(" は、リポジトリからは緩められない\n")),
+    Arr.filter(Str.includes(" は、リポジトリからは変えられない\n")),
     Arr.map((text) => {
       const [head, subject = ""] = Str.split(text, "\n");
       const [, path = ""] = Str.split(Str.replace(" は、リポジトリ", "\0")(head), /\. |\0/u);
@@ -431,24 +391,16 @@ const changedBetween = (before: object, after: object): readonly string[] => [
 
 type GivenSource = Parameters<ReturnType<typeof composeFrom>>[0][number];
 
-const sourceIn = (directory: string, { direct, except, local, target }: Writing): GivenSource => {
-  const named = Arr.liftPredicate(() => except !== NOTHING)(target);
-  const exceptions = Rec.fromIterableWith(named, (name) => [
-    name,
-    { [NOTHING]: partOf(except).part },
-  ]);
-  return {
-    name: Arr.join([...Arr.liftPredicate(Str.isNonEmpty)(directory), CONFIG], "/"),
-    directory,
-    config: {
-      ...partOf(direct).part,
-      presets: {
-        [ownName(directory)]: definePreset({ reason: NOTHING, parts: partOf(local).part }),
-        except: exceptions,
-      },
+const sourceIn = (directory: string, { direct, local }: Writing): GivenSource => ({
+  name: Arr.join([...Arr.liftPredicate(Str.isNonEmpty)(directory), CONFIG], "/"),
+  directory,
+  config: {
+    ...partOf(direct).part,
+    presets: {
+      [ownName(directory)]: definePreset({ reason: NOTHING, parts: partOf(local).part }),
     },
-  };
-};
+  },
+});
 
 /** @hime5 vpa-presets.test.decide.distributor */
 const DISTRIBUTOR: GivenSource = {
@@ -531,10 +483,10 @@ oracleProperty({
   ],
   law: {
     statement:
-      "A line of a repository that turns a rule or a category off or into a warning, takes files or exports out of a check, gives another value where a preset wrote one or lifts a banned file is refused, wherever and in whatever way it is written, and no other line is refused so; an exception from a preset that does not speak of the subject changes nothing, which fails as well. When settings come out, every rule that the presets turn on is on for every file for which they turn it on, and the lists of files that a tool leaves out and the banned files are those of the presets.",
+      "A line of a repository that turns a rule or a category off or into a warning, takes files or exports out of a check, gives another value or other options where a preset wrote some is refused, wherever and in whatever way it is written, and no other line is refused so. When settings come out, every rule that the presets turn on is on for every file for which they turn it on, and the lists of files that a tool leaves out and the banned files are those of the presets.",
     authority: "libs/vpa-presets/skills/choose-presets/references/composition.md",
     limits:
-      "One preset of the catalog and one of the distributor that agree, a root and one workspace with a direct part, one exception and one preset of their own each. What stays on is read from the settings for three rules and four files.",
+      "One preset of the catalog and one of the distributor that agree, a root and one workspace with a direct part and one preset of their own each. What stays on is read from the settings for three rules and four files.",
   },
   histories: {
     arbitrary: record({ root: writingArb, workspace: writingArb }),
@@ -585,7 +537,7 @@ oracleProperty({
     {
       name: "lets a rule be switched off",
       law: REFUSED,
-      history: { constructed: "a rule, except" },
+      history: { constructed: "a rule, local" },
       corrupt: (): readonly Observation[] => [
         {
           checkpoint: COMPOSED,
