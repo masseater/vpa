@@ -80,8 +80,11 @@ const DECLARATION_ONLY_SIZE = 1;
 const INDEX = "index";
 
 const expandDeclarationOnly = (extensions: Extensions): Extensions => {
-  if (extensions.length === DECLARATION_ONLY_SIZE && extensions.includes("Declaration")) {
-    return extensionsOf(EXTENSION_KIND.TypeScript, "Declaration");
+  if (
+    extensions.length === DECLARATION_ONLY_SIZE &&
+    extensions.includes(EXTENSION_KIND.Declaration)
+  ) {
+    return extensionsOf(EXTENSION_KIND.TypeScript, EXTENSION_KIND.Declaration);
   }
   return extensions;
 };
@@ -129,7 +132,9 @@ const readPackageFile = (
 ): Option.Option<string> =>
   jsonContent.pipe(
     Option.flatMap((content) =>
-      Option.liftPredicate(request.extensions, (value) => value.includes("Declaration")).pipe(
+      Option.liftPredicate(request.extensions, (value) =>
+        value.includes(EXTENSION_KIND.Declaration),
+      ).pipe(
         Option.flatMap(() => readPackageJsonTypesFields(content, request.candidate, state)),
         Option.orElse(() => readPackageJsonMainField(content, request.candidate, state)),
       ),

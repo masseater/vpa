@@ -11,6 +11,7 @@ import {
 } from "#/typescript/paths/index.ts";
 import {
   EMIT_MODULE_KIND,
+  Extension,
   fileExtensionIsOneOf,
   getAnyExtensionFromPath,
 } from "#/typescript/resolution/index.ts";
@@ -40,17 +41,13 @@ export interface FileFormats {
   readonly packageJsonScopeFor: (fileName: string) => Option.Option<PackageJsonInfo>;
 }
 
-/** @hime5 vpa-attw.host-files.esm-extensions */
-const ESM_EXTENSIONS = [".d.mts", ".mts", ".mjs"];
+const ESM_EXTENSIONS = [Extension.Dmts, Extension.Mts, Extension.Mjs];
 
-/** @hime5 vpa-attw.host-files.cjs-extensions */
-const CJS_EXTENSIONS = [".d.cts", ".cts", ".cjs"];
+const CJS_EXTENSIONS = [Extension.Dcts, Extension.Cts, Extension.Cjs];
 
-/** @hime5 vpa-attw.host-files.explicit-format-extensions */
 const EXPLICIT_FORMAT_EXTENSIONS = [...ESM_EXTENSIONS, ...CJS_EXTENSIONS];
 
-/** @hime5 vpa-attw.host-files.lookup-extensions */
-const LOOKUP_EXTENSIONS = [".d.ts", ".ts", ".tsx", ".js", ".jsx"];
+const LOOKUP_EXTENSIONS = [Extension.Dts, Extension.Ts, Extension.Tsx, Extension.Js, Extension.Jsx];
 
 /** @hime5 vpa-attw.host-files.module-syntax-extensions */
 const MODULE_SYNTAX_EXTENSIONS: ReadonlySet<string> = new Set(EXPLICIT_FORMAT_EXTENSIONS);
@@ -100,10 +97,10 @@ const impliedFormatOf = (
 ): Option.Option<ResolutionMode> => {
   const path = toPath(fileName);
   if (fileExtensionIsOneOf(path, ESM_EXTENSIONS)) {
-    return Option.some("ESNext");
+    return Option.some(EMIT_MODULE_KIND.ESNext);
   }
   if (fileExtensionIsOneOf(path, CJS_EXTENSIONS)) {
-    return Option.some("CommonJS");
+    return Option.some(EMIT_MODULE_KIND.CommonJS);
   }
   if (!shouldLookupPackageJson(source.kind, path)) {
     return Option.none();

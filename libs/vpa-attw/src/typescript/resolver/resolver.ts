@@ -144,9 +144,14 @@ export const resolveNestedModule: {
 
 const extensionsFor = (options: ResolverOptions): Extensions => {
   if (options.noDtsResolution) {
-    return extensionsOf(EXTENSION_KIND.TypeScript, "JavaScript", "Json");
+    return extensionsOf(EXTENSION_KIND.TypeScript, EXTENSION_KIND.JavaScript, EXTENSION_KIND.Json);
   }
-  return extensionsOf(EXTENSION_KIND.TypeScript, "JavaScript", "Declaration", "Json");
+  return extensionsOf(
+    EXTENSION_KIND.TypeScript,
+    EXTENSION_KIND.JavaScript,
+    EXTENSION_KIND.Declaration,
+    EXTENSION_KIND.Json,
+  );
 };
 
 const featuresFor = (request: DirectoryRequest): Features => {

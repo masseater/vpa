@@ -8,7 +8,13 @@ import {
   getDirectoryPath,
   normalizePath,
 } from "#/typescript/paths/index.ts";
-import { fileExtensionIsOneOf, modeFromNumber } from "#/typescript/resolution/index.ts";
+import {
+  Extension,
+  JS_EXTENSIONS,
+  TS_EXTENSIONS,
+  fileExtensionIsOneOf,
+  modeFromNumber,
+} from "#/typescript/resolution/index.ts";
 import { setPackageJsonScope } from "#/typescript/source-file.ts";
 
 import { getDefaultResolutionModeForFile } from "./module-mode.ts";
@@ -31,14 +37,7 @@ interface ReferenceWalk {
   readonly isDefaultLib: boolean;
 }
 
-/** @hime5 vpa-attw.program.ts-extensions */
-const TS_EXTENSIONS = [".ts", ".tsx", ".d.ts", ".cts", ".d.cts", ".mts", ".d.mts"];
-
-/** @hime5 vpa-attw.program.js-extensions */
-const JS_EXTENSIONS = [".js", ".jsx", ".mjs", ".cjs"];
-
-/** @hime5 vpa-attw.program.implicit-extensions */
-const IMPLICIT_EXTENSIONS = [".ts", ".tsx", ".d.ts"];
+const IMPLICIT_EXTENSIONS = [Extension.Ts, Extension.Tsx, Extension.Dts];
 
 /** @hime5 vpa-attw.program.outside-node-modules */
 const OUTSIDE_NODE_MODULES = 0;
@@ -51,9 +50,9 @@ const MAX_NODE_MODULE_JS_DEPTH = 0;
 
 const supportedExtensions = (options: ProgramOptions): readonly string[] => {
   if (options.allowJs) {
-    return [...TS_EXTENSIONS, ...JS_EXTENSIONS, ".json"];
+    return [...TS_EXTENSIONS, ...JS_EXTENSIONS, Extension.Json];
   }
-  return [...TS_EXTENSIONS, ".json"];
+  return [...TS_EXTENSIONS, Extension.Json];
 };
 
 const processSourceFile = (

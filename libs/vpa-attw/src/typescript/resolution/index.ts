@@ -1,7 +1,9 @@
 export {
   EXTENSION_KIND,
   Extension,
+  JS_EXTENSIONS,
   PRIORITY_KINDS,
+  TS_EXTENSIONS,
   extensionIsOk,
   extensionsOf,
   fileExtensionIsOneOf,
@@ -19,7 +21,7 @@ export {
 } from "./extensions.ts";
 export type { ExtensionKind, Extensions } from "./extensions.ts";
 export { Messages, emitTrace, formatMessage, traceMessage } from "./messages.ts";
-export { modeFromNumber, modeToNumber } from "./resolution-mode-numbers.ts";
+export { modeFromNumber, modeToNumber, resolutionKindOf } from "./resolution-mode-numbers.ts";
 export { EMIT_MODULE_KIND } from "./resolution-types.ts";
 export type {
   CandidateRequest,

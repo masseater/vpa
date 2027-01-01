@@ -2,6 +2,8 @@ import { groupOf } from "@r_masseater/quinvaro";
 import { Effect, FileSystem, Path } from "effect";
 import type { Option } from "effect";
 
+import { OS } from "#/operating-system.ts";
+
 /** @hime5 vpa-dependencies.bin-entry.launcher */
 const LAUNCHER = /^@goto no-such-label 2>NUL \|\| "(?<target>[^"]+)" %\*\r\n$/u;
 
@@ -15,7 +17,7 @@ export const binDirectory = (root: string): Effect.Effect<string, never, Path.Pa
 
 /** @internal */
 export const entryNameOf = (name: string): string => {
-  if (process.platform === "win32") {
+  if (process.platform === OS.win32) {
     return `${name}.cmd`;
   }
   return name;
@@ -27,7 +29,7 @@ export const targetOf = (
 ): Effect.Effect<Option.Option<string>, never, FileSystem.FileSystem> =>
   Effect.gen(function* target() {
     const fs = yield* FileSystem.FileSystem;
-    if (process.platform !== "win32") {
+    if (process.platform !== OS.win32) {
       return yield* fs.readLink(entry).pipe(Effect.option);
     }
     const text = yield* fs.readFileString(entry).pipe(Effect.orElseSucceed(() => ""));

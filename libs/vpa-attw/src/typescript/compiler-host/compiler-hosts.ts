@@ -1,7 +1,7 @@
 import { Option, Predicate, Array as Arr, pipe, Function as Fn } from "effect";
-import { ModuleResolutionKind } from "tsrs/sync";
 
 import { dual3 } from "#/dual.ts";
+import { resolutionKindOf } from "#/typescript/resolution/index.ts";
 import type { ResolutionKind } from "#/typescript/resolution/index.ts";
 import { mount } from "#/typescript/ts-api.ts";
 import type { MountedFileSystem } from "#/typescript/ts-api.ts";
@@ -23,14 +23,6 @@ export interface CompilerHosts {
   readonly findHostForFiles: (files: readonly string[]) => CompilerHostWrapper | undefined;
 }
 
-/** @hime5 vpa-attw.compiler-hosts.resolution-kinds-by-option */
-const RESOLUTION_KINDS_BY_OPTION: ReadonlyMap<string, ResolutionKind> = new Map([
-  ["Node10", "Node10"],
-  ["Node16", "Node16"],
-  ["NodeNext", "Node16"],
-  ["Bundler", "Bundler"],
-]);
-
 const mountFileSystem = (fs: PackageFileSystem, minimalLib: string): MountedFileSystem =>
   mount({
     fileExists: (path) => path === LIB_FILE_NAME || fs.fileExists(path),
@@ -46,10 +38,7 @@ const mountFileSystem = (fs: PackageFileSystem, minimalLib: string): MountedFile
 
 export const createCompilerHostWrapperWith = dual3(
   (fs: PackageFileSystem, moduleResolution: number, minimalLib: string): CompilerHostWrapper => {
-    const kind = Option.fromNullishOr(ModuleResolutionKind[moduleResolution]).pipe(
-      Option.flatMapNullishOr((name) => RESOLUTION_KINDS_BY_OPTION.get(name)),
-      Option.getOrUndefined,
-    );
+    const kind = Option.getOrUndefined(resolutionKindOf(moduleResolution));
     if (Predicate.isUndefined(kind)) {
       throw new TypeError(`Unsupported module resolution kind: ${String(moduleResolution)}`);
     }

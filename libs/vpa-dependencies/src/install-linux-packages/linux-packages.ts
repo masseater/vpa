@@ -17,6 +17,8 @@ import {
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
+import { OS } from "#/operating-system.ts";
+
 type VpaError = ReturnType<typeof checksFailed>;
 
 type CommandFailed = Effect.Error<ReturnType<typeof run>>;
@@ -56,7 +58,7 @@ export const packagesOf = (text: string): readonly string[] =>
   pipe(Str.split(text, "\n"), Arr.map(Str.trim), Arr.filter(Str.isNonEmpty));
 
 const onLinuxOutsideCi: Effect.Effect<boolean> = Config.option(Config.String("CI")).pipe(
-  Effect.map((ci) => process.platform === "linux" && Option.isNone(ci)),
+  Effect.map((ci) => process.platform === OS.linux && Option.isNone(ci)),
   Effect.orElseSucceed(() => false),
 );
 

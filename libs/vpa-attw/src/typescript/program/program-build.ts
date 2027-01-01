@@ -9,7 +9,7 @@ import type {
   ResolutionMode,
   ResolutionResult,
 } from "#/typescript/resolution/index.ts";
-import type { ResolvedTypeReference } from "#/typescript/resolver/index.ts";
+import type { ResolvedTypeReference, TypeReferenceRequest } from "#/typescript/resolver/index.ts";
 
 import type { ModeOptions } from "./module-mode.ts";
 
@@ -30,12 +30,7 @@ export interface ModuleNameRequest {
   readonly noDtsResolution: boolean;
 }
 
-/** @hime5 vpa-attw.program-build.type-reference-lookup */
-export interface TypeReferenceLookup {
-  readonly name: string;
-  readonly containingFile: string;
-  readonly mode: Option.Option<ResolutionMode>;
-}
+export type TypeReferenceLookup = Omit<TypeReferenceRequest, "options">;
 
 /** @hime5 vpa-attw.program-build.program-host */
 export interface ProgramHost {

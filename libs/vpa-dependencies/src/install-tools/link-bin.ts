@@ -3,6 +3,8 @@ import { placeLink } from "@r_masseater/vpa/download";
 import { Array as Arr, Effect, FileSystem, Option, Path, pipe } from "effect";
 import type { PlatformError } from "effect";
 
+import { OS } from "#/operating-system.ts";
+
 import { binDirectory, entryNameOf, launcherOf, targetOf } from "./bin-entry.ts";
 import type { ExtractError, ExtractServices } from "./extract.ts";
 import type { Executable } from "./find-executable.ts";
@@ -18,7 +20,7 @@ const linkIn =
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const entry = path.join(bin, entryNameOf(name));
-      if (process.platform !== "win32") {
+      if (process.platform !== OS.win32) {
         return yield* placeLink(target, entry);
       }
       yield* fs.makeDirectory(bin, { recursive: true });

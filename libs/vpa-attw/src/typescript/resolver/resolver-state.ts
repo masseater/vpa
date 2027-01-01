@@ -8,17 +8,13 @@ import {
   normalizePath,
 } from "#/typescript/paths/index.ts";
 import type {
-  Extensions,
   Features,
-  ModuleResolutionCache,
   NestedResolution,
   Outcome,
   ResolutionMode,
   ResolutionResult,
   ResolutionState,
-  ResolverHost,
   ResolverOptions,
-  TraceSink,
 } from "#/typescript/resolution/index.ts";
 import { EMIT_MODULE_KIND } from "#/typescript/resolution/index.ts";
 
@@ -26,21 +22,13 @@ import { EMIT_MODULE_KIND } from "#/typescript/resolution/index.ts";
 const DATA_FIRST_ARITY = 2;
 
 /** @hime5 vpa-attw.resolver-state.worker-request */
-export interface WorkerRequest {
+export interface WorkerRequest extends NestedResolution {
   readonly features: Features;
-  readonly moduleName: string;
-  readonly containingDirectory: string;
   readonly options: ResolverOptions;
-  readonly extensions: Extensions;
   readonly conditions: Option.Option<readonly string[]>;
 }
 
-/** @hime5 vpa-attw.resolver-state.worker-context */
-export interface WorkerContext {
-  readonly host: ResolverHost;
-  readonly trace: Option.Option<TraceSink>;
-  readonly cache: Option.Option<ModuleResolutionCache>;
-}
+export type WorkerContext = Pick<ResolutionState, "cache" | "host" | "trace">;
 
 /** @hime5 vpa-attw.resolver-state.optional-condition */
 type OptionalCondition = readonly [string, (options: ResolverOptions) => boolean];

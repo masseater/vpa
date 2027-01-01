@@ -168,7 +168,7 @@ const loadModuleFromImmediateNodeModulesDirectory = (
   return loadFromPackageFolder(search, folder, state).pipe(
     Option.orElse(() =>
       Option.liftPredicate(search.extensions, (extensions) =>
-        extensions.includes("Declaration"),
+        extensions.includes(EXTENSION_KIND.Declaration),
       ).pipe(Option.flatMap(() => loadFromTypesDirectory(folder, state))),
     ),
   );
