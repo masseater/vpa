@@ -3,6 +3,7 @@ import { Option, String as Str, Function as Fn } from "effect";
 import { dual3 } from "#/dual.ts";
 import { isExternalModuleNameRelative } from "#/typescript/paths/index.ts";
 import {
+  EXTENSION_KIND,
   Messages,
   PRIORITY_KINDS,
   extensionIsOk,
@@ -140,7 +141,8 @@ const diagnosticPath = (request: WorkerRequest, state: ResolutionState): Option.
 
 const wantedTypesButGotJs = (request: WorkerRequest, result: Option.Option<Found>): boolean => {
   const wantsTypes =
-    request.extensions.includes("TypeScript") || request.extensions.includes("Declaration");
+    request.extensions.includes(EXTENSION_KIND.TypeScript) ||
+    request.extensions.includes(EXTENSION_KIND.Declaration);
   return Option.exists(
     result,
     (found) => wantsTypes && !extensionIsOk(PRIORITY_KINDS, found.resolved.extension),

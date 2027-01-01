@@ -1,10 +1,8 @@
 import { endsWithAny, startsWithAny } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, Order, Record as Rec, String as Str, pipe } from "effect";
 
-/** @hime5 vpa-dependencies.pick-asset.supported-oses */
-const OSES = ["linux", "darwin", "win32"] as const;
-
-type Os = (typeof OSES)[number];
+import { OS } from "#/operating-system.ts";
+import type { Os } from "#/operating-system.ts";
 
 /** @hime5 vpa-dependencies.pick-asset.target */
 interface Target {
@@ -43,11 +41,11 @@ const OTHER = "other";
 /** @hime5 vpa-dependencies.pick-asset.os-patterns */
 const OS_PATTERNS: Patterns = [
   [
-    "linux",
+    OS.linux,
     /(?<![a-z\d])(?:linux(?:32|64)?|(?:many|musl)linux\d*|(?:ubuntu|debian|fedora|centos|rhel|alpine)\d*)(?![a-z\d])/iu,
   ],
-  ["darwin", /(?<![a-z\d])(?:darwin|mac(?:osx?)?|osx|apple)\d*(?![a-z\d])/iu],
-  ["win32", /(?<![a-z\d])(?:mingw(?:32|64)?|win(?:32|64|dows(?:32|64)?)?)(?![a-z\d])/iu],
+  [OS.darwin, /(?<![a-z\d])(?:darwin|mac(?:osx?)?|osx|apple)\d*(?![a-z\d])/iu],
+  [OS.win32, /(?<![a-z\d])(?:mingw(?:32|64)?|win(?:32|64|dows(?:32|64)?)?)(?![a-z\d])/iu],
   [
     OTHER,
     /(?<![a-z\d])(?:android|(?:free|net|open)bsd|dragonfly|illumos|solaris|aix|ios)(?![a-z\d])/iu,
@@ -105,7 +103,7 @@ const FORMATS: Readonly<Record<Os, readonly (readonly string[])[]>> = {
 /** @hime5 vpa-dependencies.pick-asset.debug-build */
 const DEBUG_BUILD = /(?<![a-z\d])(?:debug|test)/iu;
 
-const isOs = (value: string): value is Os => Arr.contains(OSES, value);
+const isOs = (value: string): value is Os => Arr.contains(Rec.keys(OS), value);
 
 const targetOf = (platform: string): Option.Option<Target> => {
   const [os, arch = ""] = Str.split("-")(platform);
@@ -155,7 +153,7 @@ const archsOf = (part: string): readonly string[] =>
     Option.getOrElse(() => []),
   );
 
-const runsUnnamedArch = ({ os, arch }: Target): boolean => os !== "linux" || arch === "x64";
+const runsUnnamedArch = ({ os, arch }: Target): boolean => os !== OS.linux || arch === "x64";
 
 const isBuiltFor = (target: Target, part: string): boolean => {
   const oses = kindsOf(OS_PATTERNS, part);

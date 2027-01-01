@@ -1,13 +1,13 @@
 import { Option, Predicate, Record as Rec } from "effect";
 import { ScriptKind } from "tsrs/ast";
 import type { Node, SourceFile } from "tsrs/ast";
-import { ModuleKind, ModuleResolutionKind } from "tsrs/sync";
+import { ModuleKind } from "tsrs/sync";
 
 import { bindSourceFile } from "./binder/index.ts";
 import { getNormalizedAbsolutePath } from "./paths/index.ts";
 import { getModeForUsageLocation as modeForUsage } from "./program/index.ts";
 import type { ModeOptions } from "./program/index.ts";
-import { EMIT_MODULE_KIND, modeToNumber } from "./resolution/index.ts";
+import { EMIT_MODULE_KIND, modeToNumber, resolutionKindOf } from "./resolution/index.ts";
 import { parseSourceFile } from "./ts-api.ts";
 
 /**
@@ -22,20 +22,12 @@ const ROOT = "/";
 /** @hime5 vpa-attw.typescript-files.script-kind-position */
 const SCRIPT_KIND_AFTER_TEXT = 2;
 
-/** @hime5 vpa-attw.typescript-files.resolution-names */
-const RESOLUTION_NAMES: ReadonlyMap<string, ModeOptions["moduleResolution"]> = new Map([
-  ["Node10", "Node10"],
-  ["Node16", "Node16"],
-  ["NodeNext", "Node16"],
-  ["Bundler", "Bundler"],
-]);
-
 /** @hime5 vpa-attw.typescript-files.module-names */
 const MODULE_NAMES: ReadonlyMap<number, ModeOptions["module"]> = new Map([
-  [ModuleKind.CommonJS, "CommonJS"],
-  [ModuleKind.ESNext, "ESNext"],
-  [ModuleKind.Node16, "Node16"],
-  [ModuleKind.NodeNext, "Node16"],
+  [ModuleKind.CommonJS, EMIT_MODULE_KIND.CommonJS],
+  [ModuleKind.ESNext, EMIT_MODULE_KIND.ESNext],
+  [ModuleKind.Node16, EMIT_MODULE_KIND.Node16],
+  [ModuleKind.NodeNext, EMIT_MODULE_KIND.Node16],
 ]);
 
 /** @hime5 vpa-attw.typescript-files.script-kinds */
@@ -43,8 +35,7 @@ const SCRIPT_KINDS: ReadonlySet<unknown> = new Set(Rec.values(ScriptKind));
 
 const resolutionNameOf = (kind: number | undefined): ModeOptions["moduleResolution"] =>
   Option.fromNullishOr(kind).pipe(
-    Option.flatMapNullishOr((value) => ModuleResolutionKind[value]),
-    Option.flatMapNullishOr((name) => RESOLUTION_NAMES.get(name)),
+    Option.flatMap(resolutionKindOf),
     Option.getOrElse((): ModeOptions["moduleResolution"] => "Node10"),
   );
 

@@ -22,7 +22,11 @@ import {
 } from "tsrs/ast/is";
 
 import { dual3 } from "#/dual.ts";
-import { EMIT_MODULE_KIND, fileExtensionIsOneOf } from "#/typescript/resolution/index.ts";
+import {
+  EMIT_MODULE_KIND,
+  Extension,
+  fileExtensionIsOneOf,
+} from "#/typescript/resolution/index.ts";
 import type {
   EmitModuleKind,
   ResolutionKind,
@@ -110,8 +114,16 @@ interface ExplicitFormat {
 
 /** @hime5 vpa-attw.module-mode.explicit-formats */
 const EXPLICIT_FORMATS: readonly ExplicitFormat[] = [
-  { format: EMIT_MODULE_KIND.CommonJS, scopeType: "commonjs", extensions: [".cjs", ".cts"] },
-  { format: EMIT_MODULE_KIND.ESNext, scopeType: "module", extensions: [".mjs", ".mts"] },
+  {
+    format: EMIT_MODULE_KIND.CommonJS,
+    scopeType: "commonjs",
+    extensions: [Extension.Cjs, Extension.Cts],
+  },
+  {
+    format: EMIT_MODULE_KIND.ESNext,
+    scopeType: "module",
+    extensions: [Extension.Mjs, Extension.Mts],
+  },
 ];
 
 const declaresFormat = (

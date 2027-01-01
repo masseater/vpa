@@ -3,6 +3,8 @@ import { Config, Effect, FileSystem, Path } from "effect";
 import type { PlatformError } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
+import { OS } from "#/operating-system.ts";
+
 /**
  * @hime5 vpa-dependencies.extract.extract-services
  * @internal
@@ -26,7 +28,7 @@ const OWNED_BY_THIS_USER = ["--no-same-owner", "--no-same-permissions"];
 
 /** @hime5 vpa-dependencies.extract.tar-file */
 const tarFile: Effect.Effect<string, never, Path.Path> = Effect.gen(function* tarFile() {
-  if (process.platform !== "win32") {
+  if (process.platform !== OS.win32) {
     return "tar";
   }
   const path = yield* Path.Path;

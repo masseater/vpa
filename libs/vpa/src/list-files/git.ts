@@ -22,7 +22,7 @@ import type { ToolError } from "#/errors.ts";
  */
 export interface GitEntry {
   readonly path: string;
-  readonly kind: (typeof KINDS_BY_MODE)[keyof typeof KINDS_BY_MODE];
+  readonly kind: keyof typeof ENTRY_KIND;
 }
 
 /** @hime5 vpa.git.entry-listing */
@@ -75,12 +75,22 @@ const UNDECODED = "\uFFFD";
 /** @hime5 vpa.git.mode-type-length */
 const MODE_TYPE_LENGTH = 3;
 
+/** @hime5 vpa.git.entry-kind */
+const ENTRY_KIND = { file: "file", link: "link", submodule: "submodule" } as const;
+
 /** @hime5 vpa.git.kinds-by-mode */
-const KINDS_BY_MODE = {
-  "100": "file",
-  "120": "link",
-  "160": "submodule",
-} as const;
+const KINDS_BY_MODE: Readonly<Record<string, GitEntry["kind"]>> = {
+  "100": ENTRY_KIND.file,
+  "120": ENTRY_KIND.link,
+  "160": ENTRY_KIND.submodule,
+};
+
+/** @hime5 vpa.git.kinds-by-type */
+const KINDS_BY_TYPE: Readonly<Record<string, GitEntry["kind"]>> = {
+  File: ENTRY_KIND.file,
+  SymbolicLink: ENTRY_KIND.link,
+  Directory: ENTRY_KIND.submodule,
+};
 
 /** @hime5 vpa.git.record */
 interface GitRecord {
@@ -99,12 +109,12 @@ const recordOf = (record: string): GitRecord => {
   return {
     file: Arr.join(file, BEFORE_PATH),
     tag,
-    kind: Rec.get<string, GitEntry["kind"]>(KINDS_BY_MODE, Str.takeLeft(MODE_TYPE_LENGTH)(mode)),
+    kind: Rec.get(KINDS_BY_MODE, Str.takeLeft(MODE_TYPE_LENGTH)(mode)),
   };
 };
 
 const isRepository = ({ tag, kind }: GitRecord): boolean =>
-  tag === UNTRACKED || Option.contains(kind, "submodule");
+  tag === UNTRACKED || Option.contains(kind, ENTRY_KIND.submodule);
 
 const kindOnDisk = (
   root: string,
@@ -115,11 +125,8 @@ const kindOnDisk = (
     const path = yield* Path.Path;
     const { type } = yield* fs.lstat(path.join(root, record.file));
     return pipe(
-      Rec.get<string, GitEntry["kind"]>(
-        { File: "file", SymbolicLink: "link", Directory: "submodule" },
-        type,
-      ),
-      Option.filter((kind) => kind !== "submodule" || isRepository(record)),
+      Rec.get(KINDS_BY_TYPE, type),
+      Option.filter((kind) => kind !== ENTRY_KIND.submodule || isRepository(record)),
     );
   }).pipe(Effect.orElseSucceed(() => Option.none()));
 
@@ -186,8 +193,8 @@ export const listGitEntries: {
 const leadsToFile =
   (root: string) =>
   ({ path: file, kind }: GitEntry): Effect.Effect<boolean, never, ToolServices> => {
-    if (kind !== "link") {
-      return Effect.succeed(kind === "file");
+    if (kind !== ENTRY_KIND.link) {
+      return Effect.succeed(kind === ENTRY_KIND.file);
     }
     return Effect.gen(function* follow() {
       const fs = yield* FileSystem.FileSystem;

@@ -2,6 +2,8 @@ import { isInside, segments, toPosix } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, FileSystem, Option, Order, Path, pipe } from "effect";
 import type { PlatformError } from "effect";
 
+import { OS } from "#/operating-system.ts";
+
 import { binDirectory, entryNameOf, targetOf } from "./bin-entry.ts";
 
 /**
@@ -21,14 +23,14 @@ const OCTAL = 8;
 const RUNNABLE_MODE = /[1357][0-7]{0,2}$/u;
 
 const fileNameOf = (name: string): string => {
-  if (process.platform === "win32") {
+  if (process.platform === OS.win32) {
     return `${name}.exe`;
   }
   return name;
 };
 
 const isRunnable = (mode: number): boolean =>
-  process.platform === "win32" || RUNNABLE_MODE.test(mode.toString(OCTAL));
+  process.platform === OS.win32 || RUNNABLE_MODE.test(mode.toString(OCTAL));
 
 const isExecutable = (file: string): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
   FileSystem.FileSystem.pipe(

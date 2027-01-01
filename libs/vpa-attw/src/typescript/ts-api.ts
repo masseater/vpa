@@ -8,12 +8,10 @@ import type { ScriptKind } from "tsrs/sync";
 import { dual3 } from "#/dual.ts";
 
 import { ensureTrailingDirectorySeparator } from "./paths/index.ts";
+import type { ResolverHost } from "./resolution/index.ts";
 
 /** @hime5 vpa-attw.ts-api.virtual-file-system */
-export interface VirtualFileSystem {
-  readonly fileExists: (path: string) => boolean;
-  readonly directoryExists: (path: string) => boolean;
-  readonly readFile: (path: string) => Option.Option<string>;
+export interface VirtualFileSystem extends ResolverHost {
   readonly listFiles: () => readonly string[];
 }
 

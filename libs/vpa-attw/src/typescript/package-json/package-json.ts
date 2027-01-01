@@ -1,3 +1,4 @@
+import { DEPENDENCY_SECTION } from "@r_masseater/glossary";
 import {
   MutableRef,
   Option,
@@ -216,7 +217,7 @@ const resolvePeerDependenciesWithTrace = (
 ): Option.Option<string> =>
   resolvePackageJsonFieldWithTrace(
     info.contents.packageJsonContent,
-    { field: "peerDependencies", expected: "object" },
+    { field: DEPENDENCY_SECTION.peerDependencies, expected: "object" },
     state,
   ).pipe(
     Option.map((peers) => {

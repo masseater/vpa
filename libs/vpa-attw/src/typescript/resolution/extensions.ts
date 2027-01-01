@@ -53,9 +53,7 @@ export type Extensions = readonly ExtensionKind[];
 
 /** @hime5 vpa-attw.extensions.kind-names */
 const EXTENSION_KIND_NAMES: Readonly<Record<ExtensionKind, string>> = {
-  TypeScript: "TypeScript",
-  JavaScript: "JavaScript",
-  Declaration: "Declaration",
+  ...EXTENSION_KIND,
   Json: "JSON",
 };
 
@@ -82,8 +80,8 @@ export const formatExtensions = (extensions: Extensions): string =>
     Arr.join(", "),
   );
 
-/** @hime5 vpa-attw.extensions.supported-ts */
-const SUPPORTED_TS: readonly string[] = [
+/** @hime5 vpa-attw.extensions.ts-extensions */
+export const TS_EXTENSIONS: readonly string[] = [
   Extension.Ts,
   Extension.Tsx,
   Extension.Dts,
@@ -93,8 +91,13 @@ const SUPPORTED_TS: readonly string[] = [
   Extension.Dmts,
 ];
 
-/** @hime5 vpa-attw.extensions.supported-js */
-const SUPPORTED_JS: readonly string[] = [Extension.Js, Extension.Jsx, Extension.Mjs, Extension.Cjs];
+/** @hime5 vpa-attw.extensions.js-extensions */
+export const JS_EXTENSIONS: readonly string[] = [
+  Extension.Js,
+  Extension.Jsx,
+  Extension.Mjs,
+  Extension.Cjs,
+];
 
 /** @hime5 vpa-attw.extensions.supported-declaration */
 const SUPPORTED_DECLARATION: readonly string[] = [Extension.Dts, Extension.Dcts, Extension.Dmts];
@@ -154,10 +157,10 @@ const findExtension = (path: string, extensions: readonly string[]): Option.Opti
   Arr.findFirst(extensions, (extension) => fileExtensionIs(path, extension));
 
 export const hasTSFileExtension = (fileName: string): boolean =>
-  fileExtensionIsOneOf(fileName, SUPPORTED_TS);
+  fileExtensionIsOneOf(fileName, TS_EXTENSIONS);
 
 export const hasJSFileExtension = (fileName: string): boolean =>
-  fileExtensionIsOneOf(fileName, SUPPORTED_JS);
+  fileExtensionIsOneOf(fileName, JS_EXTENSIONS);
 
 /** @hime5 vpa-attw.extensions.arbitrary-declaration */
 const ARBITRARY_DECLARATION = ".d.";
@@ -207,9 +210,10 @@ export const isTSFileExtensionForPackageField: {
 } = Fn.dual(
   DATA_FIRST_ARITY,
   (extensions: Extensions, candidate: string): boolean =>
-    (extensions.includes("TypeScript") &&
+    (extensions.includes(EXTENSION_KIND.TypeScript) &&
       fileExtensionIsOneOf(candidate, SUPPORTED_TS_IMPLEMENTATION)) ||
-    (extensions.includes("Declaration") && fileExtensionIsOneOf(candidate, SUPPORTED_DECLARATION)),
+    (extensions.includes(EXTENSION_KIND.Declaration) &&
+      fileExtensionIsOneOf(candidate, SUPPORTED_DECLARATION)),
 );
 
 /** @hime5 vpa-attw.extensions.for-kind */

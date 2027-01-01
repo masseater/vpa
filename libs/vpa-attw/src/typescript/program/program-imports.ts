@@ -3,6 +3,7 @@ import type { Node, SourceFile } from "tsrs/ast";
 import { isStringLiteralLikeNode } from "tsrs/ast/is";
 
 import { dual3 } from "#/dual.ts";
+import { Extension, JS_EXTENSIONS, TS_EXTENSIONS } from "#/typescript/resolution/index.ts";
 import type { ResolvedModule } from "#/typescript/resolution/index.ts";
 import {
   collectExternalModuleReferences,
@@ -41,30 +42,22 @@ const MAX_NODE_MODULE_JS_DEPTH = 0;
 /** @hime5 vpa-attw.program-imports.empty */
 const EMPTY = 0;
 
-/** @hime5 vpa-attw.program-imports.ts-extensions */
-const TS_EXTENSIONS: ReadonlySet<string> = new Set([
-  ".ts",
-  ".tsx",
-  ".d.ts",
-  ".cts",
-  ".d.cts",
-  ".mts",
-  ".d.mts",
-]);
+/** @hime5 vpa-attw.program-imports.ts-resolutions */
+const TS_RESOLUTIONS: ReadonlySet<string> = new Set(TS_EXTENSIONS);
 
-/** @hime5 vpa-attw.program-imports.js-extensions */
-const JS_EXTENSIONS: ReadonlySet<string> = new Set([".js", ".jsx", ".mjs", ".cjs"]);
+/** @hime5 vpa-attw.program-imports.js-resolutions */
+const JS_RESOLUTIONS: ReadonlySet<string> = new Set(JS_EXTENSIONS);
 
 /** @hime5 vpa-attw.program-imports.jsx-extensions */
-const JSX_EXTENSIONS: ReadonlySet<string> = new Set([".tsx", ".jsx"]);
+const JSX_EXTENSIONS: ReadonlySet<string> = new Set([Extension.Tsx, Extension.Jsx]);
 
 const isTsOrJsonResolution = (extension: string): boolean =>
-  TS_EXTENSIONS.has(extension) ||
-  extension === ".json" ||
-  (Str.startsWith(".d.")(extension) && Str.endsWith(".ts")(extension));
+  TS_RESOLUTIONS.has(extension) ||
+  extension === Extension.Json ||
+  (Str.startsWith(".d.")(extension) && Str.endsWith(Extension.Ts)(extension));
 
 const isKnownExtension = (extension: string): boolean =>
-  TS_EXTENSIONS.has(extension) || JS_EXTENSIONS.has(extension) || extension === ".json";
+  TS_RESOLUTIONS.has(extension) || JS_RESOLUTIONS.has(extension) || extension === Extension.Json;
 
 const hasResolutionDiagnostic = (module: ResolvedModule, importer: SourceFile): boolean =>
   JSX_EXTENSIONS.has(module.extension) ||
