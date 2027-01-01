@@ -1,31 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>masseater/vpa//libs/vpa-dependencies/renovate",
+    "github>masseater/vpa//libs/vpa-skills/renovate"
+  ],
   "customManagers": [
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/(^|/)vite\\.config\\.ts$/"],
-      "matchStrings": [
-        "\"(?<depName>[\\w.-]+/[\\w.-]+)\": \\{\\s*commit: \"(?<currentDigest>[0-9a-f]{40})\""
-      ],
-      "datasourceTemplate": "git-refs",
-      "packageNameTemplate": "https://github.com/{{{depName}}}"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/(^|/)vite\\.config\\.ts$/"],
-      "matchStrings": [
-        "\"(?<depName>[\\w.-]+/[\\w.-]+)\": \\{\\s*version: \"(?<currentValue>[0-9][^\"]*)\""
-      ],
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v?(?<version>.+)$"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/(^|/)vite\\.config\\.ts$/"],
-      "matchStrings": ["\\bdotnet: \\{\\s*version: \"(?<currentValue>[0-9][^\"]*)\""],
-      "datasourceTemplate": "dotnet-version",
-      "depNameTemplate": "dotnet-sdk"
-    },
     {
       "description": "msch ci は共有アクションと再利用ワークフローの固定先を、ワークフローだけでなく .github/actions の composite action にも書き、msch の ci-template-ref はその全部が同じ commit を指すことを求める。各リポジトリの設定で .github/workflows だけを見ると、composite action と再利用ワークフローの固定先が古いまま残り、main の verify が落ちた（ai-produced #385）。.github の下を全部見る。",
       "customType": "regex",
@@ -42,7 +21,7 @@
     {
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["git-refs"],
-      "matchFileNames": ["**/vite.config.ts", ".github/**"],
+      "matchFileNames": [".github/**"],
       "minimumReleaseAge": null
     },
     {

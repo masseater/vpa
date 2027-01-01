@@ -1,13 +1,16 @@
 import { vpaCacheDirectory } from "@r_masseater/vpa/download";
-import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
+import { Array as Arr, Effect, Option, Record as Rec, Result, pipe } from "effect";
+
+import type { Settings } from "#/settings.ts";
 
 import type { InstallError, InstallServices } from "./cached.ts";
 import { installOne } from "./install-one.ts";
 import type { Installed } from "./install-one.ts";
 import { linkExecutables, unlinkOthers } from "./link-bin.ts";
-import { readLock, recordPins } from "./lock.ts";
+import { changeLock, readLock } from "./lock.ts";
 import type { Lock } from "./lock.ts";
 import type { Planned } from "./plan.ts";
+import { replacedPins } from "./replaced-pins.ts";
 
 /**
  * @hime5 vpa-dependencies.install-tools.linked
@@ -31,18 +34,24 @@ const newPins = (installed: readonly Installed[], lock: Lock): Lock =>
 
 /** @internal */
 export const installPlanned =
-  (root: string) =>
+  (root: string, settings: Settings) =>
   (planned: readonly Planned[]): Effect.Effect<Linked, InstallError, InstallServices> =>
     Effect.gen(function* install() {
-      const lock = yield* readLock(root);
       const cache = yield* vpaCacheDirectory("tools");
+      const read = yield* Effect.result(readLock(root));
+      const lock = Result.getOrElse(read, (): Lock => ({}));
       const [installed, failures] = yield* Effect.partition(
-        planned,
+        pipe(
+          planned,
+          Arr.filter(({ sha256 }) => Result.isSuccess(read) || Option.isSome(sha256)),
+        ),
         installOne({ root, cache, lock }),
         { concurrency: CONCURRENCY },
       );
-      const pins = newPins(installed, lock);
-      yield* recordPins(root)(pins);
+      yield* changeLock(root)({
+        pins: newPins(installed, lock),
+        replaced: replacedPins(settings, lock),
+      });
       const executables = pipe(
         installed,
         Arr.flatMap((tool) => tool.executables),
@@ -56,5 +65,6 @@ export const installPlanned =
           Arr.flatMap(({ bins }) => bins),
         ),
       );
-      return { count: executables.length, failures };
+      const unread = read.pipe(Result.getFailure, Option.toArray);
+      return { count: executables.length, failures: [...unread, ...failures] };
     });

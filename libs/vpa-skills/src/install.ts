@@ -1,14 +1,12 @@
 import { checksFailed } from "@r_masseater/vpa";
-import type { defineTool } from "@r_masseater/vpa";
+import type { defineInstaller } from "@r_masseater/vpa";
 import { Array as Arr, Console, Effect, pipe } from "effect";
 
 import { installSkills } from "./install-skills/index.ts";
 import type { Linked } from "./install-skills/index.ts";
 import type { Settings } from "./settings.ts";
 
-type InstallRun = NonNullable<
-  Parameters<typeof defineTool<string, Settings, unknown>>[0]["install"]
->;
+type InstallRun = Parameters<typeof defineInstaller<string, Settings, unknown>>[0]["install"];
 
 const messagesOf = ({ failures }: Linked): string =>
   pipe(

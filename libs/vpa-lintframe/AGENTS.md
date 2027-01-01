@@ -8,4 +8,4 @@ The frame loads an addon built for any release of the installed minor, because l
 
 An addon that a linter calls through `callAddon` writes `vpa_lintframe::telemetry!();` once, with the feature `telemetry`. The macro exports `startSpans` and `takeSpans`, and `callAddon` puts the `tracing` spans of level info and above that the call opened under its own span. `checkNative` does the same for a rule plugin that writes the macro, under one span for each plugin it runs. The addon sends nothing itself. Change the JSON in `crate/src/telemetry.rs` and the schema in `src/addon/trace.ts` together.
 
-Keep the cache without a switch to turn it off. A rule that reads files other than the one it reports on sets `meta.readsOtherFiles` and runs on every check.
+Keep the cache without a switch to turn it off. A rule that reads files other than the one it reports on sets `meta.readsOtherFiles` and runs on every check, unless `lint` returns in `reads` what it looked at.

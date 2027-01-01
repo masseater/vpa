@@ -1,4 +1,4 @@
-import { defineTool } from "@r_masseater/vpa";
+import { defineInstaller } from "@r_masseater/vpa";
 
 import manifest from "#package.json" with { type: "json" };
 
@@ -12,10 +12,9 @@ declare module "vite" {
 }
 
 /** @hime5 vpa-git-hooks.index.git-hooks */
-const GIT_HOOKS = defineTool({
+const GIT_HOOKS = defineInstaller({
   key: "gitHooks",
   manifest,
-  module: import.meta.url,
   settings: SettingsSchema,
   install,
 });

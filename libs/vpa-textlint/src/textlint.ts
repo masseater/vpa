@@ -7,7 +7,7 @@ import type { PassSettings, Settings } from "./settings.ts";
 import { lintFile } from "./text-file.ts";
 import type { Linted } from "./text-file.ts";
 import { descriptorOf } from "./textlint-descriptor.ts";
-import { unusedIn } from "./unused-directives.ts";
+import { readsDirectives, unusedIn } from "./unused-directives.ts";
 
 type Outcome = ReturnType<typeof mergeOutcomes>;
 
@@ -32,6 +32,7 @@ export interface Pass {
 /** @hime5 vpa-textlint.textlint.linting */
 interface Linting {
   readonly root: string;
+  readonly configured: readonly Pass[];
   readonly passes: Arr.NonEmptyReadonlyArray<Pass>;
   readonly reportUnusedDirectives: Settings["reportUnusedDirectives"];
 }
@@ -47,9 +48,7 @@ const withoutRules = ({ source }: Pass): Effect.Effect<LintedPass, ToolError> =>
     onNone: () => Effect.succeed({ outcome: { findings: [], rules: NO_RULES }, linted: [] }),
     onSome: (name) =>
       Effect.fail(
-        checksFailed(
-          `vpa-textlint: ${name} の有効なルールが 0 個\n  vite.config.ts の textlint を確かめる`,
-        ),
+        checksFailed(`${name} の有効なルールが 0 個\n  vite.config.ts の textlint を確かめる`),
       ),
   });
 
@@ -74,6 +73,36 @@ const lintPass =
       return { outcome: { findings, files: linted.length, rules }, linted };
     });
 
+const readsComments =
+  (root: string) =>
+  ({ config }: Pass): Effect.Effect<boolean, ToolError, Path.Path> =>
+    descriptorOf(root, config).pipe(
+      Effect.map(({ filterRule }) =>
+        pipe(
+          filterRule.descriptors,
+          Arr.some(({ id }) => readsDirectives(id)),
+        ),
+      ),
+    );
+
+const refuseUnread = ({
+  root,
+  configured,
+  reportUnusedDirectives,
+}: Linting): Effect.Effect<void, ToolError, Path.Path> => {
+  if (reportUnusedDirectives !== true) {
+    return Effect.void;
+  }
+  return Effect.findFirst(configured, readsComments(root)).pipe(
+    Effect.filterOrFail(Option.isSome, () =>
+      checksFailed(
+        "vite.config.ts の textlint の reportUnusedDirectives は、filters の comments が有効でないと何も調べない",
+      ),
+    ),
+    Effect.asVoid,
+  );
+};
+
 const unusedOf = (
   passes: readonly LintedPass[],
   reportUnusedDirectives: Settings["reportUnusedDirectives"],
@@ -90,12 +119,12 @@ const unusedOf = (
 };
 
 /** @internal */
-export const lintPasses = ({
-  root,
-  passes,
-  reportUnusedDirectives,
-}: Linting): Effect.Effect<Outcome, ToolError, FileSystem.FileSystem | Path.Path> =>
+export const lintPasses = (
+  linting: Linting,
+): Effect.Effect<Outcome, ToolError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function* lint() {
+    const { root, passes, reportUnusedDirectives } = linting;
+    yield* refuseUnread(linting);
     const linted = yield* Effect.forEach(passes, lintPass(root), { concurrency: 1 });
     const outcomes = pipe(
       linted,

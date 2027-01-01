@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url";
 
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
+import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import type { mergeOutcomes, installAll, defineTool } from "@r_masseater/vpa";
 import {
   Array as Arr,
@@ -12,7 +12,6 @@ import {
   Option,
   Order,
   Path,
-  Predicate,
   Record as Rec,
   Schema,
   String as Str,
@@ -44,11 +43,17 @@ type RuleMeta = Parameters<ReturnType<typeof defineLinter>["defineRule"]>[0];
 
 type NativeRule = Parameters<ReturnType<typeof checkNative>>[0][number]["rule"];
 
-/**
- * @hime5 vpa-lintframe.test.words.word-rule
- */
-interface WordRule extends RuleMeta {
-  readonly word: string;
+type OptionFields = NonNullable<RuleMeta["options"]>["fields"];
+
+interface RuleOf<Options> extends RuleMeta {
+  readonly wordFrom: (options: Options) => string;
+}
+
+/** @hime5 vpa-lintframe.test.words.word-rule */
+type WordRule = RuleOf<never>;
+
+interface TypedRule<Fields extends OptionFields> extends RuleOf<Schema.Struct.Type<Fields>> {
+  readonly options?: Schema.Struct<Fields>;
 }
 
 /** @hime5 vpa-lintframe.test.words.own */
@@ -77,28 +82,22 @@ interface TextFile {
   readonly text: string;
 }
 
-const wordOf = ({ rule, options }: ActiveRule<WordRule>): string => {
-  const given = options["word"];
-  if (Predicate.isString(given)) {
-    return given;
-  }
-  return rule.word;
-};
-
 const wordFindings =
   (files: readonly TextFile[]) =>
-  (active: ActiveRule<WordRule>): readonly Finding[] =>
-    pipe(
+  ({ id, rule, options }: ActiveRule<WordRule>): readonly Finding[] => {
+    const word = rule.wordFrom(options);
+    return pipe(
       files,
-      Arr.filter(({ text }) => Str.includes(wordOf(active))(text)),
+      Arr.filter(({ text }) => Str.includes(word)(text)),
       Arr.map(({ path }) => ({
-        rule: active.id,
+        rule: id,
         file: path,
         line: 1,
         excerpt: "****",
-        message: `${wordOf(active)} is left`,
+        message: `${word} is left`,
       })),
     );
+  };
 
 const isNative = (active: Active): active is ActiveRule<NativeRule> => isNativeRule(active.rule);
 
@@ -123,10 +122,10 @@ const lintGroup =
         pipe(group.rules, Arr.filter(isNative)),
       );
       const words = pipe(group.rules, Arr.filter(isWord), Arr.flatMap(wordFindings(files)));
-      return [...native, ...words];
+      return [...native.findings, ...words];
     });
 
-const lint = (call: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
+const lintAll = (call: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
   Effect.forEach(call.groups, lintGroup(call), { concurrency: 1 }).pipe(Effect.map(Arr.flatten));
 
 /**
@@ -136,7 +135,7 @@ const words = defineLinter<WordRule, typeof OwnSchema.fields>({
   files: ["**/*.md"],
   scope: "file",
   settings: OwnSchema,
-  lint,
+  lint: (call) => Effect.map(lintAll(call), (findings) => ({ findings })),
 });
 
 /**
@@ -147,20 +146,32 @@ const whole = defineLinter<WordRule, typeof OwnSchema.fields>({
   scope: "repository",
   settings: OwnSchema,
   lint: (call) =>
-    lint(call).pipe(
-      Effect.map(Arr.append({ rule: "whole", file: "b.txt", message: "no document names it" })),
+    lintAll(call).pipe(
+      Effect.map(
+        Arr.append({ rule: "whole", file: "docs/b.txt", message: "no document names it" }),
+      ),
+      Effect.map((findings) => ({ findings })),
     ),
 });
+
+const defineRule = <Fields extends OptionFields>(rule: TypedRule<Fields>): WordRule => rule;
+
+/** @hime5 vpa-lintframe.test.words.word */
+const WordSchema = Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("TODO")));
 
 /**
  * @hime5 vpa-lintframe.test.words.plugin
  */
 const plugin = words.definePlugin({
   rules: {
-    todo: words.defineRule({ meta: { description: "Leaves no TODO" }, word: "TODO" }),
-    sibling: words.defineRule({
+    todo: defineRule({
+      meta: { description: "Leaves no TODO" },
+      options: Schema.Struct({ word: WordSchema }),
+      wordFrom: ({ word }) => word,
+    }),
+    sibling: defineRule({
       meta: { description: "Reads other files", readsOtherFiles: true },
-      word: "TODO",
+      wordFrom: () => "TODO",
     }),
   },
 });
@@ -173,7 +184,7 @@ type FixtureServices = ToolServices | Scope.Scope;
 /** @hime5 vpa-lintframe.test.define-linter.files */
 const FILES = {
   "a.md": "TODO here\n",
-  "b.txt": "TODO here\n",
+  "docs/b.txt": "TODO here\n",
   "old/c.md": "TODO here\n",
   "docs/d.md": "TODO here\n",
   "docs/e.md": "nothing\n",
@@ -193,9 +204,6 @@ const RUST_PLUGIN = new URL("../test-plugin/Cargo.toml", import.meta.url).href;
 
 /** @hime5 vpa-lintframe.test.define-linter.named-twice */
 const NAMED_TWICE = new URL("../test-plugin-twice/Cargo.toml", import.meta.url).href;
-
-/** @hime5 vpa-lintframe.test.define-linter.refusal */
-const REFUSAL = "breaks failed: it cannot read a file";
 
 /** @hime5 vpa-lintframe.test.define-linter.native-timeout */
 const NATIVE_TIMEOUT = 600_000;
@@ -260,6 +268,14 @@ const filesOf = (outcome: Outcome): readonly string[] =>
 
 const lintedNow = (): readonly string[] => sortedText(linted);
 
+const pathsOf = (entries: Effect.Success<LintCall["listing"]>): readonly string[] =>
+  sortedText(
+    pipe(
+      entries,
+      Arr.map(({ path }) => path),
+    ),
+  );
+
 const idsOf = (active: readonly { readonly id: string }[]): readonly string[] =>
   pipe(
     active,
@@ -316,7 +332,6 @@ const plans = Effect.gen(function* plans() {
     overrides: [{ files: ["docs/**"], rules: { "words/sibling": "error" } }],
   };
   const planned = yield* words.plan({
-    key: "words",
     root,
     settings,
     files: ["docs/d.md", "docs/gone.md", "old/c.md", "a.md", "b.txt"],
@@ -325,14 +340,17 @@ const plans = Effect.gen(function* plans() {
     planned.groups,
     Arr.map(({ files, rules }) => ({ files, rules: idsOf(rules) })),
   );
+  const listed = yield* planned.listing;
   deepStrictEqual(
-    { ...planned, groups },
+    { ...planned, groups, listing: pathsOf(listed) },
     {
+      listing: sortedText(Rec.keys(FILES)),
       root,
       groups: [
         { files: ["docs/d.md", "docs/gone.md"], rules: ["words/sibling", "words/todo"] },
         { files: ["a.md"], rules: ["words/todo"] },
       ],
+      asked: ["docs/d.md", "docs/gone.md", "a.md"],
       settings: { marker: "own" },
       rules: 2,
     },
@@ -414,11 +432,11 @@ const wholeRepository = Effect.gen(function* wholeRepository() {
   const root = yield* repository();
   const run = { key: "whole", root, configFiles: [], settings: TODO };
   linted.length = 0;
-  const outcome = yield* whole.check({ ...run, arguments: ["docs", "b.txt"] });
+  const outcome = yield* whole.check({ ...run, arguments: ["docs"] });
   const none = yield* whole.check({ ...run, arguments: ["docs/e.md"] });
   deepStrictEqual(
     [lintedNow(), filesOf(outcome), outcome.files, filesOf(none)],
-    [SELECTED, ["b.txt", "docs/d.md"], DOCS, []],
+    [SELECTED, ["docs/b.txt", "docs/d.md"], DOCS, []],
   );
 });
 
@@ -541,7 +559,7 @@ const nativeFailure = Effect.gen(function* nativeFailure() {
       rules: { "rs/no-todo": "error", "rs/breaks": "error" },
     },
   }).pipe(Effect.flip);
-  assertTrue(Str.includes(REFUSAL)(error.message));
+  strictEqual(error.message, "rs/breaks が a.md で失敗した: it cannot read a file");
 });
 
 /** @hime5 vpa-lintframe.test.define-linter.published-name */
@@ -607,6 +625,7 @@ const platformPackage = Effect.gen(function* platformPackage() {
       ["no-todo", false, addon],
       ["sees-siblings", true, addon],
       ["breaks", false, addon],
+      ["says-options", false, addon],
     ],
   );
 });

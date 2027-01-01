@@ -3,8 +3,8 @@ import lint from "@commitlint/lint";
 import load from "@commitlint/load";
 import { RuleConfigSeverity } from "@commitlint/types";
 import type { LintOptions, LintOutcome, LintRuleOutcome, QualifiedConfig } from "@commitlint/types";
+import { attempt } from "@r_masseater/vpa";
 import type { mergeOutcomes, checksFailed } from "@r_masseater/vpa";
-import { attempt } from "@r_masseater/vpa/download";
 import {
   Array as Arr,
   Boolean as Bool,

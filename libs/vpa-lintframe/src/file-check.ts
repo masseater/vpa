@@ -1,9 +1,14 @@
 import type { mergeOutcomes, defineTool, installAll } from "@r_masseater/vpa";
-import type { Effect } from "effect";
+import { Array as Arr, Effect, pipe } from "effect";
 
-import type { LintGroup } from "./group.ts";
+import type { AllFiles } from "./all-files.ts";
+import { filesIn, grouped } from "./group.ts";
+import type { Planned } from "./group.ts";
+import type { Lint } from "./lint-call.ts";
 import type { NativeRule } from "./native-rule.ts";
 import type { Prepared } from "./prepare.ts";
+import { readsIn } from "./reads.ts";
+import type { Reads } from "./reads.ts";
 import type { Scope } from "./settings.ts";
 
 type Finding = ReturnType<typeof mergeOutcomes>["findings"][number];
@@ -19,17 +24,45 @@ type ToolServices = Effect.Services<
 >;
 
 /** @internal */
-export type LintOf<Rule, Own> = (call: {
-  readonly root: string;
-  readonly groups: readonly LintGroup<Rule>[];
-  readonly settings: Own;
-}) => Effect.Effect<readonly Finding[], ToolError, ToolServices>;
-
-/** @internal */
 export interface FileCheck<Rule, Own> {
   readonly files: readonly string[];
   readonly scope: Scope;
-  readonly lint: LintOf<Rule | NativeRule, Own>;
+  readonly lint: Lint<Rule, Own>;
   readonly context: Omit<ToolContext<unknown>, "settings">;
   readonly prepared: Prepared<Rule, Own>;
+  readonly all: AllFiles;
 }
+
+/** @internal */
+export interface ListedCheck<Rule, Own> extends FileCheck<Rule, Own> {
+  readonly isAsked: (file: string) => boolean;
+}
+
+/**
+ * @hime5 vpa-lintframe.file-check.found
+ * @internal
+ */
+export interface Found {
+  readonly findings: readonly Finding[];
+  readonly reads: Reads;
+}
+
+/** @hime5 vpa-lintframe.file-check.nothing */
+const NOTHING: Found = { findings: [], reads: new Map() };
+
+/** @internal */
+export const lintIn =
+  <Rule, Own>({ context: { root }, lint, all, isAsked, prepared }: ListedCheck<Rule, Own>) =>
+  (planned: readonly Planned<Rule | NativeRule>[]): Effect.Effect<Found, ToolError, ToolServices> =>
+    Arr.match(grouped(planned), {
+      onEmpty: () => Effect.succeed(NOTHING),
+      onNonEmpty: (groups) =>
+        Effect.gen(function* linting() {
+          const files = filesIn(groups);
+          const asked = pipe(files, Arr.filter(isAsked));
+          const { own: settings } = prepared;
+          const linted = yield* lint({ root, groups, asked, settings, listing: all.listing });
+          const reads = yield* readsIn({ root, files, linted });
+          return { findings: linted.findings, reads };
+        }),
+    });

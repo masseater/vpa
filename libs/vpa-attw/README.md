@@ -2,14 +2,14 @@
 
 <img src="https://raw.githubusercontent.com/masseater/vpa/main/logo.svg" alt="Logo" width="128">
 
-Checks the published types of the packages of a repository with [arethetypeswrong](https://arethetypeswrong.github.io) (`@arethetypeswrong/core`) on tsrs, the TypeScript 7 compiler, as a vpa tool and as the `attw` module of `vp pack`. Each problem that it finds for a resolution mode such as `node16` or `bundler` is a finding with the rule `attw/<problem kind>`.
+Checks the published types of the packages of a repository with [arethetypeswrong](https://arethetypeswrong.github.io) (`@arethetypeswrong/core`) on tsrs, the TypeScript 7 compiler, as a vpa tool and as the `attw` module of `vp pack`. Each problem that it finds is a finding with the rule `attw/<problem kind>`, which names the place, the resolution modes that show it, such as `node16-esm` or `bundler`, and what is wrong.
 
 This is a personal project by masseater. It is unofficial and has no affiliation with [Vite+](https://viteplus.dev) or [VoidZero](https://voidzero.dev).
 
 ## Core Concepts
 
-- **Resolution mode**: how a consumer resolves the package, such as `node16` or `bundler`. Types are checked for each mode.
-- **Finding**: a problem of one mode, named `attw/<problem kind>`.
+- **Resolution mode**: how a consumer resolves the package, such as `node16-esm` or `bundler`. Types are checked for each mode.
+- **Finding**: a problem with every mode that shows it, named `attw/<problem kind>`.
 
 ## Usage
 

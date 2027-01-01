@@ -1,7 +1,7 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, String as Str } from "effect";
 import type { Scope } from "effect";
 import type { ChildProcessSpawner } from "effect/process";
 
@@ -26,6 +26,15 @@ const SETTINGS: Settings = {
   "owner/demo": { version: "1.2.3", assets: { [PLATFORM]: "demo-{version}.tar.gz" } },
 };
 
+/** @hime5 vpa-dependencies.test.linked-check.sha256-length */
+const SHA256_LENGTH = 64;
+
+const sha256Of = (digit: string): string => Str.repeat(SHA256_LENGTH)(digit);
+
+const settingsWith = (sha256: string): Settings => ({
+  "owner/demo": { version: "1.2.3", sha256: { [PLATFORM]: sha256 } },
+});
+
 /** @hime5 vpa-dependencies.test.linked-check.new-root */
 const newRoot: Effect.Effect<string, never, FixtureServices> = FileSystem.FileSystem.pipe(
   Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" })),
@@ -35,7 +44,7 @@ const newRoot: Effect.Effect<string, never, FixtureServices> = FileSystem.FileSy
 const targetAt = (root: string, version: string): Effect.Effect<string, never, FixtureServices> =>
   Path.Path.pipe(
     Effect.map((path) =>
-      path.join(root, "cache", "owner", "demo", `${version}-${PLATFORM}-0123456789ab`, "demo"),
+      path.join(root, "cache", "owner", "demo", sha256Of("a"), `${version}-${PLATFORM}`, "demo"),
     ),
   );
 
@@ -77,6 +86,27 @@ const flagsAnotherVersion = Effect.gen(function* flagsAnotherVersion() {
   deepStrictEqual(unlinked, ["demo"]);
 });
 
+/** @hime5 vpa-dependencies.test.linked-check.flags-another-tool */
+const flagsAnotherTool = Effect.gen(function* flagsAnotherTool() {
+  const root = yield* newRoot;
+  const target = yield* targetAt(root, "1.2.3");
+  yield* write(target);
+  yield* link(root, target);
+  const unlinked = yield* unlinkedTools(root, { "fork/demo": { version: "1.2.3" } });
+  deepStrictEqual(unlinked, ["demo"]);
+});
+
+/** @hime5 vpa-dependencies.test.linked-check.flags-another-archive */
+const flagsAnotherArchive = Effect.gen(function* flagsAnotherArchive() {
+  const root = yield* newRoot;
+  const target = yield* targetAt(root, "1.2.3");
+  yield* write(target);
+  yield* link(root, target);
+  const same = yield* unlinkedTools(root, settingsWith(sha256Of("a")));
+  const other = yield* unlinkedTools(root, settingsWith(sha256Of("b")));
+  deepStrictEqual({ same, other }, { same: [], other: ["demo"] });
+});
+
 /** @hime5 vpa-dependencies.test.linked-check.flags-a-lost-target */
 const flagsALostTarget = Effect.gen(function* flagsALostTarget() {
   const root = yield* newRoot;
@@ -108,6 +138,13 @@ layer(fixtureLayer)("unlinkedTools", (it) => {
   it.effect("names nothing when every tool is linked at its version", () => passesLinkedTool);
 
   it.effect("names a tool that is linked at another version", () => flagsAnotherVersion);
+
+  it.effect(
+    "names a tool that is linked to another archive than its sha256 says",
+    () => flagsAnotherArchive,
+  );
+
+  it.effect("names a tool that is linked to the archive of another one", () => flagsAnotherTool);
 
   it.effect("names a tool whose link leads to a file that is gone", () => flagsALostTarget);
 

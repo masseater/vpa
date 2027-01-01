@@ -19,12 +19,21 @@ const TOOL = defineTool({
   settings: SettingsSchema,
   ownConfigFiles: ["**/.commitlintrc*", "**/commitlint.config.*"],
   ownManifestKeys: ["commitlint"],
+  takes: "nothing",
+  fixes: false,
   check: commitlintCheck,
   commands: COMMANDS,
 });
 
 /** @hime5 vpa-commitlint.index.commitlint */
-const COMMITLINT = { ...TOOL, task: { ...TOOL.task, cache: false } } as const;
+const COMMITLINT = {
+  key: TOOL.key,
+  name: TOOL.name,
+  settings: TOOL.settings,
+  get task(): Readonly<{ command: string; cache: false }> {
+    return { ...TOOL.task, cache: false };
+  },
+};
 
 /** @stability experimental */
-export const commitlint = (): typeof COMMITLINT => COMMITLINT;
+export const commitlint = (): Readonly<typeof COMMITLINT> => COMMITLINT;

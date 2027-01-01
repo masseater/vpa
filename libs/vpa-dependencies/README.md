@@ -9,6 +9,7 @@ This is a personal project by masseater. It is unofficial and has no affiliation
 ## Core Concepts
 
 - **Pin**: a tool named by its repository with an exact version, under the `dependencies` key.
+- **Checksum**: an archive is installed only with its pinned sha256, which stands beside the version in `sha256` or is recorded in `vpa-lock.json` by the first download.
 - **Install**: `vpa install` downloads the pinned binaries and installs the apt packages of `.github/linux-packages.txt`.
 
 ## Usage

@@ -60,7 +60,8 @@ export interface Directives {
 const isIgnore = (message: Message): message is Ignore =>
   Predicate.hasProperty(message, "ignoringRuleId");
 
-const isDirective = ({ ruleId }: Ignore): boolean =>
+/** @internal */
+export const readsDirectives = (ruleId: string): boolean =>
   normalizeTextlintFilterRuleKey(ruleId) === DIRECTIVE_FILTER;
 
 const hides =
@@ -82,7 +83,11 @@ const directiveOf =
 
 /** @internal */
 export const directivesIn = (raised: Raised): Directives => {
-  const directives = pipe(raised.messages, Arr.filter(isIgnore), Arr.filter(isDirective));
+  const directives = pipe(
+    raised.messages,
+    Arr.filter(isIgnore),
+    Arr.filter(({ ruleId }) => readsDirectives(ruleId)),
+  );
   const found = pipe(
     raised.messages,
     Arr.filter((message) => !isIgnore(message)),

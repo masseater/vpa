@@ -7,19 +7,17 @@ import {
   FileSystem,
   Path,
   Record as Rec,
-  Ref,
   Schema,
   String as Str,
   pipe,
 } from "effect";
 import type { Scope } from "effect";
-import { Argument, Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import type { Outcome } from "./diagnostic.ts";
 import { loadConfig } from "./load-settings.ts";
-import { checkTool, commandLineOf } from "./run-tool.ts";
-import { defineTool, registeredTool } from "./tool.ts";
+import { checkTool, fixTool } from "./run-tool.ts";
+import { defineTool } from "./tool.ts";
 import type { ToolContext, ToolServices } from "./tool.ts";
 
 /** @hime5 vpa.test.run-tool.fixture-services */
@@ -58,44 +56,9 @@ const words = defineTool({
   module: import.meta.url,
   settings: SettingsSchema,
   ownConfigFiles: [".wordsrc"],
+  takes: "pathspecs",
+  fixes: false,
   check: checkWords,
-});
-
-/** @hime5 vpa.test.run-tool.greeted */
-const greeted = Ref.makeUnsafe<readonly string[]>([]);
-
-/** @hime5 vpa.test.run-tool.name */
-const name = Argument.String("name");
-
-/** @hime5 vpa.test.run-tool.greet */
-const greet = Command.make("greet", { name }, (input) =>
-  Ref.update(greeted, Arr.append(input.name)),
-);
-
-/** @hime5 vpa.test.run-tool.greeter */
-const greeter = defineTool({
-  key: "greeter",
-  manifest: { name: "@vpa-test/greeter", version: "0.0.0" },
-  module: import.meta.url,
-  settings: SettingsSchema,
-  check: checkWords,
-  cli: (command, commands) => command.pipe(Command.withSubcommands([...commands, greet])),
-});
-
-/** @hime5 vpa.test.run-tool.checked */
-const checked = Ref.makeUnsafe<readonly string[]>([]);
-
-const checkedAs = (command: string) => (): Effect.Effect<Outcome> =>
-  Ref.update(checked, Arr.append(command)).pipe(Effect.as({ findings: [] }));
-
-/** @hime5 vpa.test.run-tool.recorder */
-const recorder = defineTool({
-  key: "recorder",
-  manifest: { name: "@vpa-test/recorder", version: "0.0.0" },
-  module: import.meta.url,
-  settings: Schema.Struct({}),
-  check: checkedAs("recorder"),
-  commands: { staged: { description: "Records a run", run: checkedAs("staged") } },
 });
 
 const configOf = (settings: string): string => `export default { words: ${settings} };\n`;
@@ -172,10 +135,35 @@ const rejectsConfigFiles = Effect.gen(function* rejectsConfigFiles() {
   assertTrue(Str.includes(".wordsrc")(message));
 });
 
-/** @hime5 vpa.test.run-tool.rejects-no-files */
-const rejectsNoFiles = Effect.gen(function* rejectsNoFiles() {
-  const message = yield* failureOf({ "vite.config.ts": configOf("{ words: [] }") });
-  assertTrue(Str.includes("0 件")(message));
+/** @hime5 vpa.test.run-tool.counts */
+const COUNTS = ["files", "packages", "rules", "commits"] as const;
+
+/** @hime5 vpa.test.run-tool.idle */
+const idle = defineTool({
+  key: "idle",
+  manifest: { name: "@vpa-test/idle", version: "0.0.0" },
+  module: import.meta.url,
+  settings: Schema.Literals(COUNTS),
+  takes: "nothing",
+  fixes: false,
+  check: ({ settings }) => Effect.succeed({ findings: [], [settings]: 0 }),
+});
+
+const idleWith = (count: string): Effect.Effect<string, never, FixtureServices | ToolServices> =>
+  directoryWith({ "vite.config.ts": `export default { idle: "${count}" };\n` }).pipe(
+    Effect.flatMap((root) => checkTool(idle, root)),
+    Effect.match({ onFailure: ({ message }) => message, onSuccess: () => "passes" }),
+  );
+
+/** @hime5 vpa.test.run-tool.rejects-a-check-of-nothing */
+const rejectsACheckOfNothing = Effect.gen(function* rejectsNothing() {
+  const told = yield* Effect.forEach(COUNTS, idleWith, { concurrency: 1 });
+  deepStrictEqual(told, [
+    "検査するファイルが 0 件\n  vite.config.ts の idle を確かめる",
+    "検査するパッケージが 0 個\n  vite.config.ts の idle を確かめる",
+    "有効なルールが 0 個\n  vite.config.ts の idle を確かめる",
+    "passes",
+  ]);
 });
 
 /** @hime5 vpa.test.run-tool.rejects-missing-config */
@@ -185,31 +173,35 @@ const rejectsMissingConfig = Effect.gen(function* rejectsMissingConfig() {
   deepStrictEqual(error.kind, "config-missing");
 });
 
-/** @hime5 vpa.test.run-tool.runs-subcommands */
-const runsSubcommands = Effect.gen(function* runsSubcommands() {
-  const tool = yield* Effect.fromOption(registeredTool(greeter.key));
-  yield* Command.runWith(commandLineOf(tool), { version: "0.0.0" })(["greet", "world"]);
-  const names = yield* Ref.get(greeted);
-  deepStrictEqual(names, ["world"]);
+/** @hime5 vpa.test.run-tool.staged-words */
+const stagedWords = defineTool({
+  key: "stagedWords",
+  manifest: { name: "@vpa-test/staged-words", version: "0.0.0" },
+  module: import.meta.url,
+  settings: SettingsSchema,
+  takes: "nothing",
+  fixes: false,
+  check: checkWords,
 });
 
-/** @hime5 vpa.test.run-tool.checks-without-fix */
-const checksWithoutFix = Effect.gen(function* checksWithoutFix() {
-  const tool = yield* Effect.fromOption(registeredTool(recorder.key));
-  const run = Command.runWith(commandLineOf(tool), { version: "0.0.0" });
-  yield* run([]);
-  yield* run(["staged"]);
-  const names = yield* Ref.get(checked);
-  deepStrictEqual(names, ["recorder", "staged"]);
+/** @hime5 vpa.test.run-tool.refuses-what-is-not-declared */
+const refusesWhatIsNotDeclared = Effect.gen(function* refusesWhatIsNotDeclared() {
+  const root = yield* directoryWith({ "vite.config.ts": configOf('{ words: ["good"] }') });
+  const refused = yield* Effect.forEach(
+    [checkTool(stagedWords, root, ["docs"]), fixTool(stagedWords, root), fixTool(words, root)],
+    (run) => Effect.flip(run),
+    { concurrency: 1 },
+  );
+  deepStrictEqual(
+    pipe(
+      refused,
+      Arr.map(({ message }) => message),
+    ),
+    ["引数は取らない\n  docs", "指摘を直す機能は無い", "指摘を直す機能は無い"],
+  );
 });
 
 layer(fixtureLayer)("running a tool", (it) => {
-  it.effect("runs a subcommand that the tool brings with its own arguments", () =>
-    Effect.orDie(runsSubcommands),
-  );
-
-  it.effect("checks from the command line without --fix", () => Effect.orDie(checksWithoutFix));
-
   it.effect("reports what the check of the tool finds", () => Effect.scoped(reportsFindings));
 
   it.effect("lets the config build only the key of the tool", () => Effect.scoped(asksForItsKey));
@@ -222,7 +214,13 @@ layer(fixtureLayer)("running a tool", (it) => {
     Effect.scoped(rejectsConfigFiles),
   );
 
-  it.effect("fails when the check inspects no file", () => Effect.scoped(rejectsNoFiles));
+  it.effect("fails when the check looked at no file or package, or had no rule", () =>
+    Effect.scoped(rejectsACheckOfNothing),
+  );
+
+  it.effect("refuses arguments and fixes that the tool does not declare", () =>
+    refusesWhatIsNotDeclared.pipe(Effect.scoped, Effect.orDie),
+  );
 
   it.effect("fails when the directory has no vite.config", () =>
     Effect.scoped(rejectsMissingConfig),

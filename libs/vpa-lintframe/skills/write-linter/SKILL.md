@@ -1,11 +1,11 @@
 ---
 name: write-linter
-description: Use when writing a linter that is a vpa tool with @r_masseater/vpa-lintframe, so that its key in vite.config.ts takes extends, plugins, rules, overrides and ignores, it picks its files from Git, remembers findings per file and runs rules written in TypeScript or in Rust from the same plugins, or when such a linter fails with an unknown rule id, a warn entry, overrides in a repository-wide linter or an addon built for another version.
+description: Use when writing a linter that is a vpa tool with @r_masseater/vpa-lintframe, so that its key in vite.config.ts takes extends, plugins, rules, overrides and ignores, it picks its files from Git, remembers findings per file and runs rules written in TypeScript or in Rust from the same plugins, or when such a linter fails with an unknown rule id, a warn entry, options that a rule does not take, a setting without effect, overrides in a repository-wide linter or an addon built for another version.
 ---
 
 # write-linter
 
-`defineLinter` takes how the linter reads its files and returns the settings schema, the `check` for `defineTool`, and the functions that define rules and plugins. The frame folds the settings, picks the files, leaves out those whose findings it remembers, groups the rest by the rules that apply and hands the groups to `lint`.
+`defineLinter` takes how the linter reads its files and returns the settings schema, the `check` for `defineTool`, and the functions that define rules and plugins. The frame folds the settings, picks the files, leaves out those whose findings it remembers, groups the rest by the rules that apply and hands the groups to `lint`, which returns `{ findings }`.
 
 ## 前提
 
@@ -66,7 +66,13 @@ The key takes the linter's own fields and five more.
 
 The linter's own fields are layered in the same order. An object is merged key by key at every depth, and any other value, a list included, replaces the one below it.
 
-An id that no plugin has fails before any file is read. `resolve` returns the rules that apply to one file, which is how a test checks the folding. `plan` returns the groups for a list of paths that the caller gives, without asking Git or the disk, together with the number of rules that the settings switch on. It serves input that is no file of the repository, such as a commit message or the text in an editor.
+A list that a repository writes can join the one that it received instead: `merge` of `defineLinter` takes one function for each such field.
+
+Settings that do nothing fail before any file is linted, in `check`, `plan` and `resolve` alike: an id that no plugin has, options that the rule does not take, one plugin name for two plugins in different layers, an `"off"` that an `overrides` entry of a lower layer undoes, and a glob of `ignores` or `overrides` that changes nothing. The globs that come through `extends` are not judged.
+
+A rule written in TypeScript declares its options beside `meta` as `options: Schema.Struct({ ... })` and receives the decoded value. A rule without `options` takes none.
+
+`resolve` returns the rules that apply to one file, which is how a test checks the folding. `plan` returns the groups for a list of paths that the caller gives, together with the number of rules that the settings switch on. It serves input that is no file of the repository, such as a commit message or the text in an editor.
 
 `linter.rules` gives the tool its `--rules`, which prints each rule that is on, its description, the globs it applies to after `overrides` and `ignores`, and the number of files they pick.
 
@@ -97,8 +103,9 @@ Nothing is kept about a file that was written during the check. Nothing at all i
 
 The frame knows only these inputs, so the linter keeps to the following.
 
-- A rule that looks at anything other than the file it reports on, such as another file, the network or the clock, sets `meta.readsOtherFiles: true`, or `const READS_OTHER_FILES: bool = true;` in Rust. It runs on every check.
-- Such a rule reads the other files from `root`. `groups` holds only the files that are left to lint.
+- A rule that looks at anything other than the file it reports on, such as another file, the network or the clock, sets `meta.readsOtherFiles: true`, or `const READS_OTHER_FILES: bool = true;` in Rust. It runs on every check, unless `lint` names what was read.
+- `lint` can return `reads` beside `findings`: for a file, the other paths that its check looked at, whether it read the content, listed the folder or found nothing there. The findings of that file are then kept until one of these paths looks different. `checkNative` passes on the `reads` of a Rust plugin whose `run` returns `Found { findings, reads }`.
+- Such a rule reads the other files from `root`. `groups` holds only the files that are left to lint, and `asked` those of them that stay in the report.
 - What the linter reports by itself, under an id that is no rule, is about the file being linted and follows from that file and its rules alone.
 - On a file whose findings are kept, only the rules that read other files run. When the linter then reports something by itself, the frame lints that file again with all of its rules. With fewer rules it may report too much, such as a directive that looks unused, but it must not leave out what those rules cause.
 
@@ -111,7 +118,7 @@ A Rust rule implements `Rule` of the `vpa-lintframe` crate, and `plugin!` turns 
 crate-type = ["cdylib"]
 
 [dependencies]
-vpa-lintframe = { git = "https://github.com/masseater/vpa", tag = "vpa-lintframe-v0.12.0" }
+vpa-lintframe = { git = "https://github.com/masseater/vpa", tag = "vpa-lintframe-v0.16.0" }
 memchr = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -164,17 +171,17 @@ impl Rule for NoTodo {
 plugin!(NoTodo);
 ```
 
-`Options` is the type of the options that the settings give the rule, read before `check` runs. A rule without options takes `NoOptions`, which accepts only an empty object. Options that do not fit the type fail the check with `<rule> failed: could not read the options: <reason>`.
+`Options` is the struct that serde reads the options of the rule into. A rule without options takes `NoOptions`. The frame asks the addon about every entry that the settings write, and a name that the struct does not have, a missing one or a value of another type fails the check with its place and the names that the rule takes. A plugin that writes its `Meta` itself gives `options: Options::of::<Word>()`.
 
 `file.finding` takes the range in bytes of the file's text and gives the line, column and length that the output shows, counted in UTF-16 units without the byte order mark. A range over several lines is as long as its part on the first one. For a text that is not a `File`, such as one that the linter normalized before parsing it, `Lines::new(text).place(bytes)` gives the same three numbers.
 
 Set `fix` where the correction is certain. `file.fix` takes the range in bytes of the file's text too. `--fix` of the linter writes it, as <skill:@r_masseater/vpa#write-tool> describes for a `fix` returned by TypeScript.
 
-`plugin!(NoTodo, NoFixme)` exports several rules, which share one `Read` type because they get the same input. The frame refuses to load a plugin in which two rules have the same name, since only the first of them would run. A plugin that knows its rules only at run time, such as one that wraps another linter, exports `plugin!(rules: described, check: run)`. `described()` returns a `Vec<Meta>`, and `run(&Input<Read>, &[Call])` gets all the rules to run at once and returns the findings of each in the same order, so it can parse a file once for all of them. A rule that cannot handle its input returns `Err(Refused::new(reason))`, and the check fails with `<rule> failed: <reason>`. A rule that panics fails the check with `<rule> panicked: <message>` and prints the panic, unless the release profile sets `panic = "abort"`, which ends Node.js. To see the time of each rule in the trace of the linter, open `tracing` spans in the rules, turn on the feature `telemetry` of the crate and write `vpa_lintframe::telemetry!();` once beside `plugin!`.
+`plugin!(NoTodo, NoFixme)` exports several rules, which share one `Read` type because they get the same input. The frame refuses to load a plugin in which two rules have the same name, since only the first of them would run. A plugin that knows its rules only at run time, such as one that wraps another linter, exports `plugin!(rules: described, check: run)`. `described()` returns a `Vec<Meta>`, and `run(&Input<Read>, &[Call])` gets all the rules to run at once and returns the findings of each in the same order, or `Found` to name what it read as well, so it can parse a file once for all of them. A rule that cannot handle its input returns `Err(Refused::new(reason))`. The check then fails with the rule, the first file that causes it and the reason, and so does a rule that panics, unless the release profile sets `panic = "abort"`, which ends Node.js. To see the time of each rule in the trace of the linter, open `tracing` spans in the rules, turn on the feature `telemetry` of the crate and write `vpa_lintframe::telemetry!();` once beside `plugin!`.
 
 Put a module next to the `Cargo.toml` and export `linter.nativePlugin(import.meta.url)` from it. In a repository, the frame builds the crate with Cargo before the check, in the dev profile with its dependencies optimised. After an edit of a rule it rebuilds in under a second, where the release profile takes about 6 seconds, and checks about 10 times as fast as the plain dev profile. A published package carries the addon that `build-addon --profile release` builds, and the frame loads it from the package's `native` directory, or else from the platform package `<package>-<platform>` (such as `@scope/words-linux-x64-gnu`) whose `main` is the addon.
 
-The linter picks the Rust rules of a group with `isNativeRule(active.rule)` and hands them all to one `checkNative({ root, files, read })(rules)` from `@r_masseater/vpa-lintframe/addon`. `Read` is the type of `read`, so a linter that reads files in TypeScript also has a crate that declares that type.
+The linter picks the Rust rules of a group with `isNativeRule(active.rule)` and hands them all to one `checkNative({ root, files, read })(rules)` from `@r_masseater/vpa-lintframe/addon`, which returns `{ findings, reads }`. `Read` is the type of `read`, so a linter that reads files in TypeScript also has a crate that declares that type.
 
 ## Common Mistakes
 

@@ -5,8 +5,8 @@ import { Effect, Layer, Schema, String as Str } from "effect";
 import { Command } from "effect/cli";
 import { TestConsole } from "effect/testing";
 
-import { commandLineOf } from "./run-tool.ts";
-import { defineTool, registeredTool } from "./tool.ts";
+import { commandOf } from "./command-line.ts";
+import { defineTool } from "./tool.ts";
 
 /** @hime5 vpa.test.list-rules.version */
 const VERSION = "0.0.0";
@@ -15,7 +15,10 @@ const VERSION = "0.0.0";
 const DEFINITION = {
   module: import.meta.url,
   settings: Schema.Struct({}),
-};
+  takes: "pathspecs",
+  fixes: false,
+  check: () => Effect.die("it was not asked to check"),
+} as const;
 
 /** @hime5 vpa.test.list-rules.linter */
 const linter = defineTool({
@@ -35,16 +38,15 @@ const plain = defineTool({
   manifest: { name: "@vpa-test/lists-nothing", version: VERSION },
 });
 
-const listed = Effect.fn(function* listed(key: string) {
-  const tool = yield* Effect.fromOption(registeredTool(key));
-  yield* Command.runWith(commandLineOf(tool), { version: VERSION })(["--rules"]);
+const listed = Effect.fn(function* listed(tool: Parameters<typeof commandOf>[0]) {
+  yield* Command.runWith(commandOf(tool), { version: VERSION })(["--rules"]);
   return yield* TestConsole.logLines;
 });
 
 layer(Layer.mergeAll(fixtureLayer, TestConsole.layer))("listing the rules of a tool", (it) => {
   it.effect("shows what each rule checks and where, and checks nothing", () =>
     Effect.gen(function* lists() {
-      const lines = yield* Effect.orDie(listed(linter.key));
+      const lines = yield* Effect.orDie(listed(linter));
       deepStrictEqual(lines, [
         "lists-rules: 1 個のルールが有効\n  words/todo\n    Leaves no TODO\n    *.md, !old/** の 2 ファイル",
       ]);
@@ -53,8 +55,9 @@ layer(Layer.mergeAll(fixtureLayer, TestConsole.layer))("listing the rules of a t
 
   it.effect("fails for a tool without rules", () =>
     Effect.gen(function* refuses() {
-      const failure = yield* listed(plain.key).pipe(Effect.flip);
-      assertTrue(Str.includes("一覧にできるルールが無い")(String(failure)));
+      yield* listed(plain).pipe(Effect.flip);
+      const told = yield* TestConsole.errorLines;
+      assertTrue(Str.includes("--rules")(String(told)));
     }),
   );
 });

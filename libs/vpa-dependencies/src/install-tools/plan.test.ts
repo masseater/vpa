@@ -7,10 +7,11 @@ import {
   Fiber,
   Function as Fn,
   Option,
+  Record as Rec,
   String as Str,
   pipe,
 } from "effect";
-import { boolean, constantFrom, integer, oneof, record, tuple } from "fast-check";
+import { boolean, constantFrom, integer, oneof, record, subarray, tuple } from "fast-check";
 
 import type { Settings } from "#/settings.ts";
 
@@ -83,6 +84,16 @@ interface InvalidPlan {
   readonly platform: string;
   readonly hasCustomBase: boolean;
   readonly hasAssets: boolean;
+}
+
+/** @hime5 vpa-dependencies.test.plan.valued-plan */
+interface ValuedPlan {
+  readonly platform: string;
+  readonly isListed: boolean;
+  readonly isValued: boolean;
+  readonly isAlike: boolean;
+  readonly files: readonly string[];
+  readonly values: readonly string[];
 }
 
 /** @hime5 vpa-dependencies.test.plan.claims */
@@ -205,6 +216,87 @@ const sectionForInvalidPlan = (plan: InvalidPlan): Settings => {
   return { [plan.repo]: { version: plan.version } };
 };
 
+/** @hime5 vpa-dependencies.test.plan.sha256-length */
+const SHA256_LENGTH = 64;
+
+const sha256For = (platform: string): string =>
+  pipe(Str.replaceAll(/[^a-f0-9]/gu, "")(platform), Str.padEnd(SHA256_LENGTH, "0"));
+
+const fileFor = (platform: string): string => `demo-${platform}.tar.gz`;
+
+const valuedPlatforms = ({ isAlike, files, values }: ValuedPlan): readonly string[] => {
+  if (isAlike) {
+    return files;
+  }
+  return values;
+};
+
+const forEachOf = (
+  platforms: readonly string[],
+  textFor: (platform: string) => string,
+): Readonly<Record<string, string>> =>
+  pipe(
+    platforms,
+    Arr.map((platform) => [platform, textFor(platform)] as const),
+    Rec.fromEntries,
+  );
+
+const withFiles = (source: Settings[string], plan: ValuedPlan): Settings[string] => {
+  if (plan.isListed) {
+    return source;
+  }
+  return { ...source, assets: forEachOf(plan.files, fileFor) };
+};
+
+const withValues = (source: Settings[string], plan: ValuedPlan): Settings[string] => {
+  if (!plan.isValued) {
+    return source;
+  }
+  return { ...source, sha256: forEachOf(valuedPlatforms(plan), sha256For) };
+};
+
+const sectionForValuedPlan = (plan: ValuedPlan): Settings => ({
+  "acme/demo": withValues(withFiles({ version: "1.2.3" }, plan), plan),
+});
+
+const complainsAbout = (plan: ValuedPlan): readonly string[] => {
+  const { platform, files, isListed, isValued } = plan;
+  const values = valuedPlatforms(plan);
+  const isMissing = !Arr.contains(values, platform);
+  if (isListed && isValued && isMissing) {
+    return ["acme/demo", platform];
+  }
+  const differing = pipe(
+    PLATFORMS,
+    Arr.filter((each) => Arr.contains(files, each) !== Arr.contains(values, each)),
+  );
+  if (!isListed && isValued && Arr.isReadonlyArrayNonEmpty(differing)) {
+    return ["acme/demo", ...differing];
+  }
+  return [];
+};
+
+const expectedOf = (plan: ValuedPlan): readonly unknown[] => {
+  const { platform, files, isListed, isValued } = plan;
+  if (Arr.isReadonlyArrayNonEmpty(complainsAbout(plan))) {
+    return [];
+  }
+  if (!isListed && !Arr.contains(files, platform)) {
+    return [];
+  }
+  const url = pipe(
+    `https://github.com/acme/demo/releases/download/v1.2.3/${fileFor(platform)}`,
+    Option.liftPredicate(() => !isListed),
+    Option.getOrElse(() => ""),
+  );
+  const sha256 = pipe(
+    sha256For(platform),
+    Option.liftPredicate(() => isValued),
+    Option.getOrElse(() => ""),
+  );
+  return [{ name: "acme/demo", version: "1.2.3", platform, url, sha256, bins: ["demo"] }];
+};
+
 const claimedPlatform = (isHere: boolean): string => {
   if (isHere) {
     return "linux-x64";
@@ -243,6 +335,7 @@ const plannedIn = (
         version: entry.version,
         platform: entry.platform,
         url: Option.getOrElse(entry.url, () => ""),
+        sha256: Option.getOrElse(entry.sha256, () => ""),
         bins: [...entry.bins],
       })),
     ),
@@ -302,6 +395,7 @@ oracleProperty({
           version: plan.version,
           platform: plan.platform,
           url: "",
+          sha256: "",
           bins: [...expectedBins],
         },
       ];
@@ -317,6 +411,7 @@ oracleProperty({
           version: plan.version,
           platform: plan.platform,
           url: `https://github.com/${name}/releases/download/v${plan.version}/${plan.repo}-${plan.version}.tar.gz`,
+          sha256: "",
           bins: [...expectedBins],
         },
       ];
@@ -327,6 +422,7 @@ oracleProperty({
         version: plan.version,
         platform: plan.platform,
         url: `https://downloads.example.com/${plan.version}/${plan.repo}-${plan.version}.tar.gz`,
+        sha256: "",
         bins: [...expectedBins],
       },
     ];
@@ -394,6 +490,54 @@ oracleProperty({
       checkpoint: "result",
       law: `planTools rejects invalid tool config with ${expected.expectedPhrase}`,
       expected: { failed: expected.failed, hasExpectedPhrase: true },
+    }),
+});
+
+oracleProperty({
+  id: "vpa-dependencies.plan-tools.values-of-every-platform",
+  owns: ["src/install-tools/plan.ts#planTools"],
+  law: {
+    statement:
+      "A tool with sha256 is planned with the value of this platform. It fails naming the tool and the platform when it has no value for this platform, and it fails naming the tool and every differing platform, wherever it runs, when assets and sha256 name different platforms. A tool without sha256 is planned with no value.",
+    authority: AUTHORITY,
+    limits: "Evaluated on one GitHub release with any set of platforms in assets and sha256.",
+  },
+  histories: {
+    arbitrary: record({
+      platform: platformArb,
+      isListed: boolean(),
+      isValued: boolean(),
+      isAlike: boolean(),
+      files: subarray([...PLATFORMS]),
+      values: subarray([...PLATFORMS]),
+    }),
+    runs: RUNS,
+    fixedSeeds: FIXED_SEEDS,
+  },
+  model: (plan) => ({ planned: expectedOf(plan), named: complainsAbout(plan) }),
+  driver: (plan, observe) =>
+    plannedIn(sectionForValuedPlan(plan), plan.platform).pipe(
+      Effect.tap((exit) =>
+        Effect.sync(() => {
+          const message = failureMessageOf(exit);
+          observe("result", {
+            planned: Exit.match(exit, { onSuccess: Fn.identity, onFailure: () => [] }),
+            named: pipe(
+              ["acme/demo", ...PLATFORMS],
+              Arr.filter((name) => Str.includes(name)(message)),
+            ),
+          });
+        }),
+      ),
+      Effect.asVoid,
+      Effect.runPromise,
+    ),
+  check: (_plan, observations, expected) =>
+    checkField({
+      observations,
+      checkpoint: "result",
+      law: "planTools takes a value for every platform it installs on",
+      expected,
     }),
 });
 

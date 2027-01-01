@@ -1,4 +1,5 @@
-import { Predicate, Schema } from "effect";
+import { Array as Arr, Predicate, Schema, SchemaAST, SchemaParser } from "effect";
+import type { Effect, SchemaIssue } from "effect";
 
 /** @hime5 vpa-lintframe.settings.scope */
 export type Scope = "file" | "repository";
@@ -9,12 +10,16 @@ export type RuleOptions = Readonly<Record<string, unknown>>;
 /** @hime5 vpa-lintframe.settings.rule-entry */
 export type RuleEntry = "off" | "error" | readonly ["error", RuleOptions];
 
+/** @hime5 vpa-lintframe.settings.fields */
+export type Fields = Readonly<Record<string, Schema.Codec<unknown, unknown>>>;
+
 /** @hime5 vpa-lintframe.settings.rule-meta */
 export interface RuleMeta {
   readonly meta: {
     readonly description: string;
     readonly readsOtherFiles?: boolean;
   };
+  readonly options?: Schema.Struct<Fields>;
 }
 
 export interface Plugin<Rule> {
@@ -44,10 +49,19 @@ export type LintSettings<Rule, Own> = Own &
     readonly extends?: readonly LintSettings<Rule, Own>[];
   };
 
-const isRuleMeta = (value: unknown): value is RuleMeta =>
+const isDescribed = (value: unknown): boolean =>
   Predicate.hasProperty(value, "meta") &&
   Predicate.hasProperty(value.meta, "description") &&
   Predicate.isString(value.meta.description);
+
+const isStruct = (value: unknown): boolean =>
+  Schema.isSchema(value) &&
+  Predicate.hasProperty(value, "fields") &&
+  SchemaAST.isObjects(value.ast) &&
+  Arr.isReadonlyArrayEmpty(value.ast.indexSignatures);
+
+const declaresOptions = (value: unknown): boolean =>
+  !Predicate.hasProperty(value, "options") || isStruct(value.options);
 
 /** @hime5 vpa-lintframe.settings.rule-options-schema */
 const RuleOptionsSchema = Schema.Record(Schema.String, Schema.Unknown);
@@ -87,9 +101,24 @@ const NativePluginSchema = Schema.Struct({ native: Schema.String });
 
 /** @internal */
 export const pluginsSchemaOf = <Rule extends RuleMeta>(): Schema.Codec<
-  Readonly<Record<string, Plugin<Rule> | NativePlugin>>
+  Readonly<Record<string, Plugin<Rule> | NativePlugin>>,
+  Readonly<Record<string, unknown>>
 > => {
-  const rule = Schema.declare((value: unknown): value is Rule => isRuleMeta(value));
+  const rule = Schema.declare((value: unknown): value is Rule => isDescribed(value), {
+    message: "ルールの meta.description に説明を書く",
+  }).check(
+    Schema.makeFilter(declaresOptions, { message: "ルールの options は Schema.Struct で書く" }),
+  );
   const plugin = Schema.Struct({ rules: Schema.Record(Schema.String, rule) });
-  return Schema.Record(Schema.String, Schema.Union([plugin, NativePluginSchema]));
+  const either = Schema.declareConstructor<Plugin<Rule> | NativePlugin, unknown>()(
+    [],
+    () =>
+      (input, _self, options): Effect.Effect<Plugin<Rule> | NativePlugin, SchemaIssue.Issue> => {
+        if (Predicate.hasProperty(input, "native")) {
+          return SchemaParser.decodeUnknownEffect(NativePluginSchema)(input, options);
+        }
+        return SchemaParser.decodeUnknownEffect(plugin)(input, options);
+      },
+  );
+  return Schema.Record(Schema.String, either);
 };

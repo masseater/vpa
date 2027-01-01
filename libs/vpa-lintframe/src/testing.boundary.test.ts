@@ -30,11 +30,12 @@ const lint: Lint = ({ root, groups }) =>
           .pipe(Effect.map((text) => ({ file, isLeft: Str.includes("TODO")(text) }))),
       { concurrency: 1 },
     ).pipe(Effect.orDie);
-    return pipe(
+    const findings = pipe(
       found,
       Arr.filter(({ isLeft }) => isLeft),
       Arr.map(({ file }) => ({ rule: "words/todo", file, message: "TODO is left" })),
     );
+    return { findings };
   });
 
 /** @hime5 vpa-lintframe.test.testing.linter */
@@ -51,6 +52,8 @@ const words = defineTool({
   manifest: { name: "@vpa-test/words", version: "0.0.0" },
   module: import.meta.url,
   settings: linter.settings,
+  takes: "pathspecs",
+  fixes: false,
   check: linter.check,
 });
 

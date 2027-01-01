@@ -1,13 +1,24 @@
 import { layer as platformLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
-import { Array as Arr, Cause, Effect, Exit, FileSystem, Layer, Path, Ref, Schema } from "effect";
+import {
+  Array as Arr,
+  Cause,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Path,
+  PlatformError,
+  Ref,
+  Schema,
+} from "effect";
 import { FetchHttpClient } from "effect/http";
 
 import { checksFailed } from "./errors.ts";
 import type { ToolError } from "./errors.ts";
 import { installIn } from "./install.ts";
-import { defineTool } from "./tool.ts";
+import { defineInstaller } from "./tool.ts";
 import type { InstallServices } from "./tool.ts";
 
 /** @hime5 vpa.test.install.installs */
@@ -19,30 +30,37 @@ interface Installed {
   readonly exit: Exit.Exit<void, ToolError>;
 }
 
+/** @hime5 vpa.test.install.all */
+const ALL = ["first", "second", "third"];
+
 /** @hime5 vpa.test.install.no-network */
-const NO_NETWORK = checksFailed("words: no network");
+const NO_NETWORK = checksFailed("ネットワークが無い\nあとで動かす");
 
-/** @hime5 vpa.test.install.no-space */
-const NO_SPACE = checksFailed("words: no space");
+/** @hime5 vpa.test.install.no-permission */
+const NO_PERMISSION = PlatformError.systemError({
+  _tag: "PermissionDenied",
+  module: "FileSystem",
+  method: "makeDirectory",
+  pathOrDescriptor: "/opt/words",
+});
 
-const installed = (installs: Installs): Effect.Effect<Installed, never, InstallServices> =>
+const installed = (
+  installs: Installs,
+  config = "export default { first: {}, second: {}, third: {} };\n",
+): Effect.Effect<Installed, never, InstallServices> =>
   Effect.gen(function* installOf() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const names = yield* Ref.make<readonly string[]>([]);
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-install-" });
-    yield* fs.writeFileString(
-      path.join(root, "vite.config.ts"),
-      "export default { first: {}, second: {}, third: {} };\n",
-    );
+    yield* fs.writeFileString(path.join(root, "vite.config.ts"), config);
     yield* Effect.forEach(
-      ["first", "second", "third"],
+      ALL,
       (key) =>
         Effect.sync(() =>
-          defineTool({
+          defineInstaller({
             key,
-            manifest: { name: key, version: "1.0.0" },
-            module: import.meta.url,
+            manifest: { name: `@own/${key}-tool`, version: "1.0.0" },
             settings: Schema.Struct({}),
             install: () =>
               Ref.update(names, Arr.append(key)).pipe(Effect.andThen(installs[key] ?? Effect.void)),
@@ -56,22 +74,40 @@ const installed = (installs: Installs): Effect.Effect<Installed, never, InstallS
   }).pipe(Effect.scoped, Effect.orDie);
 
 layer(Layer.merge(platformLayer, FetchHttpClient.layer))("installIn", (it) => {
-  it.effect("runs the installs after one that fails, and gives its failure as it is", () =>
+  it.effect("runs the installs after one that fails, and names the tool that failed", () =>
     Effect.gen(function* oneFails() {
       const got = yield* installed({ first: Effect.fail(NO_NETWORK) });
-      deepStrictEqual(got, { ran: ["first", "second", "third"], exit: Exit.fail(NO_NETWORK) });
+      deepStrictEqual(got, {
+        ran: ALL,
+        exit: Exit.fail(checksFailed("first-tool: ネットワークが無い\n  あとで動かす")),
+      });
     }),
   );
 
-  it.effect("names every failure when several installs fail", () =>
-    Effect.gen(function* twoFail() {
+  it.effect("names the tool of every failure, whatever kind of failure it is", () =>
+    Effect.gen(function* allFail() {
       const got = yield* installed({
-        first: Effect.fail(NO_NETWORK),
-        third: Effect.fail(NO_SPACE),
+        first: Effect.fail(NO_PERMISSION),
+        second: Effect.die(new TypeError("no such field")),
+        third: Effect.fail(NO_NETWORK),
       });
       deepStrictEqual(got, {
-        ran: ["first", "second", "third"],
-        exit: Exit.fail(checksFailed("words: no network\nwords: no space")),
+        ran: ALL,
+        exit: Exit.fail(
+          checksFailed(
+            `first-tool: ${NO_PERMISSION.message}\nsecond-tool: TypeError: no such field\nthird-tool: ネットワークが無い\n  あとで動かす`,
+          ),
+        ),
+      });
+    }),
+  );
+
+  it.effect("names the tool that vite.config.ts imports without settings for it", () =>
+    Effect.gen(function* noSettings() {
+      const got = yield* installed({}, "export default { first: {}, third: {} };\n");
+      deepStrictEqual(got, {
+        ran: ["first", "third"],
+        exit: Exit.fail(checksFailed("second-tool: vite.config.ts に second の設定が無い")),
       });
     }),
   );

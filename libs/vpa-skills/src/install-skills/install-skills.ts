@@ -73,6 +73,9 @@ const linksOf =
     return resolveLocal(root)({ directory: key, skills: source.skills });
   };
 
+const isSameMessage = (one: InstallError, other: InstallError): boolean =>
+  one.message === other.message;
+
 const onlyOne = ([name, links]: readonly [string, Arr.NonEmptyReadonlyArray<Link>]): Result.Result<
   Link,
   VpaError
@@ -109,7 +112,7 @@ export const linkSkills = (
     );
     const before = yield* readLinks(root);
     const [linked, refused] = yield* Effect.partition(links, linkInto(before), { concurrency: 1 });
-    const failures = [...unresolved, ...clashes, ...refused];
+    const failures = [...Arr.dedupeWith(unresolved, isSameMessage), ...clashes, ...refused];
     if (Arr.isReadonlyArrayEmpty(failures)) {
       const cached = yield* Effect.option(cache);
       yield* unlinkOthers(before, [root, ...Option.toArray(cached)], links);
