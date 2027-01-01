@@ -196,9 +196,6 @@ const RUST_PLUGIN = new URL("../test-plugin/Cargo.toml", import.meta.url).href;
 /** @hime5 vpa-lintframe.test.define-linter.named-twice */
 const NAMED_TWICE = new URL("../test-plugin-twice/Cargo.toml", import.meta.url).href;
 
-/** @hime5 vpa-lintframe.test.define-linter.native-timeout */
-const NATIVE_TIMEOUT = 600_000;
-
 /** @hime5 vpa-lintframe.test.define-linter.long-ago */
 const LONG_AGO = 1_577_836_800;
 
@@ -691,35 +688,25 @@ layer(fixtureLayer)("defineLinter", (it) => {
 });
 
 layer(fixtureLayer)("a rule written in Rust", (it) => {
-  it.effect("runs from the same plugins and rules", () => native, { timeout: NATIVE_TIMEOUT });
+  it.effect("runs from the same plugins and rules", () => native);
 
-  it.effect("gets its own options and reports under its own id", () => nativeOptions, {
-    timeout: NATIVE_TIMEOUT,
-  });
+  it.effect("gets its own options and reports under its own id", () => nativeOptions);
 
-  it.effect("fails the check with the name of the rule that fails", () => nativeFailure, {
-    timeout: NATIVE_TIMEOUT,
-  });
+  it.effect("fails the check with the name of the rule that fails", () => nativeFailure);
 
-  it.effect("keeps its fix, counted in the text of the file", () => nativeFix, {
-    timeout: NATIVE_TIMEOUT,
-  });
+  it.effect("keeps its fix, counted in the text of the file", () => nativeFix);
 
   it.effect(
     "is loaded from the platform package of a published plugin, with its metadata",
     () => platformPackage,
-    { timeout: NATIVE_TIMEOUT },
   );
 
   it.effect(
     "is loaded from the published plugin itself before its platform package",
     () => bundledAddon,
-    { timeout: NATIVE_TIMEOUT },
   );
 
-  it.effect("refuses a plugin with two rules of one name", () => namedTwice, {
-    timeout: NATIVE_TIMEOUT,
-  });
+  it.effect("refuses a plugin with two rules of one name", () => namedTwice);
 });
 
 layer(fixtureLayer)("a plan", (it) => {

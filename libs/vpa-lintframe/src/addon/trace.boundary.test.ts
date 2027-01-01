@@ -160,32 +160,26 @@ layer(fixtureLayer, { excludeTestServices: true, timeout: TIMEOUT })(
     it.effect.each([
       { asked: [CHECKED], failed: false },
       { asked: [CHECKED, REFUSED], failed: true },
-    ])(
-      "are recorded under the span of the call, failed: $failed",
-      ({ asked, failed }) =>
-        Effect.gen(function* records() {
-          const addon = yield* tracedAddon;
-          const run = yield* traced(check(Effect.succeed(addon), asked));
-          const over = {
-            name: "probe.native",
-            under: "",
-            attributes: { "probe.files": FILES },
-            inside: true,
-          };
-          deepStrictEqual(run, { failed, spans: spansUnder(over) });
-        }),
-      TIMEOUT,
+    ])("are recorded under the span of the call, failed: $failed", ({ asked, failed }) =>
+      Effect.gen(function* records() {
+        const addon = yield* tracedAddon;
+        const run = yield* traced(check(Effect.succeed(addon), asked));
+        const over = {
+          name: "probe.native",
+          under: "",
+          attributes: { "probe.files": FILES },
+          inside: true,
+        };
+        deepStrictEqual(run, { failed, spans: spansUnder(over) });
+      }),
     );
 
-    it.effect(
-      "are not collected while no tracer keeps them",
-      () =>
-        Effect.gen(function* collectsNothing() {
-          const addon = yield* tracedAddon;
-          yield* check(Effect.succeed(addon), [CHECKED]);
-          strictEqual(addon.takeSpans(), "[]");
-        }),
-      TIMEOUT,
+    it.effect("are not collected while no tracer keeps them", () =>
+      Effect.gen(function* collectsNothing() {
+        const addon = yield* tracedAddon;
+        yield* check(Effect.succeed(addon), [CHECKED]);
+        strictEqual(addon.takeSpans(), "[]");
+      }),
     );
   },
 );
@@ -193,28 +187,25 @@ layer(fixtureLayer, { excludeTestServices: true, timeout: TIMEOUT })(
 layer(fixtureLayer, { excludeTestServices: true, timeout: TIMEOUT })(
   "the spans of a rule plugin",
   (it) => {
-    it.effect(
-      "are recorded under one span for the plugin",
-      () =>
-        Effect.gen(function* recordsRules() {
-          const { rules } = yield* loadNativePlugin(PLUGIN).pipe(Effect.orDie);
-          const rule = yield* Effect.fromOption(Rec.get(rules, "no-todo")).pipe(Effect.orDie);
-          const files = [
-            { path: "a.md", text: "TODO" },
-            { path: "b.md", text: "" },
-          ];
-          const run = yield* traced(
-            checkNative({ root: "/", files, read: {} })([{ id: "no-todo", rule, options: {} }]),
-          );
-          const over = {
-            name: "vpa-lintframe.check_rules",
-            under: "",
-            attributes: { "vpa-lintframe.addon": rule.native.file, "vpa-lintframe.rules": 1 },
-            inside: true,
-          };
-          deepStrictEqual(run, { failed: false, spans: spansUnder(over) });
-        }),
-      TIMEOUT,
+    it.effect("are recorded under one span for the plugin", () =>
+      Effect.gen(function* recordsRules() {
+        const { rules } = yield* loadNativePlugin(PLUGIN).pipe(Effect.orDie);
+        const rule = yield* Effect.fromOption(Rec.get(rules, "no-todo")).pipe(Effect.orDie);
+        const files = [
+          { path: "a.md", text: "TODO" },
+          { path: "b.md", text: "" },
+        ];
+        const run = yield* traced(
+          checkNative({ root: "/", files, read: {} })([{ id: "no-todo", rule, options: {} }]),
+        );
+        const over = {
+          name: "vpa-lintframe.check_rules",
+          under: "",
+          attributes: { "vpa-lintframe.addon": rule.native.file, "vpa-lintframe.rules": 1 },
+          inside: true,
+        };
+        deepStrictEqual(run, { failed: false, spans: spansUnder(over) });
+      }),
     );
   },
 );

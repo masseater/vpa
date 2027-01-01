@@ -1,0 +1,25 @@
+import { Effect, Option } from "effect";
+
+import type { Settings } from "#/settings.ts";
+
+import type { InstallError, InstallServices } from "./cached.ts";
+import type { Linked } from "./install-tools.ts";
+import { plannedTools } from "./planned-tools.ts";
+
+/** @internal */
+export const installTools = (
+  root: string,
+  settings: Settings,
+): Effect.Effect<Option.Option<Linked>, InstallError, InstallServices> =>
+  plannedTools(settings).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.succeedNone,
+        onSome: (planned) =>
+          Effect.promise(() => import("./install-tools.ts")).pipe(
+            Effect.flatMap(({ installPlanned }) => installPlanned(root, settings)(planned)),
+            Effect.asSome,
+          ),
+      }),
+    ),
+  );

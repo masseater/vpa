@@ -35,6 +35,12 @@ const TREELINT: ReturnType<typeof defineTool<typeof KEY, Frame["settings"]["Type
     rules: LINTER.rules,
   });
 
+declare module "vite" {
+  interface UserConfig {
+    readonly treelint?: Frame["settings"]["Type"];
+  }
+}
+
 /** @stability experimental */
 export const treelint = (): typeof TREELINT => TREELINT;
 

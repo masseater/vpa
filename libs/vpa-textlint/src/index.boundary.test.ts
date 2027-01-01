@@ -26,7 +26,7 @@ const loadsNoCheck = Effect.gen(function* loadsNoCheck() {
     ["--input-type=module", "--eval", LOAD_ENTRY, import.meta.resolve("./index.ts")],
     { cwd: "." },
   );
-  strictEqual(loaded, "index.ts package.json settings.ts");
+  strictEqual(loaded, "index.ts package.json settings.ts textlint-tool.ts");
 });
 
 layer(nodeLayer)("vpa-textlint", (it) => {

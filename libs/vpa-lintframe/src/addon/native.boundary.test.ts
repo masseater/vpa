@@ -72,9 +72,6 @@ const MOST_FILES = 4;
 /** @hime5 vpa-lintframe.test.native.runs */
 const RUNS = 300;
 
-/** @hime5 vpa-lintframe.test.native.timeout */
-const TIMEOUT = 600_000;
-
 /** @hime5 vpa-lintframe.test.native.json */
 const JsonSchema = Schema.fromJsonString(Schema.Unknown);
 
@@ -168,9 +165,5 @@ const answersAsCounted = Effect.gen(function* answersAsCounted() {
 });
 
 layer(fixtureLayer)("a rule written in Rust", (it) => {
-  it.effect(
-    "finds a word at the UTF-16 range that JavaScript counts",
-    () => answersAsCounted,
-    TIMEOUT,
-  );
+  it.effect("finds a word at the UTF-16 range that JavaScript counts", () => answersAsCounted);
 });

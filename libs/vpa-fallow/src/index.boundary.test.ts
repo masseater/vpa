@@ -113,7 +113,7 @@ const loadsNoCheck = Effect.gen(function* loadsNoCheck() {
     ["--input-type=module", "--eval", LOAD_ENTRY, import.meta.resolve("./index.ts")],
     { cwd: "." },
   );
-  strictEqual(loaded, "index.ts package.json settings.ts");
+  strictEqual(loaded, "fallow-tool.ts index.ts package.json settings.ts");
 });
 
 layer(nodeLayer)("vpa-fallow", (it) => {

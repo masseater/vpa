@@ -143,7 +143,7 @@ const loadsNoCheck = Effect.gen(function* loadsNoCheck() {
     ["--input-type=module", "--eval", LOAD_ENTRY, import.meta.resolve("./index.ts")],
     { cwd: "." },
   );
-  strictEqual(loaded, "commands.ts index.ts package.json settings.ts");
+  strictEqual(loaded, "commands.ts commitlint-tool.ts index.ts package.json settings.ts");
 });
 
 layer(platformLayer)("vpa-commitlint", (it) => {
