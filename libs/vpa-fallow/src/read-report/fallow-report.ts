@@ -38,12 +38,16 @@ const Locations = Location.pipe(Schema.Array, Schema.optionalKey);
 /** @hime5 vpa-fallow.fallow-report.message */
 const Message = Schema.Struct({ text: Schema.String });
 
+/** @hime5 vpa-fallow.fallow-report.fingerprints */
+const Fingerprints = Schema.Record(Schema.String, Schema.String).pipe(Schema.optionalKey);
+
 /** @hime5 vpa-fallow.fallow-report.reported-result */
 const ReportedResult = Schema.Struct({
   ruleId: Schema.String,
   level: Schema.optionalKey(Schema.String),
   message: Message,
   locations: Locations,
+  partialFingerprints: Fingerprints,
 });
 
 /** @hime5 vpa-fallow.fallow-report.actions */
@@ -87,9 +91,19 @@ const CssAnalytics = Schema.Struct({
   unreferenced_css_classes: UnreferencedCssClass.pipe(Schema.Array, Schema.optionalKey),
 });
 
+/** @hime5 vpa-fallow.fallow-report.detailed */
+const Detailed = Schema.Struct({
+  finding_id: Schema.String,
+  details: Schema.optionalKey(Schema.Unknown),
+});
+
+/** @hime5 vpa-fallow.fallow-report.involved */
+const Involved = Schema.Struct({ files: Schema.Array(Schema.String) });
+
 /** @hime5 vpa-fallow.fallow-report.report */
 const Report = Schema.Struct({
   css_analytics: Schema.optionalKey(CssAnalytics),
+  findings: Detailed.pipe(Schema.Array, Schema.optionalKey),
   ...DeadCode.fields,
   check: Schema.optionalKey(DeadCode),
   gate_outcomes: Schema.Record(Schema.String, Gate),
@@ -98,6 +112,8 @@ const Report = Schema.Struct({
 });
 
 const decodeSarif = Schema.decodeUnknownOption(Schema.fromJsonString(Sarif));
+
+const decodeInvolved = Schema.decodeUnknownOption(Involved);
 
 const decodeReport = Schema.decodeUnknownOption(Schema.fromJsonString(Report));
 
@@ -141,6 +157,7 @@ interface Answer {
 export interface Read {
   readonly args: readonly string[];
   readonly results: readonly Finding[];
+  readonly involved: ReadonlyMap<Finding, readonly string[]>;
   readonly notes: readonly Finding[];
   readonly unreferencedClasses: readonly UnreferencedClass[];
   readonly idle: readonly FallowDiagnostic[];
@@ -152,6 +169,7 @@ export interface Read {
 /** @hime5 vpa-fallow.fallow-report.found */
 interface Found {
   readonly results: readonly SarifResult[];
+  readonly involved: ReadonlyMap<string, readonly string[]>;
   readonly notifications: readonly SarifNotification[];
   readonly diagnostics: readonly FallowDiagnostic[];
   readonly gates: readonly string[];
@@ -165,6 +183,9 @@ const GATE_FAILED = 1;
 
 /** @hime5 vpa-fallow.fallow-report.finished */
 const FINISHED: readonly number[] = [PASSED, GATE_FAILED];
+
+/** @hime5 vpa-fallow.fallow-report.finding-id */
+const FINDING_ID = "fallowFinding/v1";
 
 /** @hime5 vpa-fallow.fallow-report.root */
 const ROOT = ".";
@@ -277,22 +298,34 @@ const FAILING_NOTES: Readonly<Record<string, (found: Found) => readonly Finding[
     ),
 };
 
-const foundIn = (
-  { runs }: typeof Sarif.Type,
-  { gate_outcomes, workspace_diagnostics = [] }: FallowReport,
-): Found => ({
+const involvedIn = ({ findings = [] }: FallowReport): ReadonlyMap<string, readonly string[]> =>
+  new Map(
+    pipe(
+      findings,
+      Arr.map(({ finding_id, details }) =>
+        pipe(
+          decodeInvolved(details),
+          Option.map(({ files }) => [finding_id, files] as const),
+        ),
+      ),
+      Arr.getSomes,
+    ),
+  );
+
+const foundIn = ({ runs }: typeof Sarif.Type, report: FallowReport): Found => ({
   results: pipe(
     runs,
     Arr.flatMap(({ results }) => results),
   ),
+  involved: involvedIn(report),
   notifications: pipe(
     runs,
     Arr.flatMap(({ invocations = [] }) => invocations),
     Arr.flatMap(({ toolExecutionNotifications = [] }) => toolExecutionNotifications),
   ),
-  diagnostics: workspace_diagnostics,
+  diagnostics: report.workspace_diagnostics ?? [],
   gates: pipe(
-    Rec.toEntries(gate_outcomes),
+    Rec.toEntries(report.gate_outcomes),
     Arr.filter(([, { status, enforced }]) => enforced && status === "fail"),
     Arr.map(([gate]) => gate),
   ),
@@ -306,7 +339,21 @@ const failsAt =
       Option.exists((fails) => fails(result)),
     );
 
-const failingResults = ({ results, gates }: Found): readonly Finding[] =>
+/** @hime5 vpa-fallow.fallow-report.failing */
+interface Failing {
+  readonly finding: Finding;
+  readonly files: Option.Option<readonly string[]>;
+}
+
+const filesInvolved =
+  (involved: Found["involved"]) =>
+  ({ partialFingerprints = {} }: SarifResult): Failing["files"] =>
+    pipe(
+      Rec.get(partialFingerprints, FINDING_ID),
+      Option.flatMap((id) => Option.fromUndefinedOr(involved.get(id))),
+    );
+
+const failingResults = ({ results, involved, gates }: Found): readonly Failing[] =>
   pipe(
     results,
     Arr.filter((result) => !isMiscounted(result)),
@@ -318,7 +365,21 @@ const failingResults = ({ results, gates }: Found): readonly Finding[] =>
           Arr.some((gate) => failsAt(gate)(result)),
         ),
     ),
-    Arr.map((result) => findingOf(result)),
+    Arr.map((result) => ({ finding: findingOf(result), files: filesInvolved(involved)(result) })),
+  );
+
+const involvedBy = (failing: readonly Failing[]): Read["involved"] =>
+  new Map(
+    pipe(
+      failing,
+      Arr.map(({ finding, files }) =>
+        pipe(
+          files,
+          Option.map((all) => [finding, all] as const),
+        ),
+      ),
+      Arr.getSomes,
+    ),
   );
 
 /** @hime5 vpa-fallow.fallow-report.said-lines */
@@ -419,9 +480,14 @@ export const readRan = (ran: Ran): Option.Option<Read> =>
     Option.all([decodeSarif(ran.sarif), decodeReport(ran.report)]),
     Option.filter(() => Arr.contains(FINISHED, ran.code)),
     Option.map(([sarif, report]) => ({ report, found: foundIn(sarif, report) })),
-    Option.map(({ report, found }) => ({
+    Option.map(({ report, found }) => ({ report, found, failing: failingResults(found) })),
+    Option.map(({ report, found, failing }) => ({
       args: ran.args,
-      results: failingResults(found),
+      results: pipe(
+        failing,
+        Arr.map(({ finding }) => finding),
+      ),
+      involved: involvedBy(failing),
       notes: notesOf(found, ran),
       idle: idleSettings(found.diagnostics),
       idleLimits: idleThresholds(report.threshold_overrides),

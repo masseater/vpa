@@ -1,8 +1,18 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
-import { Array as Arr, Effect, FileSystem, Path, String as Str, pipe } from "effect";
+import {
+  Array as Arr,
+  ConfigProvider,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  String as Str,
+  pipe,
+} from "effect";
 import type { Scope } from "effect";
+import { TestClock } from "effect/testing";
 
 import { changeLock, readLock } from "./lock.ts";
 import type { Lock } from "./lock.ts";
@@ -135,6 +145,23 @@ const agreesOnTheRemoval = Effect.gen(function* agreesOnTheRemoval() {
   deepStrictEqual(files, []);
 });
 
+/** @hime5 vpa-dependencies.test.lock.keeps-pins-of-both */
+const keepsPinsOfBoth = Effect.gen(function* keepsPinsOfBoth() {
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* rootWith(lockOf("b"));
+  const slow: FileSystem.FileSystem = {
+    ...fs,
+    readFileString: (file) => fs.readFileString(file).pipe(Effect.tap(Effect.sleep("50 millis"))),
+  };
+  yield* Effect.forEach(
+    ["a", "c", "d"],
+    (name) => recordPins(root)({ [`https://example.com/${name}`]: digestOf(name) }),
+    { concurrency: "unbounded" },
+  ).pipe(Effect.provideService(FileSystem.FileSystem, slow), TestClock.withLive);
+  const text = yield* textIn(root);
+  strictEqual(text, lockOf("a", "b", "c", "d"));
+});
+
 /** @hime5 vpa-dependencies.test.lock.keeps-a-newer-pin */
 const keepsANewerPin = Effect.gen(function* keepsANewerPin() {
   const root = yield* rootWith(lockOf("b"));
@@ -176,7 +203,15 @@ const isNoFile = Effect.gen(function* isNoFile() {
   assertTrue(Str.includes("vpa-lock.json cannot be read")(reading));
 });
 
-layer(fixtureLayer)("vpa-lock.json", (it) => {
+/** @hime5 vpa-dependencies.test.lock.own-cache */
+const ownCache = FileSystem.FileSystem.pipe(
+  Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" })),
+  Effect.map((cache) => ConfigProvider.fromUnknown({ XDG_CACHE_HOME: cache })),
+  ConfigProvider.layer,
+  Layer.provideMerge(fixtureLayer),
+);
+
+layer(ownCache)("vpa-lock.json", (it) => {
   it.effect("gains new pins in the order of their URLs and keeps the pins it has", () => addsPins);
 
   it.effect("starts empty and is created with the first pin", () => startsALock);
@@ -191,10 +226,12 @@ layer(fixtureLayer)("vpa-lock.json", (it) => {
 
   it.effect("may be removed by another install before this one does it", () => agreesOnTheRemoval);
 
+  it.effect("gains the pins of every install that runs at the same time", () => keepsPinsOfBoth);
+
   it.effect("is not written when it has none of the replaced pins", () => leavesALockWithoutThem);
 });
 
-layer(fixtureLayer)("a vpa-lock.json that cannot be read", (it) => {
+layer(ownCache)("a vpa-lock.json that cannot be read", (it) => {
   it.effect("is refused and left alone with the marks of a merge conflict", () =>
     refuses(CONFLICT),
   );

@@ -97,6 +97,9 @@ const OFF = "off";
 /** @hime5 vpa-lintframe.test.idle.on */
 const ON = "error";
 
+/** @hime5 vpa-lintframe.test.idle.tuned */
+const TUNED = "tuned";
+
 /** @hime5 vpa-lintframe.test.idle.lines */
 const LINES = [
   ...Rec.keys(GLOBS),
@@ -107,7 +110,7 @@ const LINES = [
 ];
 
 /** @hime5 vpa-lintframe.test.idle.entry-arb */
-const entryArb = constantFrom(ABSENT, OFF, ON);
+const entryArb = constantFrom(ABSENT, OFF, ON, TUNED);
 
 /** @hime5 vpa-lintframe.test.idle.lines-arb */
 const linesArb = array(constantFrom(...LINES), { maxLength: MOST });
@@ -156,6 +159,9 @@ const isMet = (lines: readonly string[], path: string): boolean =>
 const rulesOf = (entry: string): Readonly<Record<string, RuleEntry>> => {
   if (entry === OFF || entry === ON) {
     return Rec.singleton(ID, entry);
+  }
+  if (entry === TUNED) {
+    return Rec.singleton(ID, ["error", {}]);
   }
   return {};
 };
@@ -297,7 +303,7 @@ const lostOffsIn = (plan: Plan): readonly string[] =>
         targetsIn(plan),
         Arr.map((path) => lastWordFor(plan, path)),
         Arr.getSomes,
-        Arr.filter(({ entry, layer }) => entry === ON && layer < off.layer),
+        Arr.filter(({ entry, layer }) => entry !== OFF && layer < off.layer),
         Arr.map(
           ({ place, files }) =>
             `${off.place}: off は効いていない。${place} が ${Arr.join(files, ", ")} で有効にしている。overrides に同じ files で off を書く`,
@@ -307,10 +313,44 @@ const lostOffsIn = (plan: Plan): readonly string[] =>
     Arr.dedupe,
   );
 
+const hiderOf = (plan: Plan, path: string): Option.Option<Word> => {
+  const covering = pipe(
+    overridesIn(plan),
+    Arr.filter(({ files }) => isMet(files, path)),
+  );
+  return pipe(
+    Arr.last(covering),
+    Option.filter(({ entry }) => entry === OFF),
+    Option.orElse(() =>
+      pipe(
+        covering,
+        Arr.findLast(({ entry }) => entry === TUNED && plan.own.entry === TUNED),
+      ),
+    ),
+  );
+};
+
+const lostEntriesIn = (plan: Plan): readonly string[] =>
+  pipe(
+    targetsIn(plan),
+    Arr.map((path) => hiderOf(plan, path)),
+    Option.all,
+    Option.filter(() => plan.own.entry === ON || plan.own.entry === TUNED),
+    Option.filter(Arr.some(({ layer }) => stackedIn(plan)[layer] !== plan.own)),
+    Option.toArray,
+    Arr.flatten,
+    Arr.map(
+      ({ place, files }) =>
+        `["rules"]["${ID}"]: どのファイルにも効いていない。${place} が ${Arr.join(files, ", ")} で上書きしている。overrides に同じ files で書く`,
+    ),
+    Arr.dedupe,
+  );
+
 const inOrder = (lines: readonly string[]): readonly string[] => pipe(lines, Arr.sortBy(Str.Order));
 
 const idleOf = (plan: Plan): readonly string[] => [
   ...lostOffsIn(plan),
+  ...lostEntriesIn(plan),
   ...idleLinesIn({
     place: '["ignores"]',
     globs: plan.own.ignores,
@@ -372,6 +412,21 @@ const STATES: Readonly<Record<string, Plan>> = {
     base: { ...QUIET, overrides: [{ files: ["docs/**"], entry: ON }] },
     own: { ...QUIET, entry: OFF, overrides: [{ files: ["docs/**"], entry: OFF }] },
   },
+  "options that a lower override replaces for every file": {
+    ...CALM,
+    base: { ...QUIET, overrides: [{ files: [SELECTED], entry: TUNED }] },
+    own: { ...QUIET, entry: TUNED },
+  },
+  "options that a lower override replaces for some files": {
+    ...CALM,
+    base: { ...QUIET, overrides: [{ files: ["docs/**"], entry: TUNED }] },
+    own: { ...QUIET, entry: TUNED },
+  },
+  "a rule that a lower override turns off for every file": {
+    ...CALM,
+    base: { ...QUIET, overrides: [{ files: [SELECTED], entry: OFF }] },
+    own: { ...QUIET, entry: ON },
+  },
   "an off that a lower override beats for no file": {
     ...CALM,
     listed: ["a.md"],
@@ -400,11 +455,13 @@ oracleProperty({
     "src/resolve-rules/find-idle/idle-globs.ts#idleGlobs",
     "src/resolve-rules/find-idle/lost-offs.ts#contestedOffs",
     "src/resolve-rules/find-idle/lost-offs.ts#lostOff",
+    "src/resolve-rules/find-idle/lost-entries.ts#contestedEntries",
+    "src/resolve-rules/find-idle/lost-entries.ts#lostEntry",
     "src/settings/layers.ts#layersOf",
   ],
   law: {
     statement:
-      "A line of ignores that the repository wrote itself leaves out a file that the linter selects and no ! line brings back, a glob of its overrides covers a file that the linter checks, and a ! line brings back a file that another line takes; otherwise it is told, with its place. An off that is the last word of rules is told together with each override of a lower layer that turns the rule on for a file that the linter checks, unless a later override decides about this file. Lines that come through extends are told only as such an override.",
+      "A line of ignores that the repository wrote itself leaves out a file that the linter selects and no ! line brings back, a glob of its overrides covers a file that the linter checks, and a ! line brings back a file that another line takes; otherwise it is told, with its place. An off that is the last word of rules is told together with each override of a lower layer that turns the rule on for a file that the linter checks, unless a later override decides about this file. An error that the repository wrote itself, with or without options, is told with the overrides that hide it when they turn the rule off or replace the options for every file that the linter checks and one of them is of a lower layer. Lines that come through extends are told only as such an override.",
     authority: "libs/vpa-lintframe/skills/write-linter/SKILL.md, Settings",
     limits:
       "Four files, one rule, three layers, nested or side by side, with at most two overrides and two lines a list.",
