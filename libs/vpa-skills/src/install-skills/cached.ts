@@ -38,8 +38,8 @@ export const FILES = "files";
 /** @hime5 vpa-skills.cached.whole-commit */
 const WHOLE_COMMIT: Cached = { skills: [], broken: [""] };
 
-/** @hime5 vpa-skills.cached.empty */
-const EMPTY = 0;
+/** @hime5 vpa-skills.cached.no-bytes */
+const NO_BYTES = 0;
 
 /** @hime5 vpa-skills.cached.index */
 const Index = Schema.Struct({
@@ -50,22 +50,22 @@ const Index = Schema.Struct({
 const isSkillName = Schema.is(SkillName);
 
 /** @internal */
-export const writeIndex =
-  (entry: string) =>
-  (
-    folders: readonly SkillFolder[],
-  ): Effect.Effect<void, PlatformError.PlatformError, FileServices> =>
-    Effect.gen(function* write() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const text = yield* Schema.encodeEffect(Index)(folders).pipe(Effect.orDie);
-      yield* fs.writeFileString(path.join(entry, INDEX_FILE), text);
-    });
-
-const readIndex = (
+export const writeIndex = (
   entry: string,
-): Effect.Effect<Option.Option<readonly SkillFolder[]>, never, FileServices> =>
-  Effect.gen(function* read() {
+): ((
+  folders: readonly SkillFolder[],
+) => Effect.Effect<void, PlatformError.PlatformError, FileServices>) =>
+  Effect.fn(function* write(
+    folders: readonly SkillFolder[],
+  ): Effect.fn.Return<void, PlatformError.PlatformError, FileServices> {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const text = yield* Schema.encodeEffect(Index)(folders).pipe(Effect.orDie);
+    yield* fs.writeFileString(path.join(entry, INDEX_FILE), text);
+  });
+
+const readIndex = Effect.fn(
+  function* readIndex(entry: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const text = yield* fs.readFileString(path.join(entry, INDEX_FILE));
@@ -77,7 +77,10 @@ const readIndex = (
         name: name.pipe(Option.filter(isSkillName)),
       })),
     );
-  }).pipe(Effect.option);
+  },
+  Effect.tapError(Effect.logDebug),
+  Effect.option,
+);
 
 /** @internal */
 export const placeOf = (
@@ -86,37 +89,41 @@ export const placeOf = (
 ): Effect.Effect<string, never, Path.Path> =>
   Path.Path.pipe(Effect.map((path) => path.join(entry, FILES, ...segments(directory))));
 
-const lacksSkillFile =
-  (entry: string) =>
-  (skill: FoundSkill): Effect.Effect<boolean, never, FileServices> =>
-    Effect.gen(function* lacks() {
+const lacksSkillFile = (
+  entry: string,
+): ((skill: FoundSkill) => Effect.Effect<boolean, never, FileServices>) =>
+  Effect.fn(
+    function* lacks(skill: FoundSkill) {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const place = yield* placeOf(entry, skill);
       const { size } = yield* fs.stat(path.join(place, SKILL_FILE));
-      return Number(size) === EMPTY;
-    }).pipe(Effect.orElseSucceed(() => true));
+      return Number(size) === NO_BYTES;
+    },
+    Effect.tapError(Effect.logDebug),
+    Effect.orElseSucceed(() => true),
+  );
 
 /** @internal */
-export const readCached =
-  (wanted: Wanted) =>
-  (entry: string): Effect.Effect<Cached, VpaError, FileServices> =>
-    Effect.gen(function* read() {
-      const index = yield* readIndex(entry);
-      if (Option.isNone(index)) {
-        return WHOLE_COMMIT;
-      }
-      const skills = yield* Effect.fromResult(selectSkills(wanted)(index.value)).pipe(
-        Effect.mapError(checksFailed),
-      );
-      const broken = yield* Effect.filter(skills, lacksSkillFile(entry), {
-        concurrency: "unbounded",
-      });
-      return {
-        skills,
-        broken: pipe(
-          broken,
-          Arr.map(({ directory }) => join(FILES)(directory)),
-        ),
-      };
+export const readCached = (
+  wanted: Wanted,
+): ((entry: string) => Effect.Effect<Cached, VpaError, FileServices>) =>
+  Effect.fn(function* read(entry: string): Effect.fn.Return<Cached, VpaError, FileServices> {
+    const index = yield* readIndex(entry);
+    if (Option.isNone(index)) {
+      return WHOLE_COMMIT;
+    }
+    const skills = yield* Effect.fromResult(selectSkills(wanted)(index.value)).pipe(
+      Effect.mapError(checksFailed),
+    );
+    const broken = yield* Effect.filter(skills, lacksSkillFile(entry), {
+      concurrency: "unbounded",
     });
+    return {
+      skills,
+      broken: pipe(
+        broken,
+        Arr.map(({ directory }) => join(FILES)(directory)),
+      ),
+    };
+  });

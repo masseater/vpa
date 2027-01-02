@@ -24,45 +24,36 @@ const UNDECODED_NAME = "bad\uFFFD.md";
 const git = (root: string, args: readonly string[]): Effect.Effect<string, never, ToolServices> =>
   run("git", [...IDENTITY, ...args], { cwd: root }).pipe(Effect.orDie);
 
-const write = (
-  root: string,
-  files: Readonly<Record<string, string>>,
-): Effect.Effect<void, never, ToolServices> =>
-  Effect.gen(function* writeFiles() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, text]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, text)));
-      },
-      { concurrency: 1, discard: true },
-    );
-  }).pipe(Effect.orDie);
+const write = Effect.fn(function* write(root: string, files: Readonly<Record<string, string>>) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* Effect.forEach(
+    Rec.toEntries(files),
+    ([file, text]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, text)));
+    },
+    { concurrency: 1, discard: true },
+  );
+}, Effect.orDie);
 
-const link = (
-  root: string,
-  links: Readonly<Record<string, string>>,
-): Effect.Effect<void, never, ToolServices> =>
-  Effect.gen(function* linkFiles() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* Effect.forEach(
-      Rec.toEntries(links),
-      ([file, target]) => fs.symlink(target, path.join(root, file)),
-      { concurrency: 1, discard: true },
-    );
-  }).pipe(Effect.orDie);
+const link = Effect.fn(function* link(root: string, links: Readonly<Record<string, string>>) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* Effect.forEach(
+    Rec.toEntries(links),
+    ([file, target]) => fs.symlink(target, path.join(root, file)),
+    { concurrency: 1, discard: true },
+  );
+}, Effect.orDie);
 
-const remove = (root: string, file: string): Effect.Effect<void, never, ToolServices> =>
-  Effect.gen(function* removeFile() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* fs.remove(path.join(root, file));
-  }).pipe(Effect.orDie);
+const remove = Effect.fn(function* remove(root: string, file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.remove(path.join(root, file));
+}, Effect.orDie);
 
 const directory = (): Effect.Effect<string, never, FixtureServices> =>
   FileSystem.FileSystem.pipe(
@@ -76,16 +67,15 @@ const commit = (root: string): Effect.Effect<void, never, ToolServices> =>
     Effect.asVoid,
   );
 
-const committed = (
+const committed = Effect.fn(function* committed(
   files: Readonly<Record<string, string>>,
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* repository() {
-    const root = yield* directory();
-    yield* git(root, ["init", "-q", "-b", "main"]);
-    yield* write(root, files);
-    yield* commit(root);
-    return root;
-  });
+): Effect.fn.Return<string, never, FixtureServices> {
+  const root = yield* directory();
+  yield* git(root, ["init", "-q", "-b", "main"]);
+  yield* write(root, files);
+  yield* commit(root);
+  return root;
+});
 
 const listed = (
   root: string,
@@ -138,14 +128,16 @@ const links = Effect.gen(function* links() {
   deepStrictEqual(files, ["AGENTS.md", "CLAUDE.md", "docs/a.md", "new-link.md"]);
 });
 
-const nest = (root: string, folder: string): Effect.Effect<void, never, ToolServices> =>
-  Effect.gen(function* repositoryInside() {
-    const path = yield* Path.Path;
-    const inner = path.join(root, folder);
-    yield* write(inner, { "inner.md": TEXT });
-    yield* git(inner, ["init", "-q"]);
-    yield* commit(inner);
-  });
+const nest = Effect.fn(function* nest(
+  root: string,
+  folder: string,
+): Effect.fn.Return<void, never, ToolServices> {
+  const path = yield* Path.Path;
+  const inner = path.join(root, folder);
+  yield* write(inner, { "inner.md": TEXT });
+  yield* git(inner, ["init", "-q"]);
+  yield* commit(inner);
+});
 
 /** @hime5 vpa.test.git.nested */
 const nested = Effect.gen(function* nested() {

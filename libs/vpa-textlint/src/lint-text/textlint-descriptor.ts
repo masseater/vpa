@@ -1,3 +1,4 @@
+import { NODE_MODULES_DIRECTORY } from "@r_masseater/glossary";
 import { reasonOf } from "@r_masseater/quinvaro";
 import { attempt, checksFailed, toolFailed } from "@r_masseater/vpa";
 import { loadPackagesFromRawConfig } from "@textlint/config-loader";
@@ -12,26 +13,25 @@ import { filterRulesOf, misfitsIn, pluginsOf, rawConfigOf, rulesOf } from "./tex
 
 type VpaError = ReturnType<typeof checksFailed>;
 
-const loadedFrom = (
+const loadedFrom = Effect.fn(function* loadedFrom(
   root: string,
   config: PassSettings,
-): Effect.Effect<TextlintConfigDescriptor, VpaError, Path.Path> =>
-  Effect.gen(function* load() {
-    const path = yield* Path.Path;
-    yield* attempt("textlint")(() => import("vite-plus/register"));
-    const loaded = yield* attempt("textlint")(() =>
-      loadPackagesFromRawConfig({
-        rawConfig: rawConfigOf(config),
-        node_moduleDir: path.join(root, "node_modules"),
-      }),
-    );
-    if (loaded.ok) {
-      return loaded.config;
-    }
-    const { message, errors } = loaded.error;
-    const reasons = pipe(errors, Arr.map(reasonOf), Arr.prepend(message), Arr.join("\n"));
-    return yield* toolFailed("textlint")(reasons);
-  });
+): Effect.fn.Return<TextlintConfigDescriptor, VpaError, Path.Path> {
+  const path = yield* Path.Path;
+  yield* attempt("textlint")(() => import("vite-plus/register"));
+  const loaded = yield* attempt("textlint")(() =>
+    loadPackagesFromRawConfig({
+      rawConfig: rawConfigOf(config),
+      node_moduleDir: path.join(root, NODE_MODULES_DIRECTORY),
+    }),
+  );
+  if (loaded.ok) {
+    return loaded.config;
+  }
+  const { message, errors } = loaded.error;
+  const reasons = pipe(errors, Arr.map(reasonOf), Arr.prepend(message), Arr.join("\n"));
+  return yield* toolFailed("textlint")(reasons);
+});
 
 const refuseMisfits = (misfits: readonly string[]): Effect.Effect<void, VpaError> =>
   Arr.match(misfits, {
@@ -46,11 +46,14 @@ const refuseMisfits = (misfits: readonly string[]): Effect.Effect<void, VpaError
   });
 
 /** @internal */
-export const descriptorOf = (
+export const descriptorOf: (
   root: string,
   config: PassSettings,
-): Effect.Effect<TextlintKernelDescriptor, VpaError, Path.Path> =>
-  Effect.gen(function* descriptor() {
+) => Effect.Effect<TextlintKernelDescriptor, VpaError, Path.Path> = Effect.fn(
+  function* descriptorOf(
+    root: string,
+    config: PassSettings,
+  ): Effect.fn.Return<TextlintKernelDescriptor, VpaError, Path.Path> {
     const { rules, filterRules, plugins } = yield* loadedFrom(root, config);
     yield* refuseMisfits(misfitsIn(config, rules));
     const builtIn = yield* attempt("textlint")(loadBuiltinPlugins);
@@ -60,4 +63,5 @@ export const descriptorOf = (
       plugins: [...pluginsOf(config), ...builtIn.plugin.toKernelPluginsFormat(), ...plugins],
       configBaseDir: root,
     });
-  });
+  },
+);

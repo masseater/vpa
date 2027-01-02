@@ -30,9 +30,12 @@ const fn classes_of(byte: u8) -> u8 {
 
 static CLASSES: [u8; 256] = {
     let mut classes = [0; 256];
-    let mut byte = 0;
-    while byte < classes.len() {
-        classes[byte] = classes_of(byte as u8);
+    let mut byte = u8::MIN;
+    loop {
+        classes[byte as usize] = classes_of(byte);
+        if byte == u8::MAX {
+            break;
+        }
         byte += 1;
     }
     classes

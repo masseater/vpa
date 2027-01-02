@@ -1,5 +1,5 @@
 import { selects } from "@r_masseater/quinvaro/glob";
-import { checksFailed } from "@r_masseater/vpa";
+import { checksFailed, isFileEntry } from "@r_masseater/vpa";
 import { Array as Arr, Option, pipe } from "effect";
 
 import type { Reader, TreeFile } from "./reader.ts";
@@ -38,6 +38,17 @@ const remembering = (reader: Reader): Reading => {
     );
   };
 };
+
+/** @hime5 vpa-lintframe.tree.other-files.entry */
+type Entry = Parameters<typeof isFileEntry>[0] & { readonly path: string };
+
+/** @internal */
+export const filePathsIn = (entries: readonly Entry[]): readonly string[] =>
+  pipe(
+    entries,
+    Arr.filter(isFileEntry),
+    Arr.map(({ path }) => path),
+  );
 
 /** @internal */
 export const filesAmong = (listed: readonly string[]): OtherFiles => {

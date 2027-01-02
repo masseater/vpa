@@ -63,17 +63,19 @@ const unusable = (cause: unknown): VpaError =>
   );
 
 /** @internal */
-export const readLock = (
+export const readLock: (
   root: string,
-): Effect.Effect<Lock, VpaError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* read() {
+) => Effect.Effect<Lock, VpaError, FileSystem.FileSystem | Path.Path> = Effect.fn(
+  function* readLock(root: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const text = yield* fs
       .readFileString(path.join(root, LOCK_FILE))
       .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("{}")));
     return yield* Schema.decodeEffect(LockFile)(text);
-  }).pipe(Effect.mapError(unusable));
+  },
+  Effect.mapError(unusable),
+);
 
 const withoutPins = (lock: Lock, replaced: Lock): Lock =>
   pipe(
@@ -81,38 +83,43 @@ const withoutPins = (lock: Lock, replaced: Lock): Lock =>
     Rec.filter((sha256, url) => !Option.contains(sha256)(Rec.get(replaced, url))),
   );
 
-const writeLock = (
+const writeLock = Effect.fn(function* writeLock(
   root: string,
   lock: Lock,
-): Effect.Effect<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* write() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const file = path.join(root, LOCK_FILE);
-    if (Rec.isEmptyReadonlyRecord(lock)) {
-      return yield* fs.remove(file, { force: true });
-    }
-    return yield* replaceFile(file, render(lock));
-  });
+): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = path.join(root, LOCK_FILE);
+  if (Rec.isEmptyReadonlyRecord(lock)) {
+    return yield* fs.remove(file, { force: true });
+  }
+  return yield* replaceFile(file, render(lock));
+});
 
 /** @internal */
-export const changeLock =
-  (root: string) =>
-  ({
+export const changeLock = (
+  root: string,
+): ((
+  request: Change,
+) => Effect.Effect<
+  void,
+  PlatformError.PlatformError | VpaError,
+  FileSystem.FileSystem | Path.Path
+>) =>
+  Effect.fn(function* change({
     pins,
     replaced,
-  }: Change): Effect.Effect<
+  }: Change): Effect.fn.Return<
     void,
     PlatformError.PlatformError | VpaError,
     FileSystem.FileSystem | Path.Path
-  > =>
-    Effect.gen(function* change() {
-      if (Rec.isEmptyReadonlyRecord(pins) && Rec.isEmptyReadonlyRecord(replaced)) {
-        return;
-      }
-      const lock = yield* readLock(root);
-      const next = { ...pins, ...withoutPins(lock, replaced) };
-      if (render(next) !== render(lock)) {
-        yield* writeLock(root, next);
-      }
-    });
+  > {
+    if (Rec.isEmptyReadonlyRecord(pins) && Rec.isEmptyReadonlyRecord(replaced)) {
+      return;
+    }
+    const lock = yield* readLock(root);
+    const next = { ...pins, ...withoutPins(lock, replaced) };
+    if (render(next) !== render(lock)) {
+      yield* writeLock(root, next);
+    }
+  });

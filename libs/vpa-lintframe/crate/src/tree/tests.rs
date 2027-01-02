@@ -1,8 +1,10 @@
+use crate::narrow::narrow;
 use std::ops::Range;
 
 use serde_json::{Value, json};
 
 use super::transfer::{HEADER_WORDS, NODE_WORDS};
+use super::values::{Texts, Value as _};
 use super::{
     Builder, Document, Language, NodeId, Shape, Shaped as _, Source, Span, SyntaxError,
     TreeContext, TreeRule, encode, whole,
@@ -57,7 +59,7 @@ impl Language for Prose {
                 at = range.end + 1;
                 let parsed = word.contains('~').then(|| word.replace('~', " "));
                 let kind = Kind::Word {
-                    length: word.len() as u32,
+                    length: narrow(word.len()),
                     is_long: word.len() > 4,
                     before,
                 };
@@ -104,7 +106,7 @@ fn a_tree_is_written_with_links_and_values() {
     let Document { source, tree } = Prose::read("a~b longer.\né").expect("prose");
     let bytes = encode(&tree, &source);
     let all = words(&bytes);
-    let text_length = source.text.len() as u32;
+    let text_length = narrow(source.text.len());
     assert_eq!(all[..HEADER_WORDS], [6, 30, 2, text_length]);
     let node = |id: usize| &all[HEADER_WORDS + id * NODE_WORDS..][..NODE_WORDS];
     assert_eq!(node(0), [0, 0, text_length, 0, 2, 0, 0]);
@@ -213,4 +215,18 @@ fn a_file_is_read_once_for_each_language() {
     let made = input(&json!([{ "path": "a.txt", "text": "a" }]));
     let [first, second] = [(); 2].map(|()| made.files[0].read_as::<Prose>());
     assert!(std::sync::Arc::ptr_eq(&first, &second));
+}
+
+#[test]
+fn a_large_number_is_written_as_the_nearest_double() {
+    for (number, nearest) in [
+        (7, 7.0),
+        (1 << 32, 4_294_967_296.0),
+        ((1 << 53) + 1, 9_007_199_254_740_992.0),
+        ((1 << 53) + 3, 9_007_199_254_740_996.0),
+        (u64::MAX, 18_446_744_073_709_551_616.0),
+    ] {
+        let mut texts = Texts::new(0);
+        assert_eq!(number.words(&mut texts), f64::words(&nearest, &mut texts));
+    }
 }

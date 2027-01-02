@@ -37,13 +37,15 @@ interface Looking<Table extends KindTable> {
   readonly add: (report: Report) => void;
 }
 
-const isHandler = <Table extends KindTable>(value: unknown): value is Handler<Table> =>
-  Predicate.isFunction(value);
+const isHandler = <Table extends KindTable>(): Predicate.Refinement<unknown, Handler<Table>> =>
+  Predicate.compose(Predicate.isFunction, (value): value is Handler<Table> =>
+    Predicate.isFunction(value),
+  );
 
 const handlersIn =
   <Table extends KindTable>(visitors: Readonly<Record<string, unknown>>) =>
   (key: string): readonly Handler<Table>[] =>
-    pipe(Arr.of(visitors[key]), Arr.filter(isHandler<Table>));
+    pipe(Arr.of(visitors[key]), Arr.filter(isHandler<Table>()));
 
 interface ContextSource<Table extends KindTable, Options> {
   readonly looking: () => Looking<Table>;
@@ -122,14 +124,16 @@ const findingsOf = <Table extends KindTable>(
 
 const proceed = (): boolean => true;
 
-const lookThrough = <Table extends KindTable>(
+const looksThrough = <Table extends KindTable>(
   { document }: Looking<Table>,
   { before = proceed, after = proceed, ...visitors }: Readonly<Record<string, unknown>> & Around,
-): void => {
-  if (before() !== false) {
+): boolean => {
+  const isWanted = before() !== false;
+  if (isWanted) {
     document.walk(handlersIn<Table>(visitors));
     after();
   }
+  return isWanted;
 };
 
 const outsideOfFile = (): Error =>
@@ -157,7 +161,7 @@ const startOf =
         },
       };
       files.push(now);
-      lookThrough(now, created);
+      looksThrough(now, created);
       files.pop();
       return findingsOf(now, reported);
     };

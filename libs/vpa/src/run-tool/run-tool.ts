@@ -10,8 +10,8 @@ import { loadConfig } from "#/load-settings/index.ts";
 import { fixing } from "./fix-files.ts";
 import { leftoversOf } from "./leftover.ts";
 
-/** @hime5 vpa.run-tool.empty */
-const EMPTY = 0;
+/** @hime5 vpa.run-tool.nothing-counted */
+const NOTHING_COUNTED = 0;
 
 /** @hime5 vpa.run-tool.empty-reasons */
 const EMPTY_REASONS = [
@@ -23,7 +23,7 @@ const EMPTY_REASONS = [
 const emptyReason = (outcome: Outcome): Option.Option<string> =>
   pipe(
     EMPTY_REASONS,
-    Arr.findFirst(([count]) => outcome[count] === EMPTY),
+    Arr.findFirst(([count]) => outcome[count] === NOTHING_COUNTED),
     Option.map(([, reason]) => reason),
   );
 
@@ -75,31 +75,35 @@ const refuseUndeclared = ({ runner, given, fix }: Check): Effect.Effect<void, To
 };
 
 /** @stability experimental */
-export const checkIn = (check: Check): Effect.Effect<Outcome, ToolError, ToolServices> =>
-  Effect.gen(function* checkRoot() {
-    const { tool, runner, root, given, fix } = check;
-    yield* refuseUndeclared(check);
-    const config = yield* loadConfig(root, tool.key).pipe(Effect.withSpan("vpa.config"));
-    yield* refuseLeftovers(tool, root);
-    const run = (asked: readonly string[]): Effect.Effect<Outcome, ToolError, ToolServices> =>
-      runner.run(root, config, asked).pipe(Effect.withSpan(`${tool.key}.check`));
-    const outcome = yield* Effect.suspend(() => {
-      if (fix) {
-        return fixing({ root, given, takesPathspecs: runner.takes === "pathspecs", check: run });
-      }
-      return run(given);
-    });
-    return yield* refuseEmpty(tool.key, outcome);
+export const checkIn = Effect.fn(function* checkIn(
+  check: Check,
+): Effect.fn.Return<Outcome, ToolError, ToolServices> {
+  const { tool, runner, root, given, fix } = check;
+  yield* refuseUndeclared(check);
+  const config = yield* loadConfig(root, tool.key).pipe(Effect.withSpan("vpa.config"));
+  yield* refuseLeftovers(tool, root);
+  const run = (asked: readonly string[]): Effect.Effect<Outcome, ToolError, ToolServices> =>
+    runner.run(root, config, asked).pipe(Effect.withSpan(`${tool.key}.check`));
+  const outcome = yield* Effect.suspend(() => {
+    if (fix) {
+      return fixing({ root, given, takesPathspecs: runner.takes === "pathspecs", check: run });
+    }
+    return run(given);
   });
+  return yield* refuseEmpty(tool.key, outcome);
+});
 
 type CheckingTool = Pick<Check, "runner" | "tool">;
 
-const checkOf = (key: string): Effect.Effect<CheckingTool, ToolError> =>
-  Effect.gen(function* registeredCheck() {
+const checkOf: (key: string) => Effect.Effect<CheckingTool, ToolError> = Effect.fn(
+  function* checkOf(key: string) {
     const tool = yield* Effect.fromOption(registeredTool(key));
     const runner = yield* Effect.fromOption(tool.check);
     return { tool, runner };
-  }).pipe(Effect.mapError(() => checksFailed(`${key} は登録されていない`)));
+  },
+  (effect, key: string) =>
+    effect.pipe(Effect.mapError(() => checksFailed(`${key} は登録されていない`))),
+);
 
 const runRegistered =
   (fix: boolean) =>

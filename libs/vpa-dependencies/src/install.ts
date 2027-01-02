@@ -43,12 +43,11 @@ const tools = (root: string, settings: Settings): Part =>
   );
 
 /** @internal */
-export const install: InstallRun = ({ root, settings }) =>
-  Effect.gen(function* all() {
-    const [, failures] = yield* Effect.partition(
-      [packages(root), tools(root, settings)],
-      Fn.identity,
-      { concurrency: 1 },
-    );
-    yield* unlessAnyFailed(failures);
-  });
+export const install: InstallRun = Effect.fn(function* install({ root, settings }) {
+  const [, failures] = yield* Effect.partition(
+    [packages(root), tools(root, settings)],
+    Fn.identity,
+    { concurrency: 1 },
+  );
+  yield* unlessAnyFailed(failures);
+});

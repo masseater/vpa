@@ -21,35 +21,35 @@ const settingsIn = Effect.fn(function* settingsIn(root: string) {
   );
 });
 
-const exitCodeIn = (
+const exitCodeIn = Effect.fn(function* exitCodeIn(
   root: string,
   given: readonly string[],
   capabilities: Capabilities,
-): Effect.Effect<Option.Option<number>, ToolError, ToolServices> =>
-  Effect.gen(function* run() {
-    const settings = yield* settingsIn(root);
-    const launch = yield* launchIn(root, settings);
-    return yield* pipe(
-      launch,
-      Option.map((place) => exitCodeOf(place, capabilities, given)),
-      Effect.transposeOption,
-    );
-  });
+): Effect.fn.Return<Option.Option<number>, ToolError, ToolServices> {
+  const settings = yield* settingsIn(root);
+  const launch = yield* launchIn(root, settings);
+  return yield* pipe(
+    launch,
+    Option.map((place) => exitCodeOf(place, capabilities, given)),
+    Effect.transposeOption,
+  );
+});
 
 /** @internal */
-export const runFallow = (
+export const runFallow: (
   given: readonly string[],
-): Effect.Effect<Option.Option<number>, ToolError, ToolServices> =>
-  Effect.gen(function* passThrough() {
-    const path = yield* Path.Path;
-    const root = path.resolve(".");
-    const installed = yield* capabilitiesIn(root);
-    return yield* pipe(
-      installed,
-      Option.filter((capabilities) => isForFallow(capabilities)(given)),
-      Option.match({
-        onNone: () => Effect.succeedNone,
-        onSome: (capabilities) => exitCodeIn(root, given, capabilities),
-      }),
-    );
-  });
+) => Effect.Effect<Option.Option<number>, ToolError, ToolServices> = Effect.fn(function* runFallow(
+  given: readonly string[],
+): Effect.fn.Return<Option.Option<number>, ToolError, ToolServices> {
+  const path = yield* Path.Path;
+  const root = path.resolve(".");
+  const installed = yield* capabilitiesIn(root);
+  return yield* pipe(
+    installed,
+    Option.filter((capabilities) => isForFallow(capabilities)(given)),
+    Option.match({
+      onNone: () => Effect.succeedNone,
+      onSome: (capabilities) => exitCodeIn(root, given, capabilities),
+    }),
+  );
+});

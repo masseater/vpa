@@ -26,8 +26,8 @@ const REASON = "one decision";
 /** @hime5 vpa-presets.test.define-preset.size */
 const SIZE = "5 MB";
 
-/** @hime5 vpa-presets.test.define-preset.number */
-const COUNT = 5;
+/** @hime5 vpa-presets.test.define-preset.given-size */
+const GIVEN_SIZE = 5;
 
 /** @hime5 vpa-presets.test.define-preset.exceptions */
 const EXCEPT = { other: { build: { minify: false } } };
@@ -40,7 +40,7 @@ const CHOICES: readonly unknown[] = [
   true,
   {},
   { size: SIZE },
-  { size: COUNT },
+  { size: GIVEN_SIZE },
   { size: SIZE, sise: SIZE },
   SIZE,
   false,

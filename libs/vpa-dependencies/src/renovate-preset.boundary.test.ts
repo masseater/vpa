@@ -89,13 +89,12 @@ const versionsOf = ({ dotnet, ...others }: Settings): readonly string[] => [
   ),
 ];
 
-const textAt = (url: URL): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const file = yield* path.fromFileUrl(url);
-    return yield* fs.readFileString(file);
-  }).pipe(Effect.orDie);
+const textAt = Effect.fn(function* textAt(url: URL) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = yield* path.fromFileUrl(url);
+  return yield* fs.readFileString(file);
+}, Effect.orDie);
 
 /** @hime5 vpa-dependencies.test.renovate-preset.raises-what-the-settings-hold */
 const raisesWhatTheSettingsHold = Effect.gen(function* raisesWhatTheSettingsHold() {

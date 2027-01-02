@@ -62,7 +62,7 @@ impl Language for Ini {
                 } else {
                     Quotes::None
                 };
-                let line = index as u32 + 1;
+                let line = u32::try_from(index + 1).expect("a file has fewer than 2^32 lines");
                 let key = key.to_owned();
                 let entry = Kind::Entry {
                     key,

@@ -20,26 +20,29 @@ interface Archive {
   readonly copies: Readonly<Record<string, string>>;
 }
 
-/** @hime5 vpa-skills.test.skill-files.one */
-const ONE = 1;
+/** @hime5 vpa-skills.test.skill-files.link-step */
+const LINK_STEP = 1;
+
+/** @hime5 vpa-skills.test.skill-files.chain-start */
+const CHAIN_START = 1;
 
 /** @hime5 vpa-skills.test.skill-files.chain-length */
 const CHAIN_LENGTH = 40;
 
 const chainLink = (step: number): readonly [string, string] => [
   `chain/${String(step)}`,
-  String(step + ONE),
+  String(step + LINK_STEP),
 ];
 
 /** @hime5 vpa-skills.test.skill-files.chain */
 const CHAIN: Readonly<Record<string, string>> = pipe(
-  Arr.range(ONE, CHAIN_LENGTH),
+  Arr.range(CHAIN_START, CHAIN_LENGTH),
   Arr.map(chainLink),
   Rec.fromEntries,
 );
 
 /** @hime5 vpa-skills.test.skill-files.chain-end */
-const CHAIN_END = `chain/${String(CHAIN_LENGTH + ONE)}`;
+const CHAIN_END = `chain/${String(CHAIN_LENGTH + LINK_STEP)}`;
 
 /** @hime5 vpa-skills.test.skill-files.archives */
 const ARCHIVES: readonly Archive[] = [

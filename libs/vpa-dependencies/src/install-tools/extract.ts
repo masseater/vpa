@@ -39,13 +39,13 @@ const tarFile: Effect.Effect<string, never, Path.Path> = Effect.gen(function* ta
 });
 
 /** @internal */
-export const unpackArchive =
-  (into: string) =>
-  (bytes: Uint8Array): Effect.Effect<void, ExtractError, ExtractServices> =>
-    Effect.gen(function* unpack() {
-      const fs = yield* FileSystem.FileSystem;
-      const tar = yield* tarFile;
-      const archive = yield* fs.makeTempFileScoped({ directory: into });
-      yield* fs.writeFile(archive, bytes);
-      yield* run(tar, ["-xf", archive, "-C", into, ...OWNED_BY_THIS_USER]);
-    }).pipe(Effect.scoped);
+export const unpackArchive = (
+  into: string,
+): ((bytes: Uint8Array) => Effect.Effect<void, ExtractError, ExtractServices>) =>
+  Effect.fn(function* unpack(bytes: Uint8Array) {
+    const fs = yield* FileSystem.FileSystem;
+    const tar = yield* tarFile;
+    const archive = yield* fs.makeTempFileScoped({ directory: into });
+    yield* fs.writeFile(archive, bytes);
+    yield* run(tar, ["-xf", archive, "-C", into, ...OWNED_BY_THIS_USER]);
+  }, Effect.scoped);

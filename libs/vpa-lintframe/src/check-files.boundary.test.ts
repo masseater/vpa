@@ -14,7 +14,6 @@ import {
   String as Str,
   pipe,
 } from "effect";
-import type { Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
 import { defineLinter } from "./index.ts";
@@ -30,9 +29,6 @@ type LintCall = Parameters<Definition["lint"]>[0];
 /** @hime5 vpa-lintframe.test.check-files.finding */
 type Finding = Effect.Success<ReturnType<Definition["lint"]>>["findings"][number];
 
-/** @hime5 vpa-lintframe.test.check-files.fixture-services */
-type FixtureServices = Scope.Scope | ToolServices;
-
 /** @hime5 vpa-lintframe.test.check-files.files */
 const FILES = {
   ".gitignore": "node_modules\n",
@@ -47,14 +43,32 @@ const FILES = {
 /** @hime5 vpa-lintframe.test.check-files.selected */
 const SELECTED = ["a.md", "docs-old/c.md", "docs/b.md", "link.md"];
 
-/** @hime5 vpa-lintframe.test.check-files.none */
-const NONE = 0;
+/** @hime5 vpa-lintframe.test.check-files.asking-nothing */
+const ASKING_NOTHING = 0;
 
-/** @hime5 vpa-lintframe.test.check-files.first */
-const FIRST = 1;
+/** @hime5 vpa-lintframe.test.check-files.nothing-started */
+const NOTHING_STARTED = 0;
 
-/** @hime5 vpa-lintframe.test.check-files.second */
-const SECOND = 2;
+/** @hime5 vpa-lintframe.test.check-files.whole-file */
+const WHOLE_FILE = 0;
+
+/** @hime5 vpa-lintframe.test.check-files.earlier-place */
+const EARLIER_PLACE = 1;
+
+/** @hime5 vpa-lintframe.test.check-files.single-run */
+const SINGLE_RUN = 1;
+
+/** @hime5 vpa-lintframe.test.check-files.files-checked */
+const FILES_CHECKED = 1;
+
+/** @hime5 vpa-lintframe.test.check-files.asking-once */
+const ASKING_ONCE = 1;
+
+/** @hime5 vpa-lintframe.test.check-files.later-place */
+const LATER_PLACE = 2;
+
+/** @hime5 vpa-lintframe.test.check-files.asking-twice */
+const ASKING_TWICE = 2;
 
 /** @hime5 vpa-lintframe.test.check-files.settings */
 const SETTINGS = {
@@ -69,28 +83,27 @@ const linterOf = ({ scope, lint }: Pick<Definition, "lint" | "scope">): Linter =
 /** @hime5 vpa-lintframe.test.check-files.long-ago */
 const LONG_AGO = 1_577_836_800;
 
-const repository = (): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
-    yield* Effect.forEach(
-      Rec.toEntries<string, string>({ ...FILES, [LOCKFILE]: "" }),
-      ([file, text]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, text)));
-      },
-      { concurrency: 1 },
-    );
-    yield* run("git", ["init", "-q"], { cwd: root });
-    yield* run("git", ["add", "--all"], { cwd: root });
-    yield* fs.symlink("a.md", path.join(root, "link.md"));
-    yield* fs.remove(path.join(root, "gone.md"));
-    yield* fs.utimes(path.join(root, LOCKFILE), LONG_AGO, LONG_AGO);
-    return root;
-  }).pipe(Effect.orDie);
+const repository = Effect.fn(function* repository() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
+  yield* Effect.forEach(
+    Rec.toEntries<string, string>({ ...FILES, [LOCKFILE]: "" }),
+    ([file, text]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, text)));
+    },
+    { concurrency: 1 },
+  );
+  yield* run("git", ["init", "-q"], { cwd: root });
+  yield* run("git", ["add", "--all"], { cwd: root });
+  yield* fs.symlink("a.md", path.join(root, "link.md"));
+  yield* fs.remove(path.join(root, "gone.md"));
+  yield* fs.utimes(path.join(root, LOCKFILE), LONG_AGO, LONG_AGO);
+  return root;
+}, Effect.orDie);
 
 /** @hime5 vpa-lintframe.test.check-files.asked */
 interface Asked {
@@ -117,18 +130,17 @@ const checked = (
 ): Effect.Effect<readonly Finding[], never, ToolServices> =>
   Effect.map(outcomeOf(linter, root, asked), ({ findings }) => findings);
 
-const countingPrograms = <Value>(
+const countingPrograms = Effect.fn(function* countingPrograms<Value>(
   check: Effect.Effect<Value, never, ToolServices>,
-): Effect.Effect<number, never, ToolServices> =>
-  Effect.gen(function* counting() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const started = yield* Ref.make(NONE);
-    const counted = ChildProcessSpawner.make((command) =>
-      Ref.update(started, Num.increment).pipe(Effect.andThen(spawner.spawn(command))),
-    );
-    yield* check.pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, counted));
-    return yield* Ref.get(started);
-  });
+): Effect.fn.Return<number, never, ToolServices> {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const started = yield* Ref.make(NOTHING_STARTED);
+  const counted = ChildProcessSpawner.make((command) =>
+    Ref.update(started, Num.increment).pipe(Effect.andThen(spawner.spawn(command))),
+  );
+  yield* check.pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, counted));
+  return yield* Ref.get(started);
+});
 
 const reportingOn = (places: readonly string[]): Linter =>
   linterOf({
@@ -168,9 +180,9 @@ const twoRulesOnALine = ({ groups }: LintCall): readonly Finding[] =>
     groups,
     Arr.flatMap(({ files }) => files),
     Arr.flatMap((file) => [
-      { rule: "notes/two", file, line: SECOND, column: FIRST, message: "later" },
-      { rule: "notes/two", file, line: FIRST, column: SECOND, message: "same" },
-      { rule: "notes/one", file, line: FIRST, column: SECOND, message: "same" },
+      { rule: "notes/two", file, line: LATER_PLACE, column: EARLIER_PLACE, message: "later" },
+      { rule: "notes/two", file, line: EARLIER_PLACE, column: LATER_PLACE, message: "same" },
+      { rule: "notes/one", file, line: EARLIER_PLACE, column: LATER_PLACE, message: "same" },
       { rule: "notes/two", file, message: "whole" },
     ]),
   );
@@ -178,7 +190,7 @@ const twoRulesOnALine = ({ groups }: LintCall): readonly Finding[] =>
 const places = (findings: readonly Finding[]): readonly unknown[] =>
   pipe(
     findings,
-    Arr.map(({ file, line = NONE, column = NONE, message, rule }) => [
+    Arr.map(({ file, line = WHOLE_FILE, column = WHOLE_FILE, message, rule }) => [
       file,
       line,
       column,
@@ -202,10 +214,10 @@ const orders = Effect.gen(function* orders() {
   const inEach = pipe(
     SELECTED,
     Arr.flatMap((file) => [
-      [file, NONE, NONE, "whole", "notes/two"],
-      [file, FIRST, SECOND, "same", "notes/one"],
-      [file, FIRST, SECOND, "same", "notes/two"],
-      [file, SECOND, FIRST, "later", "notes/two"],
+      [file, WHOLE_FILE, WHOLE_FILE, "whole", "notes/two"],
+      [file, EARLIER_PLACE, LATER_PLACE, "same", "notes/one"],
+      [file, EARLIER_PLACE, LATER_PLACE, "same", "notes/two"],
+      [file, LATER_PLACE, EARLIER_PLACE, "later", "notes/two"],
     ]),
   );
   deepStrictEqual([places(first), places(second)], [inEach, inEach]);
@@ -231,19 +243,19 @@ const runsGitOnce = Effect.gen(function* runsGitOnce() {
   const some: Asked = { given: ["a.md"], linked: true };
   const runs = yield* Effect.forEach(
     [
-      checked(askingFor(NONE), root, { linked: true }),
-      checked(askingFor(SECOND), root, { linked: true }),
-      checked(askingFor(NONE), root, some),
-      checked(askingFor(SECOND), root, some),
-      checked(askingFor(NONE, "repository"), root, some),
-      checked(askingFor(SECOND, "repository"), root, some),
+      checked(askingFor(ASKING_NOTHING), root, { linked: true }),
+      checked(askingFor(ASKING_TWICE), root, { linked: true }),
+      checked(askingFor(ASKING_NOTHING), root, some),
+      checked(askingFor(ASKING_TWICE), root, some),
+      checked(askingFor(ASKING_NOTHING, "repository"), root, some),
+      checked(askingFor(ASKING_TWICE, "repository"), root, some),
     ],
     countingPrograms,
     { concurrency: 1 },
   );
   deepStrictEqual(
     runs,
-    Arr.makeBy(runs.length, () => FIRST),
+    Arr.makeBy(runs.length, () => SINGLE_RUN),
   );
 });
 
@@ -252,7 +264,7 @@ const tellsItsReach = Effect.gen(function* tellsItsReach() {
   const root = yield* repository();
   const outcomes = yield* Effect.forEach(
     ["file", "repository"] as const,
-    (scope) => outcomeOf(askingFor(NONE, scope), root, { given: ["a.md"] }),
+    (scope) => outcomeOf(askingFor(ASKING_NOTHING, scope), root, { given: ["a.md"] }),
     { concurrency: 1 },
   );
   deepStrictEqual(
@@ -261,8 +273,8 @@ const tellsItsReach = Effect.gen(function* tellsItsReach() {
       Arr.map(({ files, readsWholeRepository }) => [files, readsWholeRepository]),
     ),
     [
-      [FIRST, false],
-      [FIRST, true],
+      [FILES_CHECKED, false],
+      [FILES_CHECKED, true],
     ],
   );
 });
@@ -274,7 +286,7 @@ const refusesPaths = Effect.gen(function* refusesPaths() {
   const messages = yield* Effect.forEach(
     ["file", "repository"] as const,
     (scope) =>
-      askingFor(NONE, scope)
+      askingFor(ASKING_NOTHING, scope)
         .check({ key: "notes", root, configFiles: [], settings: SETTINGS, arguments: given })
         .pipe(
           Effect.flip,
@@ -299,7 +311,7 @@ const refusesPaths = Effect.gen(function* refusesPaths() {
 /** @hime5 vpa-lintframe.test.check-files.hands-the-listing */
 const handsTheListing = Effect.gen(function* handsTheListing() {
   const root = yield* repository();
-  yield* checked(askingFor(FIRST), root, { given: ["docs"] });
+  yield* checked(askingFor(ASKING_ONCE), root, { given: ["docs"] });
   const entries = yield* Ref.get(listed);
   deepStrictEqual(
     pipe(
@@ -322,20 +334,19 @@ const handsTheListing = Effect.gen(function* handsTheListing() {
 /** @hime5 vpa-lintframe.test.check-files.asked-files */
 const askedFiles = Ref.makeUnsafe<LintCall["asked"]>([]);
 
-const askedOf = (
+const askedOf = Effect.fn(function* askedOf(
   scope: Definition["scope"],
   root: string,
   asked: Asked = {},
-): Effect.Effect<LintCall["asked"], never, ToolServices> =>
-  Effect.gen(function* askingOnce() {
-    yield* Ref.set(askedFiles, []);
-    const linter = linterOf({
-      scope,
-      lint: (call) => Ref.set(askedFiles, call.asked).pipe(Effect.as({ findings: [] })),
-    });
-    yield* checked(linter, root, asked);
-    return yield* Effect.map(Ref.get(askedFiles), Arr.sortBy(Str.Order));
+): Effect.fn.Return<LintCall["asked"], never, ToolServices> {
+  yield* Ref.set(askedFiles, []);
+  const linter = linterOf({
+    scope,
+    lint: (call) => Ref.set(askedFiles, call.asked).pipe(Effect.as({ findings: [] })),
   });
+  yield* checked(linter, root, asked);
+  return yield* Effect.map(Ref.get(askedFiles), Arr.sortBy(Str.Order));
+});
 
 /** @hime5 vpa-lintframe.test.check-files.tells-the-asked-files */
 const tellsTheAskedFiles = Effect.gen(function* tellsTheAskedFiles() {

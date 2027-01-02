@@ -21,14 +21,15 @@ interface Asked {
   readonly read: readonly TreeFile[];
 }
 
-const textOf =
-  (root: string) =>
-  (path: string): Effect.Effect<Given, ToolError, ToolServices> =>
-    Effect.gen(function* text() {
+const textOf = (root: string): ((path: string) => Effect.Effect<Given, ToolError, ToolServices>) =>
+  Effect.fn(
+    function* readText(path: string) {
       const fs = yield* FileSystem.FileSystem;
       const { join } = yield* Path.Path;
       return { path, text: yield* fs.readFileString(join(root, path)) };
-    }).pipe(Effect.mapError(toolFailed(path)));
+    },
+    (effect, path: string) => effect.pipe(Effect.mapError(toolFailed(path))),
+  );
 
 const givenOf = ({ path, written, problem }: TreeFile): Option.Option<Given> =>
   pipe(
@@ -44,21 +45,20 @@ export const nativeFindings =
   ): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
     Arr.match(rules, {
       onEmpty: () => Effect.succeed([]),
-      onNonEmpty: (asked) =>
-        Effect.gen(function* check() {
-          const known = new Set(
-            pipe(
-              read,
-              Arr.map(({ path }) => path),
-            ),
-          );
-          const unread = pipe(
-            paths,
-            Arr.filter((path) => !known.has(path)),
-          );
-          const texts = yield* Effect.forEach(unread, textOf(root), { concurrency: "unbounded" });
-          const files = [...pipe(read, Arr.map(givenOf), Arr.getSomes), ...texts];
-          const { findings } = yield* checkNative({ root, files, read: {} })(asked);
-          return findings;
-        }),
+      onNonEmpty: Effect.fn(function* onNonEmpty(asked) {
+        const known = new Set(
+          pipe(
+            read,
+            Arr.map(({ path }) => path),
+          ),
+        );
+        const unread = pipe(
+          paths,
+          Arr.filter((path) => !known.has(path)),
+        );
+        const texts = yield* Effect.forEach(unread, textOf(root), { concurrency: "unbounded" });
+        const files = [...pipe(read, Arr.map(givenOf), Arr.getSomes), ...texts];
+        const { findings } = yield* checkNative({ root, files, read: {} })(asked);
+        return findings;
+      }),
     });

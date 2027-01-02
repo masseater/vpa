@@ -53,8 +53,14 @@ const Seen = Schema.Struct({
 /** @hime5 vpa-presets.test.sources.runs */
 const RUNS = 300;
 
-/** @hime5 vpa-presets.test.sources.one */
-const ONE = 1;
+/** @hime5 vpa-presets.test.sources.lone-base */
+const LONE_BASE = 1;
+
+/** @hime5 vpa-presets.test.sources.single-mode */
+const SINGLE_MODE = 1;
+
+/** @hime5 vpa-presets.test.sources.fewest-speakers */
+const FEWEST_SPEAKERS = 1;
 
 /** @hime5 vpa-presets.test.sources.checkpoint */
 const COMPOSED = "composed";
@@ -198,11 +204,13 @@ const expectedFrom = (plan: Plan): typeof Seen.Type => {
   const wanted = wantedIn(plan);
   const failing = pipe(
     wanted,
-    Arr.filter((key) => modesIn(plan[key]).length > ONE),
+    Arr.filter((key) => modesIn(plan[key]).length > SINGLE_MODE),
   );
   const settled = pipe(
     wanted,
-    Arr.filter((key) => Arr.isReadonlyArrayEmpty(failing) && speakingIn(plan[key]).length >= ONE),
+    Arr.filter(
+      (key) => Arr.isReadonlyArrayEmpty(failing) && speakingIn(plan[key]).length >= FEWEST_SPEAKERS,
+    ),
   );
   const passed = Arr.liftPredicate(() => plan.isWhole && Arr.isReadonlyArrayEmpty(failing))(PASSED);
   return {
@@ -260,38 +268,37 @@ const failingIn = (message: string): readonly string[] =>
     Arr.map(([, key = ""]) => key),
   );
 
-const composedOf = (plan: Plan): Effect.Effect<typeof Seen.Type> =>
-  Effect.gen(function* compose() {
-    const called: string[] = [];
-    const noting = (label: string) => (): void => {
-      called.push(label);
-    };
-    const presetBy = (name: "first" | "second"): Preset => {
-      const parts = Rec.fromIterableWith(KEYS, (key) => {
-        const { how, mode } = plan[key][name];
-        return [key, partFor(noting(`${key} of ${name}`))(how, { mode, [name]: true })];
-      });
-      return definePreset({ reason: name, parts: present(parts) });
-    };
-    const third = Rec.fromIterableWith(KEYS, (key) => [
-      key,
-      partFor(noting(`${key} of third`))(plan[key].third, { third: true }),
-    ]);
-    const passed = noting("the function of the repository");
-    const presets = {
-      first: true,
-      second: true,
-      "local/third": definePreset({ reason: "third", parts: present(third) }),
-    };
-    const composeWith = composeFrom({ first: presetBy("first"), second: presetBy("second") });
-    const keys = Option.liftPredicate(wantedIn(plan), () => !plan.isWhole);
-    return yield* composeWith([{ name: "root", config: { [PASSED]: passed, presets } }], keys).pipe(
-      Effect.match({
-        onFailure: ({ message }) => ({ settings: {}, failing: failingIn(message), called }),
-        onSuccess: (settings) => ({ settings: shownIn(settings, passed), failing: [], called }),
-      }),
-    );
-  });
+const composedOf = Effect.fn(function* composedOf(plan: Plan): Effect.fn.Return<typeof Seen.Type> {
+  const called: string[] = [];
+  const noting = (label: string) => (): void => {
+    called.push(label);
+  };
+  const presetBy = (name: Exclude<keyof KeyParts, "isAsked" | "third">): Preset => {
+    const parts = Rec.fromIterableWith(KEYS, (key) => {
+      const { how, mode } = plan[key][name];
+      return [key, partFor(noting(`${key} of ${name}`))(how, { mode, [name]: true })];
+    });
+    return definePreset({ reason: name, parts: present(parts) });
+  };
+  const third = Rec.fromIterableWith(KEYS, (key) => [
+    key,
+    partFor(noting(`${key} of third`))(plan[key].third, { third: true }),
+  ]);
+  const passed = noting("the function of the repository");
+  const presets = {
+    first: true,
+    second: true,
+    "local/third": definePreset({ reason: "third", parts: present(third) }),
+  };
+  const composeWith = composeFrom({ first: presetBy("first"), second: presetBy("second") });
+  const keys = Option.liftPredicate(wantedIn(plan), () => !plan.isWhole);
+  return yield* composeWith([{ name: "root", config: { [PASSED]: passed, presets } }], keys).pipe(
+    Effect.match({
+      onFailure: ({ message }) => ({ settings: {}, failing: failingIn(message), called }),
+      onSuccess: (settings) => ({ settings: shownIn(settings, passed), failing: [], called }),
+    }),
+  );
+});
 
 const seenIn = (observations: readonly Observation[]): typeof Seen.Type =>
   pipe(
@@ -324,7 +331,7 @@ oracleProperty({
     arbitrary: record({ isWhole: boolean(), commitlint: keyArb, fallow: keyArb, gitHooks: keyArb }),
     runs: RUNS,
     fixedSeeds: [RUNS],
-    bases: ONE,
+    bases: LONE_BASE,
     states: Rec.keys(SCENES),
     constructed: pipe(
       Rec.toEntries(SCENES),

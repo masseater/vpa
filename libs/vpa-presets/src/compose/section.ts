@@ -9,8 +9,8 @@ import {
   pipe,
 } from "effect";
 
-import { ANYTHING, belowDirectory, inDirectory } from "#/overlapping-globs/index.ts";
-import type { Area } from "#/overlapping-globs/index.ts";
+import { ANYTHING, belowDirectory, inDirectory } from "#/compose/overlapping-globs/index.ts";
+import type { Area } from "#/compose/overlapping-globs/index.ts";
 
 import type { Speaker } from "./speaker.ts";
 
@@ -27,8 +27,10 @@ export interface Section {
 /** @hime5 vpa-presets.compose.nothing-written */
 const NOTHING_WRITTEN: readonly unknown[] = [[], {}];
 
-export const isRecord = (value: unknown): value is Fields =>
-  Predicate.isObject(value) && Object.getPrototypeOf(value) === Object.prototype;
+export const isRecord = Predicate.compose(
+  Predicate.isObject,
+  (value): value is Fields => Object.getPrototypeOf(value) === Object.prototype,
+);
 
 export const recordOf = (value: unknown): Fields =>
   pipe(

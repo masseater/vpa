@@ -70,7 +70,6 @@ const toldOf: SchemaIssue.LeafHook = (issue) =>
     Match.orElse(SchemaIssue.defaultLeafHook),
   );
 
-/** @hime5 vpa-lintframe.misfit.formatted */
 const formatted = SchemaIssue.makeFormatterStandardSchemaV1({ leafHook: toldOf });
 
 const stepOf = (step: PropertyKey | { readonly key: PropertyKey }): PropertyKey => {

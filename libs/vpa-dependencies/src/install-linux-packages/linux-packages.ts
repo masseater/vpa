@@ -101,22 +101,21 @@ const statusesOf = (
     Effect.option,
   );
 
-const areInstalled = (
+const areInstalled = Effect.fn(function* areInstalled(
   packages: readonly string[],
-): Effect.Effect<boolean, never, ChildProcessSpawner.ChildProcessSpawner> =>
-  Effect.gen(function* installed() {
-    const statuses = yield* statusesOf(packages);
-    const missing = pipe(
-      Option.toArray(statuses),
-      Arr.flatMap((lines) =>
-        pipe(
-          packages,
-          Arr.filter((name) => !Arr.contains(lines, `${name} installed`)),
-        ),
+): Effect.fn.Return<boolean, never, ChildProcessSpawner.ChildProcessSpawner> {
+  const statuses = yield* statusesOf(packages);
+  const missing = pipe(
+    Option.toArray(statuses),
+    Arr.flatMap((lines) =>
+      pipe(
+        packages,
+        Arr.filter((name) => !Arr.contains(lines, `${name} installed`)),
       ),
-    );
-    return Arr.isReadonlyArrayEmpty(missing) || (yield* changesNothing(packages));
-  });
+    ),
+  );
+  return Arr.isReadonlyArrayEmpty(missing) || (yield* changesNothing(packages));
+});
 
 const isHeldElsewhere = ({ message }: CommandFailed): boolean => Str.includes(HELD_LOCK)(message);
 
@@ -141,31 +140,31 @@ const aptGet =
     );
   };
 
-const listed = (root: string): Effect.Effect<readonly string[], InstallError, Services> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const file = path.join(root, PACKAGES_FILE);
-    const applies = yield* onLinuxOutsideCi;
-    const present = yield* fs.exists(file);
-    if (!applies || !present) {
-      return [];
-    }
-    const text = yield* fs.readFileString(file);
-    return packagesOf(text);
-  });
+const listed = Effect.fn(function* listed(
+  root: string,
+): Effect.fn.Return<readonly string[], InstallError, Services> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = path.join(root, PACKAGES_FILE);
+  const applies = yield* onLinuxOutsideCi;
+  const present = yield* fs.exists(file);
+  if (!applies || !present) {
+    return [];
+  }
+  const text = yield* fs.readFileString(file);
+  return packagesOf(text);
+});
 
 /** @internal */
-export const installLinuxPackages = (
+export const installLinuxPackages = Effect.fn(function* installLinuxPackages(
   root: string,
-): Effect.Effect<Option.Option<number>, InstallError, Services> =>
-  Effect.gen(function* install() {
-    const packages = yield* listed(root);
-    const complete = Arr.isReadonlyArrayEmpty(packages) || (yield* areInstalled(packages));
-    if (complete) {
-      return Option.none();
-    }
-    yield* aptGet(packages)(["update"]);
-    yield* aptGet(packages)(["install", "-y", ...packages]);
-    return Option.some(packages.length);
-  });
+): Effect.fn.Return<Option.Option<number>, InstallError, Services> {
+  const packages = yield* listed(root);
+  const complete = Arr.isReadonlyArrayEmpty(packages) || (yield* areInstalled(packages));
+  if (complete) {
+    return Option.none();
+  }
+  yield* aptGet(packages)(["update"]);
+  yield* aptGet(packages)(["install", "-y", ...packages]);
+  return Option.some(packages.length);
+});

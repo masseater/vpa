@@ -2,37 +2,24 @@ import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertTrue, deepStrictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, Exit, FileSystem, Path } from "effect";
-import type { Scope } from "effect";
 
 import { placeLink } from "./link.ts";
-
-/** @hime5 vpa.test.link.fixture-services */
-type FixtureServices = FileSystem.FileSystem | Path.Path | Scope.Scope;
-
-/** @hime5 vpa.test.link.fixture */
-interface Fixture {
-  readonly old: string;
-  readonly fresh: string;
-  readonly links: string;
-  readonly link: string;
-}
 
 /** @hime5 vpa.test.link.rounds */
 const ROUNDS = 50;
 
-const fixture = (): Effect.Effect<Fixture, never, FixtureServices> =>
-  Effect.gen(function* fixtureOf() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-link-" });
-    const old = path.join(root, "old");
-    const fresh = path.join(root, "fresh");
-    yield* fs.makeDirectory(old);
-    yield* fs.makeDirectory(fresh);
-    yield* fs.writeFileString(path.join(old, "own.txt"), "old");
-    const links = path.join(root, "bin", "nested");
-    return { old, fresh, links, link: path.join(links, "tool") };
-  }).pipe(Effect.orDie);
+const fixture = Effect.fn(function* fixture() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-link-" });
+  const old = path.join(root, "old");
+  const fresh = path.join(root, "fresh");
+  yield* fs.makeDirectory(old);
+  yield* fs.makeDirectory(fresh);
+  yield* fs.writeFileString(path.join(old, "own.txt"), "old");
+  const links = path.join(root, "bin", "nested");
+  return { old, fresh, links, link: path.join(links, "tool") };
+}, Effect.orDie);
 
 /** @hime5 vpa.test.link.replaces-directory-link */
 const replacesDirectoryLink = Effect.gen(function* replacesDirectoryLink() {

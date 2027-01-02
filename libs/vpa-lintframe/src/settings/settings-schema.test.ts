@@ -31,11 +31,11 @@ const MOST_DEPTH = 4;
 /** @hime5 vpa-lintframe.test.settings-schema.most-beside */
 const MOST_BESIDE = 2;
 
-/** @hime5 vpa-lintframe.test.settings-schema.first */
-const FIRST = 0;
+/** @hime5 vpa-lintframe.test.settings-schema.top-override */
+const TOP_OVERRIDE = 0;
 
-/** @hime5 vpa-lintframe.test.settings-schema.second */
-const SECOND = 1;
+/** @hime5 vpa-lintframe.test.settings-schema.nested-override */
+const NESTED_OVERRIDE = 1;
 
 /** @hime5 vpa-lintframe.test.settings-schema.nothing-wrong */
 const NOTHING_WRONG = "nothing";
@@ -81,7 +81,7 @@ const MISTAKES: Readonly<Record<string, Mistake>> = {
   "a warn entry in an override": {
     layer: { overrides: [{ files: ["**"], rules: { "notes/one": "warn" } }] },
     says: 'Expected "off" | "error"',
-    at: ["overrides", FIRST, "rules", "notes/one"],
+    at: ["overrides", TOP_OVERRIDE, "rules", "notes/one"],
   },
   "an own field of another type": {
     layer: { marker: 1 },
@@ -204,7 +204,7 @@ const reached = (plan: Plan): readonly string[] => {
       [UNDESCRIBED, plan.mistake === UNDESCRIBED],
       [WITHOUT_STRUCT, plan.mistake === WITHOUT_STRUCT],
       [TOP, isMistaken && Arr.isReadonlyArrayEmpty(plan.under)],
-      [DEEP, isMistaken && plan.under.length > SECOND],
+      [DEEP, isMistaken && plan.under.length > NESTED_OVERRIDE],
     ] as const,
     Arr.filter(([, isReached]) => isReached),
     Arr.map(([state]) => state),
@@ -247,7 +247,11 @@ oracleProperty({
       {
         name: DEEP,
         enters: [DEEP, UNDESCRIBED],
-        build: (): Plan => ({ under: [SECOND, FIRST], beside: 1, mistake: UNDESCRIBED }),
+        build: (): Plan => ({
+          under: [NESTED_OVERRIDE, TOP_OVERRIDE],
+          beside: 1,
+          mistake: UNDESCRIBED,
+        }),
       },
     ],
   },

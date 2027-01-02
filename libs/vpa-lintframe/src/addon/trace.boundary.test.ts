@@ -45,7 +45,6 @@ const REFUSED = "not the rules to run";
 /** @hime5 vpa-lintframe.test.trace.traced-addon */
 type TracedAddon = NativeAddon & Traced;
 
-/** @hime5 vpa-lintframe.test.trace.is-traced */
 const isTraced = exposes<TracedAddon>(["check", "startSpans", "takeSpans"]);
 
 /** @hime5 vpa-lintframe.test.trace.addon */
@@ -133,19 +132,20 @@ const check = (
       ),
   });
 
-const traced = <Result, Failure>(run: Effect.Effect<Result, Failure>): Effect.Effect<TracedRun> =>
-  Effect.gen(function* tracedRun() {
-    const spans: Tracer.Span[] = [];
-    const tracer = Tracer.make({
-      span: (options) => {
-        const span = new Tracer.NativeSpan(options);
-        spans.push(span);
-        return span;
-      },
-    });
-    const exit = yield* run.pipe(Effect.withTracer(tracer), Effect.exit);
-    return { failed: Exit.isFailure(exit), spans: pipe(spans, Arr.map(shownIn(spans))) };
+const traced = Effect.fn(function* traced<Result, Failure>(
+  run: Effect.Effect<Result, Failure>,
+): Effect.fn.Return<TracedRun> {
+  const spans: Tracer.Span[] = [];
+  const tracer = Tracer.make({
+    span: (options) => {
+      const span = new Tracer.NativeSpan(options);
+      spans.push(span);
+      return span;
+    },
   });
+  const exit = yield* run.pipe(Effect.withTracer(tracer), Effect.exit);
+  return { failed: Exit.isFailure(exit), spans: pipe(spans, Arr.map(shownIn(spans))) };
+});
 
 const spansUnder = (over: ShownSpan): readonly ShownSpan[] => [
   over,

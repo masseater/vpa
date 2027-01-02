@@ -175,47 +175,43 @@ const saidOf =
       Arr.filter((phrase) => Str.includes(phrase)(message)),
     );
 
-const outcomeOf = (plan: Plan): Effect.Effect<unknown> =>
-  Effect.gen(function* run() {
-    const requests = yield* Ref.make<readonly Asked[]>([]);
-    const handle = (
-      request: HttpClientRequest.HttpClientRequest,
-    ): Effect.Effect<HttpClientResponse.HttpClientResponse> => {
-      const authorization = Headers.get(request.headers, "authorization").pipe(
-        Option.getOrElse(() => ""),
-      );
-      const asked: Asked = { url: request.url, authorization };
-      const response = HttpClientResponse.fromWeb(request, responseTo(plan));
-      return Ref.update(requests, Arr.append(asked)).pipe(Effect.as(response));
-    };
-    const environment = pipe(
-      Rec.get(ENVIRONMENTS, plan.authorization),
-      Option.getOrElse(() => ({})),
+const outcomeOf = Effect.fn(function* outcomeOf(plan: Plan): Effect.fn.Return<unknown> {
+  const requests = yield* Ref.make<readonly Asked[]>([]);
+  const handle = (
+    request: HttpClientRequest.HttpClientRequest,
+  ): Effect.Effect<HttpClientResponse.HttpClientResponse> => {
+    const authorization = Headers.get(request.headers, "authorization").pipe(
+      Option.getOrElse(() => ""),
     );
-    const planned: Planned = {
-      name: plan.repo,
-      version: plan.version,
-      platform: plan.platform,
-      url: fixedUrl(plan),
-      sha256: Option.none(),
-      bins: ["demo"],
-    };
-    const fiber = yield* Effect.suspend(() => resolve(planned, lockOf(plan))).pipe(
-      Effect.provideService(HttpClient.HttpClient, HttpClient.make(handle)),
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromEnvRecord(environment),
-      ),
-      Effect.forkChild,
-    );
-    const exit = yield* Fiber.await(fiber);
-    const asked = yield* Ref.get(requests);
-    const result = Exit.match(exit, {
-      onSuccess: Fn.identity,
-      onFailure: (cause): unknown => ({ failure: pipe(cause, Cause.pretty, saidOf(plan)) }),
-    });
-    return { result, asked };
+    const asked: Asked = { url: request.url, authorization };
+    const response = HttpClientResponse.fromWeb(request, responseTo(plan));
+    return Ref.update(requests, Arr.append(asked)).pipe(Effect.as(response));
+  };
+  const environment = pipe(
+    Rec.get(ENVIRONMENTS, plan.authorization),
+    Option.getOrElse(() => ({})),
+  );
+  const planned: Planned = {
+    name: plan.repo,
+    version: plan.version,
+    platform: plan.platform,
+    url: fixedUrl(plan),
+    sha256: Option.none(),
+    bins: ["demo"],
+  };
+  const fiber = yield* Effect.suspend(() => resolve(planned, lockOf(plan))).pipe(
+    Effect.provideService(HttpClient.HttpClient, HttpClient.make(handle)),
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(environment)),
+    Effect.forkChild,
+  );
+  const exit = yield* Fiber.await(fiber);
+  const asked = yield* Ref.get(requests);
+  const result = Exit.match(exit, {
+    onSuccess: Fn.identity,
+    onFailure: (cause): unknown => ({ failure: pipe(cause, Cause.pretty, saidOf(plan)) }),
   });
+  return { result, asked };
+});
 
 const listedResult = (plan: Plan): unknown => {
   if (plan.release === "listed") {

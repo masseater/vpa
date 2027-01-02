@@ -120,30 +120,27 @@ const planOn = (
 const plannedOf = (exit: Exit.Exit<readonly PlannedUrl[], VpaError>): readonly PlannedUrl[] =>
   Exit.match(exit, { onSuccess: (planned) => planned, onFailure: () => [] });
 
-const grade = (
+const grade = Effect.fn(function* grade(
   viteConfig: string,
-): Effect.Effect<Grade, never, FileSystem.FileSystem | Path.Path | Scope.Scope> =>
-  Effect.gen(function* gradeSolution() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs
-      .makeTempDirectoryScoped({ prefix: "vpa-tools-task-" })
-      .pipe(Effect.orDie);
-    yield* fs.writeFileString(path.join(root, "vite.config.ts"), viteConfig).pipe(Effect.orDie);
-    const config = yield* loadConfig(root).pipe(Effect.orDie);
-    const linux = yield* planOn(config.values["dependencies"], "linux-x64");
-    const windows = yield* planOn(config.values["dependencies"], "win32-x64");
-    return {
-      linux: plannedOf(linux),
-      windows: plannedOf(windows),
-      error: pipe(
-        [linux, windows],
-        Arr.filter(Exit.isFailure),
-        Arr.map((exit) => String(exit.cause)),
-        Arr.join("\n"),
-      ),
-    };
-  });
+): Effect.fn.Return<Grade, never, FileSystem.FileSystem | Path.Path | Scope.Scope> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-tools-task-" }).pipe(Effect.orDie);
+  yield* fs.writeFileString(path.join(root, "vite.config.ts"), viteConfig).pipe(Effect.orDie);
+  const config = yield* loadConfig(root).pipe(Effect.orDie);
+  const linux = yield* planOn(config.values["dependencies"], "linux-x64");
+  const windows = yield* planOn(config.values["dependencies"], "win32-x64");
+  return {
+    linux: plannedOf(linux),
+    windows: plannedOf(windows),
+    error: pipe(
+      [linux, windows],
+      Arr.filter(Exit.isFailure),
+      Arr.map((exit) => String(exit.cause)),
+      Arr.join("\n"),
+    ),
+  };
+});
 
 /** @hime5 vpa-dependencies.test.install-tools-skill-tasks.plans-dotnet */
 const plansDotnet = Effect.gen(function* plansDotnet() {

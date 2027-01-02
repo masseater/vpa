@@ -78,6 +78,9 @@ const MODE_TYPE_LENGTH = 3;
 /** @hime5 vpa.git.entry-kind */
 const ENTRY_KIND = { file: "file", link: "link", submodule: "submodule" } as const;
 
+/** @stability experimental */
+export const isFileEntry = ({ kind }: Pick<GitEntry, "kind">): boolean => kind === ENTRY_KIND.file;
+
 /** @hime5 vpa.git.kinds-by-mode */
 const KINDS_BY_MODE: Readonly<Record<string, GitEntry["kind"]>> = {
   "100": ENTRY_KIND.file,
@@ -116,11 +119,8 @@ const recordOf = (record: string): GitRecord => {
 const isRepository = ({ tag, kind }: GitRecord): boolean =>
   tag === UNTRACKED || Option.contains(kind, ENTRY_KIND.submodule);
 
-const kindOnDisk = (
-  root: string,
-  record: GitRecord,
-): Effect.Effect<Option.Option<GitEntry["kind"]>, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* look() {
+const kindOnDisk = Effect.fn(
+  function* kindOnDisk(root: string, record: GitRecord) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const { type } = yield* fs.lstat(path.join(root, record.file));
@@ -128,7 +128,10 @@ const kindOnDisk = (
       Rec.get(KINDS_BY_TYPE, type),
       Option.filter((kind) => kind !== ENTRY_KIND.submodule || isRepository(record)),
     );
-  }).pipe(Effect.orElseSucceed(() => Option.none()));
+  },
+  Effect.tapError(Effect.logDebug),
+  Effect.orElseSucceed(() => Option.none()),
+);
 
 const kindOf =
   (root: string) =>
@@ -190,19 +193,23 @@ export const listGitEntries: {
   }),
 );
 
-const leadsToFile =
-  (root: string) =>
-  ({ path: file, kind }: GitEntry): Effect.Effect<boolean, never, ToolServices> => {
-    if (kind !== ENTRY_KIND.link) {
-      return Effect.succeed(kind === ENTRY_KIND.file);
-    }
-    return Effect.gen(function* follow() {
+const leadsToFile = (
+  root: string,
+): ((request: GitEntry) => Effect.Effect<boolean, never, ToolServices>) =>
+  Effect.fn(
+    function* follow({ path: file, kind }: GitEntry) {
+      if (kind !== ENTRY_KIND.link) {
+        return yield* Effect.succeed(kind === ENTRY_KIND.file);
+      }
+
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const { type } = yield* fs.stat(path.join(root, file));
       return type === "File";
-    }).pipe(Effect.orElseSucceed(() => false));
-  };
+    },
+    Effect.tapError(Effect.logDebug),
+    Effect.orElseSucceed(() => false),
+  );
 
 /** @stability experimental */
 export const filesAmong: {

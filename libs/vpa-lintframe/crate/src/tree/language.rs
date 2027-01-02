@@ -123,6 +123,7 @@ impl KeptReads {
             });
             Arc::new(read)
         }));
+        drop(kept);
         read.downcast().expect("a read is kept under its language")
     }
 }

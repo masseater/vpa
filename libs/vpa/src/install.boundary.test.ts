@@ -6,6 +6,7 @@ import {
   Cause,
   Effect,
   Exit,
+  Option,
   FileSystem,
   Layer,
   Path,
@@ -44,11 +45,14 @@ const NO_PERMISSION = PlatformError.systemError({
   pathOrDescriptor: "/opt/words",
 });
 
-const installed = (
+const installed: (
   installs: Installs,
-  config = "export default { first: {}, second: {}, third: {} };\n",
-): Effect.Effect<Installed, never, InstallServices> =>
-  Effect.gen(function* installOf() {
+  config?: string,
+) => Effect.Effect<Installed, never, InstallServices> = Effect.fn(
+  function* installed(
+    installs: Installs,
+    config = "export default { first: {}, second: {}, third: {} };\n",
+  ) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const names = yield* Ref.make<readonly string[]>([]);
@@ -71,15 +75,25 @@ const installed = (
     const exit = yield* Effect.exit(installIn(root));
     const ran = yield* Ref.get(names);
     return { ran, exit };
-  }).pipe(Effect.scoped, Effect.orDie);
+  },
+  Effect.scoped,
+  Effect.orDie,
+);
+
+/** @hime5 vpa.test.install.failed */
+interface Failed extends Pick<Installed, "ran"> {
+  readonly error: Option.Option<ToolError>;
+}
+
+const failed = ({ ran, exit }: Installed): Failed => ({ ran, error: Exit.findErrorOption(exit) });
 
 layer(Layer.merge(platformLayer, FetchHttpClient.layer))("installIn", (it) => {
   it.effect("runs the installs after one that fails, and names the tool that failed", () =>
     Effect.gen(function* oneFails() {
       const got = yield* installed({ first: Effect.fail(NO_NETWORK) });
-      deepStrictEqual(got, {
+      deepStrictEqual(failed(got), {
         ran: ALL,
-        exit: Exit.fail(checksFailed("first-tool: ネットワークが無い\n  あとで動かす")),
+        error: Option.some(checksFailed("first-tool: ネットワークが無い\n  あとで動かす")),
       });
     }),
   );
@@ -91,9 +105,9 @@ layer(Layer.merge(platformLayer, FetchHttpClient.layer))("installIn", (it) => {
         second: Effect.die(new TypeError("no such field")),
         third: Effect.fail(NO_NETWORK),
       });
-      deepStrictEqual(got, {
+      deepStrictEqual(failed(got), {
         ran: ALL,
-        exit: Exit.fail(
+        error: Option.some(
           checksFailed(
             `first-tool: ${NO_PERMISSION.message}\nsecond-tool: TypeError: no such field\nthird-tool: ネットワークが無い\n  あとで動かす`,
           ),
@@ -105,9 +119,9 @@ layer(Layer.merge(platformLayer, FetchHttpClient.layer))("installIn", (it) => {
   it.effect("names the tool that vite.config.ts imports without settings for it", () =>
     Effect.gen(function* noSettings() {
       const got = yield* installed({}, "export default { first: {}, third: {} };\n");
-      deepStrictEqual(got, {
+      deepStrictEqual(failed(got), {
         ran: ["first", "third"],
-        exit: Exit.fail(checksFailed("second-tool: vite.config.ts に second の設定が無い")),
+        error: Option.some(checksFailed("second-tool: vite.config.ts に second の設定が無い")),
       });
     }),
   );

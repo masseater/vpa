@@ -5,17 +5,8 @@ import { run } from "@r_masseater/node-repo/process";
 import { toJson } from "@r_masseater/quinvaro";
 import { checkTool, fixTool } from "@r_masseater/vpa/run";
 import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str } from "effect";
-import type { Scope } from "effect";
-import type { ChildProcessSpawner } from "effect/process";
 
 import { fallow } from "./index.ts";
-
-/** @hime5 vpa-fallow.test.index.services */
-type Services =
-  | ChildProcessSpawner.ChildProcessSpawner
-  | FileSystem.FileSystem
-  | Path.Path
-  | Scope.Scope;
 
 /** @hime5 vpa-fallow.test.index.settings */
 const SETTINGS = { entry: ["src/index.ts"] };
@@ -33,31 +24,28 @@ const STAND_IN = Arr.join(
   "\n",
 );
 
-const repositoryWith = (
-  files: Readonly<Record<string, string>>,
-): Effect.Effect<string, never, Services> =>
-  Effect.gen(function* repository() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fallow-test-" });
-    const written = {
-      "vite.config.ts": `export default { fallow: ${toJson(SETTINGS)} };\n`,
-      "node_modules/fallow/bin/fallow": STAND_IN,
-      ...files,
-    };
-    yield* Effect.forEach(
-      Rec.toEntries(written),
-      ([file, source]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, source)));
-      },
-      { concurrency: 1 },
-    );
-    yield* run("git", ["init", "-q"], { cwd: root });
-    return root;
-  }).pipe(Effect.orDie);
+const repositoryWith = Effect.fn(function* repositoryWith(files: Readonly<Record<string, string>>) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fallow-test-" });
+  const written = {
+    "vite.config.ts": `export default { fallow: ${toJson(SETTINGS)} };\n`,
+    "node_modules/fallow/bin/fallow": STAND_IN,
+    ...files,
+  };
+  yield* Effect.forEach(
+    Rec.toEntries(written),
+    ([file, source]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, source)));
+    },
+    { concurrency: 1 },
+  );
+  yield* run("git", ["init", "-q"], { cwd: root });
+  return root;
+}, Effect.orDie);
 
 /** @hime5 vpa-fallow.test.index.hands-over-its-key */
 const handsOverItsKey = Effect.gen(function* handsOverItsKey() {

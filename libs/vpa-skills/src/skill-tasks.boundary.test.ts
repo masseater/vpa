@@ -50,51 +50,55 @@ const WITHOUT_PREFIX = 'export default { skills: { "docs/agent-skills": { skills
 /** @hime5 vpa-skills.test.skill-tasks.layer */
 const FIXTURE = Layer.mergeAll(fixtureLayer, FetchHttpClient.layer);
 
-const repositoryOf = (viteConfig: string): Effect.Effect<string, never, Services> =>
-  Effect.gen(function* repository() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-skills-" }).pipe(Effect.orDie);
-    const files = { ...INSTALL_AGENT_SKILLS_START, "vite.config.ts": viteConfig };
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, source]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, source)));
-      },
-      { concurrency: 1, discard: true },
-    ).pipe(Effect.orDie);
-    yield* spawner
-      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
-      .pipe(Effect.orDie);
-    return root;
-  });
+const repositoryOf = Effect.fn(function* repositoryOf(
+  viteConfig: string,
+): Effect.fn.Return<string, never, Services> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-skills-" }).pipe(Effect.orDie);
+  const files = { ...INSTALL_AGENT_SKILLS_START, "vite.config.ts": viteConfig };
+  yield* Effect.forEach(
+    Rec.toEntries(files),
+    ([file, source]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, source)));
+    },
+    { concurrency: 1, discard: true },
+  ).pipe(Effect.orDie);
+  yield* spawner
+    .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
+    .pipe(Effect.orDie);
+  return root;
+});
 
-const grade = (viteConfig: string): Effect.Effect<Grade, never, Services> =>
-  Effect.gen(function* graded() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* repositoryOf(viteConfig);
-    const exit = yield* Effect.exit(installIn(root));
-    const directory = path.join(root, ".agents", "skills");
-    const linked = yield* fs
-      .readDirectory(directory)
-      .pipe(Effect.orElseSucceed((): string[] => []));
-    const home = yield* Effect.orDie(fs.realPath(root));
-    const target = yield* fs.realPath(path.join(directory, "release-notes")).pipe(
-      Effect.map((real) => toPosix(path.relative(home, real))),
-      Effect.orElseSucceed(() => ""),
-    );
-    return {
-      passed: Exit.isSuccess(exit),
-      output: Exit.match(exit, { onSuccess: () => "", onFailure: String }),
-      linked: Arr.sort(linked, Str.Order),
-      target,
-    };
-  });
+const grade = Effect.fn(function* grade(
+  viteConfig: string,
+): Effect.fn.Return<Grade, never, Services> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* repositoryOf(viteConfig);
+  const exit = yield* Effect.exit(installIn(root));
+  const directory = path.join(root, ".agents", "skills");
+  const linked = yield* fs.readDirectory(directory).pipe(
+    Effect.tapError(Effect.logDebug),
+    Effect.orElseSucceed((): string[] => []),
+  );
+  const home = yield* Effect.orDie(fs.realPath(root));
+  const target = yield* fs.realPath(path.join(directory, "release-notes")).pipe(
+    Effect.map((real) => toPosix(path.relative(home, real))),
+    Effect.tapError(Effect.logDebug),
+    Effect.orElseSucceed(() => ""),
+  );
+  return {
+    passed: Exit.isSuccess(exit),
+    output: Exit.match(exit, { onSuccess: () => "", onFailure: String }),
+    linked: Arr.sort(linked, Str.Order),
+    target,
+  };
+});
 
 /** @hime5 vpa-skills.test.skill-tasks.links-folder */
 const linksFolder = Effect.gen(function* linksFolder() {

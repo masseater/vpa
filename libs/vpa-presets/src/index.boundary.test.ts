@@ -3,17 +3,8 @@ import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { run } from "@r_masseater/node-repo/process";
 import { Array as Arr, Effect, FileSystem, Option, Path, String as Str, pipe } from "effect";
-import type { Scope } from "effect";
-import type { ChildProcessSpawner } from "effect/process";
 
 import { composeWith, definePreset } from "./index.ts";
-
-/** @hime5 vpa-presets.test.index.services */
-type FixtureServices =
-  | ChildProcessSpawner.ChildProcessSpawner
-  | FileSystem.FileSystem
-  | Path.Path
-  | Scope.Scope;
 
 /** @hime5 vpa-presets.test.index.package */
 const PACKAGE = new URL("../", import.meta.url);
@@ -92,20 +83,19 @@ const SAMPLES = pipe(
   Arr.map((sample, index) => `export const sample${index} = ${sample};`),
 );
 
-const typeErrorsIn = (lines: readonly string[]): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* check() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const cwd = yield* path.fromFileUrl(PACKAGE);
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-presets-types-" });
-    const file = path.join(root, "samples.ts");
-    const head = headFor(path.join(cwd, "src", "index.ts"));
-    yield* fs.symlink(path.join(cwd, "node_modules"), path.join(root, "node_modules"));
-    yield* fs.writeFileString(file, Arr.join([head, ...lines, ""], "\n"));
-    return yield* run("vp", [...CHECK_TYPES, file], { cwd }).pipe(
-      Effect.catchTag("CommandFailed", ({ output }) => Effect.succeed(output)),
-    );
-  }).pipe(Effect.orDie);
+const typeErrorsIn = Effect.fn(function* typeErrorsIn(lines: readonly string[]) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const cwd = yield* path.fromFileUrl(PACKAGE);
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-presets-types-" });
+  const file = path.join(root, "samples.ts");
+  const head = headFor(path.join(cwd, "src", "index.ts"));
+  yield* fs.symlink(path.join(cwd, "node_modules"), path.join(root, "node_modules"));
+  yield* fs.writeFileString(file, Arr.join([head, ...lines, ""], "\n"));
+  return yield* run("vp", [...CHECK_TYPES, file], { cwd }).pipe(
+    Effect.catchTag("CommandFailed", ({ output }) => Effect.succeed(output)),
+  );
+}, Effect.orDie);
 
 /** @hime5 vpa-presets.test.index.takes-what-exists */
 const takesWhatExists = Effect.gen(function* takes() {

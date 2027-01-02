@@ -5,6 +5,7 @@ export { mergeOutcomes } from "./diagnostic.ts";
 export { checksFailed, configMissing, failWithAll, toolFailed } from "./errors.ts";
 export {
   filesAmong,
+  isFileEntry,
   givenFiles,
   listGitEntries,
   listGitFiles,

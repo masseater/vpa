@@ -112,8 +112,8 @@ const DEFAULTS: Readonly<Record<string, Setting>> = {
   [OPTIONS]: { max: 2 },
 };
 
-/** @hime5 vpa-textlint.test.textlint-presets.values */
-const VALUES: Readonly<Record<string, unknown>> = {
+/** @hime5 vpa-textlint.test.textlint-presets.option-values */
+const OPTION_VALUES: Readonly<Record<string, unknown>> = {
   ...SETTINGS_GIVEN,
   ...UNUSABLE,
   [NOTHING]: Option.getOrNull(Option.none()),
@@ -191,7 +191,7 @@ const givenTo = ({ turned, hasStranger, rules }: PlannedPreset): Option.Option<S
     return Rec.get(SETTINGS_GIVEN, turned);
   }
   return Option.some({
-    ...valuesOf(rules, ({ given }) => Rec.get(VALUES, given)),
+    ...valuesOf(rules, ({ given }) => Rec.get(OPTION_VALUES, given)),
     ...(hasStranger && { stranger: true }),
   });
 };

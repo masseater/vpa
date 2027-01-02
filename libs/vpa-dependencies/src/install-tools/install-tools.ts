@@ -33,38 +33,41 @@ const newPins = (installed: readonly Installed[], lock: Lock): Lock =>
   );
 
 /** @internal */
-export const installPlanned =
-  (root: string, settings: Settings) =>
-  (planned: readonly Planned[]): Effect.Effect<Linked, InstallError, InstallServices> =>
-    Effect.gen(function* install() {
-      const cache = yield* vpaCacheDirectory("tools");
-      const read = yield* Effect.result(readLock(root));
-      const lock = Result.getOrElse(read, (): Lock => ({}));
-      const [installed, failures] = yield* Effect.partition(
-        pipe(
-          planned,
-          Arr.filter(({ sha256 }) => Result.isSuccess(read) || Option.isSome(sha256)),
-        ),
-        installOne({ root, cache, lock }),
-        { concurrency: CONCURRENCY },
-      );
-      yield* changeLock(root)({
-        pins: newPins(installed, lock),
-        replaced: replacedPins(settings, lock),
-      });
-      const executables = pipe(
-        installed,
-        Arr.flatMap((tool) => tool.executables),
-      );
-      yield* linkExecutables(root)(executables);
-      yield* unlinkOthers(
-        root,
-        cache,
-        pipe(
-          planned,
-          Arr.flatMap(({ bins }) => bins),
-        ),
-      );
-      const unread = read.pipe(Result.getFailure, Option.toArray);
-      return { count: executables.length, failures: [...unread, ...failures] };
+export const installPlanned = (
+  root: string,
+  settings: Settings,
+): ((planned: readonly Planned[]) => Effect.Effect<Linked, InstallError, InstallServices>) =>
+  Effect.fn(function* install(
+    planned: readonly Planned[],
+  ): Effect.fn.Return<Linked, InstallError, InstallServices> {
+    const cache = yield* vpaCacheDirectory("tools");
+    const read = yield* Effect.result(readLock(root));
+    const lock = Result.getOrElse(read, (): Lock => ({}));
+    const [installed, failures] = yield* Effect.partition(
+      pipe(
+        planned,
+        Arr.filter(({ sha256 }) => Result.isSuccess(read) || Option.isSome(sha256)),
+      ),
+      installOne({ root, cache, lock }),
+      { concurrency: CONCURRENCY },
+    );
+    yield* changeLock(root)({
+      pins: newPins(installed, lock),
+      replaced: replacedPins(settings, lock),
     });
+    const executables = pipe(
+      installed,
+      Arr.flatMap((tool) => tool.executables),
+    );
+    yield* linkExecutables(root)(executables);
+    yield* unlinkOthers(
+      root,
+      cache,
+      pipe(
+        planned,
+        Arr.flatMap(({ bins }) => bins),
+      ),
+    );
+    const unread = read.pipe(Result.getFailure, Option.toArray);
+    return { count: executables.length, failures: [...unread, ...failures] };
+  });

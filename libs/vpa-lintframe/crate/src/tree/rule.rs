@@ -1,3 +1,4 @@
+use crate::narrow::narrow;
 use std::ops::Range;
 
 use serde::de::DeserializeOwned;
@@ -98,7 +99,7 @@ fn visited<R: TreeRule>() -> Result<Vec<u16>, Refused> {
             shapes
                 .iter()
                 .position(|shape| shape.0 == *visited)
-                .map(|code| code as u16)
+                .map(narrow)
                 .ok_or_else(|| {
                     let language = R::Language::NAME;
                     Refused::new(format!("{language} has no kind of node named {visited}"))

@@ -37,12 +37,14 @@ const refuseUnknown = <Rule, Own>(
 };
 
 /** @internal */
-export const ruledBy = <Rule extends RuleMeta, Own>(
+export const ruledBy: <Rule extends RuleMeta, Own>(
   layers: readonly Layer<Rule, Own>[],
-): Effect.Effect<Ruled<Rule>, ToolError, ToolServices> =>
-  Effect.gen(function* ruled() {
-    const plugins = yield* pluginsOf(layers);
-    yield* refuseUnknown(layers, plugins);
-    const optionsOf = yield* optionsRead(layers, ruleOf(plugins));
-    return { plugins, optionsOf };
-  });
+) => Effect.Effect<Ruled<Rule>, ToolError, ToolServices> = Effect.fn(function* ruledBy<
+  Rule extends RuleMeta,
+  Own,
+>(layers: readonly Layer<Rule, Own>[]): Effect.fn.Return<Ruled<Rule>, ToolError, ToolServices> {
+  const plugins = yield* pluginsOf(layers);
+  yield* refuseUnknown(layers, plugins);
+  const optionsOf = yield* optionsRead(layers, ruleOf(plugins));
+  return { plugins, optionsOf };
+});

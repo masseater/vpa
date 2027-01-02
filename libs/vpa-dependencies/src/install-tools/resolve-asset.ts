@@ -14,7 +14,7 @@ import {
 import { HttpClientRequest } from "effect/http";
 import type { HttpClient } from "effect/http";
 
-import { PLATFORMS } from "#/operating-system.ts";
+import { PLATFORMS } from "#/platforms.ts";
 
 import type { Lock } from "./lock.ts";
 import { pickAsset } from "./pick-asset.ts";
@@ -96,11 +96,10 @@ export const knownAsset = (planned: Planned, lock: Lock): Option.Option<Resolved
     Option.map((url) => ({ url, listed: {} })),
   );
 
-const listRelease = ({
-  name,
-  version,
-}: Planned): Effect.Effect<readonly Asset[], string, HttpClient.HttpClient> =>
-  Effect.gen(function* list() {
+const listRelease: (
+  request: Planned,
+) => Effect.Effect<readonly Asset[], string, HttpClient.HttpClient> = Effect.fn(
+  function* listRelease({ name, version }: Planned) {
     const token = yield* githubToken;
     const request = pipe(
       HttpClientRequest.get(`${API}/${name}/releases/tags/v${version}`),
@@ -115,11 +114,14 @@ const listRelease = ({
     const text = new TextDecoder().decode(body);
     const { assets } = yield* Schema.decodeEffect(ReleaseSchema)(text);
     return assets;
-  }).pipe(
-    Effect.mapError(
-      (cause) => `listing the assets of ${name} v${version} failed: ${reasonOf(cause)}`,
+  },
+  (effect, { name, version }: Planned) =>
+    effect.pipe(
+      Effect.mapError(
+        (cause) => `listing the assets of ${name} v${version} failed: ${reasonOf(cause)}`,
+      ),
     ),
-  );
+);
 
 const digestOf = ({ digest }: Asset): Option.Option<string> =>
   pipe(

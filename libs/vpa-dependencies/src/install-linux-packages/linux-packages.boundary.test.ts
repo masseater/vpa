@@ -41,8 +41,8 @@ interface Outcome {
   readonly changes: readonly string[];
 }
 
-/** @hime5 vpa-dependencies.test.linux-packages.list */
-const LIST = "bash\n\n  demo \n";
+/** @hime5 vpa-dependencies.test.linux-packages.spaced-packages */
+const SPACED_PACKAGES = "bash\n\n  demo \n";
 
 /** @hime5 vpa-dependencies.test.linux-packages.count */
 const COUNT = 2;
@@ -59,15 +59,14 @@ const INSTALL = `${UNATTENDED} install -y bash demo`;
 /** @hime5 vpa-dependencies.test.linux-packages.nothing-done */
 const NOTHING_DONE: Outcome = { installed: Option.none(), message: "", changes: [] };
 
-const rootWith = (list: string): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* root() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" });
-    yield* fs.makeDirectory(path.join(directory, ".github"));
-    yield* fs.writeFileString(path.join(directory, ".github", "linux-packages.txt"), list);
-    return directory;
-  }).pipe(Effect.orDie);
+const rootWith = Effect.fn(function* rootWith(list: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" });
+  yield* fs.makeDirectory(path.join(directory, ".github"));
+  yield* fs.writeFileString(path.join(directory, ".github", "linux-packages.txt"), list);
+  return directory;
+}, Effect.orDie);
 
 const spawnerOn = (
   real: ChildProcessSpawner.ChildProcessSpawner["Service"],
@@ -93,33 +92,29 @@ const passingTime = TestClock.withLive(Effect.sleep("5 millis")).pipe(
   Effect.forever,
 );
 
-const installOn = ({
+const installOn = Effect.fn(function* installOn({
   answer,
   environment = {},
-}: Machine): Effect.Effect<Outcome, never, FixtureServices> =>
-  Effect.gen(function* install() {
-    const real = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const commands = yield* Ref.make<readonly string[]>([]);
-    const root = yield* rootWith(LIST);
-    const result = yield* installLinuxPackages(root).pipe(
-      Effect.provideService(
-        ChildProcessSpawner.ChildProcessSpawner,
-        spawnerOn(real, commands, answer),
-      ),
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromEnvRecord(environment),
-      ),
-      Effect.match({
-        onFailure: ({ message }) => ({ installed: Option.none<number>(), message }),
-        onSuccess: (installed) => ({ installed, message: "" }),
-      }),
-      Effect.raceFirst(passingTime),
-    );
-    const ran = yield* Ref.get(commands);
-    const changes = pipe(ran, Arr.filter(Str.startsWith("env ")));
-    return { ...result, changes };
-  });
+}: Machine): Effect.fn.Return<Outcome, never, FixtureServices> {
+  const real = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const commands = yield* Ref.make<readonly string[]>([]);
+  const root = yield* rootWith(SPACED_PACKAGES);
+  const result = yield* installLinuxPackages(root).pipe(
+    Effect.provideService(
+      ChildProcessSpawner.ChildProcessSpawner,
+      spawnerOn(real, commands, answer),
+    ),
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(environment)),
+    Effect.match({
+      onFailure: ({ message }) => ({ installed: Option.none<number>(), message }),
+      onSuccess: (installed) => ({ installed, message: "" }),
+    }),
+    Effect.raceFirst(passingTime),
+  );
+  const ran = yield* Ref.get(commands);
+  const changes = pipe(ran, Arr.filter(Str.startsWith("env ")));
+  return { ...result, changes };
+});
 
 const dpkgSays =
   (statuses: readonly string[], apt: Answer = () => "true"): Answer =>

@@ -61,15 +61,14 @@ const TEXTS: readonly string[] = [
 const git = (cwd: string, ...args: readonly string[]): Effect.Effect<string, never, Services> =>
   run("git", args, { cwd }).pipe(Effect.orDie);
 
-const write = (root: string, file: string, text: string): Effect.Effect<void, never, Services> =>
-  Effect.gen(function* writeOne() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const target = path.join(root, file);
-    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
-    yield* fs.writeFileString(target, text);
-    yield* fs.chmod(target, EXECUTABLE);
-  }).pipe(Effect.orDie);
+const write = Effect.fn(function* write(root: string, file: string, text: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const target = path.join(root, file);
+  yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+  yield* fs.writeFileString(target, text);
+  yield* fs.chmod(target, EXECUTABLE);
+}, Effect.orDie);
 
 /** @hime5 vpa-commitlint.test.message-file.repository */
 const repository = Effect.gen(function* setUp() {
@@ -106,41 +105,42 @@ const storedMessage = (root: string, { args }: Way): Effect.Effect<string, never
     Effect.orElseSucceed(() => ""),
   );
 
-const comparedBy =
-  (root: string, way: Way) =>
-  (text: string): Effect.Effect<readonly [string, string], never, Services> =>
-    Effect.gen(function* compared() {
-      yield* write(root, ".git/given", text);
-      const stored = yield* storedMessage(root, way);
-      const variables = yield* recordedVariables(root);
-      const found = yield* readMessageFile(root, `${root}/.git/recorded`).pipe(
-        Effect.provideService(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromEnvRecord(variables),
-        ),
-        Effect.orDie,
-      );
-      return [stored, Str.replace(/\n+$/u, "")(found)];
-    });
-
-const readsWhatGitStores = (way: Way): Effect.Effect<void, never, Services> =>
-  Effect.gen(function* reads() {
-    const root = yield* repository;
-    yield* git(root, "config", "core.commentChar", way.comment ?? "#");
-    yield* write(root, "no-type.txt", "no type\n");
-    yield* git(root, "add", "no-type.txt");
-    const pairs = yield* Effect.forEach(TEXTS, comparedBy(root, way), { concurrency: 1 });
-    deepStrictEqual(
-      pipe(
-        pairs,
-        Arr.map(([, found]) => found),
-      ),
-      pipe(
-        pairs,
-        Arr.map(([stored]) => stored),
-      ),
+const comparedBy = (
+  root: string,
+  way: Way,
+): ((text: string) => Effect.Effect<readonly [string, string], never, Services>) =>
+  Effect.fn(function* compared(
+    text: string,
+  ): Effect.fn.Return<readonly [string, string], never, Services> {
+    yield* write(root, ".git/given", text);
+    const stored = yield* storedMessage(root, way);
+    const variables = yield* recordedVariables(root);
+    const found = yield* readMessageFile(root, `${root}/.git/recorded`).pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(variables)),
+      Effect.orDie,
     );
+    return [stored, Str.replace(/\n+$/u, "")(found)];
   });
+
+const readsWhatGitStores = Effect.fn(function* readsWhatGitStores(
+  way: Way,
+): Effect.fn.Return<void, never, Services> {
+  const root = yield* repository;
+  yield* git(root, "config", "core.commentChar", way.comment ?? "#");
+  yield* write(root, "no-type.txt", "no type\n");
+  yield* git(root, "add", "no-type.txt");
+  const pairs = yield* Effect.forEach(TEXTS, comparedBy(root, way), { concurrency: 1 });
+  deepStrictEqual(
+    pipe(
+      pairs,
+      Arr.map(([, found]) => found),
+    ),
+    pipe(
+      pairs,
+      Arr.map(([stored]) => stored),
+    ),
+  );
+});
 
 /** @hime5 vpa-commitlint.test.message-file.fails-with-git */
 const failsWithGit = Effect.gen(function* damaged() {

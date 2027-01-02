@@ -16,8 +16,8 @@ import type { ToolError, ToolServices } from "./tool-types.ts";
 /** @hime5 vpa-fallow.fallow-capabilities.file */
 const FILE = "node_modules/fallow/capabilities.json";
 
-/** @hime5 vpa-fallow.fallow-capabilities.flag */
-const FLAG = "-";
+/** @hime5 vpa-fallow.fallow-capabilities.flag-prefix */
+const FLAG_PREFIX = "-";
 
 /** @hime5 vpa-fallow.fallow-capabilities.end-of-flags */
 const END_OF_FLAGS = "--";
@@ -50,19 +50,19 @@ const CapabilitiesSchema = Schema.Struct({
 export type Capabilities = typeof CapabilitiesSchema.Type;
 
 /** @internal */
-export const capabilitiesIn = (
+export const capabilitiesIn: (
   root: string,
-): Effect.Effect<Option.Option<Capabilities>, ToolError, ToolServices> =>
-  Effect.gen(function* capabilities() {
+) => Effect.Effect<Option.Option<Capabilities>, ToolError, ToolServices> = Effect.fn(
+  function* capabilitiesIn(root: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const text = yield* fs.readFileString(path.join(root, FILE));
     return yield* Schema.decodeEffect(Schema.fromJsonString(CapabilitiesSchema))(text);
-  }).pipe(
-    Effect.asSome,
-    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
-    Effect.mapError(toolFailed(FILE)),
-  );
+  },
+  Effect.asSome,
+  Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+  Effect.mapError(toolFailed(FILE)),
+);
 
 const isCommand =
   ({ commands }: Capabilities) =>
@@ -78,7 +78,9 @@ export const isForFallow =
   (given: readonly string[]): boolean =>
     pipe(
       Arr.head(given),
-      Option.exists((first) => Str.startsWith(FLAG)(first) || isCommand(capabilities)(first)),
+      Option.exists(
+        (first) => Str.startsWith(FLAG_PREFIX)(first) || isCommand(capabilities)(first),
+      ),
     );
 
 const supportOfConfig = ({ global_flags: flags }: Capabilities): readonly (typeof Support.Type)[] =>
@@ -94,7 +96,7 @@ const byLength = Order.mapInput(Order.Number, ({ command }: typeof Support.Type)
 const readsConfig = (capabilities: Capabilities, flags: readonly string[]): boolean => {
   const named = pipe(
     flags,
-    Arr.filter((word) => !Str.startsWith(FLAG)(word)),
+    Arr.filter((word) => !Str.startsWith(FLAG_PREFIX)(word)),
     Arr.dropWhile((word) => !isCommand(capabilities)(word)),
     Arr.append(""),
     Arr.join(SEPARATOR),

@@ -44,19 +44,17 @@ const FIXTURE = Layer.mergeAll(fixtureLayer, Stdio.layerTest({}));
 const git = (cwd: string, ...args: readonly string[]): Effect.Effect<string, never, Services> =>
   run("git", args, { cwd }).pipe(Effect.orDie);
 
-const write = (cwd: string, file: string, text: string): Effect.Effect<void, never, Services> =>
-  Effect.gen(function* writeOne() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* fs.writeFileString(path.join(cwd, file), text);
-  }).pipe(Effect.orDie);
+const write = Effect.fn(function* write(cwd: string, file: string, text: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.writeFileString(path.join(cwd, file), text);
+}, Effect.orDie);
 
-const read = (cwd: string, file: string): Effect.Effect<string, never, Services> =>
-  Effect.gen(function* readOne() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    return yield* fs.readFileString(path.join(cwd, file));
-  }).pipe(Effect.orDie);
+const read = Effect.fn(function* read(cwd: string, file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return yield* fs.readFileString(path.join(cwd, file));
+}, Effect.orDie);
 
 const commit = (cwd: string, file: string, text: string): Effect.Effect<void, never, Services> =>
   write(cwd, file, text).pipe(
@@ -305,25 +303,29 @@ const keepsAFileDropped = Effect.gen(function* dropped() {
   strictEqual(files, "a\nb\nc\nd\nold");
 });
 
-const linkedWorktree = ({ top, local }: Clones): Effect.Effect<string, never, Services> =>
-  Effect.gen(function* linked() {
-    const fs = yield* FileSystem.FileSystem;
-    const worktree = `${top}/linked`;
-    yield* git(local, "worktree", "add", "-q", "-b", "linked", worktree);
-    yield* fs.makeDirectory(`${worktree}/app`).pipe(Effect.orDie);
-    return worktree;
-  });
+const linkedWorktree = Effect.fn(function* linkedWorktree({
+  top,
+  local,
+}: Clones): Effect.fn.Return<string, never, Services> {
+  const fs = yield* FileSystem.FileSystem;
+  const worktree = `${top}/linked`;
+  yield* git(local, "worktree", "add", "-q", "-b", "linked", worktree);
+  yield* fs.makeDirectory(`${worktree}/app`).pipe(Effect.orDie);
+  return worktree;
+});
 
-const refusalInHook = (gitDirectory: string, root: string): Effect.Effect<string, void, Services> =>
-  Effect.gen(function* hook() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const inHook = ChildProcessSpawner.make((command) =>
-      spawner.spawn(ChildProcess.setEnv(command, { GIT_DIR: gitDirectory })),
-    );
-    return yield* refusal(root, "linked").pipe(
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, inHook),
-    );
-  });
+const refusalInHook = Effect.fn(function* refusalInHook(
+  gitDirectory: string,
+  root: string,
+): Effect.fn.Return<string, void, Services> {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const inHook = ChildProcessSpawner.make((command) =>
+    spawner.spawn(ChildProcess.setEnv(command, { GIT_DIR: gitDirectory })),
+  );
+  return yield* refusal(root, "linked").pipe(
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, inHook),
+  );
+});
 
 /** @hime5 vpa-git-hooks.test.merge-remote.merges-at-the-top */
 const mergesAtTheTop = Effect.gen(function* above() {

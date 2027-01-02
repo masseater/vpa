@@ -39,38 +39,41 @@ const fixture: Effect.Effect<Fixture, never, FixtureServices> = Effect.gen(funct
   return { root, cache, skills };
 }).pipe(Effect.orDie);
 
-const link = (
+const link = Effect.fn(function* link(
   { root, cache }: Fixture,
   commit: string,
   names: readonly string[],
-): Effect.Effect<readonly string[], never, FixtureServices> =>
-  Effect.gen(function* linkNames() {
-    const path = yield* Path.Path;
-    const before = yield* readLinks(root);
-    const links = pipe(
-      names,
-      Arr.map((name) => ({ source: commit, name, target: path.join(cache, commit, name) })),
-    );
-    const [, failures] = yield* Effect.partition(links, linkInto(before), { concurrency: 1 });
-    yield* unlinkOthers(before, [root, cache], links);
-    return pipe(
-      failures,
-      Arr.map(({ message }) => message),
-    );
-  }).pipe(Effect.orDie);
+) {
+  const path = yield* Path.Path;
+  const before = yield* readLinks(root);
+  const links = pipe(
+    names,
+    Arr.map((name) => ({ source: commit, name, target: path.join(cache, commit, name) })),
+  );
+  const [, failures] = yield* Effect.partition(links, linkInto(before), { concurrency: 1 });
+  yield* unlinkOthers(before, [root, cache], links);
+  return pipe(
+    failures,
+    Arr.map(({ message }) => message),
+  );
+}, Effect.orDie);
 
-const targetOf =
-  ({ root, skills }: Fixture) =>
-  (name: string): Effect.Effect<readonly [string, string], never, FixtureServices> =>
-    Effect.gen(function* read() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const target = yield* fs.readLink(path.join(skills, name)).pipe(
-        Effect.map((found) => path.relative(path.dirname(root), path.resolve(skills, found))),
-        Effect.orElseSucceed(() => "no link"),
-      );
-      return [name, Str.replaceAll(path.sep, "/")(target)];
-    });
+const targetOf = ({
+  root,
+  skills,
+}: Fixture): ((name: string) => Effect.Effect<readonly [string, string], never, FixtureServices>) =>
+  Effect.fn(function* read(
+    name: string,
+  ): Effect.fn.Return<readonly [string, string], never, FixtureServices> {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const target = yield* fs.readLink(path.join(skills, name)).pipe(
+      Effect.map((found) => path.relative(path.dirname(root), path.resolve(skills, found))),
+      Effect.tapError(Effect.logDebug),
+      Effect.orElseSucceed(() => "no link"),
+    );
+    return [name, Str.replaceAll(path.sep, "/")(target)];
+  });
 
 const targetsIn = (
   at: Fixture,
@@ -82,15 +85,14 @@ const targetsIn = (
     Effect.map(Rec.fromEntries),
   );
 
-const linkedByPnpm = (at: Fixture): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* asPnpm() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* fs.writeFileString(path.join(at.skills, ".gitignore"), PNPM_BLOCK);
-    const shipped = path.join(at.root, "node_modules", "kit", "skills");
-    yield* fs.symlink("../../node_modules/kit/skills/guide", path.join(at.skills, "guide"));
-    yield* fs.symlink(path.join(shipped, "manual"), path.join(at.skills, "manual"));
-  }).pipe(Effect.orDie);
+const linkedByPnpm = Effect.fn(function* linkedByPnpm(at: Fixture) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.writeFileString(path.join(at.skills, ".gitignore"), PNPM_BLOCK);
+  const shipped = path.join(at.root, "node_modules", "kit", "skills");
+  yield* fs.symlink("../../node_modules/kit/skills/guide", path.join(at.skills, "guide"));
+  yield* fs.symlink(path.join(shipped, "manual"), path.join(at.skills, "manual"));
+}, Effect.orDie);
 
 /** @hime5 vpa-skills.test.link.follows-the-commit */
 const followsTheCommit = Effect.gen(function* followsTheCommit() {
@@ -129,14 +131,13 @@ const leavesTheNameToPnpm = Effect.gen(function* leavesTheNameToPnpm() {
   deepStrictEqual(targets["guide"], "root/node_modules/kit/skills/guide");
 });
 
-const written = (at: Fixture, name: string): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* byHand() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const folder = path.join(at.skills, name);
-    yield* fs.makeDirectory(folder);
-    yield* fs.writeFileString(path.join(folder, "SKILL.md"), "by hand");
-  }).pipe(Effect.orDie);
+const written = Effect.fn(function* written(at: Fixture, name: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const folder = path.join(at.skills, name);
+  yield* fs.makeDirectory(folder);
+  yield* fs.writeFileString(path.join(folder, "SKILL.md"), "by hand");
+}, Effect.orDie);
 
 /** @hime5 vpa-skills.test.link.leaves-what-others-made */
 const leavesWhatOthersMade = Effect.gen(function* leavesWhatOthersMade() {

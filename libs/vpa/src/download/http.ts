@@ -66,24 +66,23 @@ const withWholeBody = (
   );
 
 /** @internal */
-export const fetchBytes = (
+export const fetchBytes = Effect.fn(function* fetchBytes(
   request: HttpClientRequest.HttpClientRequest,
-): Effect.Effect<Uint8Array, HttpClientError.HttpClientError, HttpClient.HttpClient> =>
-  Effect.gen(function* fetchArchive() {
-    const httpClient = yield* HttpClient.HttpClient;
-    const response = yield* httpClient
-      .pipe(
-        HttpClient.filterStatusOk,
-        HttpClient.timeout(SILENCE),
-        HttpClient.transformResponse(Effect.flatMap(withWholeBody)),
-        HttpClient.retryTransient({
-          retryOn: "errors-only",
-          schedule: waits,
-          times: RETRIES,
-          while: Predicate.or(signedUrlExpired, bodyWasCut),
-        }),
-      )
-      .execute(request);
-    const body = yield* response.arrayBuffer;
-    return new Uint8Array(body);
-  });
+): Effect.fn.Return<Uint8Array, HttpClientError.HttpClientError, HttpClient.HttpClient> {
+  const httpClient = yield* HttpClient.HttpClient;
+  const response = yield* httpClient
+    .pipe(
+      HttpClient.filterStatusOk,
+      HttpClient.timeout(SILENCE),
+      HttpClient.transformResponse(Effect.flatMap(withWholeBody)),
+      HttpClient.retryTransient({
+        retryOn: "errors-only",
+        schedule: waits,
+        times: RETRIES,
+        while: Predicate.or(signedUrlExpired, bodyWasCut),
+      }),
+    )
+    .execute(request);
+  const body = yield* response.arrayBuffer;
+  return new Uint8Array(body);
+});

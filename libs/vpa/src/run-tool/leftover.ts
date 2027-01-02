@@ -21,8 +21,8 @@ const globsOf = (patterns: readonly string[]): readonly string[] =>
  */
 export type Leftovers = Effect.Effect<readonly string[], ToolError, ToolServices>;
 
-const keysInManifests = (ownKeys: readonly string[], root: string): Leftovers =>
-  Effect.gen(function* manifests() {
+const keysInManifests: (ownKeys: readonly string[], root: string) => Leftovers = Effect.fn(
+  function* keysInManifests(ownKeys: readonly string[], root: string) {
     if (Arr.isReadonlyArrayEmpty(ownKeys)) {
       return [];
     }
@@ -45,18 +45,17 @@ const keysInManifests = (ownKeys: readonly string[], root: string): Leftovers =>
       { concurrency: CONCURRENCY },
     );
     return Arr.flatten(perFile);
-  });
+  },
+);
 
 /** @stability experimental */
-export const leftoversOf = (
-  { ownConfigFiles, ownManifestKeys }: RegisteredTool,
-  root: string,
-): Leftovers =>
-  Effect.gen(function* leftovers() {
+export const leftoversOf: (request: RegisteredTool, root: string) => Leftovers = Effect.fn(
+  function* leftoversOf({ ownConfigFiles, ownManifestKeys }: RegisteredTool, root: string) {
     const files = yield* Arr.match(ownConfigFiles, {
       onEmpty: () => Effect.succeed<readonly string[]>([]),
       onNonEmpty: (patterns) => listGitFiles(root, globsOf(patterns)),
     });
     const keys = yield* keysInManifests(ownManifestKeys, root);
     return [...files, ...keys];
-  });
+  },
+);

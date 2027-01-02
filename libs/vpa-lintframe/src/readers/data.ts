@@ -2,14 +2,14 @@ import { Array as Arr, Option, pipe } from "effect";
 
 import type { DataNode } from "./languages.ts";
 
-/** @hime5 vpa-lintframe.readers.data.none */
-const NONE = 0;
+/** @hime5 vpa-lintframe.readers.data.key-at */
+const KEY_AT = 0;
 
-/** @hime5 vpa-lintframe.readers.data.next */
-const NEXT = 1;
+/** @hime5 vpa-lintframe.readers.data.value-at */
+const VALUE_AT = 1;
 
-/** @hime5 vpa-lintframe.readers.data.pair */
-export interface Pair {
+/** @hime5 vpa-lintframe.readers.data.keyed-node */
+export interface KeyedNode {
   readonly name: string;
   readonly key: DataNode;
   readonly value: DataNode;
@@ -31,9 +31,9 @@ export const scalarIn = (node: DataNode): Option.Option<string> =>
     Option.map((scalar) => scalar.data.value),
   );
 
-const pairOf = (pair: DataNode): Option.Option<Pair> =>
+const pairOf = (pair: DataNode): Option.Option<KeyedNode> =>
   pipe(
-    Option.all({ key: Arr.get(pair.children, NONE), value: Arr.get(pair.children, NEXT) }),
+    Option.all({ key: Arr.get(pair.children, KEY_AT), value: Arr.get(pair.children, VALUE_AT) }),
     Option.flatMap(({ key, value }) =>
       pipe(
         scalarIn(key),
@@ -42,7 +42,7 @@ const pairOf = (pair: DataNode): Option.Option<Pair> =>
     ),
   );
 
-export const pairsIn = (node: DataNode): readonly Pair[] =>
+export const pairsIn = (node: DataNode): readonly KeyedNode[] =>
   pipe(
     resolved(node).children,
     Arr.filter(({ type }) => type === "pair"),

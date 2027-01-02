@@ -65,24 +65,23 @@ const words = defineTool({
 
 const configOf = (settings: string): string => `export default { words: ${settings} };\n`;
 
-const directoryWith = (
+const directoryWith = Effect.fn(function* directoryWith(
   files: Readonly<Record<string, string>>,
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-" }).pipe(Effect.orDie);
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, source]) => fs.writeFileString(path.join(root, file), source),
-      { concurrency: 1 },
-    ).pipe(Effect.orDie);
-    yield* spawner
-      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
-      .pipe(Effect.orDie);
-    return root;
-  });
+): Effect.fn.Return<string, never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-" }).pipe(Effect.orDie);
+  yield* Effect.forEach(
+    Rec.toEntries(files),
+    ([file, source]) => fs.writeFileString(path.join(root, file), source),
+    { concurrency: 1 },
+  ).pipe(Effect.orDie);
+  yield* spawner
+    .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
+    .pipe(Effect.orDie);
+  return root;
+});
 
 const checkWith = (
   files: Readonly<Record<string, string>>,

@@ -89,8 +89,8 @@ const FITTING = {
   range: ['{"low":1,"high":2}'],
 };
 
-/** @hime5 vpa-lintframe.test.options-in-both.values */
-const VALUES = [
+/** @hime5 vpa-lintframe.test.options-in-both.option-values */
+const OPTION_VALUES = [
   "null",
   "true",
   "1",
@@ -115,7 +115,7 @@ const mostlyFitting = (values: readonly string[]): Arbitrary<string> => {
   const fitting = constantFrom(...values);
   return oneof(
     { arbitrary: fitting, weight: 5 },
-    { arbitrary: constantFrom(...VALUES), weight: 1 },
+    { arbitrary: constantFrom(...OPTION_VALUES), weight: 1 },
   );
 };
 
@@ -178,35 +178,31 @@ const readFor =
       Effect.map((optionsOf) => optionsOf(ID, options)),
     );
 
-const toldBy =
-  (rule: NativeRule) =>
-  (options: RuleOptions): Effect.Effect<unknown, ToolError> =>
-    Effect.gen(function* told() {
-      const files = [{ path: "a.md", text: "" }];
-      const given = yield* readFor(rule)(options);
-      const { findings } = yield* checkNative({ root: "/", files, read: {} })([
-        { id: ID, rule, options: given },
-      ]);
-      const { message } = yield* Effect.fromOption(Arr.head(findings)).pipe(Effect.orDie);
-      return yield* Schema.decodeEffect(OptionsSchema)(message).pipe(Effect.orDie);
-    });
+const toldBy = (rule: NativeRule): ((options: RuleOptions) => Effect.Effect<unknown, ToolError>) =>
+  Effect.fn(function* told(options: RuleOptions): Effect.fn.Return<unknown, ToolError> {
+    const files = [{ path: "a.md", text: "" }];
+    const given = yield* readFor(rule)(options);
+    const { findings } = yield* checkNative({ root: "/", files, read: {} })([
+      { id: ID, rule, options: given },
+    ]);
+    const { message } = yield* Effect.fromOption(Arr.head(findings)).pipe(Effect.orDie);
+    return yield* Schema.decodeEffect(OptionsSchema)(message).pipe(Effect.orDie);
+  });
 
-const answered =
-  (readBy: ReadBy) =>
-  (written: string): Effect.Effect<Answer> =>
-    Effect.gen(function* answer() {
-      const options = yield* Schema.decodeEffect(OptionsSchema)(written).pipe(Effect.orDie);
-      return yield* readBy(options).pipe(
-        Effect.match({
-          onFailure: (failure) => ({
-            written,
-            refused: refusedBy(failure),
-            received: Option.none(),
-          }),
-          onSuccess: (received) => ({ written, refused: [], received: Option.some(received) }),
+const answered = (readBy: ReadBy): ((written: string) => Effect.Effect<Answer>) =>
+  Effect.fn(function* answer(written: string): Effect.fn.Return<Answer> {
+    const options = yield* Schema.decodeEffect(OptionsSchema)(written).pipe(Effect.orDie);
+    return yield* readBy(options).pipe(
+      Effect.match({
+        onFailure: (failure) => ({
+          written,
+          refused: refusedBy(failure),
+          received: Option.none(),
         }),
-      );
-    });
+        onSuccess: (received) => ({ written, refused: [], received: Option.some(received) }),
+      }),
+    );
+  });
 
 layer(fixtureLayer)("the options of a rule written in Rust", (it) => {
   it.effect(
@@ -215,8 +211,11 @@ layer(fixtureLayer)("the options of a rule written in Rust", (it) => {
       Effect.gen(function* alike() {
         const { rules } = yield* loadNativePlugin(PLUGIN);
         const rule = yield* Effect.fromOption(Rec.get(rules, NAME));
-        const cases = pipe(
+        const written = yield* Effect.promise(() =>
           sample(writtenArb, { numRuns: RUNS, seed: RUNS }),
+        );
+        const cases = pipe(
+          written,
           Arr.map(({ taken, others }) => textOf({ ...taken, ...others })),
         );
         const inTypeScript = yield* Effect.forEach(cases, answered(readFor(IN_TYPESCRIPT)), {

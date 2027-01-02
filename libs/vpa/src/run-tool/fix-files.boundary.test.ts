@@ -70,23 +70,22 @@ const findingsIn = (file: string, text: string): Findings => [
   ),
 ];
 
-const checkText = ({
+const checkText = Effect.fn(function* checkText({
   root,
-}: ToolContext<unknown>): Effect.Effect<Outcome, ToolError, ToolServices> =>
-  Effect.gen(function* checkTextFiles() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const files = yield* listGitFiles(root, ["*.md"]);
-    const found = yield* Effect.forEach(
-      files,
-      (file) =>
-        fs
-          .readFileString(path.join(root, file))
-          .pipe(Effect.map((read) => findingsIn(file, pipe(read, Str.replace(MARK, ""))))),
-      { concurrency: 1 },
-    );
-    return { files: files.length, findings: Arr.flatten(found) };
-  });
+}: ToolContext<unknown>): Effect.fn.Return<Outcome, ToolError, ToolServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const files = yield* listGitFiles(root, ["*.md"]);
+  const found = yield* Effect.forEach(
+    files,
+    (file) =>
+      fs
+        .readFileString(path.join(root, file))
+        .pipe(Effect.map((read) => findingsIn(file, pipe(read, Str.replace(MARK, ""))))),
+    { concurrency: 1 },
+  );
+  return { files: files.length, findings: Arr.flatten(found) };
+});
 
 /** @hime5 vpa.test.fix-files.texts */
 const texts = defineTool({
@@ -105,20 +104,19 @@ const NEXT_EDIT = 1;
 /** @hime5 vpa.test.fix-files.edits */
 const edits = Ref.makeUnsafe<readonly Option.Option<string>[]>([]);
 
-const editText = (root: string): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* edit() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const waiting = yield* Ref.getAndUpdate(edits, Arr.drop(NEXT_EDIT));
-    yield* pipe(
-      Arr.head(waiting),
-      Option.flatten,
-      Option.match({
-        onNone: () => Effect.void,
-        onSome: (text) => fs.writeFileString(path.join(root, TEXT_FILE), text),
-      }),
-    );
-  }).pipe(Effect.orDie);
+const editText = Effect.fn(function* editText(root: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const waiting = yield* Ref.getAndUpdate(edits, Arr.drop(NEXT_EDIT));
+  yield* pipe(
+    Arr.head(waiting),
+    Option.flatten,
+    Option.match({
+      onNone: () => Effect.void,
+      onSome: (text) => fs.writeFileString(path.join(root, TEXT_FILE), text),
+    }),
+  );
+}, Effect.orDie);
 
 /** @hime5 vpa.test.fix-files.edited-texts */
 const editedTexts = defineTool({
@@ -180,34 +178,29 @@ interface Fixed {
   readonly left: readonly string[];
 }
 
-const textRoot = (text: string): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* repository() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fix-" });
-    yield* fs.writeFileString(path.join(root, "vite.config.ts"), "export default {};\n");
-    yield* fs.writeFileString(path.join(root, TEXT_FILE), text);
-    yield* run("git", ["init", "-q"], { cwd: root });
-    return root;
-  }).pipe(Effect.orDie);
+const textRoot = Effect.fn(function* textRoot(text: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fix-" });
+  yield* fs.writeFileString(path.join(root, "vite.config.ts"), "export default {};\n");
+  yield* fs.writeFileString(path.join(root, TEXT_FILE), text);
+  yield* run("git", ["init", "-q"], { cwd: root });
+  return root;
+}, Effect.orDie);
 
-const fixedIn = (
-  root: string,
-  tool: Parameters<typeof fixTool>[0],
-): Effect.Effect<Fixed, never, ToolServices> =>
-  Effect.gen(function* fixed() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const { findings } = yield* fixTool(tool, root);
-    const bytes = yield* fs.readFile(path.join(root, TEXT_FILE));
-    return {
-      text: new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes),
-      left: pipe(
-        findings,
-        Arr.map(({ message }) => message),
-      ),
-    };
-  }).pipe(Effect.orDie);
+const fixedIn = Effect.fn(function* fixedIn(root: string, tool: Parameters<typeof fixTool>[0]) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { findings } = yield* fixTool(tool, root);
+  const bytes = yield* fs.readFile(path.join(root, TEXT_FILE));
+  return {
+    text: new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes),
+    left: pipe(
+      findings,
+      Arr.map(({ message }) => message),
+    ),
+  };
+}, Effect.orDie);
 
 const fixedFrom = (text: string): Effect.Effect<Fixed, never, FixtureServices> =>
   textRoot(text).pipe(Effect.flatMap((root) => fixedIn(root, texts)));

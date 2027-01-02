@@ -14,25 +14,12 @@ import {
 import type { PlatformError, Scope } from "effect";
 import { ChildProcess } from "effect/process";
 
-import { EVERY_FILE } from "./every-file.ts";
 import { withConfig } from "./fallow-capabilities.ts";
 import type { Capabilities } from "./fallow-capabilities.ts";
 import { commandLineOf, readRan } from "./read-report/index.ts";
 import type { Ran, Read } from "./read-report/index.ts";
 import type { Settings } from "./settings.ts";
 import type { ToolError, ToolServices } from "./tool-types.ts";
-
-/**
- * @hime5 vpa-fallow.fallow-launch.runs
- * @internal
- */
-export const RUNS: readonly (readonly string[])[] = [
-  ["--skip-analyses", "health"],
-  ["dead-code", EVERY_FILE],
-  ["architecture", EVERY_FILE],
-  ["health", "--complexity", "--coverage-gaps", "--css"],
-  ["security"],
-];
 
 /** @hime5 vpa-fallow.fallow-launch.reporting */
 const REPORTING = ["--fail-on-findings", "--quiet", "--format", "sarif"];
@@ -87,25 +74,20 @@ export interface Launch {
   readonly settings: Settings;
 }
 
-/** @hime5 vpa-fallow.fallow-launch.ended */
-interface Ended {
-  readonly code: number;
-  readonly printed: string;
-  readonly said: string;
-}
-
 /** @internal */
-export const launchIn = (
+export const launchIn: (
   root: string,
   settings: Settings,
-): Effect.Effect<Option.Option<Launch>, ToolError, ToolServices> =>
-  Effect.gen(function* find() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const launcher = path.join(root, LAUNCHER);
-    const isInstalled = yield* fs.exists(launcher);
-    return Option.liftPredicate({ root, launcher, settings }, () => isInstalled);
-  });
+) => Effect.Effect<Option.Option<Launch>, ToolError, ToolServices> = Effect.fn(function* launchIn(
+  root: string,
+  settings: Settings,
+): Effect.fn.Return<Option.Option<Launch>, ToolError, ToolServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const launcher = path.join(root, LAUNCHER);
+  const isInstalled = yield* fs.exists(launcher);
+  return Option.liftPredicate({ root, launcher, settings }, () => isInstalled);
+});
 
 const textOf = (
   bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>,
@@ -119,80 +101,89 @@ export const unreadable = (ran: Pick<Ran, "args" | "code" | "said">): ToolError 
   );
 
 /** @internal */
-export const placeFor = ({
+export const placeFor: (
+  request: Launch,
+) => Effect.Effect<Place, ToolError, Scope.Scope | ToolServices> = Effect.fn(function* placeFor({
   root,
   launcher,
   settings,
-}: Launch): Effect.Effect<Place, ToolError, Scope.Scope | ToolServices> =>
-  Effect.gen(function* place() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fallow-" });
-    const configFile = path.join(directory, CONFIG_FILE);
-    const config = yield* Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(
-      settings,
-    ).pipe(Effect.orDie);
-    yield* fs.writeFileString(configFile, config);
-    return { root, launcher, directory, configFile };
-  });
+}: Launch): Effect.fn.Return<Place, ToolError, Scope.Scope | ToolServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fallow-" });
+  const configFile = path.join(directory, CONFIG_FILE);
+  const config = yield* Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(
+    settings,
+  ).pipe(Effect.orDie);
+  yield* fs.writeFileString(configFile, config);
+  return { root, launcher, directory, configFile };
+});
 
 /** @internal */
-export const launched = (
+export const launched = Effect.fn(function* launched(
   { root, launcher, configFile }: Place,
   args: readonly string[],
-): Effect.Effect<Ended, ToolError, ToolServices> =>
-  Effect.gen(function* launch() {
-    const handle = yield* ChildProcess.make(process.execPath, [launcher, ...args], {
-      cwd: root,
-      env: ENVIRONMENT,
-      extendEnv: true,
-      stdin: "ignore",
-    });
-    const [printed, said, code] = yield* Effect.all(
-      [textOf(handle.stdout), textOf(handle.stderr), handle.exitCode],
-      { concurrency: "unbounded" },
-    );
-    const withoutPlace = Str.replaceAll(configFile, CONFIG_NAME);
-    return { code: Number(code), printed: withoutPlace(printed), said: withoutPlace(said) };
-  }).pipe(Effect.scoped);
+) {
+  const handle = yield* ChildProcess.make(process.execPath, [launcher, ...args], {
+    cwd: root,
+    env: ENVIRONMENT,
+    extendEnv: true,
+    stdin: "ignore",
+  });
+  const [printed, said, code] = yield* Effect.all(
+    [textOf(handle.stdout), textOf(handle.stderr), handle.exitCode],
+    { concurrency: "unbounded" },
+  );
+  const withoutPlace = Str.replaceAll(configFile, CONFIG_NAME);
+  return { code: Number(code), printed: withoutPlace(printed), said: withoutPlace(said) };
+}, Effect.scoped);
 
 /** @internal */
-export const exitCodeOf = (
+export const exitCodeOf: (
   launch: Launch,
   capabilities: Capabilities,
   given: readonly string[],
-): Effect.Effect<number, ToolError, ToolServices> =>
-  Effect.gen(function* passThrough() {
-    const { root, launcher, configFile } = yield* placeFor(launch);
-    const handle = yield* ChildProcess.make(
-      process.execPath,
-      [launcher, ...withConfig(capabilities, configFile)(given)],
-      {
-        cwd: root,
-        env: WITHOUT_OVERRIDES,
-        extendEnv: true,
-        stdin: "inherit",
-        stdout: "inherit",
-        stderr: "inherit",
-      },
-    );
-    const code = yield* handle.exitCode;
-    return Number(code);
-  }).pipe(Effect.scoped);
+) => Effect.Effect<number, ToolError, ToolServices> = Effect.fn(function* exitCodeOf(
+  launch: Launch,
+  capabilities: Capabilities,
+  given: readonly string[],
+) {
+  const { root, launcher, configFile } = yield* placeFor(launch);
+  const handle = yield* ChildProcess.make(
+    process.execPath,
+    [launcher, ...withConfig(capabilities, configFile)(given)],
+    {
+      cwd: root,
+      env: WITHOUT_OVERRIDES,
+      extendEnv: true,
+      stdin: "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+    },
+  );
+  const code = yield* handle.exitCode;
+  return Number(code);
+}, Effect.scoped);
 
-const readBy =
-  (place: Place) =>
-  (args: readonly string[], index: number): Effect.Effect<Read, ToolError, ToolServices> =>
-    Effect.gen(function* read() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const reportFile = path.join(place.directory, `${String(index)}.json`);
-      const files = ["--config", place.configFile, "--json-file", reportFile];
-      const { code, printed, said } = yield* launched(place, [...args, ...REPORTING, ...files]);
-      const report = yield* fs.readFileString(reportFile).pipe(Effect.orElseSucceed(() => ""));
-      const ran = { args, code, sarif: printed, report, said };
-      return yield* Effect.fromOption(readRan(ran)).pipe(Effect.mapError(() => unreadable(ran)));
-    });
+const readBy = (
+  place: Place,
+): ((args: readonly string[], index: number) => Effect.Effect<Read, ToolError, ToolServices>) =>
+  Effect.fn(function* read(
+    args: readonly string[],
+    index: number,
+  ): Effect.fn.Return<Read, ToolError, ToolServices> {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const reportFile = path.join(place.directory, `${String(index)}.json`);
+    const files = ["--config", place.configFile, "--json-file", reportFile];
+    const { code, printed, said } = yield* launched(place, [...args, ...REPORTING, ...files]);
+    const report = yield* fs.readFileString(reportFile).pipe(
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("")),
+      Effect.mapError(toolFailed(reportFile)),
+    );
+    const ran = { args, code, sarif: printed, report, said };
+    return yield* Effect.fromOption(readRan(ran)).pipe(Effect.mapError(() => unreadable(ran)));
+  });
 
 /** @internal */
 export const readsOf = (

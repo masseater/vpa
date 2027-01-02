@@ -1,6 +1,6 @@
 import { commandOf } from "@r_masseater/vpa/run";
 
-import { commitlint } from "./index.ts";
+import { commitlint } from "./commitlint-tool.ts";
 
 /**
  * @hime5 vpa-commitlint.command

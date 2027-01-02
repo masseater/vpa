@@ -34,14 +34,14 @@ interface Place {
   readonly toldOf: (writing: Writing) => readonly string[];
 }
 
-/** @hime5 vpa-presets.test.topics.pair */
-interface Pair {
+/** @hime5 vpa-presets.test.topics.placed-writing */
+interface PlacedWriting {
   readonly place: string;
   readonly writing: string;
 }
 
-/** @hime5 vpa-presets.test.topics.empty */
-interface Empty {
+/** @hime5 vpa-presets.test.topics.empty-layer */
+interface EmptyLayer {
   readonly path: string;
   readonly text: string;
   readonly part: object;
@@ -73,14 +73,14 @@ const VOICES: Readonly<Record<Way, string>> = {
 /** @hime5 vpa-presets.test.topics.null */
 const NULL = Option.getOrNull(Option.none<object>());
 
-/** @hime5 vpa-presets.test.topics.object */
-const OBJECT = "object";
+/** @hime5 vpa-presets.test.topics.object-kind */
+const OBJECT_KIND = "object";
 
 /** @hime5 vpa-presets.test.topics.look-alike */
 const LOOK_ALIKE = "look-alike";
 
-/** @hime5 vpa-presets.test.topics.list */
-const LIST = "array";
+/** @hime5 vpa-presets.test.topics.list-kind */
+const LIST_KIND = "array";
 
 /** @hime5 vpa-presets.test.topics.text */
 const TEXT = "string";
@@ -99,10 +99,10 @@ const WRITINGS: Readonly<Record<string, Writing>> = {
     text: "{}",
   },
   "a map": { kind: LOOK_ALIKE, value: new Map(), text: "Map([])" },
-  "an object": { kind: OBJECT, value: {}, text: "{}" },
+  "an object": { kind: OBJECT_KIND, value: {}, text: "{}" },
   "a promise": { kind: LOOK_ALIKE, value: Promise.resolve({}), text: "Promise({})" },
   "a function": { kind: OTHER, value: (): object => ({}), text: "() => ({})" },
-  "a list": { kind: LIST, value: ["src/**"], text: '["src/**"]' },
+  "a list": { kind: LIST_KIND, value: ["src/**"], text: '["src/**"]' },
   "a text": { kind: TEXT, value: "src/**", text: '"src/**"' },
   false: { kind: OTHER, value: false, text: "false" },
   null: { kind: OTHER, value: NULL, text: "null" },
@@ -115,7 +115,7 @@ const objectAt =
     if (Arr.contains(silent, kind)) {
       return [];
     }
-    if (kind === OBJECT) {
+    if (kind === OBJECT_KIND) {
       return [`${name}は空で、何も変えない`, "消す"];
     }
     return [`${name}は、ふつうのオブジェクトで書く`, `書いてあるのは ${text}`];
@@ -143,68 +143,70 @@ const shapeAt =
 /** @hime5 vpa-presets.test.topics.nowhere */
 const NOWHERE: Place = { fitting: [], way: "direct", partWith: identity, toldOf: () => [] };
 
-/** @hime5 vpa-presets.test.topics.in-lint */
 const inLint = shapeAt("lint");
 
-/** @hime5 vpa-presets.test.topics.in-fallow */
 const inFallow = shapeAt("fallow");
 
 /** @hime5 vpa-presets.test.topics.places */
 const PLACES: Readonly<Record<string, Place>> = {
-  "the config": { ...NOWHERE, toldOf: objectAt(`${CONFIG} の設定`, [OBJECT]) },
+  "the config": { ...NOWHERE, toldOf: objectAt(`${CONFIG} の設定`, [OBJECT_KIND]) },
   presets: {
     ...NOWHERE,
     partWith: (presets) => ({ presets }),
-    toldOf: objectAt(`${CONFIG} の presets `, [OBJECT, ABSENT]),
+    toldOf: objectAt(`${CONFIG} の presets `, [OBJECT_KIND, ABSENT]),
   },
   "the parts of a preset": {
     ...NOWHERE,
     way: "local",
-    toldOf: objectAt(VOICES.local, [OBJECT, ABSENT]),
+    toldOf: objectAt(VOICES.local, [OBJECT_KIND, ABSENT]),
   },
   "a key": {
     ...NOWHERE,
-    fitting: [OBJECT, LIST, TEXT, OTHER, ABSENT],
+    fitting: [OBJECT_KIND, LIST_KIND, TEXT, OTHER, ABSENT],
     partWith: (lint) => ({ lint }),
     toldOf: ({ text }) => [
       `${VOICES.direct}の lint の形が合わない`,
-      `Expected ${OBJECT}, got ${text}`,
+      `Expected ${OBJECT_KIND}, got ${text}`,
     ],
   },
-  layers: inLint(`${TEXT} | ${LIST}`, (layers) => ({ lint: { extends: layers } }), '["extends"]'),
+  layers: inLint(
+    `${TEXT} | ${LIST_KIND}`,
+    (layers) => ({ lint: { extends: layers } }),
+    '["extends"]',
+  ),
   "a layer": {
-    ...inLint(OBJECT, (layer) => ({ lint: { extends: ["base", layer] } }), '["extends"][1]'),
-    fitting: [OBJECT, TEXT],
+    ...inLint(OBJECT_KIND, (layer) => ({ lint: { extends: ["base", layer] } }), '["extends"][1]'),
+    fitting: [OBJECT_KIND, TEXT],
   },
-  rules: inLint(OBJECT, (rules) => ({ lint: { rules } }), '["rules"]'),
+  rules: inLint(OBJECT_KIND, (rules) => ({ lint: { rules } }), '["rules"]'),
   "rules of a layer": inLint(
-    OBJECT,
+    OBJECT_KIND,
     (rules) => ({ lint: { extends: [{ rules }] } }),
     '["extends"][0]["rules"]',
   ),
   "rules of a preset": shapeAt("lint", "local")(
-    OBJECT,
+    OBJECT_KIND,
     (rules) => ({ lint: { rules } }),
     '["rules"]',
   ),
-  overrides: inLint(LIST, (overrides) => ({ lint: { overrides } }), '["overrides"]'),
+  overrides: inLint(LIST_KIND, (overrides) => ({ lint: { overrides } }), '["overrides"]'),
   "an override": inLint(
-    OBJECT,
+    OBJECT_KIND,
     (override) => ({ lint: { overrides: [override] } }),
     '["overrides"][0]',
   ),
   "rules of an override": inLint(
-    OBJECT,
+    OBJECT_KIND,
     (rules) => ({ lint: { overrides: [{ files: ["src/**"], rules }] } }),
     '["overrides"][0]["rules"]',
   ),
   "files of an override": inLint(
-    LIST,
+    LIST_KIND,
     (files) => ({ lint: { overrides: [{ files, rules: {} }] } }),
     '["overrides"][0]["files"]',
   ),
   "banned dependencies and ignored ones": inFallow(
-    LIST,
+    LIST_KIND,
     (names) => ({ fallow: { bannedDependencies: names, ignoreDependencies: names } }),
     '["bannedDependencies"]',
     '["ignoreDependencies"]',
@@ -216,15 +218,15 @@ const PLACES: Readonly<Record<string, Place>> = {
   ),
   "banned files": {
     ...NOWHERE,
-    fitting: [OBJECT],
+    fitting: [OBJECT_KIND],
     partWith: (bannedFiles) => ({ bannedFiles }),
     toldOf: ({ text }) => [
       `${VOICES.direct}の bannedFiles の形が合わない`,
-      `Expected ${OBJECT}, got ${text}`,
+      `Expected ${OBJECT_KIND}, got ${text}`,
     ],
   },
   "globs of banned files": shapeAt("bannedFiles")(
-    LIST,
+    LIST_KIND,
     (files) => ({ bannedFiles: { files } }),
     '["files"]',
   ),
@@ -266,9 +268,9 @@ const valuesIn = (observations: readonly Observation[]): readonly unknown[] =>
     Arr.map(({ value }) => value),
   );
 
-const placeOf = ({ place }: Pair): Place => PLACES[place] ?? NOWHERE;
+const placeOf = ({ place }: PlacedWriting): Place => PLACES[place] ?? NOWHERE;
 
-const writingOf = ({ writing }: Pair): Writing =>
+const writingOf = ({ writing }: PlacedWriting): Writing =>
   WRITINGS[writing] ?? { kind: OTHER, value: writing, text: writing };
 
 /** @hime5 vpa-presets.test.topics.named */
@@ -325,7 +327,7 @@ oracleProperty({
 });
 
 /** @hime5 vpa-presets.test.topics.empties */
-const EMPTIES: Readonly<Record<string, Empty>> = {
+const EMPTIES: Readonly<Record<string, EmptyLayer>> = {
   "a key": { path: "fallow", text: "{}", part: { fallow: {} } },
   rules: { path: "fallow › rules", text: "{}", part: { fallow: { rules: {} } } },
   "a list": {
@@ -364,7 +366,7 @@ const BASE = {
   },
 };
 
-const emptyOf = ({ empty }: Plan): Empty =>
+const emptyOf = ({ empty }: Plan): EmptyLayer =>
   EMPTIES[empty] ?? { path: empty, text: empty, part: {} };
 
 /** @hime5 vpa-presets.test.topics.told */

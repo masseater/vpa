@@ -14,7 +14,7 @@ import {
   String as Str,
   pipe,
 } from "effect";
-import type { PlatformError, Scope } from "effect";
+import type { PlatformError } from "effect";
 import { TestClock } from "effect/testing";
 
 import { defineTool } from "#/define-tool/index.ts";
@@ -24,9 +24,6 @@ import type { ToolError } from "#/errors.ts";
 import { listGitFiles } from "#/list-files/index.ts";
 
 import { fixTool } from "./run-tool.ts";
-
-/** @hime5 vpa.test.fix-passes.fixture-services */
-type FixtureServices = Scope.Scope | ToolServices;
 
 type Outcome = Effect.Success<ReturnType<typeof fixTool>>;
 
@@ -127,61 +124,56 @@ const writeAt =
       ),
     );
 
-const replaceAt =
-  (time: number, text: string): Edit =>
-  (target) =>
-    Effect.gen(function* replace() {
-      const fs = yield* FileSystem.FileSystem;
-      const other = `${target}.new`;
-      yield* writeAt(time, text)(other);
-      yield* fs.rename(other, target);
-    });
-
-const textsIn = (root: string): Effect.Effect<Texts, never, ToolServices> =>
-  Effect.gen(function* read() {
+const replaceAt = (time: number, text: string): Edit =>
+  Effect.fn(function* replace(target) {
     const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const files = yield* listGitFiles(root, ["*.md"]);
-    const texts = yield* Effect.forEach(
-      files,
-      (file) =>
-        fs
-          .readFileString(path.join(root, file))
-          .pipe(Effect.map((text): readonly [string, string] => [file, text])),
-      { concurrency: 1 },
-    );
-    return Rec.fromEntries(texts);
-  }).pipe(Effect.orDie);
+    const other = `${target}.new`;
+    yield* writeAt(time, text)(other);
+    yield* fs.rename(other, target);
+  });
 
-const editText = (root: string): Effect.Effect<void, never, ToolServices> =>
-  Effect.gen(function* edit() {
-    const path = yield* Path.Path;
-    const change = yield* Ref.getAndSet(duringTheCheck, leaveAlone);
-    yield* change(path.join(root, TEXT_FILE));
-  }).pipe(Effect.orDie);
+const textsIn = Effect.fn(function* textsIn(root: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const files = yield* listGitFiles(root, ["*.md"]);
+  const texts = yield* Effect.forEach(
+    files,
+    (file) =>
+      fs
+        .readFileString(path.join(root, file))
+        .pipe(Effect.map((text): readonly [string, string] => [file, text])),
+    { concurrency: 1 },
+  );
+  return Rec.fromEntries(texts);
+}, Effect.orDie);
+
+const editText = Effect.fn(function* editText(root: string) {
+  const path = yield* Path.Path;
+  const change = yield* Ref.getAndSet(duringTheCheck, leaveAlone);
+  yield* change(path.join(root, TEXT_FILE));
+}, Effect.orDie);
 
 const everyText = Arr.match({
   onEmpty: () => ["*.md"],
   onNonEmpty: (given: readonly string[]) => given,
 });
 
-const checkTexts = ({
+const checkTexts = Effect.fn(function* checkTexts({
   root,
   arguments: given,
-}: ToolContext<unknown>): Effect.Effect<Outcome, ToolError, ToolServices> =>
-  Effect.gen(function* check() {
-    yield* Ref.update(asked, Arr.append(given));
-    const files = yield* listGitFiles(root, everyText(given));
-    const texts = yield* textsIn(root);
-    yield* editText(root);
-    return {
-      files: files.length,
-      findings: pipe(
-        [...shorterIn(TEXT_FILE, texts[TEXT_FILE] ?? ""), ...copyIn(texts)],
-        Arr.filter(({ file }) => Arr.contains(files, file)),
-      ),
-    };
-  });
+}: ToolContext<unknown>): Effect.fn.Return<Outcome, ToolError, ToolServices> {
+  yield* Ref.update(asked, Arr.append(given));
+  const files = yield* listGitFiles(root, everyText(given));
+  const texts = yield* textsIn(root);
+  yield* editText(root);
+  return {
+    files: files.length,
+    findings: pipe(
+      [...shorterIn(TEXT_FILE, texts[TEXT_FILE] ?? ""), ...copyIn(texts)],
+      Arr.filter(({ file }) => Arr.contains(files, file)),
+    ),
+  };
+});
 
 /** @hime5 vpa.test.fix-passes.definition */
 const DEFINITION = {
@@ -226,19 +218,18 @@ const withoutPaths = defineTool({
     ),
 });
 
-const rootWith = (texts: Texts, time: number): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* repository() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-passes-" });
-    yield* Effect.forEach(
-      Rec.toEntries({ ...texts, "vite.config.ts": "export default {};\n" }),
-      ([file, text]) => writeAt(time, text)(path.join(root, file)),
-      { concurrency: 1, discard: true },
-    );
-    yield* run("git", ["init", "-q"], { cwd: root });
-    return root;
-  }).pipe(Effect.orDie);
+const rootWith = Effect.fn(function* rootWith(texts: Texts, time: number) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-passes-" });
+  yield* Effect.forEach(
+    Rec.toEntries({ ...texts, "vite.config.ts": "export default {};\n" }),
+    ([file, text]) => writeAt(time, text)(path.join(root, file)),
+    { concurrency: 1, discard: true },
+  );
+  yield* run("git", ["init", "-q"], { cwd: root });
+  return root;
+}, Effect.orDie);
 
 /** @hime5 vpa.test.fix-passes.named */
 const named = defineTool({
@@ -263,13 +254,8 @@ interface Fixed {
   readonly left: readonly string[];
 }
 
-const fixedBy = ({
-  tool,
-  texts,
-  given = EVERYTHING,
-  time = LONG_AGO,
-}: Request): Effect.Effect<Fixed, never, ToolServices> =>
-  Effect.gen(function* fixed() {
+const fixedBy = Effect.fn(
+  function* fixedBy({ tool, texts, given = EVERYTHING, time = LONG_AGO }: Request) {
     yield* TestClock.setTime(NOW * MILLISECONDS);
     const root = yield* rootWith(texts, time);
     yield* Ref.set(asked, []);
@@ -282,7 +268,10 @@ const fixedBy = ({
         Arr.map(({ message }) => message),
       ),
     };
-  }).pipe(Effect.scoped, Effect.orDie);
+  },
+  Effect.scoped,
+  Effect.orDie,
+);
 
 /** @hime5 vpa.test.fix-passes.checks-only-changed-files */
 const checksOnlyChangedFiles = Effect.gen(function* checksOnlyChangedFiles() {

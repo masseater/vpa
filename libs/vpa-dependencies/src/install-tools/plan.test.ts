@@ -50,14 +50,17 @@ const CLAIMED_BINS: readonly string[] = ["demo", "Demo", "rg", "constructor"];
 /** @hime5 vpa-dependencies.test.plan.max-version-part */
 const MAX_VERSION_PART = 20;
 
-/** @hime5 vpa-dependencies.test.plan.zero */
-const ZERO = 0;
+/** @hime5 vpa-dependencies.test.plan.lowest-version-part */
+const LOWEST_VERSION_PART = 0;
 
-/** @hime5 vpa-dependencies.test.plan.one */
-const ONE = 1;
+/** @hime5 vpa-dependencies.test.plan.no-commands */
+const NO_COMMANDS = 0;
+
+/** @hime5 vpa-dependencies.test.plan.regression-seed */
+const REGRESSION_SEED = 1;
 
 /** @hime5 vpa-dependencies.test.plan.fixed-seeds */
-const FIXED_SEEDS: readonly number[] = [ONE];
+const FIXED_SEEDS: readonly number[] = [REGRESSION_SEED];
 
 /** @hime5 vpa-dependencies.test.plan.field-check */
 interface FieldCheck {
@@ -117,9 +120,9 @@ const checkField = ({ observations, checkpoint, law, expected }: FieldCheck): Ve
 
 /** @hime5 vpa-dependencies.test.plan.version-arb */
 const versionArb = record({
-  major: integer({ min: ZERO, max: MAX_VERSION_PART }),
-  minor: integer({ min: ZERO, max: MAX_VERSION_PART }),
-  patch: integer({ min: ZERO, max: MAX_VERSION_PART }),
+  major: integer({ min: LOWEST_VERSION_PART, max: MAX_VERSION_PART }),
+  minor: integer({ min: LOWEST_VERSION_PART, max: MAX_VERSION_PART }),
+  patch: integer({ min: LOWEST_VERSION_PART, max: MAX_VERSION_PART }),
 }).map(({ major, minor, patch }) => `${String(major)}.${String(minor)}.${String(patch)}`);
 
 /** @hime5 vpa-dependencies.test.plan.platform-arb */
@@ -358,7 +361,7 @@ const failureMessageOf = <Error>(exit: Exit.Exit<unknown, Error>): string => {
 };
 
 const expectedBinsOf = (plan: ValidPlan): readonly string[] => {
-  if (plan.bin.length === ZERO) {
+  if (plan.bin.length === NO_COMMANDS) {
     return [plan.repo];
   }
   return [...plan.bin];

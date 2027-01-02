@@ -28,8 +28,11 @@ const MOST_FINDINGS = 6;
 /** @hime5 vpa-lintframe.test.order.whole-file */
 const WHOLE_FILE = 0;
 
-/** @hime5 vpa-lintframe.test.order.first */
-const FIRST = 1;
+/** @hime5 vpa-lintframe.test.order.early-place */
+const EARLY_PLACE = 1;
+
+/** @hime5 vpa-lintframe.test.order.own-place */
+const OWN_PLACE = 1;
 
 /** @hime5 vpa-lintframe.test.order.tenth */
 const TENTH = 10;
@@ -58,8 +61,8 @@ const KEYS: readonly (keyof Placed)[] = ["file", "line", "column", "message", "r
 /** @hime5 vpa-lintframe.test.order.placed-arb */
 const placedArb = record({
   file: constantFrom("a.md", "B.md", "a/c.md", "é.md"),
-  line: constantFrom(WHOLE_FILE, FIRST, FIRST + FIRST, TENTH),
-  column: constantFrom(WHOLE_FILE, FIRST, TENTH),
+  line: constantFrom(WHOLE_FILE, EARLY_PLACE, EARLY_PLACE + EARLY_PLACE, TENTH),
+  column: constantFrom(WHOLE_FILE, EARLY_PLACE, TENTH),
   message: constantFrom("x", "Y", "あ"),
   rule: constantFrom("p/one", "p/Two"),
 });
@@ -73,8 +76,8 @@ type Plan = readonly Placed[];
 /** @hime5 vpa-lintframe.test.order.somewhere */
 const SOMEWHERE: Placed = {
   file: "a.md",
-  line: FIRST,
-  column: FIRST,
+  line: EARLY_PLACE,
+  column: EARLY_PLACE,
   message: "x",
   rule: "p/one",
 };
@@ -136,7 +139,7 @@ const reached = (plan: Plan): readonly string[] => {
     Arr.flatMap((one, index) =>
       pipe(
         plan,
-        Arr.drop(index + FIRST),
+        Arr.drop(index + OWN_PLACE),
         Arr.map((other) => [one, other] as const),
       ),
     ),
@@ -160,7 +163,9 @@ const reached = (plan: Plan): readonly string[] => {
         BY_NUMBER,
         isAnyPair(
           (one, other) =>
-            one.file === other.file && one.line === TENTH && other.line === FIRST + FIRST,
+            one.file === other.file &&
+            one.line === TENTH &&
+            other.line === EARLY_PLACE + EARLY_PLACE,
         ),
       ],
       [BY_CODE, isAnyPair((one, other) => one.file === "a.md" && other.file === "B.md")],
@@ -200,7 +205,7 @@ oracleProperty({
         enters: [BY_NUMBER],
         build: (): Plan => [
           { ...SOMEWHERE, line: TENTH },
-          { ...SOMEWHERE, line: FIRST + FIRST },
+          { ...SOMEWHERE, line: EARLY_PLACE + EARLY_PLACE },
         ],
       },
       {
@@ -237,7 +242,9 @@ oracleProperty({
       name: "leaves the findings as they came",
       law: LAW,
       history: { constructed: BY_NUMBER },
-      corrupt: (): readonly Observation[] => [{ checkpoint: ORDERED, value: [WHOLE_FILE, FIRST] }],
+      corrupt: (): readonly Observation[] => [
+        { checkpoint: ORDERED, value: [WHOLE_FILE, EARLY_PLACE] },
+      ],
     },
   ],
 });

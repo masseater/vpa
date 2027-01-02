@@ -6,10 +6,10 @@ import type { defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, HashSet, Path, Predicate, Result, pipe } from "effect";
 
 import type { Settings } from "#/settings.ts";
-import type { Outcome, ToolError, ToolServices } from "#/tool-types.ts";
 
 import { findingsOf } from "./attw-findings.ts";
 import { checkedTarball, onDisk, packedDirectoryOf, tarballOf } from "./packed-package.ts";
+import type { Outcome, ToolError, ToolServices } from "./tool-types.ts";
 
 type Findings = Outcome["findings"];
 
@@ -36,14 +36,14 @@ const isManifest = (file: string): boolean => baseName(file) === PACKAGE_JSON_FI
 const directoryOf = (path: Path.Path, root: string, manifest: string): string =>
   path.dirname(path.join(root, manifest));
 
-const packageAt =
-  (root: string) =>
-  (manifest: string): Effect.Effect<Package, never, Path.Path> =>
-    Effect.gen(function* packageIn() {
-      const path = yield* Path.Path;
-      const read = yield* readRawPackageJson(directoryOf(path, root, manifest)).pipe(Effect.result);
-      return { manifest, read };
-    });
+const packageAt = (
+  root: string,
+): ((manifest: string) => Effect.Effect<Package, never, Path.Path>) =>
+  Effect.fn(function* packageIn(manifest: string): Effect.fn.Return<Package, never, Path.Path> {
+    const path = yield* Path.Path;
+    const read = yield* readRawPackageJson(directoryOf(path, root, manifest)).pipe(Effect.result);
+    return { manifest, read };
+  });
 
 const isPublished = ({
   name,
@@ -73,32 +73,35 @@ const turnsOf = (packages: readonly Package[]): readonly (readonly Package[])[] 
   return [others, ...pipe(holders, Arr.map(Arr.of))];
 };
 
-const findingsIn =
-  (root: string) =>
-  ({ manifest, read }: Package): Effect.Effect<Findings, ToolError, ToolServices> =>
-    Effect.gen(function* inspect() {
-      if (Result.isFailure(read)) {
-        const { reason } = read.failure;
-        return [{ rule: "attw/unreadable-manifest", file: manifest, message: reason }];
-      }
-      const path = yield* Path.Path;
-      const checked = yield* tarballOf(directoryOf(path, root, manifest)).pipe(
-        Effect.flatMap(checkedTarball),
-        Effect.mapError(({ message }) =>
-          checksFailed(`${manifest} のパッケージを検査できない`, [message]),
-        ),
-      );
-      return yield* Effect.forEach(
-        findingsOf(checked),
-        onDisk({
-          root,
-          manifest,
-          directory: packedDirectoryOf(read.success),
-          textOf: checked.textOf,
-        }),
-        { concurrency: 1 },
-      );
-    });
+const findingsIn = (
+  root: string,
+): ((request: Package) => Effect.Effect<Findings, ToolError, ToolServices>) =>
+  Effect.fn(function* inspect({
+    manifest,
+    read,
+  }: Package): Effect.fn.Return<Findings, ToolError, ToolServices> {
+    if (Result.isFailure(read)) {
+      const { reason } = read.failure;
+      return [{ rule: "attw/unreadable-manifest", file: manifest, message: reason }];
+    }
+    const path = yield* Path.Path;
+    const checked = yield* tarballOf(directoryOf(path, root, manifest)).pipe(
+      Effect.flatMap(checkedTarball),
+      Effect.mapError(({ message }) =>
+        checksFailed(`${manifest} のパッケージを検査できない`, [message]),
+      ),
+    );
+    return yield* Effect.forEach(
+      findingsOf(checked),
+      onDisk({
+        root,
+        manifest,
+        directory: packedDirectoryOf(read.success),
+        textOf: checked.textOf,
+      }),
+      { concurrency: 1 },
+    );
+  });
 
 const askedAmong = (
   context: ToolContext,
@@ -124,8 +127,10 @@ const askedAmong = (
 };
 
 /** @internal */
-export const attwCheck = (context: ToolContext): Effect.Effect<Outcome, ToolError, ToolServices> =>
-  Effect.gen(function* check() {
+export const attwCheck: (context: ToolContext) => Effect.Effect<Outcome, ToolError, ToolServices> =
+  Effect.fn(function* attwCheck(
+    context: ToolContext,
+  ): Effect.fn.Return<Outcome, ToolError, ToolServices> {
     const { root } = context;
     const listed = yield* listGitFiles(root, []);
     const manifests = pipe(listed, Arr.filter(isManifest));

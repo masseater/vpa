@@ -30,12 +30,13 @@ const namesIn = (text: string): readonly string[] =>
   );
 
 /** @internal */
-export const pnpmLinkedNames = (
-  skills: string,
-): Effect.Effect<readonly string[], never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* readBlock() {
+export const pnpmLinkedNames = Effect.fn(
+  function* pnpmLinkedNames(skills: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const text = yield* fs.readFileString(path.join(skills, PNPM_IGNORE));
     return namesIn(text);
-  }).pipe(Effect.orElseSucceed((): readonly string[] => []));
+  },
+  Effect.tapError(Effect.logDebug),
+  Effect.orElseSucceed((): readonly string[] => []),
+);

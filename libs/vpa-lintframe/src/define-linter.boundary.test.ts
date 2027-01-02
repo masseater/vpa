@@ -94,27 +94,29 @@ const isNative = (active: Active): active is ActiveRule<NativeRule> => isNativeR
 
 const isWord = (active: Active): active is ActiveRule<WordRule> => !isNativeRule(active.rule);
 
-const lintGroup =
-  (call: LintCall) =>
-  (group: LintGroup): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
-    Effect.gen(function* lintFiles() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      linted.push(...group.files);
-      const files = yield* Effect.forEach(
-        group.files,
-        (file) =>
-          fs
-            .readFileString(path.join(call.root, file))
-            .pipe(Effect.map((text): TextFile => ({ path: file, text }))),
-        { concurrency: "unbounded" },
-      ).pipe(Effect.orDie);
-      const native = yield* checkNative({ root: call.root, files, read: call.settings })(
-        pipe(group.rules, Arr.filter(isNative)),
-      );
-      const words = pipe(group.rules, Arr.filter(isWord), Arr.flatMap(wordFindings(files)));
-      return [...native.findings, ...words];
-    });
+const lintGroup = (
+  call: LintCall,
+): ((group: LintGroup) => Effect.Effect<readonly Finding[], ToolError, ToolServices>) =>
+  Effect.fn(function* lintFiles(
+    group: LintGroup,
+  ): Effect.fn.Return<readonly Finding[], ToolError, ToolServices> {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    linted.push(...group.files);
+    const files = yield* Effect.forEach(
+      group.files,
+      (file) =>
+        fs
+          .readFileString(path.join(call.root, file))
+          .pipe(Effect.map((text): TextFile => ({ path: file, text }))),
+      { concurrency: "unbounded" },
+    ).pipe(Effect.orDie);
+    const native = yield* checkNative({ root: call.root, files, read: call.settings })(
+      pipe(group.rules, Arr.filter(isNative)),
+    );
+    const words = pipe(group.rules, Arr.filter(isWord), Arr.flatMap(wordFindings(files)));
+    return [...native.findings, ...words];
+  });
 
 const lintAll = (call: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
   Effect.forEach(call.groups, lintGroup(call), { concurrency: 1 }).pipe(Effect.map(Arr.flatten));
@@ -199,32 +201,35 @@ const NAMED_TWICE = new URL("../test-plugin-twice/Cargo.toml", import.meta.url).
 /** @hime5 vpa-lintframe.test.define-linter.long-ago */
 const LONG_AGO = 1_577_836_800;
 
-const repository = (): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" }).pipe(Effect.orDie);
-    yield* Effect.forEach(
-      Rec.toEntries<string, string>({ ...FILES, [LOCKFILE]: "" }),
-      ([file, text]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, text)));
-      },
-      { concurrency: 1 },
-    ).pipe(Effect.orDie);
-    yield* spawner
-      .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
-      .pipe(Effect.orDie);
-    yield* Effect.forEach(
-      [...Rec.keys(FILES), LOCKFILE, "docs", "."],
-      (file) => fs.utimes(path.join(root, file), LONG_AGO, LONG_AGO),
-      { concurrency: 1 },
-    ).pipe(Effect.orDie);
-    return root;
-  });
+const repository = Effect.fn(function* repository(): Effect.fn.Return<
+  string,
+  never,
+  FixtureServices
+> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" }).pipe(Effect.orDie);
+  yield* Effect.forEach(
+    Rec.toEntries<string, string>({ ...FILES, [LOCKFILE]: "" }),
+    ([file, text]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, text)));
+    },
+    { concurrency: 1 },
+  ).pipe(Effect.orDie);
+  yield* spawner
+    .exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }))
+    .pipe(Effect.orDie);
+  yield* Effect.forEach(
+    [...Rec.keys(FILES), LOCKFILE, "docs", "."],
+    (file) => fs.utimes(path.join(root, file), LONG_AGO, LONG_AGO),
+    { concurrency: 1 },
+  ).pipe(Effect.orDie);
+  return root;
+});
 
 /** @hime5 vpa-lintframe.test.define-linter.run */
 interface Run {
@@ -429,7 +434,6 @@ const wholeRepository = Effect.gen(function* wholeRepository() {
   );
 });
 
-/** @hime5 vpa-lintframe.test.define-linter.by-file */
 const ByFile = Order.mapInput(Str.Order, ({ file }: Finding) => file);
 
 /** @hime5 vpa-lintframe.test.define-linter.remembers */
@@ -574,29 +578,30 @@ const writeManifest = (
     Effect.orDie,
   );
 
-const published = (built: string): Effect.Effect<Published, never, FixtureServices> =>
-  Effect.gen(function* layout() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const modules = yield* fs
-      .makeTempDirectoryScoped({ prefix: "vpa-lintframe-" })
-      .pipe(Effect.orDie);
-    const main = path.join(modules, "node_modules", PUBLISHED);
-    const platformName = `${PUBLISHED}-${platformTarget()}`;
-    const platform = path.join(modules, "node_modules", platformName);
-    const file = addonFileOf("words");
-    yield* Effect.all(
-      [
-        fs.makeDirectory(path.join(main, "dist"), { recursive: true }),
-        fs.makeDirectory(platform, { recursive: true }),
-        writeManifest(path.join(main, "package.json"), { name: PUBLISHED }),
-        writeManifest(path.join(platform, "package.json"), { name: platformName, main: file }),
-        fs.copyFile(built, path.join(platform, file)),
-      ],
-      { concurrency: 1 },
-    ).pipe(Effect.orDie);
-    return { entry: path.join(main, "dist", "index.js"), addon: path.join(platform, file) };
-  });
+const published = Effect.fn(function* published(
+  built: string,
+): Effect.fn.Return<Published, never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const modules = yield* fs
+    .makeTempDirectoryScoped({ prefix: "vpa-lintframe-" })
+    .pipe(Effect.orDie);
+  const main = path.join(modules, "node_modules", PUBLISHED);
+  const platformName = `${PUBLISHED}-${platformTarget()}`;
+  const platform = path.join(modules, "node_modules", platformName);
+  const file = addonFileOf("words");
+  yield* Effect.all(
+    [
+      fs.makeDirectory(path.join(main, "dist"), { recursive: true }),
+      fs.makeDirectory(platform, { recursive: true }),
+      writeManifest(path.join(main, "package.json"), { name: PUBLISHED }),
+      writeManifest(path.join(platform, "package.json"), { name: platformName, main: file }),
+      fs.copyFile(built, path.join(platform, file)),
+    ],
+    { concurrency: 1 },
+  ).pipe(Effect.orDie);
+  return { entry: path.join(main, "dist", "index.js"), addon: path.join(platform, file) };
+});
 
 /** @hime5 vpa-lintframe.test.define-linter.platform-package */
 const platformPackage = Effect.gen(function* platformPackage() {
@@ -619,20 +624,16 @@ const platformPackage = Effect.gen(function* platformPackage() {
   );
 });
 
-const bundledIn = (
-  entry: string,
-  built: string,
-): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* bundle() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const main = path.resolve(path.dirname(entry), "..");
-    const addonFile = addonFileOf(path.basename(main));
-    const bundled = path.join(main, "native", addonFile);
-    yield* fs.makeDirectory(path.dirname(bundled));
-    yield* fs.copyFile(built, bundled);
-    return bundled;
-  }).pipe(Effect.orDie);
+const bundledIn = Effect.fn(function* bundledIn(entry: string, built: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const main = path.resolve(path.dirname(entry), "..");
+  const addonFile = addonFileOf(path.basename(main));
+  const bundled = path.join(main, "native", addonFile);
+  yield* fs.makeDirectory(path.dirname(bundled));
+  yield* fs.copyFile(built, bundled);
+  return bundled;
+}, Effect.orDie);
 
 /** @hime5 vpa-lintframe.test.define-linter.bundled-addon */
 const bundledAddon = Effect.gen(function* bundledAddon() {

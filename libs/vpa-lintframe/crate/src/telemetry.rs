@@ -68,7 +68,7 @@ struct Recording {
 
 impl Recording {
     fn nanos(&self, at: Instant) -> u64 {
-        at.saturating_duration_since(self.origin).as_nanos() as u64
+        u64::try_from(at.saturating_duration_since(self.origin).as_nanos()).unwrap_or(u64::MAX)
     }
 }
 
@@ -156,7 +156,10 @@ pub fn take() -> Result<String, String> {
 #[macro_export]
 macro_rules! telemetry {
     () => {
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "napi writes the functions that Node.js calls as unsafe code"
+        )]
         mod __vpa_lintframe_telemetry {
             use $crate::__private::napi;
 

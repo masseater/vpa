@@ -94,28 +94,29 @@ const refsFromGit: Effect.Effect<readonly PushedRef[], ToolError, GitServices> =
 );
 
 /** @internal */
-export const checkPushedRefs = (
+export const checkPushedRefs: (
   root: string,
-): Effect.Effect<readonly string[], ToolError, GitServices> =>
-  Effect.gen(function* pushedRefs() {
-    const refs = yield* refsFromGit;
-    const updates = pipe(
-      refs,
-      Arr.filter(({ localOid }) => !NO_COMMIT.test(localOid)),
-    );
-    if (Arr.isReadonlyArrayEmpty(updates)) {
-      return [];
-    }
-    const head = yield* run("git", ["rev-parse", "HEAD"], { cwd: root });
-    const others = yield* Effect.filter(updates, bringsUncheckedCommit(root, head), {
-      concurrency: CONCURRENCY,
-    });
-    if (Arr.isReadonlyArrayNonEmpty(others)) {
-      return yield* checksFailed(messageFor(others));
-    }
-    return pipe(
-      updates,
-      Arr.filter(isBranch),
-      Arr.map(({ remoteRef }) => Str.slice(BRANCHES.length)(remoteRef)),
-    );
+) => Effect.Effect<readonly string[], ToolError, GitServices> = Effect.fn(function* checkPushedRefs(
+  root: string,
+): Effect.fn.Return<readonly string[], ToolError, GitServices> {
+  const refs = yield* refsFromGit;
+  const updates = pipe(
+    refs,
+    Arr.filter(({ localOid }) => !NO_COMMIT.test(localOid)),
+  );
+  if (Arr.isReadonlyArrayEmpty(updates)) {
+    return [];
+  }
+  const head = yield* run("git", ["rev-parse", "HEAD"], { cwd: root });
+  const others = yield* Effect.filter(updates, bringsUncheckedCommit(root, head), {
+    concurrency: CONCURRENCY,
   });
+  if (Arr.isReadonlyArrayNonEmpty(others)) {
+    return yield* checksFailed(messageFor(others));
+  }
+  return pipe(
+    updates,
+    Arr.filter(isBranch),
+    Arr.map(({ remoteRef }) => Str.slice(BRANCHES.length)(remoteRef)),
+  );
+});

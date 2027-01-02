@@ -17,14 +17,17 @@ const toolsEnabled: Effect.Effect<boolean> = Config.option(Config.String("VPA_TO
 );
 
 /** @internal */
-export const plannedTools = (
+export const plannedTools: (
   settings: Settings,
-): Effect.Effect<Option.Option<readonly Planned[]>, ReturnType<typeof checksFailed>> =>
-  Effect.gen(function* plan() {
+) => Effect.Effect<Option.Option<readonly Planned[]>, ReturnType<typeof checksFailed>> = Effect.fn(
+  function* plannedTools(
+    settings: Settings,
+  ): Effect.fn.Return<Option.Option<readonly Planned[]>, ReturnType<typeof checksFailed>> {
     const enabled = yield* toolsEnabled;
     if (!enabled) {
       return Option.none();
     }
     const planned = yield* planTools(settings, `${process.platform}-${process.arch}`);
     return Option.some(planned);
-  });
+  },
+);

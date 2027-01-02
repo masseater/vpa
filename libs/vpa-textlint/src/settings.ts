@@ -51,24 +51,31 @@ export interface TextlintSettings extends PassSettings {
 }
 
 /** @internal */
-export const isSwitch = (value: unknown): value is Switch =>
-  Predicate.isBoolean(value) || Predicate.isObjectOrArray(value);
+export const isSwitch: Predicate.Refinement<unknown, Switch> = Predicate.or(
+  Predicate.isBoolean,
+  Predicate.isObjectOrArray,
+);
 
-const isRule = (value: unknown): value is Rule =>
-  Predicate.isFunction(value) ||
-  (Predicate.hasProperty(value, "linter") && Predicate.isFunction(value.linter));
+const isRule = Predicate.compose(
+  Predicate.or(Predicate.isFunction, Predicate.hasProperty("linter")),
+  (value): value is Rule => Predicate.isFunction(value) || Predicate.isFunction(value.linter),
+);
 
-const isPreset = (value: unknown): value is TextlintPreset =>
-  Predicate.hasProperty(value, "rules") &&
-  Predicate.isObject(value.rules) &&
-  pipe(Rec.values(value.rules), Arr.every(isRule)) &&
-  Predicate.hasProperty(value, "rulesConfig") &&
-  Predicate.isObject(value.rulesConfig);
+const isPreset = Predicate.compose(
+  Predicate.and(Predicate.hasProperty("rules"), Predicate.hasProperty("rulesConfig")),
+  (value): value is TextlintPreset =>
+    Predicate.isObject(value.rules) &&
+    pipe(Rec.values(value.rules), Arr.every(isRule)) &&
+    Predicate.isObject(value.rulesConfig),
+);
 
-const isFilter = (value: unknown): value is Filter => Predicate.isFunction(value);
+const isFilter = Predicate.compose(Predicate.isFunction, (value): value is Filter =>
+  Predicate.isFunction(value),
+);
 
-const isPlugin = (value: unknown): value is Plugin =>
-  Predicate.hasProperty(value, "Processor") && Predicate.isFunction(value.Processor);
+const isPlugin = Predicate.compose(Predicate.hasProperty("Processor"), (value): value is Plugin =>
+  Predicate.isFunction(value.Processor),
+);
 
 const optionalRecordOf = <Value>(
   value: Schema.Codec<Value>,

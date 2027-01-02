@@ -43,37 +43,35 @@ const aboveScissors = (text: string): string =>
 const textOf = (bytes: Uint8Array): string =>
   new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
 
-const withoutComments = (
-  root: string,
-  text: string,
-): Effect.Effect<string, ToolError, ChildProcessSpawner.ChildProcessSpawner> =>
-  Effect.gen(function* stripspace() {
-    const input = new TextEncoder().encode(text);
-    const git = yield* ChildProcess.make("git", ["stripspace", "--strip-comments"], {
-      cwd: root,
-      stdin: Stream.make(input),
-      stderr: "inherit",
-    });
-    const bytes = yield* Stream.mkUint8Array(git.stdout);
-    const code = yield* git.exitCode;
-    if (code !== SUCCESS) {
-      return yield* checksFailed(`git stripspace failed with exit code ${String(code)}`);
-    }
-    return textOf(bytes);
-  }).pipe(Effect.scoped);
+const withoutComments = Effect.fn(function* withoutComments(root: string, text: string) {
+  const input = new TextEncoder().encode(text);
+  const git = yield* ChildProcess.make("git", ["stripspace", "--strip-comments"], {
+    cwd: root,
+    stdin: Stream.make(input),
+    stderr: "inherit",
+  });
+  const bytes = yield* Stream.mkUint8Array(git.stdout);
+  const code = yield* git.exitCode;
+  if (code !== SUCCESS) {
+    return yield* checksFailed(`git stripspace failed with exit code ${String(code)}`);
+  }
+  return textOf(bytes);
+}, Effect.scoped);
 
 /** @internal */
-export const readMessageFile = (
+export const readMessageFile: (
   root: string,
   file: string,
-): Effect.Effect<string, ToolError, Services> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const bytes = yield* fs.readFile(file);
-    const text = textOf(bytes);
-    const edited = yield* gitOpenedAnEditor;
-    if (!edited) {
-      return text;
-    }
-    return yield* withoutComments(root, aboveScissors(text));
-  });
+) => Effect.Effect<string, ToolError, Services> = Effect.fn(function* readMessageFile(
+  root: string,
+  file: string,
+): Effect.fn.Return<string, ToolError, Services> {
+  const fs = yield* FileSystem.FileSystem;
+  const bytes = yield* fs.readFile(file);
+  const text = textOf(bytes);
+  const edited = yield* gitOpenedAnEditor;
+  if (!edited) {
+    return text;
+  }
+  return yield* withoutComments(root, aboveScissors(text));
+});

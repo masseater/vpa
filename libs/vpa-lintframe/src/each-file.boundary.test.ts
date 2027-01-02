@@ -104,33 +104,37 @@ const reportedIn = (texts: Texts, rules: readonly Active[]): readonly string[] =
   ];
 };
 
-const lint = (call: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
-  Effect.gen(function* lintNotes() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const edit = yield* Ref.getAndSet(duringLint, Effect.void);
-    yield* edit;
-    const read = (file: string): Effect.Effect<string> =>
-      fs.readFileString(path.join(call.root, file)).pipe(Effect.orElseSucceed(() => ""));
-    const otherText = yield* read(OTHER_NOTE);
-    const lintNote =
-      (rules: readonly Active[]) =>
-      (file: string): Effect.Effect<readonly Finding[]> =>
-        Effect.gen(function* lintOne() {
-          yield* Ref.update(linted, Arr.append(file));
-          const text = yield* read(file);
-          return pipe(
-            reportedIn({ text, otherText }, rules),
-            Arr.map((rule) => ({ rule, file, message: rule })),
-          );
-        });
-    const found = yield* Effect.forEach(
-      call.groups,
-      ({ files, rules }) => Effect.forEach(files, lintNote(rules), { concurrency: 1 }),
-      { concurrency: 1 },
+const lint = Effect.fn(function* lint(
+  call: LintCall,
+): Effect.fn.Return<readonly Finding[], ToolError, ToolServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const edit = yield* Ref.getAndSet(duringLint, Effect.void);
+  yield* edit;
+  const read = (file: string): Effect.Effect<string> =>
+    fs.readFileString(path.join(call.root, file)).pipe(
+      Effect.tapError(Effect.logDebug),
+      Effect.orElseSucceed(() => ""),
     );
-    return pipe(found, Arr.flatten, Arr.flatten);
-  });
+  const otherText = yield* read(OTHER_NOTE);
+  const lintNote = (
+    rules: readonly Active[],
+  ): ((file: string) => Effect.Effect<readonly Finding[]>) =>
+    Effect.fn(function* lintOne(file: string) {
+      yield* Ref.update(linted, Arr.append(file));
+      const text = yield* read(file);
+      return pipe(
+        reportedIn({ text, otherText }, rules),
+        Arr.map((rule) => ({ rule, file, message: rule })),
+      );
+    });
+  const found = yield* Effect.forEach(
+    call.groups,
+    ({ files, rules }) => Effect.forEach(files, lintNote(rules), { concurrency: 1 }),
+    { concurrency: 1 },
+  );
+  return pipe(found, Arr.flatten, Arr.flatten);
+});
 
 /** @hime5 vpa-lintframe.test.each-file.notes */
 const notes = defineLinter<NoteRule, typeof OwnSchema.fields>({
@@ -185,29 +189,28 @@ const write = (file: string, text: string): Effect.Effect<void, never, FileSyste
 /** @hime5 vpa-lintframe.test.each-file.lockfile */
 const LOCKFILE = "pnpm-lock.yaml";
 
-const repository = (
+const repository = Effect.fn(function* repository(
   given: Readonly<Record<string, string>>,
   lockfiles: readonly string[] = [LOCKFILE],
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const files = { ...given, ...Rec.fromIterableWith(lockfiles, (name) => [name, "first\n"]) };
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
-    const paths = pipe(
-      Rec.keys(files),
-      Arr.map((file) => path.join(root, file)),
-    );
-    yield* fs.makeDirectory(path.join(root, "node_modules"));
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, text]) => write(path.join(root, file), text),
-      { concurrency: 1, discard: true },
-    );
-    yield* run("git", ["init", "-q"], { cwd: root });
-    yield* age([...paths, root]);
-    return root;
-  }).pipe(Effect.orDie);
+) {
+  const files = { ...given, ...Rec.fromIterableWith(lockfiles, (name) => [name, "first\n"]) };
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
+  const paths = pipe(
+    Rec.keys(files),
+    Arr.map((file) => path.join(root, file)),
+  );
+  yield* fs.makeDirectory(path.join(root, "node_modules"));
+  yield* Effect.forEach(
+    Rec.toEntries(files),
+    ([file, text]) => write(path.join(root, file), text),
+    { concurrency: 1, discard: true },
+  );
+  yield* run("git", ["init", "-q"], { cwd: root });
+  yield* age([...paths, root]);
+  return root;
+}, Effect.orDie);
 
 /** @hime5 vpa-lintframe.test.each-file.checked */
 interface Checked {
@@ -217,42 +220,40 @@ interface Checked {
 
 type ToolContext = Parameters<(typeof notes)["check"]>[0];
 
-const checked = (
+const checked = Effect.fn(function* checked(
   root: string,
   settings: Settings,
   given: Partial<ToolContext> = {},
-): Effect.Effect<Checked, never, ToolServices> =>
-  Effect.gen(function* checkOnce() {
-    yield* Ref.set(linted, []);
-    const { findings } = yield* notes.check({
-      key: "notes",
-      root,
-      configFiles: [],
-      settings,
-      arguments: [],
-      ...given,
-    });
-    const files = yield* Ref.get(linted);
-    return {
-      found: pipe(
-        findings,
-        Arr.map(({ file, rule }) => `${file} ${rule}`),
-        Arr.sortBy(Str.Order),
-      ),
-      linted: pipe(files, Arr.dedupe, Arr.sortBy(Str.Order)),
-    };
-  }).pipe(Effect.orDie);
+) {
+  yield* Ref.set(linted, []);
+  const { findings } = yield* notes.check({
+    key: "notes",
+    root,
+    configFiles: [],
+    settings,
+    arguments: [],
+    ...given,
+  });
+  const files = yield* Ref.get(linted);
+  return {
+    found: pipe(
+      findings,
+      Arr.map(({ file, rule }) => `${file} ${rule}`),
+      Arr.sortBy(Str.Order),
+    ),
+    linted: pipe(files, Arr.dedupe, Arr.sortBy(Str.Order)),
+  };
+}, Effect.orDie);
 
-const checkedTwice = (
+const checkedTwice = Effect.fn(function* checkedTwice(
   files: Readonly<Record<string, string>>,
   settings: Settings,
-): Effect.Effect<readonly [Checked, Checked], never, FixtureServices> =>
-  Effect.gen(function* twice() {
-    const root = yield* repository(files);
-    const first = yield* checked(root, settings);
-    const second = yield* checked(root, settings);
-    return [first, second] as const;
-  });
+): Effect.fn.Return<readonly [Checked, Checked], never, FixtureServices> {
+  const root = yield* repository(files);
+  const first = yield* checked(root, settings);
+  const second = yield* checked(root, settings);
+  return [first, second] as const;
+});
 
 /** @hime5 vpa-lintframe.test.each-file.keeps-own-findings */
 const keepsOwnFindings = Effect.gen(function* keepsOwnFindings() {
@@ -285,20 +286,19 @@ const seesOtherFiles = Effect.gen(function* seesOtherFiles() {
   );
 });
 
-const foundAfterUndoing = (
+const foundAfterUndoing = Effect.fn(function* foundAfterUndoing(
   before: string,
   during: string,
-): Effect.Effect<readonly string[], never, FixtureServices> =>
-  Effect.gen(function* undone() {
-    const path = yield* Path.Path;
-    const root = yield* repository({ [NOTE]: before });
-    const file = path.join(root, NOTE);
-    yield* Ref.set(duringLint, write(file, during));
-    yield* checked(root, TODO);
-    yield* write(file, before);
-    const { found } = yield* checked(root, TODO);
-    return found;
-  });
+): Effect.fn.Return<readonly string[], never, FixtureServices> {
+  const path = yield* Path.Path;
+  const root = yield* repository({ [NOTE]: before });
+  const file = path.join(root, NOTE);
+  yield* Ref.set(duringLint, write(file, during));
+  yield* checked(root, TODO);
+  yield* write(file, before);
+  const { found } = yield* checked(root, TODO);
+  return found;
+});
 
 /** @hime5 vpa-lintframe.test.each-file.ignores-undone-edits */
 const ignoresUndoneEdits = Effect.gen(function* ignoresUndoneEdits() {
@@ -326,14 +326,15 @@ const undoingAfterStat = (
     ),
 });
 
-const checkedWhileUndoing = (root: string, file: string): ReturnType<typeof checked> =>
-  Effect.gen(function* checkedOnce() {
+const checkedWhileUndoing: (root: string, file: string) => ReturnType<typeof checked> = Effect.fn(
+  function* checkedWhileUndoing(root: string, file: string) {
     const fs = yield* FileSystem.FileSystem;
     const undoing = undoingAfterStat(fs, root, write(file, "TODO\n"));
     const aged = age([file]);
     yield* Ref.set(duringLint, Effect.andThen(write(file, "clean\n"), aged));
     return yield* checked(root, TODO).pipe(Effect.provideService(FileSystem.FileSystem, undoing));
-  });
+  },
+);
 
 /** @hime5 vpa-lintframe.test.each-file.ignores-edits-undone-while-storing */
 const ignoresEditsUndoneWhileStoring = Effect.gen(function* ignoresEditsUndoneWhileStoring() {
@@ -350,19 +351,22 @@ interface Configured {
   readonly lintedNow: Effect.Effect<readonly string[], never, ToolServices>;
 }
 
-const configured = (): Effect.Effect<Configured, never, FixtureServices> =>
-  Effect.gen(function* configuredFromOutside() {
-    const path = yield* Path.Path;
-    const outside = yield* repository({ "shared.ts": "1\n" });
-    const root = yield* repository({ [NOTE]: "TODO\n" });
-    const config = path.join(outside, "shared.ts");
-    return {
-      config,
-      lintedNow: checked(root, TODO, { configFiles: [config] }).pipe(
-        Effect.map((once) => once.linted),
-      ),
-    };
-  });
+const configured = Effect.fn(function* configured(): Effect.fn.Return<
+  Configured,
+  never,
+  FixtureServices
+> {
+  const path = yield* Path.Path;
+  const outside = yield* repository({ "shared.ts": "1\n" });
+  const root = yield* repository({ [NOTE]: "TODO\n" });
+  const config = path.join(outside, "shared.ts");
+  return {
+    config,
+    lintedNow: checked(root, TODO, { configFiles: [config] }).pipe(
+      Effect.map((once) => once.linted),
+    ),
+  };
+});
 
 /** @hime5 vpa-lintframe.test.each-file.notices-config-changes */
 const noticesConfigChanges = Effect.gen(function* noticesConfigChanges() {
@@ -376,16 +380,15 @@ const noticesConfigChanges = Effect.gen(function* noticesConfigChanges() {
   deepStrictEqual([first, same, changed, again], [[NOTE], [], [NOTE], []]);
 });
 
-const rewritten = (
+const rewritten = Effect.fn(function* rewritten(
   root: string,
   file: string,
   text: string,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* rewrite() {
-    const path = yield* Path.Path;
-    yield* write(path.join(root, file), text);
-    yield* age([path.join(root, file)]);
-  });
+): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
+  const path = yield* Path.Path;
+  yield* write(path.join(root, file), text);
+  yield* age([path.join(root, file)]);
+});
 
 /** @hime5 vpa-lintframe.test.each-file.notices-lockfile-changes */
 const noticesLockfileChanges = Effect.gen(function* noticesLockfileChanges() {
@@ -435,26 +438,24 @@ const keepsTheRest = Effect.gen(function* keepsTheRest() {
   deepStrictEqual([given.linted, all.linted], [[NOTE], []]);
 });
 
-const removed = (
+const removed = Effect.fn(function* removed(
   root: string,
   file: string,
-): Effect.Effect<void, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* remove() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* fs.remove(path.join(root, file)).pipe(Effect.orDie);
-    yield* age([root]);
-  });
+): Effect.fn.Return<void, never, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.remove(path.join(root, file)).pipe(Effect.orDie);
+  yield* age([root]);
+});
 
-const rememberedText = (
+const rememberedText = Effect.fn(function* rememberedText(
   root: string,
-): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* readRemembered() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const index = path.join(root, "node_modules", ".cache", "notes", "findings.json");
-    return yield* fs.readFileString(index).pipe(Effect.orDie);
-  });
+): Effect.fn.Return<string, never, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const index = path.join(root, "node_modules", ".cache", "notes", "findings.json");
+  return yield* fs.readFileString(index).pipe(Effect.orDie);
+});
 
 /** @hime5 vpa-lintframe.test.each-file.forgets-removed-files */
 const forgetsRemovedFiles = Effect.gen(function* forgetsRemovedFiles() {

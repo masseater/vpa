@@ -13,8 +13,8 @@ const SEED = 1;
 /** @hime5 vpa-skills.test.skill-frontmatter.mode */
 const MODE = 0o644;
 
-/** @hime5 vpa-skills.test.skill-frontmatter.none */
-const NONE = "none";
+/** @hime5 vpa-skills.test.skill-frontmatter.unnamed-skill */
+const UNNAMED_SKILL = "none";
 
 /** @hime5 vpa-skills.test.skill-frontmatter.named */
 const NAMED = [
@@ -46,7 +46,7 @@ const folderIn = (markdown: string): unknown =>
   Result.try(() => {
     const bytes = new TextEncoder().encode(markdown);
     const { directory, name } = skillFolderOf({ path: "skills/a/SKILL.md", bytes, mode: MODE });
-    return { directory, name: Option.getOrElse(name, () => NONE) };
+    return { directory, name: Option.getOrElse(name, () => UNNAMED_SKILL) };
   }).pipe(Result.getOrElse(String));
 
 oracleProperty({
@@ -67,7 +67,7 @@ oracleProperty({
     if (pipe(NAMED, Arr.contains(markdown))) {
       return { directory: "skills/a", name: "beta" };
     }
-    return { directory: "skills/a", name: NONE };
+    return { directory: "skills/a", name: UNNAMED_SKILL };
   },
   driver: (markdown, observe) => {
     observe("folder", folderIn(markdown));

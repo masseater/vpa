@@ -1,0 +1,81 @@
+import { Option, Predicate, Record as Rec } from "effect";
+import { ScriptKind } from "tsrs/ast";
+import type { Node, SourceFile } from "tsrs/ast";
+import { ModuleKind } from "tsrs/sync";
+
+import { bindSourceFile } from "./binder/index.ts";
+import { getNormalizedAbsolutePath } from "./paths/index.ts";
+import { getModeForUsageLocation as modeForUsage } from "./program/index.ts";
+import type { ModeOptions } from "./program/index.ts";
+import { EMIT_MODULE_KIND, modeToNumber, resolutionKindOf } from "./resolution/index.ts";
+import { parseSourceFile } from "./ts-api.ts";
+
+/**
+ * @hime5 vpa-attw.typescript-files.compiler-options-like
+ * @internal
+ */
+export type CompilerOptionsLike = Readonly<Partial<Record<"module" | "moduleResolution", number>>>;
+
+/** @hime5 vpa-attw.typescript-files.root */
+const ROOT = "/";
+
+/** @hime5 vpa-attw.typescript-files.script-kind-position */
+const SCRIPT_KIND_AFTER_TEXT = 2;
+
+/** @hime5 vpa-attw.typescript-files.module-names */
+const MODULE_NAMES: ReadonlyMap<number, ModeOptions["module"]> = new Map([
+  [ModuleKind.CommonJS, EMIT_MODULE_KIND.CommonJS],
+  [ModuleKind.ESNext, EMIT_MODULE_KIND.ESNext],
+  [ModuleKind.Node16, EMIT_MODULE_KIND.Node16],
+  [ModuleKind.NodeNext, EMIT_MODULE_KIND.Node16],
+]);
+
+const SCRIPT_KINDS: ReadonlySet<unknown> = new Set(Rec.values(ScriptKind));
+
+const resolutionNameOf = (kind: number | undefined): ModeOptions["moduleResolution"] =>
+  Option.fromNullishOr(kind).pipe(
+    Option.flatMap(resolutionKindOf),
+    Option.getOrElse((): ModeOptions["moduleResolution"] => "Node10"),
+  );
+
+const moduleNameOf = (kind: number | undefined): ModeOptions["module"] =>
+  Option.fromNullishOr(kind).pipe(
+    Option.flatMapNullishOr((value) => MODULE_NAMES.get(value)),
+    Option.getOrElse((): ModeOptions["module"] => EMIT_MODULE_KIND.CommonJS),
+  );
+
+const modeOptionsOf = (options: CompilerOptionsLike): ModeOptions => ({
+  moduleResolution: resolutionNameOf(options.moduleResolution),
+  module: moduleNameOf(options.module),
+});
+
+const isScriptKind = Predicate.compose(Predicate.isNumber, (value): value is ScriptKind =>
+  SCRIPT_KINDS.has(value),
+);
+
+const createSourceFile = (
+  fileName: string,
+  text: string,
+  ...parseArguments: readonly unknown[]
+): SourceFile =>
+  parseSourceFile(
+    getNormalizedAbsolutePath(fileName, ROOT),
+    text,
+    Option.liftPredicate(parseArguments[SCRIPT_KIND_AFTER_TEXT], isScriptKind),
+  );
+
+/** @hime5 vpa-attw.typescript-files.file-functions */
+export const fileFunctions = {
+  bindSourceFile,
+  createSourceFile,
+  getModeForUsageLocation: (
+    sourceFile: SourceFile,
+    usage: Node,
+    options: CompilerOptionsLike,
+  ): ModuleKind | undefined =>
+    Option.getOrUndefined(
+      modeForUsage(sourceFile, usage, modeOptionsOf(options)).pipe(
+        Option.map((mode) => modeToNumber(mode)),
+      ),
+    ),
+};

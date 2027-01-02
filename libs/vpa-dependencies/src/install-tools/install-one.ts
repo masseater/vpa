@@ -34,27 +34,35 @@ export interface Installed {
   readonly recorded: Lock;
 }
 
-const installArchive =
-  ({ root, cache }: Place, planned: Planned, recorded: Lock) =>
-  (archive: Archive): Effect.Effect<Installed, InstallError, InstallServices> =>
-    Effect.gen(function* install() {
-      const directory = yield* unpacked(cache, planned, archive);
-      const found = yield* pipe(
-        planned.bins,
-        Effect.forEach(findExecutable(root, directory), { concurrency: 1 }),
-      );
-      return { directory, executables: Arr.getSomes(found), recorded };
-    });
+const installArchive = (
+  { root, cache }: Place,
+  planned: Planned,
+  recorded: Lock,
+): ((archive: Archive) => Effect.Effect<Installed, InstallError, InstallServices>) =>
+  Effect.fn(function* install(
+    archive: Archive,
+  ): Effect.fn.Return<Installed, InstallError, InstallServices> {
+    const directory = yield* unpacked(cache, planned, archive);
+    const found = yield* pipe(
+      planned.bins,
+      Effect.forEach(findExecutable(root, directory), { concurrency: 1 }),
+    );
+    return { directory, executables: Arr.getSomes(found), recorded };
+  });
 
-const installFrom =
-  (place: Place, planned: Planned) =>
-  ({ url, listed }: Resolved): Effect.Effect<Installed, InstallError, InstallServices> =>
-    Effect.gen(function* install() {
-      const pin = Rec.get({ ...listed, ...place.lock }, url);
-      const archive = yield* archiveOf(planned, url, pin);
-      const recorded = { ...listed, [url]: archive.sha256 };
-      return yield* installArchive(place, planned, recorded)(archive);
-    });
+const installFrom = (
+  place: Place,
+  planned: Planned,
+): ((request: Resolved) => Effect.Effect<Installed, InstallError, InstallServices>) =>
+  Effect.fn(function* install({
+    url,
+    listed,
+  }: Resolved): Effect.fn.Return<Installed, InstallError, InstallServices> {
+    const pin = Rec.get({ ...listed, ...place.lock }, url);
+    const archive = yield* archiveOf(planned, url, pin);
+    const recorded = { ...listed, [url]: archive.sha256 };
+    return yield* installArchive(place, planned, recorded)(archive);
+  });
 
 const originOf = ({ name, platform }: Planned): string =>
   `"sha256" of ${name} for ${platform} in vite.config "dependencies"`;
@@ -96,24 +104,23 @@ const whole =
         ),
     });
 
-const installLocked = (
+const installLocked = Effect.fn(function* installLocked(
   place: Place,
   planned: Planned,
-): Effect.Effect<Installed, InstallError, InstallServices> =>
-  Effect.gen(function* locked() {
-    const install = installFrom(place, planned);
-    const known = yield* knownAsset(planned, place.lock).pipe(
-      Option.map(install),
-      Effect.transposeOption,
-    );
-    return yield* known.pipe(
-      Option.filter(isSettled(planned)),
-      Option.match({
-        onNone: () => releasedAsset(planned, place.lock).pipe(Effect.flatMap(install)),
-        onSome: Effect.succeed,
-      }),
-    );
-  });
+): Effect.fn.Return<Installed, InstallError, InstallServices> {
+  const install = installFrom(place, planned);
+  const known = yield* knownAsset(planned, place.lock).pipe(
+    Option.map(install),
+    Effect.transposeOption,
+  );
+  return yield* known.pipe(
+    Option.filter(isSettled(planned)),
+    Option.match({
+      onNone: () => releasedAsset(planned, place.lock).pipe(Effect.flatMap(install)),
+      onSome: Effect.succeed,
+    }),
+  );
+});
 
 /** @internal */
 export const installOne =

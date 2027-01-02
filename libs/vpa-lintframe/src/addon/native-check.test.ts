@@ -98,11 +98,14 @@ const MOST_TEXTS = 3;
 /** @hime5 vpa-lintframe.test.native-check.most-rules */
 const MOST_RULES = 5;
 
-/** @hime5 vpa-lintframe.test.native-check.none */
-const NONE = 0;
+/** @hime5 vpa-lintframe.test.native-check.text-start */
+const TEXT_START = 0;
 
-/** @hime5 vpa-lintframe.test.native-check.one */
-const ONE = 1;
+/** @hime5 vpa-lintframe.test.native-check.single-call */
+const SINGLE_CALL = 1;
+
+/** @hime5 vpa-lintframe.test.native-check.extra-answer */
+const EXTRA_ANSWER = 1;
 
 /** @hime5 vpa-lintframe.test.native-check.no-rule */
 const NO_RULE = "no rule";
@@ -247,7 +250,7 @@ const reportedBy = (
         line: text.length,
         column: word.length,
         length: word.length,
-        fix: { start: NONE, end: text.length, text: word },
+        fix: { start: TEXT_START, end: text.length, text: word },
       };
     }),
   );
@@ -504,7 +507,7 @@ const expectedOf = (plan: Plan): Expected => {
   const answered = pipe(groups, Arr.takeWhile(isAnswered));
   const calls = pipe(
     groups,
-    Arr.take(answered.length + ONE),
+    Arr.take(answered.length + EXTRA_ANSWER),
     Arr.map((group) => Arr.headNonEmpty(group).addon),
   );
   return Option.match(Arr.get(groups, answered.length), {
@@ -547,11 +550,11 @@ const isNamedUnmarked = (plan: Plan): boolean =>
 
 const reached = (plan: Plan): readonly string[] => {
   const { calls, failure } = expectedOf(plan);
-  const isAnsweredByTwo = failure === NO_FAILURE && calls.length > ONE;
+  const isAnsweredByTwo = failure === NO_FAILURE && calls.length > SINGLE_CALL;
   const isTogether = pipe(
     groupsOf(plan),
     Arr.take(calls.length),
-    Arr.some((group) => group.length > ONE),
+    Arr.some((group) => group.length > SINGLE_CALL),
   );
   return pipe(
     [
@@ -748,7 +751,7 @@ oracleProperty({
         Option.map(({ value }) => value),
         Option.getOrElse(() => "nothing observed"),
       );
-    const failure = Str.slice(NONE, expected.failure.length)(String(at(FAILURE)));
+    const failure = Str.slice(TEXT_START, expected.failure.length)(String(at(FAILURE)));
     return (
       differs(FAILURE, FAILURE_LAW, failure, expected.failure) ??
       differs(FINDINGS, LAW, at(FINDINGS), expected.findings) ??

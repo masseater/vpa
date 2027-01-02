@@ -3,11 +3,11 @@ import { attempt, toolFailed } from "@r_masseater/vpa";
 import { Array as Arr, Effect, FileSystem, Option, Path, Schema, Stream, pipe } from "effect";
 import { ChildProcess } from "effect/process";
 
-import type { Finding, ToolError, ToolServices } from "#/tool-types.ts";
 import type { Analysis, CheckResult } from "#attw-upstream/types.js";
 
 import type { Checked, Place, Reported } from "./attw-findings.ts";
 import { entryPointsOf } from "./entry-points.ts";
+import type { Finding, ToolError, ToolServices } from "./tool-types.ts";
 
 /** @hime5 vpa-attw.packed-package.success */
 const SUCCESS = 0;
@@ -38,8 +38,8 @@ const attwFailed = toolFailed("attw");
 const isAnalysis = (result: CheckResult): result is Analysis => result.types !== false;
 
 /** @internal */
-export const tarballOf = (directory: string): Effect.Effect<Uint8Array, ToolError, ToolServices> =>
-  Effect.gen(function* pack() {
+export const tarballOf: (directory: string) => Effect.Effect<Uint8Array, ToolError, ToolServices> =
+  Effect.fn(function* tarballOf(directory: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const staging = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-attw-" });
@@ -61,11 +61,11 @@ export const tarballOf = (directory: string): Effect.Effect<Uint8Array, ToolErro
       Effect.mapError(() => toolFailed("vp pm pack")(`exit code ${String(code)}\n${printed}`)),
     );
     return yield* fs.readFile(path.join(staging, tarball));
-  }).pipe(Effect.scoped);
+  }, Effect.scoped);
 
 /** @internal */
-export const checkedTarball = (tarball: Uint8Array): Effect.Effect<Checked, ToolError> =>
-  Effect.gen(function* check() {
+export const checkedTarball: (tarball: Uint8Array) => Effect.Effect<Checked, ToolError> = Effect.fn(
+  function* checkedTarball(tarball: Uint8Array): Effect.fn.Return<Checked, ToolError> {
     const upstream = yield* attempt("attw")(() => import("#attw-upstream/index.js"));
     const { problemKindInfo } = yield* attempt("attw")(() => import("#attw-upstream/problems.js"));
     const held = yield* Effect.try({
@@ -91,7 +91,8 @@ export const checkedTarball = (tarball: Uint8Array): Effect.Effect<Checked, Tool
       explanations: problemKindInfo,
       textOf: (file) => held.readFile(`${directory}${file}`),
     };
-  });
+  },
+);
 
 /** @internal */
 export const packedDirectoryOf = (manifest: Readonly<Record<string, unknown>>): string =>
@@ -103,30 +104,39 @@ export const packedDirectoryOf = (manifest: Readonly<Record<string, unknown>>): 
     }),
   );
 
-const placeOnDisk =
-  ({ root, manifest, directory, textOf }: Packed) =>
-  (place: Place): Effect.Effect<Place, never, ToolServices> =>
-    Effect.gen(function* find() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const file = toPosix(path.join(parent(manifest), directory, place.file));
-      const text = yield* fs.readFileString(path.join(root, file)).pipe(Effect.option);
-      return pipe(
-        text,
-        Option.filter((held) => held === textOf(place.file)),
-        Option.as({ ...place, file }),
-        Option.getOrElse(() => ({ file: manifest })),
-      );
-    });
+const placeOnDisk = ({
+  root,
+  manifest,
+  directory,
+  textOf,
+}: Packed): ((place: Place) => Effect.Effect<Place, never, ToolServices>) =>
+  Effect.fn(function* find(place: Place): Effect.fn.Return<Place, never, ToolServices> {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const file = toPosix(path.join(parent(manifest), directory, place.file));
+    const text = yield* fs
+      .readFileString(path.join(root, file))
+      .pipe(Effect.tapError(Effect.logDebug), Effect.option);
+    return pipe(
+      text,
+      Option.filter((held) => held === textOf(place.file)),
+      Option.as({ ...place, file }),
+      Option.getOrElse(() => ({ file: manifest })),
+    );
+  });
 
 /** @internal */
-export const onDisk =
-  (packed: Packed) =>
-  ({ rule, message, place }: Reported): Effect.Effect<Finding, never, ToolServices> =>
-    Effect.gen(function* point() {
-      const at = yield* Option.match(place, {
-        onNone: () => Effect.succeed({ file: packed.manifest }),
-        onSome: placeOnDisk(packed),
-      });
-      return { ...at, rule, message };
+export const onDisk = (
+  packed: Packed,
+): ((request: Reported) => Effect.Effect<Finding, never, ToolServices>) =>
+  Effect.fn(function* point({
+    rule,
+    message,
+    place,
+  }: Reported): Effect.fn.Return<Finding, never, ToolServices> {
+    const at = yield* Option.match(place, {
+      onNone: () => Effect.succeed({ file: packed.manifest }),
+      onSome: placeOnDisk(packed),
     });
+    return { ...at, rule, message };
+  });

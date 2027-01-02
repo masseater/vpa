@@ -80,8 +80,8 @@ const trackingTips = (
   );
 };
 
-const fetchStale = (root: string, tips: readonly Tip[]): Git<void> =>
-  Effect.gen(function* fetch() {
+const fetchStale: (root: string, tips: readonly Tip[]) => Git<void> = Effect.fn(
+  function* fetchStale(root: string, tips: readonly Tip[]) {
     const known = yield* trackingTips(root, tips, []);
     const refspecs = pipe(
       Arr.difference(tips, known),
@@ -92,7 +92,8 @@ const fetchStale = (root: string, tips: readonly Tip[]): Git<void> =>
         Effect.retry({ times: FETCH_RETRIES }),
       );
     }
-  });
+  },
+);
 
 const unmergedTips = (root: string, tips: readonly Tip[]): Git<readonly Tip[]> =>
   trackingTips(root, tips, ["--no-merged=HEAD"]);
@@ -114,31 +115,34 @@ const ownCommits = (root: string): Git<readonly string[]> =>
     Effect.map(linesOf),
   );
 
-const lackedTips = (
+const lackedTips: (
   root: string,
   tips: readonly Tip[],
   pushed: readonly string[],
-): Git<readonly Tip[]> =>
-  Effect.gen(function* lacked() {
-    yield* fetchStale(root, tips);
-    const unseen = yield* unmergedTips(root, tips);
-    if (Arr.isReadonlyArrayEmpty(unseen)) {
-      return unseen;
-    }
-    yield* completeHistory(root);
-    const unmerged = yield* unmergedTips(root, tips);
-    const own = yield* ownCommits(root);
-    return pipe(
-      unmerged,
-      Arr.filter(({ branch, oid }) => !(Arr.contains(pushed, branch) && Arr.contains(own, oid))),
-    );
-  });
+) => Git<readonly Tip[]> = Effect.fn(function* lackedTips(
+  root: string,
+  tips: readonly Tip[],
+  pushed: readonly string[],
+) {
+  yield* fetchStale(root, tips);
+  const unseen = yield* unmergedTips(root, tips);
+  if (Arr.isReadonlyArrayEmpty(unseen)) {
+    return unseen;
+  }
+  yield* completeHistory(root);
+  const unmerged = yield* unmergedTips(root, tips);
+  const own = yield* ownCommits(root);
+  return pipe(
+    unmerged,
+    Arr.filter(({ branch, oid }) => !(Arr.contains(pushed, branch) && Arr.contains(own, oid))),
+  );
+});
 
 const isMerging = (root: string): Git<boolean> =>
   finds(root, ["rev-parse", "-q", "--verify", "MERGE_HEAD"], NO_SUCH_REF);
 
-const giveUp = (root: string, name: string, reason: string): Git<never> =>
-  Effect.gen(function* abort() {
+const giveUp: (root: string, name: string, reason: string) => Git<never> = Effect.fn(
+  function* giveUp(root: string, name: string, reason: string) {
     const started = yield* isMerging(root);
     if (started) {
       yield* git(root, ["merge", "--abort"]);
@@ -146,7 +150,8 @@ const giveUp = (root: string, name: string, reason: string): Git<never> =>
     return yield* checksFailed(
       `This branch lacks commits of ${name}, and they could not be merged. Merge them by hand, then push again.\n${reason}`,
     );
-  });
+  },
+);
 
 const mergeOne =
   (root: string) =>
@@ -156,25 +161,27 @@ const mergeOne =
       Effect.asVoid,
     );
 
-const mergeAll = (root: string, tips: readonly Tip[]): Git<never> =>
-  Effect.gen(function* merge() {
-    const named = pipe(tips, Arr.map(shortOf), Arr.join(" and "));
-    const merging = yield* isMerging(root);
-    if (merging) {
-      return yield* checksFailed(
-        `This branch lacks commits of ${named}, and a merge is in progress. Conclude it, then push again.`,
-      );
-    }
-    const top = yield* workTreeOf(root);
-    yield* Effect.forEach(tips, mergeOne(top), { concurrency: 1, discard: true });
+const mergeAll: (root: string, tips: readonly Tip[]) => Git<never> = Effect.fn(function* mergeAll(
+  root: string,
+  tips: readonly Tip[],
+) {
+  const named = pipe(tips, Arr.map(shortOf), Arr.join(" and "));
+  const merging = yield* isMerging(root);
+  if (merging) {
     return yield* checksFailed(
-      `Merged ${named} into this branch. Push again so the merged tree is checked and pushed.`,
+      `This branch lacks commits of ${named}, and a merge is in progress. Conclude it, then push again.`,
     );
-  });
+  }
+  const top = yield* workTreeOf(root);
+  yield* Effect.forEach(tips, mergeOne(top), { concurrency: 1, discard: true });
+  return yield* checksFailed(
+    `Merged ${named} into this branch. Push again so the merged tree is checked and pushed.`,
+  );
+});
 
 /** @internal */
-export const mergeRemote = (root: string, pushed: readonly string[]): Git<void> =>
-  Effect.gen(function* remote() {
+export const mergeRemote: (root: string, pushed: readonly string[]) => Git<void> = Effect.fn(
+  function* mergeRemote(root: string, pushed: readonly string[]) {
     const tips = yield* remoteTips(root, pushed);
     const lacked = yield* Arr.match(tips, {
       onEmpty: () => Effect.succeed([]),
@@ -184,4 +191,5 @@ export const mergeRemote = (root: string, pushed: readonly string[]): Git<void> 
       onEmpty: () => Effect.void,
       onNonEmpty: (behind) => mergeAll(root, behind),
     });
-  });
+  },
+);

@@ -15,12 +15,14 @@ interface ToolValues {
   readonly gitHooks?: ReturnType<typeof gitHooks>["settings"]["Encoded"];
 }
 
-/** @hime5 vpa-presets.define-preset.values */
-type Values = Omit<UserConfig, keyof ToolValues | "presets"> & ToolValues;
+/** @hime5 vpa-presets.define-preset.preset-values */
+type PresetValues = Omit<UserConfig, keyof ToolValues | "presets"> & ToolValues;
 
 /** @hime5 vpa-presets.define-preset.parts */
 export type Parts = {
-  readonly [Key in keyof Values]: Values[Key] | (() => Promise<Values[Key]> | Values[Key]);
+  readonly [Key in keyof PresetValues]:
+    | PresetValues[Key]
+    | (() => Promise<PresetValues[Key]> | PresetValues[Key]);
 };
 
 /** @hime5 vpa-presets.define-preset.exceptions */
@@ -56,7 +58,6 @@ const isPlain = <Decoded, Encoded>(
   definition: ParameterizedPreset<Decoded, Encoded> | PresetBody,
 ): definition is PresetBody => Predicate.isUndefined(definition.parameters);
 
-/** @hime5 vpa-presets.define-preset.without-parameters */
 const withoutParameters = Schema.decodeUnknownResult(Schema.Literal(true), { reportInput: true });
 
 export const definePreset = <Decoded, Encoded = true>(
@@ -80,8 +81,10 @@ export const definePreset = <Decoded, Encoded = true>(
   },
 });
 
-export const isPreset = (value: unknown): value is Preset =>
-  Predicate.hasProperty(value, "bodyFor");
+export const isPreset = Predicate.compose(
+  Predicate.hasProperty("bodyFor"),
+  (value): value is Preset => Predicate.isFunction(value.bodyFor),
+);
 
 type Choice<Parameters> = Partial<Parameters> extends Parameters ? Parameters | true : Parameters;
 

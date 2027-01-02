@@ -52,16 +52,15 @@ const BANNED_FILES = defineTool({
   settings: SettingsSchema,
   takes: "pathspecs",
   fixes: false,
-  check: (context) =>
-    Effect.gen(function* check() {
-      const { root, settings } = context;
-      const glob = yield* Effect.promise(() => import("@r_masseater/quinvaro/glob"));
-      const entries = yield* listGitEntries(root, []);
-      const listed = pipe(entries, Arr.map(Struct.get("path")));
-      const asked = yield* givenFiles({ context, listed, isTarget: () => true });
-      const findings = pipe(settings, Arr.flatMap(findingsIn(glob.matcher, asked)), Arr.dedupe);
-      return { findings, files: asked.length, rules: settings.length };
-    }),
+  check: Effect.fn(function* check(context) {
+    const { root, settings } = context;
+    const glob = yield* Effect.promise(() => import("@r_masseater/quinvaro/glob"));
+    const entries = yield* listGitEntries(root, []);
+    const listed = pipe(entries, Arr.map(Struct.get("path")));
+    const asked = yield* givenFiles({ context, listed, isTarget: () => true });
+    const findings = pipe(settings, Arr.flatMap(findingsIn(glob.matcher, asked)), Arr.dedupe);
+    return { findings, files: asked.length, rules: settings.length };
+  }),
 });
 
 /** @stability experimental */

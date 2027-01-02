@@ -1,6 +1,6 @@
 import { commandOf } from "@r_masseater/vpa/run";
 
-import { attw } from "./index.ts";
+import { attw } from "./attw-tool.ts";
 
 /**
  * @hime5 vpa-attw.command

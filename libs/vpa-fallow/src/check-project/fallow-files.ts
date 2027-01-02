@@ -24,18 +24,19 @@ const LISTING_FILES = ["project", "info", "--files", EVERY_FILE];
 const LISTING_WORKSPACES = ["project", "workspaces"];
 
 /** @internal */
-export const analyzedFiles = (
+export const analyzedFiles: (
   launch: Launch,
-): Effect.Effect<readonly string[], ToolError, ToolServices> =>
-  Effect.gen(function* analyzed() {
-    const place = yield* placeFor(launch);
-    const [{ files }, { workspaces }] = yield* Effect.all(
-      [listed(place, LISTING_FILES, FileList), listed(place, LISTING_WORKSPACES, WorkspaceList)],
-      { concurrency: "unbounded" },
-    );
-    const manifests = pipe(
-      workspaces,
-      Arr.map(({ path }) => `${path}/${PACKAGE_JSON_FILE}`),
-    );
-    return [...files, PNPM_WORKSPACE_FILE, PACKAGE_JSON_FILE, ...manifests];
-  }).pipe(Effect.scoped);
+) => Effect.Effect<readonly string[], ToolError, ToolServices> = Effect.fn(function* analyzedFiles(
+  launch: Launch,
+) {
+  const place = yield* placeFor(launch);
+  const [{ files }, { workspaces }] = yield* Effect.all(
+    [listed(place, LISTING_FILES, FileList), listed(place, LISTING_WORKSPACES, WorkspaceList)],
+    { concurrency: "unbounded" },
+  );
+  const manifests = pipe(
+    workspaces,
+    Arr.map(({ path }) => `${path}/${PACKAGE_JSON_FILE}`),
+  );
+  return [...files, PNPM_WORKSPACE_FILE, PACKAGE_JSON_FILE, ...manifests];
+}, Effect.scoped);

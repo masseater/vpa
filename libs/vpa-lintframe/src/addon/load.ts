@@ -31,13 +31,13 @@ const exportsOf = (value: unknown): string =>
   );
 
 /** @stability experimental */
-export const loadAddon = <Addon>({
-  packageName,
-  binary,
-  from,
-  isAddon,
-}: AddonSource<Addon>): Effect.Effect<Addon, ToolError> =>
-  Effect.gen(function* load() {
+export const loadAddon: <Addon>(request: AddonSource<Addon>) => Effect.Effect<Addon, ToolError> =
+  Effect.fn(function* loadAddon<Addon>({
+    packageName,
+    binary,
+    from,
+    isAddon,
+  }: AddonSource<Addon>): Effect.fn.Return<Addon, ToolError> {
     const requireFrom = createRequire(from);
     const file = yield* fileAmong(
       [`${packageName}/native/${addonFileOf(binary)}`, `${packageName}-${platformTarget()}`],

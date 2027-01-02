@@ -11,12 +11,11 @@ export interface AllFiles {
 }
 
 /** @internal */
-export const allFilesIn = (root: string): Effect.Effect<AllFiles> =>
-  Effect.gen(function* allFiles() {
-    const listing = yield* Effect.cached(listGitEntries(root, []));
-    const files = yield* listing.pipe(
-      Effect.flatMap((entries) => filesAmong(root, entries)),
-      Effect.cached,
-    );
-    return { listing, files };
-  });
+export const allFilesIn = Effect.fn(function* allFilesIn(root: string): Effect.fn.Return<AllFiles> {
+  const listing = yield* Effect.cached(listGitEntries(root, []));
+  const files = yield* listing.pipe(
+    Effect.flatMap((entries) => filesAmong(root, entries)),
+    Effect.cached,
+  );
+  return { listing, files };
+});

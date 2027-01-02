@@ -108,24 +108,23 @@ const wordsIn = (file: string, source: string): Effect.Effect<readonly string[]>
   );
 };
 
-const writtenWords = (
+const writtenWords = Effect.fn(function* writtenWords(
   root: string,
-): Effect.Effect<HashSet.HashSet<string>, ToolError, ToolServices> =>
-  Effect.gen(function* words() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const files = yield* listGitFiles(root, SCRIPTS);
-    const read = yield* Effect.forEach(
-      pipe(
-        files,
-        Arr.filter((file) => !isTestFile(file)),
-      ),
-      (file) =>
-        Effect.flatMap(fs.readFileString(path.join(root, file)), (source) => wordsIn(file, source)),
-      { concurrency: "unbounded" },
-    );
-    return HashSet.fromIterable(Arr.flatten(read));
-  });
+): Effect.fn.Return<HashSet.HashSet<string>, ToolError, ToolServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const files = yield* listGitFiles(root, SCRIPTS);
+  const read = yield* Effect.forEach(
+    pipe(
+      files,
+      Arr.filter((file) => !isTestFile(file)),
+    ),
+    (file) =>
+      Effect.flatMap(fs.readFileString(path.join(root, file)), (source) => wordsIn(file, source)),
+    { concurrency: "unbounded" },
+  );
+  return HashSet.fromIterable(Arr.flatten(read));
+});
 
 const classOf =
   (unreferenced: readonly UnreferencedClass[]) =>
@@ -137,12 +136,16 @@ const classOf =
     );
 
 /** @internal */
-export const withoutWrittenClasses = (
+export const withoutWrittenClasses: (
   root: string,
   reads: readonly Read[],
   findings: readonly Finding[],
-): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
-  Effect.gen(function* unwritten() {
+) => Effect.Effect<readonly Finding[], ToolError, ToolServices> = Effect.fn(
+  function* withoutWrittenClasses(
+    root: string,
+    reads: readonly Read[],
+    findings: readonly Finding[],
+  ): Effect.fn.Return<readonly Finding[], ToolError, ToolServices> {
     const nameOf = pipe(
       reads,
       Arr.flatMap(({ unreferencedClasses }) => unreferencedClasses),
@@ -158,4 +161,5 @@ export const withoutWrittenClasses = (
       findings,
       Arr.filter((finding) => !Option.exists(nameOf(finding), isWritten)),
     );
-  });
+  },
+);

@@ -1,3 +1,4 @@
+use crate::narrow::narrow;
 use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::ops::Range;
@@ -165,14 +166,10 @@ macro_rules! kinds {
 
             fn own_text(&self, range: ::std::ops::Range<usize>) -> ::std::option::Option<::std::ops::Range<usize>> {
                 match self.tag() {
-                    $($(
-                        $tag::$name => {
-                            let own: fn(&Self, ::std::ops::Range<usize>) -> ::std::ops::Range<usize> = $own;
-                            ::std::option::Option::Some(own(self, range))
-                        }
-                    )?)+
-                    #[allow(unreachable_patterns)]
-                    _ => ::std::option::Option::None,
+                    $($tag::$name => {
+                        let own: &[fn(&Self, ::std::ops::Range<usize>) -> ::std::ops::Range<usize>] = &[$($own)?];
+                        own.first().map(|own| own(self, range))
+                    })+
                 }
             }
 
@@ -224,7 +221,7 @@ pub fn write_own_text<K: Kind>(
 ) {
     if let Some(own) = kind.own_text(range) {
         words.extend(parsed.map_or_else(
-            || [own.start as u32, own.len() as u32],
+            || [narrow(own.start), narrow(own.len())],
             |text| texts.add(text),
         ));
     }

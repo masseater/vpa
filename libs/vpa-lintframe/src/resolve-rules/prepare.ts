@@ -3,7 +3,7 @@ import { Array as Arr, Effect } from "effect";
 import type { Schema } from "effect";
 
 import type { AllFiles } from "#/all-files.ts";
-import { refuseIdle } from "#/find-idle/index.ts";
+import { refuseIdle } from "#/resolve-rules/find-idle/index.ts";
 import { fold, layersOf, ownFrom } from "#/settings/index.ts";
 import type { Folded, LintSettings, Merge, RuleMeta, Scope } from "#/settings/index.ts";
 import type { ToolError, ToolServices } from "#/tool-types.ts";
@@ -41,17 +41,21 @@ const refuseOverrides = (scope: Scope, { overrides }: Folded): Effect.Effect<voi
 };
 
 /** @internal */
-export const preparedOf = <Rule extends RuleMeta, Own>({
+export const preparedOf: <Rule extends RuleMeta, Own>(
+  request: PrepareRequest<Rule, Own>,
+) => Effect.Effect<Prepared<Rule, Own>, ToolError, ToolServices> = Effect.fn(function* preparedOf<
+  Rule extends RuleMeta,
+  Own,
+>({
   linter,
   settings,
   files,
-}: PrepareRequest<Rule, Own>): Effect.Effect<Prepared<Rule, Own>, ToolError, ToolServices> =>
-  Effect.gen(function* prepare() {
-    const layers = layersOf(settings);
-    const folded = fold(layers);
-    yield* refuseOverrides(linter.scope, folded);
-    const ruled = yield* ruledBy(layers);
-    const own = yield* ownFrom(layers, linter);
-    yield* refuseIdle({ layers, files: linter.files }, files);
-    return { ...ruled, own, folded };
-  });
+}: PrepareRequest<Rule, Own>): Effect.fn.Return<Prepared<Rule, Own>, ToolError, ToolServices> {
+  const layers = layersOf(settings);
+  const folded = fold(layers);
+  yield* refuseOverrides(linter.scope, folded);
+  const ruled = yield* ruledBy(layers);
+  const own = yield* ownFrom(layers, linter);
+  yield* refuseIdle({ layers, files: linter.files }, files);
+  return { ...ruled, own, folded };
+});

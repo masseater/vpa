@@ -58,26 +58,25 @@ const CLEAN_PROJECT: Files = {
   "src/index.ts": "export const used = 1;\n",
 };
 
-const directoryWith = (files: Files): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fallow-test-" });
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, source]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, source)));
-      },
-      { concurrency: 1 },
-    );
-    yield* spawner.exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }));
-    yield* spawner.exitCode(ChildProcess.make("git", ["add", "-A"], { cwd: root }));
-    return root;
-  }).pipe(Effect.orDie);
+const directoryWith = Effect.fn(function* directoryWith(files: Files) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-fallow-test-" });
+  yield* Effect.forEach(
+    Rec.toEntries(files),
+    ([file, source]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, source)));
+    },
+    { concurrency: 1 },
+  );
+  yield* spawner.exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }));
+  yield* spawner.exitCode(ChildProcess.make("git", ["add", "-A"], { cwd: root }));
+  return root;
+}, Effect.orDie);
 
 const checked = (
   root: string,
@@ -489,21 +488,20 @@ const IDLE_SETTINGS: Settings = {
 
 const isAtSettings = ({ file }: Finding): boolean => file === "vite.config.ts";
 
-const saidIn = (
+const saidIn = Effect.fn(function* saidIn(
   files: Files,
   settings: Settings,
   given: readonly string[] = [],
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* said() {
-    const root = yield* directoryWith(files);
-    const { findings } = yield* checked(root, settings, given);
-    return pipe(
-      findings,
-      Arr.filter((finding) => isAtSettings(finding) || finding.rule === "warning"),
-      Arr.map(({ rule, message }) => `${rule}: ${message}`),
-      Arr.join("\n"),
-    );
-  }).pipe(Effect.orDie);
+) {
+  const root = yield* directoryWith(files);
+  const { findings } = yield* checked(root, settings, given);
+  return pipe(
+    findings,
+    Arr.filter((finding) => isAtSettings(finding) || finding.rule === "warning"),
+    Arr.map(({ rule, message }) => `${rule}: ${message}`),
+    Arr.join("\n"),
+  );
+}, Effect.orDie);
 
 const namedBy =
   (names: readonly string[]) =>
@@ -673,16 +671,15 @@ const standIn = (security: Partial<Printed>): Files => ({
   ]),
 });
 
-const failureOf = (
+const failureOf = Effect.fn(function* failureOf(
   files: Files,
   settings: Settings = {},
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* failed() {
-    const root = yield* directoryWith(files);
-    return yield* checked(root, settings).pipe(
-      Effect.match({ onFailure: ({ message }) => message, onSuccess: () => "passed" }),
-    );
-  });
+): Effect.fn.Return<string, never, FixtureServices> {
+  const root = yield* directoryWith(files);
+  return yield* checked(root, settings).pipe(
+    Effect.match({ onFailure: ({ message }) => message, onSuccess: () => "passed" }),
+  );
+});
 
 /** @hime5 vpa-fallow.test.fallow-check.tells-why-refused */
 const tellsWhyRefused = Effect.gen(function* tellsWhyRefused() {
@@ -810,19 +807,18 @@ const LISTED_PROJECT: Files = {
   ...ODD_NAMES,
 };
 
-const analyzedIn = (
+const analyzedIn = Effect.fn(function* analyzedIn(
   files: Files,
   settings: Settings,
-): Effect.Effect<readonly string[], Failure, FixtureServices> =>
-  Effect.gen(function* analyzed() {
-    const path = yield* Path.Path;
-    const root = yield* directoryWith(files);
-    const found = yield* analyzedFiles({ root, launcher: path.join(root, LAUNCHER), settings });
-    return pipe(
-      found,
-      Arr.sortWith((file) => file, Order.String),
-    );
-  });
+): Effect.fn.Return<readonly string[], Failure, FixtureServices> {
+  const path = yield* Path.Path;
+  const root = yield* directoryWith(files);
+  const found = yield* analyzedFiles({ root, launcher: path.join(root, LAUNCHER), settings });
+  return pipe(
+    found,
+    Arr.sortWith((file) => file, Order.String),
+  );
+});
 
 /** @hime5 vpa-fallow.test.fallow-check.names-as-git-does */
 const namesAsGitDoes = Effect.gen(function* namesAsGitDoes() {

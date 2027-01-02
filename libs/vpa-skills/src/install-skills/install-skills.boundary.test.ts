@@ -202,27 +202,34 @@ const linkOf = (
 ): Effect.Effect<string, never, Path.Path> =>
   Path.Path.pipe(Effect.map((path) => path.join(root, ".agents", "skills", ...names)));
 
-const titleIn =
-  (world: World) =>
-  (name: string): Effect.Effect<readonly [string, string], never, FixtureServices> =>
-    Effect.gen(function* read() {
-      const fs = yield* FileSystem.FileSystem;
-      const markdown = yield* linkOf(world, name, "SKILL.md");
-      const text = yield* fs.readFileString(markdown).pipe(Effect.orElseSucceed(() => "# nothing"));
-      const title = pipe(Str.split("# ")(text), Arr.lastNonEmpty, Str.trim);
-      return [name, title];
-    });
-
-const skillsIn = (
+const titleIn = (
   world: World,
-): Effect.Effect<Readonly<Record<string, string>>, never, FixtureServices> =>
-  Effect.gen(function* read() {
+): ((name: string) => Effect.Effect<readonly [string, string], never, FixtureServices>) =>
+  Effect.fn(function* read(
+    name: string,
+  ): Effect.fn.Return<readonly [string, string], never, FixtureServices> {
     const fs = yield* FileSystem.FileSystem;
-    const directory = yield* linkOf(world);
-    const names = yield* fs.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
-    const titles = yield* Effect.forEach(names, titleIn(world), { concurrency: 1 });
-    return Rec.fromEntries(titles);
+    const markdown = yield* linkOf(world, name, "SKILL.md");
+    const text = yield* fs.readFileString(markdown).pipe(
+      Effect.tapError(Effect.logDebug),
+      Effect.orElseSucceed(() => "# nothing"),
+    );
+    const title = pipe(Str.split("# ")(text), Arr.lastNonEmpty, Str.trim);
+    return [name, title];
   });
+
+const skillsIn = Effect.fn(function* skillsIn(
+  world: World,
+): Effect.fn.Return<Readonly<Record<string, string>>, never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const directory = yield* linkOf(world);
+  const names = yield* fs.readDirectory(directory).pipe(
+    Effect.tapError(Effect.logDebug),
+    Effect.orElseSucceed(() => []),
+  );
+  const titles = yield* Effect.forEach(names, titleIn(world), { concurrency: 1 });
+  return Rec.fromEntries(titles);
+});
 
 const mentions = ({ messages }: Outcome, phrase: string): boolean =>
   pipe(messages, Arr.some(Str.includes(phrase)));
@@ -271,15 +278,17 @@ const passesOverOtherNames = Effect.gen(function* passesOverOtherNames() {
   );
 });
 
-const refuses = (settings: Settings, phrase: string): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* refusesTheChoice() {
-    const world = yield* newWorld;
-    const answers = yield* published;
-    const outcome = yield* install(world, settings, answers);
-    const skills = yield* skillsIn(world);
-    assertTrue(mentions(outcome, phrase), Arr.join(outcome.messages, "\n"));
-    deepStrictEqual(skills, {});
-  });
+const refuses = Effect.fn(function* refuses(
+  settings: Settings,
+  phrase: string,
+): Effect.fn.Return<void, never, FixtureServices> {
+  const world = yield* newWorld;
+  const answers = yield* published;
+  const outcome = yield* install(world, settings, answers);
+  const skills = yield* skillsIn(world);
+  assertTrue(mentions(outcome, phrase), Arr.join(outcome.messages, "\n"));
+  deepStrictEqual(skills, {});
+});
 
 /** @hime5 vpa-skills.test.install-skills.keeps-files-as-committed */
 const keepsFilesAsCommitted = Effect.gen(function* keepsFilesAsCommitted() {
@@ -314,9 +323,13 @@ const followsLinks = Effect.gen(function* followsLinks() {
     (name) => linkOf(world, "alpha", name),
     { concurrency: 1 },
   );
-  const texts = yield* Effect.forEach(files, (each) => Effect.option(fs.readFileString(each)), {
-    concurrency: 1,
-  });
+  const texts = yield* Effect.forEach(
+    files,
+    (each) => fs.readFileString(each).pipe(Effect.tapError(Effect.logDebug), Effect.option),
+    {
+      concurrency: 1,
+    },
+  );
   const style = Option.some("the shared style");
   deepStrictEqual(texts, [style, style, Option.none()]);
 });
@@ -388,76 +401,70 @@ const REPAIRED = {
 /** @hime5 vpa-skills.test.install-skills.place-of-commits */
 const PLACE_OF_COMMITS = ["vpa", "skills", "owner"];
 
-const keptIn = (world: World): Effect.Effect<unknown, never, FixtureServices> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const skillFolder = yield* linkOf(world, "alpha");
-    const commits = yield* fs.readDirectory(path.join(world.cache, ...PLACE_OF_COMMITS));
-    const alpha = yield* fs.readDirectory(skillFolder);
-    return { commits, alpha };
-  }).pipe(Effect.orDie);
+const keptIn = Effect.fn(function* keptIn(world: World) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const skillFolder = yield* linkOf(world, "alpha");
+  const commits = yield* fs.readDirectory(path.join(world.cache, ...PLACE_OF_COMMITS));
+  const alpha = yield* fs.readDirectory(skillFolder);
+  return { commits, alpha };
+}, Effect.orDie);
 
-const repairs = (
+const repairs = Effect.fn(function* repairs(
   damage: (world: World) => Effect.Effect<void, never, FixtureServices>,
-): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* repairsTheCommit() {
-    const world = yield* newWorld;
-    const answers = yield* published;
-    const both = [world, yield* elsewhere(world)];
-    yield* install(world, ALPHA_AND_BETA, answers);
-    yield* damage(world);
-    yield* Effect.forEach(both, (each) => install(each, ALPHA_AND_BETA, answers), {
-      concurrency: "unbounded",
-    }).pipe(TestClock.withLive);
-    const skills = yield* Effect.forEach(both, skillsIn, { concurrency: 1 });
-    const requested = yield* Ref.get(world.requests);
-    const kept = yield* keptIn(world);
-    deepStrictEqual({ skills, requested, kept }, REPAIRED);
+): Effect.fn.Return<void, never, FixtureServices> {
+  const world = yield* newWorld;
+  const answers = yield* published;
+  const both = [world, yield* elsewhere(world)];
+  yield* install(world, ALPHA_AND_BETA, answers);
+  yield* damage(world);
+  yield* Effect.forEach(both, (each) => install(each, ALPHA_AND_BETA, answers), {
+    concurrency: "unbounded",
+  }).pipe(TestClock.withLive);
+  const skills = yield* Effect.forEach(both, skillsIn, { concurrency: 1 });
+  const requested = yield* Ref.get(world.requests);
+  const kept = yield* keptIn(world);
+  deepStrictEqual({ skills, requested, kept }, REPAIRED);
+});
+
+const emptied = Effect.fn(function* emptied(world: World) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* linkOf(world, "alpha");
+  const names = yield* fs.readDirectory(directory);
+  yield* Effect.forEach(
+    names,
+    (name) => fs.remove(path.join(directory, name), { recursive: true }),
+    { concurrency: 1 },
+  );
+}, Effect.orDie);
+
+const halfRepaired = Effect.fn(function* halfRepaired(world: World) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const staging = path.join(world.cache, ...PLACE_OF_COMMITS, `skills@${COMMIT}.repair`);
+  const alpha = path.join(staging, "fresh", "files", "skills", "alpha");
+  yield* emptied(world);
+  yield* fs.makeDirectory(alpha, { recursive: true });
+  yield* fs.writeFileString(path.join(alpha, "half.md"), "of a killed run");
+}, Effect.orDie);
+
+const cutShort = Effect.fn(function* cutShort(world: World) {
+  const fs = yield* FileSystem.FileSystem;
+  const markdown = yield* linkOf(world, "alpha", "SKILL.md");
+  yield* fs.chmod(markdown, TEXT);
+  yield* fs.writeFileString(markdown, "");
+}, Effect.orDie);
+
+const withoutIndex = Effect.fn(function* withoutIndex(world: World) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const files = yield* fs.readDirectory(world.cache, { recursive: true });
+  const indexes = pipe(files, Arr.filter(Str.endsWith("index.json")));
+  yield* Effect.forEach(indexes, (index) => fs.remove(path.join(world.cache, index)), {
+    concurrency: 1,
   });
-
-const emptied = (world: World): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* empty() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = yield* linkOf(world, "alpha");
-    const names = yield* fs.readDirectory(directory);
-    yield* Effect.forEach(
-      names,
-      (name) => fs.remove(path.join(directory, name), { recursive: true }),
-      { concurrency: 1 },
-    );
-  }).pipe(Effect.orDie);
-
-const halfRepaired = (world: World): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* killed() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const staging = path.join(world.cache, ...PLACE_OF_COMMITS, `skills@${COMMIT}.repair`);
-    const alpha = path.join(staging, "fresh", "files", "skills", "alpha");
-    yield* emptied(world);
-    yield* fs.makeDirectory(alpha, { recursive: true });
-    yield* fs.writeFileString(path.join(alpha, "half.md"), "of a killed run");
-  }).pipe(Effect.orDie);
-
-const cutShort = (world: World): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* cut() {
-    const fs = yield* FileSystem.FileSystem;
-    const markdown = yield* linkOf(world, "alpha", "SKILL.md");
-    yield* fs.chmod(markdown, TEXT);
-    yield* fs.writeFileString(markdown, "");
-  }).pipe(Effect.orDie);
-
-const withoutIndex = (world: World): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* spoil() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const files = yield* fs.readDirectory(world.cache, { recursive: true });
-    const indexes = pipe(files, Arr.filter(Str.endsWith("index.json")));
-    yield* Effect.forEach(indexes, (index) => fs.remove(path.join(world.cache, index)), {
-      concurrency: 1,
-    });
-  }).pipe(Effect.orDie);
+}, Effect.orDie);
 
 /** @hime5 vpa-skills.test.install-skills.keeps-the-others */
 const keepsTheOthers = Effect.gen(function* keepsTheOthers() {
@@ -513,27 +520,23 @@ const asksNothingWithoutACache = Effect.gen(function* asksNothingWithoutACache()
   deepStrictEqual({ naming, requested }, { naming: [true], requested: [] });
 });
 
-const changeTimes = ({
-  root,
-  cache,
-}: World): Effect.Effect<readonly unknown[], never, FixtureServices> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const cached = yield* fs.readDirectory(cache, { recursive: true });
-    const places = [
-      path.join(root, ".agents", "skills"),
-      ...pipe(
-        cached,
-        Arr.map((name) => path.join(cache, name)),
-      ),
-    ];
-    const found = yield* Effect.forEach(places, fs.stat, { concurrency: 1 });
-    return pipe(
-      found,
-      Arr.map(({ mtime }) => mtime),
-    );
-  }).pipe(Effect.orDie);
+const changeTimes = Effect.fn(function* changeTimes({ root, cache }: World) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const cached = yield* fs.readDirectory(cache, { recursive: true });
+  const places = [
+    path.join(root, ".agents", "skills"),
+    ...pipe(
+      cached,
+      Arr.map((name) => path.join(cache, name)),
+    ),
+  ];
+  const found = yield* Effect.forEach(places, fs.stat, { concurrency: 1 });
+  return pipe(
+    found,
+    Arr.map(({ mtime }) => mtime),
+  );
+}, Effect.orDie);
 
 /** @hime5 vpa-skills.test.install-skills.does-nothing-twice */
 const doesNothingTwice = Effect.gen(function* doesNothingTwice() {
@@ -558,18 +561,13 @@ const makesNoFolder = Effect.gen(function* makesNoFolder() {
   deepStrictEqual({ outcome, names }, { outcome: NOTHING_DONE, names: [] });
 });
 
-const writeSkill = (
-  folder: string,
-  name: string,
-  title: string,
-): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* write() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = path.join(folder, name);
-    yield* fs.makeDirectory(directory, { recursive: true });
-    yield* fs.writeFileString(path.join(directory, "SKILL.md"), skill("unread", title));
-  }).pipe(Effect.orDie);
+const writeSkill = Effect.fn(function* writeSkill(folder: string, name: string, title: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = path.join(folder, name);
+  yield* fs.makeDirectory(directory, { recursive: true });
+  yield* fs.writeFileString(path.join(directory, "SKILL.md"), skill("unread", title));
+}, Effect.orDie);
 
 /** @hime5 vpa-skills.test.install-skills.with-local-skills */
 const withLocalSkills: Effect.Effect<World, never, FixtureServices> = Effect.gen(function* local() {

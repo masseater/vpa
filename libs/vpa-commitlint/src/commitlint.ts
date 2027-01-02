@@ -3,6 +3,7 @@ import lint from "@commitlint/lint";
 import load from "@commitlint/load";
 import { RuleConfigSeverity } from "@commitlint/types";
 import type { LintOptions, LintOutcome, LintRuleOutcome, QualifiedConfig } from "@commitlint/types";
+import { PACKAGE_JSON_FILE } from "@r_masseater/glossary";
 import { attempt } from "@r_masseater/vpa";
 import type { checksFailed } from "@r_masseater/vpa";
 import {
@@ -24,9 +25,6 @@ type VpaError = ReturnType<typeof checksFailed>;
 
 /** @hime5 vpa-commitlint.commitlint.config-source */
 const CONFIG_SOURCE = "the commitlint key of vite.config.ts";
-
-/** @hime5 vpa-commitlint.commitlint.file-without-settings */
-const FILE_WITHOUT_SETTINGS = "package.json";
 
 const parserOptionsOf = (loaded: QualifiedConfig): NonNullable<LintOptions["parserOpts"]> =>
   pipe(
@@ -84,20 +82,23 @@ const lintOne =
   };
 
 /** @internal */
-export const lintCommitMessages = (
+export const lintCommitMessages: (
   config: Settings,
   root: string,
   messages: readonly CommitText[],
-): Effect.Effect<Outcome, VpaError> =>
-  Effect.gen(function* lintMessages() {
-    const loaded = yield* attempt("commitlint")(() => {
-      validateConfig(CONFIG_SOURCE, config);
-      return load(config, { cwd: root, file: FILE_WITHOUT_SETTINGS });
-    });
-    const findings = yield* Effect.forEach(messages, lintOne(loaded), { concurrency: 1 });
-    return {
-      commits: messages.length,
-      rules: activeRulesOf(loaded),
-      findings: Arr.flatten(findings),
-    };
+) => Effect.Effect<Outcome, VpaError> = Effect.fn(function* lintCommitMessages(
+  config: Settings,
+  root: string,
+  messages: readonly CommitText[],
+): Effect.fn.Return<Outcome, VpaError> {
+  const loaded = yield* attempt("commitlint")(() => {
+    validateConfig(CONFIG_SOURCE, config);
+    return load(config, { cwd: root, file: PACKAGE_JSON_FILE });
   });
+  const findings = yield* Effect.forEach(messages, lintOne(loaded), { concurrency: 1 });
+  return {
+    commits: messages.length,
+    rules: activeRulesOf(loaded),
+    findings: Arr.flatten(findings),
+  };
+});

@@ -14,29 +14,28 @@ const OwnSchema = Schema.Struct({});
 
 type Lint = Parameters<typeof defineLinter<RuleMeta, typeof OwnSchema.fields>>[0]["lint"];
 
-const lint: Lint = ({ root, groups }) =>
-  Effect.gen(function* readAll() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const files = pipe(
-      groups,
-      Arr.flatMap((group) => group.files),
-    );
-    const found = yield* Effect.forEach(
-      files,
-      (file) =>
-        fs
-          .readFileString(path.join(root, file))
-          .pipe(Effect.map((text) => ({ file, isLeft: Str.includes("TODO")(text) }))),
-      { concurrency: 1 },
-    ).pipe(Effect.orDie);
-    const findings = pipe(
-      found,
-      Arr.filter(({ isLeft }) => isLeft),
-      Arr.map(({ file }) => ({ rule: "words/todo", file, message: "TODO is left" })),
-    );
-    return { findings };
-  });
+const lint: Lint = Effect.fn(function* lint({ root, groups }) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const files = pipe(
+    groups,
+    Arr.flatMap((group) => group.files),
+  );
+  const found = yield* Effect.forEach(
+    files,
+    (file) =>
+      fs
+        .readFileString(path.join(root, file))
+        .pipe(Effect.map((text) => ({ file, isLeft: Str.includes("TODO")(text) }))),
+    { concurrency: 1 },
+  ).pipe(Effect.orDie);
+  const findings = pipe(
+    found,
+    Arr.filter(({ isLeft }) => isLeft),
+    Arr.map(({ file }) => ({ rule: "words/todo", file, message: "TODO is left" })),
+  );
+  return { findings };
+});
 
 /** @hime5 vpa-lintframe.test.testing.linter */
 const linter = defineLinter<RuleMeta, typeof OwnSchema.fields>({

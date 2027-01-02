@@ -51,8 +51,8 @@ const refuseCutHistory = (root: string, range: string): Git<void> =>
   );
 
 /** @internal */
-export const listCommits = (root: string, range: string): Git<readonly Commit[]> =>
-  Effect.gen(function* list() {
+export const listCommits: (root: string, range: string) => Git<readonly Commit[]> = Effect.fn(
+  function* listCommits(root: string, range: string) {
     const log = yield* logOf(root, range);
     const commits = commitsIn(log);
     const continues = pipe(
@@ -63,4 +63,5 @@ export const listCommits = (root: string, range: string): Git<readonly Commit[]>
       yield* refuseCutHistory(root, range);
     }
     return commits;
-  });
+  },
+);

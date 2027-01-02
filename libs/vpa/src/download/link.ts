@@ -41,21 +41,26 @@ const kindHere = (): Kind => {
 };
 
 /** @stability experimental */
-export const placeLink = (
+export const placeLink: (
   target: string,
   link: string,
-): Effect.Effect<void, LinkError, ToolServices> => {
+) => Effect.Effect<void, LinkError, ToolServices> = Effect.fn(function* placeLink(
+  target: string,
+  link: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const { make, clear, goesAgain } = kindHere();
-  return Effect.gen(function* place() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = path.dirname(link);
+  const directory = path.dirname(link);
+  const place = Effect.suspend(() => {
     const staged = path.join(directory, `.${path.basename(link)}.${SecureRandom.uuidV4Unsafe()}`);
-    yield* fs.makeDirectory(directory, { recursive: true });
-    yield* Effect.acquireUseRelease(
+    return Effect.acquireUseRelease(
       make(target, staged),
       () => clear(link).pipe(Effect.andThen(fs.rename(staged, link))),
-      () => Effect.ignore(fs.remove(staged, { force: true })),
+      () => fs.remove(staged, { force: true }).pipe(Effect.ignore({ log: "Debug" })),
     );
-  }).pipe(Effect.retry({ times: RETRIES, while: goesAgain }));
-};
+  });
+  yield* fs
+    .makeDirectory(directory, { recursive: true })
+    .pipe(Effect.andThen(place), Effect.retry({ times: RETRIES, while: goesAgain }));
+});

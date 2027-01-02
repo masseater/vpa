@@ -19,8 +19,8 @@ interface Release {
   readonly patch: string;
 }
 
-/** @hime5 vpa-lintframe.test.release-line.pair */
-interface Pair {
+/** @hime5 vpa-lintframe.test.release-line.addon-pair */
+interface AddonPair {
   readonly installed: Release;
   readonly built: Release;
 }
@@ -55,26 +55,26 @@ oracleProperty({
       {
         name: "an addon of an older patch",
         enters: ["other patch"],
-        build: (): Pair => ({ installed: CURRENT, built: { ...CURRENT, patch: "0" } }),
+        build: (): AddonPair => ({ installed: CURRENT, built: { ...CURRENT, patch: "0" } }),
       },
       {
         name: "an addon of a newer patch",
         enters: ["other patch"],
-        build: (): Pair => ({ installed: CURRENT, built: { ...CURRENT, patch: "15" } }),
+        build: (): AddonPair => ({ installed: CURRENT, built: { ...CURRENT, patch: "15" } }),
       },
       {
         name: "an addon of another minor",
         enters: ["other minor"],
-        build: (): Pair => ({ installed: CURRENT, built: { ...CURRENT, minor: "1" } }),
+        build: (): AddonPair => ({ installed: CURRENT, built: { ...CURRENT, minor: "1" } }),
       },
       {
         name: "an addon of another major",
         enters: ["other major"],
-        build: (): Pair => ({ installed: CURRENT, built: { ...CURRENT, major: "1" } }),
+        build: (): AddonPair => ({ installed: CURRENT, built: { ...CURRENT, major: "1" } }),
       },
     ],
   },
-  reached: ({ installed, built }: Pair): readonly string[] => {
+  reached: ({ installed, built }: AddonPair): readonly string[] => {
     if (installed.major !== built.major) {
       return ["other major"];
     }
@@ -86,9 +86,9 @@ oracleProperty({
     }
     return ["other patch"];
   },
-  model: ({ installed, built }: Pair): unknown =>
+  model: ({ installed, built }: AddonPair): unknown =>
     installed.major === built.major && installed.minor === built.minor,
-  driver: ({ installed, built }: Pair, observe) => {
+  driver: ({ installed, built }: AddonPair, observe) => {
     observe("fits", sharesReleaseLine(versionOf(installed))(versionOf(built)));
   },
   check: (_pair, observations, expected) =>

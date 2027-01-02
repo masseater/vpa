@@ -37,7 +37,7 @@ import {
   RULES,
   SILENT_SHARE,
   RUNS,
-  ONE,
+  LONE_BASE,
   SILENT,
   LAWS,
   AUTHORITY,
@@ -58,6 +58,24 @@ import type {
   Expected,
 } from "./compose.test.fixture.ts";
 import { composeFrom } from "./compose.ts";
+
+/** @hime5 vpa-presets.test.compose.agreed-count */
+const AGREED_COUNT = 1;
+
+/** @hime5 vpa-presets.test.compose.kinds-per-side */
+const KINDS_PER_SIDE = 1;
+
+/** @hime5 vpa-presets.test.compose.heading-part */
+const HEADING_PART = 1;
+
+/** @hime5 vpa-presets.test.compose.winning-line */
+const WINNING_LINE = 1;
+
+/** @hime5 vpa-presets.test.compose.file-name-part */
+const FILE_NAME_PART = 1;
+
+/** @hime5 vpa-presets.test.compose.single-meaning */
+const SINGLE_MEANING = 1;
 
 /** @hime5 vpa-presets.test.files.depth */
 const DEPTH = 1;
@@ -579,7 +597,7 @@ const claim = (kind: string, rule: Rule, sides: readonly string[]): string =>
 const clashesAmong = (rule: Rule, met: readonly (readonly Said[])[]): readonly string[] =>
   pipe(
     met,
-    Arr.filter((said) => valuesOf(said).length > ONE),
+    Arr.filter((said) => valuesOf(said).length > AGREED_COUNT),
     Arr.map((said) => claim("clash", rule, sidesOf(said))),
   );
 
@@ -650,7 +668,7 @@ const judgedIn =
         pipe(
           kinds,
           Arr.filter(([, isSo]) => isSo),
-          Arr.take(ONE),
+          Arr.take(KINDS_PER_SIDE),
         ),
       ),
       Arr.map(([kind, , sides]) => claim(kind, rule, sidesOf(sides))),
@@ -737,7 +755,7 @@ const toldOf = (text: string): Told => {
 };
 
 const toldIn = (message: string): readonly Told[] =>
-  pipe(Str.split(message, "\n\n"), Arr.drop(ONE), Arr.map(toldOf));
+  pipe(Str.split(message, "\n\n"), Arr.drop(HEADING_PART), Arr.map(toldOf));
 
 const claimsOf = ({ kind, rules, sides }: Told): readonly string[] =>
   pipe(
@@ -789,7 +807,7 @@ const optionsIn = (lines: readonly Line[]): readonly string[] =>
     lines,
     Arr.filter(({ entry }) => Arr.isArray(entry)),
     Arr.map(({ entry }) => Formatter.format(entry)),
-    Arr.takeRight(ONE),
+    Arr.takeRight(WINNING_LINE),
   );
 
 const readingsAt = (lint: LintValue, rule: Rule, path: string): readonly string[] => {
@@ -863,7 +881,7 @@ const composedOf = ({ presets, sources }: Setup): Effect.Effect<SeenValue> => {
     sources,
     Arr.map((source) => ({
       name: source.name,
-      directory: pipe(Str.split(source.start, "/"), Arr.dropRight(ONE), Arr.join("/")),
+      directory: pipe(Str.split(source.start, "/"), Arr.dropRight(FILE_NAME_PART), Arr.join("/")),
       isDistributor: source.isDistributor,
       config: configOf(source),
     })),
@@ -1065,7 +1083,7 @@ const HISTORIES = {
   arbitrary: planArb,
   runs: RUNS,
   fixedSeeds: FIXED_SEEDS,
-  bases: ONE,
+  bases: LONE_BASE,
   states: Rec.keys(SCENES),
   constructed: pipe(
     Rec.toEntries(SCENES),
@@ -1231,7 +1249,7 @@ oracleProperty({
   law: { statement: LAWS.order, authority: AUTHORITY, limits: LIMITS },
   histories: HISTORIES,
   reached: (plan) => scenesIn(plan, expectedFrom(plan)),
-  model: () => ONE,
+  model: () => SINGLE_MEANING,
   driver: observed(orderedTexts),
   check: (_plan, observations, expected) => {
     const texts = pipe(Arr.ensure(observedIn(observations)), Arr.map(String));
@@ -1519,19 +1537,18 @@ const steppedWith = (walk: Walk, message: string): Walk => {
   return movedOn({ ...walk, complaints }, first);
 };
 
-const walked = (plan: Plan): Effect.Effect<typeof Walked.Type> =>
-  Effect.gen(function* follow() {
-    const start = { pasted: [], complaints: [], steps: 0, end: Option.none() };
-    let walk: Walk = { setup: setupOf(plan), ...start };
-    let seen: SeenValue = { message: NO_END, lint: {} };
-    while (Option.isNone(walk.end) && walk.steps < MOST_STEPS) {
-      seen = yield* composedOf(walk.setup);
-      walk = steppedWith(walk, seen.message);
-    }
-    const missed = missedIn(readingsFor(speakersIn(walk.setup)), seen);
-    const end = Option.getOrElse(walk.end, () => NO_END);
-    return { end, complaints: [...walk.complaints], missed: [...missed] };
-  });
+const walked = Effect.fn(function* walked(plan: Plan): Effect.fn.Return<typeof Walked.Type> {
+  const start = { pasted: [], complaints: [], steps: 0, end: Option.none() };
+  let walk: Walk = { setup: setupOf(plan), ...start };
+  let seen: SeenValue = { message: NO_END, lint: {} };
+  while (Option.isNone(walk.end) && walk.steps < MOST_STEPS) {
+    seen = yield* composedOf(walk.setup);
+    walk = steppedWith(walk, seen.message);
+  }
+  const missed = missedIn(readingsFor(speakersIn(walk.setup)), seen);
+  const end = Option.getOrElse(walk.end, () => NO_END);
+  return { end, complaints: [...walk.complaints], missed: [...missed] };
+});
 
 oracleProperty({
   id: "vpa-presets.compose.followed",

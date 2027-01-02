@@ -121,28 +121,29 @@ const refusalOf =
     return Option.some(`${given} は ${key} の対象ではない`);
   };
 
-const leadsOf = (request: GivenPaths): Effect.Effect<readonly Lead[], never, ToolServices> =>
-  Effect.gen(function* leads() {
-    const path = yield* Path.Path;
-    const named = filesNamed(path, request);
-    const found = filesGitFinds(request);
-    const refusal = refusalOf(request);
-    const askedOf = (given: string): Effect.Effect<Lead, never, ToolServices> =>
-      Effect.match(found([given]), {
-        onFailure: ({ message }) => ({ files: [], isNamed: false, refusal: Option.some(message) }),
-        onSuccess: (files) => ({ files, isNamed: false, refusal: refusal(given, files) }),
-      });
-    return yield* Effect.forEach(
-      request.context.arguments,
-      (given) =>
-        Arr.match(named(given), {
-          onEmpty: () => askedOf(given),
-          onNonEmpty: (files) =>
-            Effect.succeed({ files, isNamed: true, refusal: refusal(given, files) }),
-        }),
-      { concurrency: CONCURRENCY },
-    );
-  });
+const leadsOf = Effect.fn(function* leadsOf(
+  request: GivenPaths,
+): Effect.fn.Return<readonly Lead[], never, ToolServices> {
+  const path = yield* Path.Path;
+  const named = filesNamed(path, request);
+  const found = filesGitFinds(request);
+  const refusal = refusalOf(request);
+  const askedOf = (given: string): Effect.Effect<Lead, never, ToolServices> =>
+    Effect.match(found([given]), {
+      onFailure: ({ message }) => ({ files: [], isNamed: false, refusal: Option.some(message) }),
+      onSuccess: (files) => ({ files, isNamed: false, refusal: refusal(given, files) }),
+    });
+  return yield* Effect.forEach(
+    request.context.arguments,
+    (given) =>
+      Arr.match(named(given), {
+        onEmpty: () => askedOf(given),
+        onNonEmpty: (files) =>
+          Effect.succeed({ files, isNamed: true, refusal: refusal(given, files) }),
+      }),
+    { concurrency: CONCURRENCY },
+  );
+});
 
 const refuse = (leads: readonly Lead[]): Effect.Effect<void, ToolError> =>
   pipe(
@@ -173,20 +174,21 @@ const filesTogether = (request: GivenPaths, leads: readonly Lead[]): Files => {
 };
 
 /** @stability experimental */
-export const givenFiles = (request: GivenPaths): Files =>
-  Effect.gen(function* files() {
-    if (Arr.isReadonlyArrayEmpty(request.context.arguments)) {
-      return request.listed;
-    }
-    const leads = yield* leadsOf(request);
-    yield* refuse(leads);
-    const found = yield* filesTogether(request, leads);
-    const given = new Set(found);
-    return pipe(
-      request.listed,
-      Arr.filter((file) => given.has(file)),
-    );
-  });
+export const givenFiles: (request: GivenPaths) => Files = Effect.fn(function* givenFiles(
+  request: GivenPaths,
+) {
+  if (Arr.isReadonlyArrayEmpty(request.context.arguments)) {
+    return request.listed;
+  }
+  const leads = yield* leadsOf(request);
+  yield* refuse(leads);
+  const found = yield* filesTogether(request, leads);
+  const given = new Set(found);
+  return pipe(
+    request.listed,
+    Arr.filter((file) => given.has(file)),
+  );
+});
 
 /** @stability experimental */
 export const listTargets = (context: Command, isTarget: IsTarget): Files =>

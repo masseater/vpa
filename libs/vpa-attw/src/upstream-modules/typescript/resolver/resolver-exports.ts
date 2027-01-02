@@ -1,0 +1,271 @@
+import { Array as Arr, Option, Predicate, Record as Rec, String as Str, pipe, Order } from "effect";
+
+import { dual2, dual3 } from "#/upstream-modules/typescript/dual.ts";
+import { getPackageScopeForPath } from "#/upstream-modules/typescript/package-json/index.ts";
+import {
+  getNormalizedAbsolutePath,
+  getPathComponents,
+} from "#/upstream-modules/typescript/paths/index.ts";
+import {
+  Messages,
+  PRIORITY_KINDS,
+  intersectExtensions,
+  subtractExtensions,
+  traceMessage,
+} from "#/upstream-modules/typescript/resolution/index.ts";
+import type {
+  Extensions,
+  ModuleLookup,
+  PackageJsonInfo,
+  ResolutionState,
+  SearchResult,
+} from "#/upstream-modules/typescript/resolution/index.ts";
+
+import { comparePatternKeys, expandedSubpath, hasOneAsterisk } from "./resolver-patterns.ts";
+import { loadTarget, notFound } from "./resolver-target.ts";
+import type { TargetContext } from "./resolver-target.ts";
+
+/** @hime5 vpa-attw.resolver-exports.same-order */
+const SAME_ORDER = 0;
+
+const patternKeyOrder: Order.Order<string> = (left, right) =>
+  Order.Number(comparePatternKeys(left, right), SAME_ORDER);
+
+/** @hime5 vpa-attw.resolver-exports.lookup-table */
+type LookupTable = Readonly<Record<string, unknown>>;
+
+/** @hime5 vpa-attw.resolver-exports.lookup-site */
+interface LookupSite {
+  readonly lookupTable: LookupTable;
+  readonly context: TargetContext;
+}
+
+/** @hime5 vpa-attw.resolver-exports.exports-request */
+export interface ExportsRequest {
+  readonly extensions: Extensions;
+  readonly subpath: string;
+}
+
+const expandKey = (
+  key: string,
+  site: LookupSite,
+  state: ResolutionState,
+): Option.Option<SearchResult> =>
+  expandedSubpath(key, site.context.moduleName, state).pipe(
+    Option.map((expansion) =>
+      loadTarget(
+        site.lookupTable[key],
+        { context: site.context, request: { ...expansion, key } },
+        state,
+      ),
+    ),
+  );
+
+const loadModuleFromImportsOrExports = (site: LookupSite, state: ResolutionState): SearchResult => {
+  const { context, lookupTable } = site;
+  const name = context.moduleName;
+  if (!Str.endsWith("/")(name) && !Str.includes("*")(name) && Rec.has(lookupTable, name)) {
+    return loadTarget(
+      lookupTable[name],
+      { context, request: { subpath: "", pattern: false, key: name } },
+      state,
+    );
+  }
+  const expandingKeys = pipe(
+    Rec.keys(lookupTable),
+    Arr.filter((key) => hasOneAsterisk(key) || Str.endsWith("/")(key)),
+    (keys) => Arr.sort(keys, patternKeyOrder),
+  );
+  return Arr.findFirst(expandingKeys, (key) => expandKey(key, site, state)).pipe(Option.flatten);
+};
+
+const noKeyStartsWithDot = (value: LookupTable): boolean =>
+  !pipe(
+    Rec.keys(value),
+    Arr.some((key) => Str.startsWith(".")(key)),
+  );
+
+const allKeysStartWithDot = (value: LookupTable): boolean =>
+  pipe(
+    Rec.keys(value),
+    Arr.every((key) => Str.startsWith(".")(key)),
+  );
+
+const isDirectExport = (exports: unknown): boolean =>
+  Predicate.isString(exports) || Arr.isArray(exports);
+
+const objectMainExport = (exports: LookupTable): Option.Option<unknown> => {
+  if (noKeyStartsWithDot(exports)) {
+    return Option.some(exports);
+  }
+  return Option.liftPredicate(exports["."], Predicate.isTruthy).pipe(
+    Option.filter(() => Rec.has(exports, ".")),
+  );
+};
+
+const mainExportOf = (exports: unknown): Option.Option<unknown> => {
+  if (isDirectExport(exports)) {
+    return Option.some(exports);
+  }
+  return Option.liftPredicate(exports, Predicate.isObject).pipe(Option.flatMap(objectMainExport));
+};
+
+const exportDoesNotExist = (context: TargetContext, state: ResolutionState): SearchResult => {
+  traceMessage(
+    state,
+    Messages.exportSpecifierDoesNotExist,
+    context.moduleName,
+    context.scope.packageDirectory,
+  );
+  return notFound;
+};
+
+const loadSubpathExport = (
+  exports: unknown,
+  context: TargetContext,
+  state: ResolutionState,
+): SearchResult => {
+  if (!Predicate.isObject(exports) || !allKeysStartWithDot(exports)) {
+    return exportDoesNotExist(context, state);
+  }
+  return loadModuleFromImportsOrExports({ lookupTable: exports, context }, state).pipe(
+    Option.orElse(() => exportDoesNotExist(context, state)),
+  );
+};
+
+export const loadModuleFromExports = dual3(
+  (
+    scope: PackageJsonInfo,
+    { extensions, subpath }: ExportsRequest,
+    state: ResolutionState,
+  ): SearchResult => {
+    const { exports } = scope.contents.packageJsonContent;
+    if (!Predicate.isTruthy(exports)) {
+      return Option.none();
+    }
+    const context: TargetContext = { extensions, moduleName: subpath, scope, isImports: false };
+    if (subpath !== ".") {
+      return loadSubpathExport(exports, context, state);
+    }
+    return mainExportOf(exports).pipe(
+      Option.match({
+        onNone: () => exportDoesNotExist(context, state),
+        onSome: (mainExport) =>
+          loadTarget(
+            mainExport,
+            { context, request: { subpath: "", pattern: false, key: "." } },
+            state,
+          ),
+      }),
+    );
+  },
+);
+
+const asLookupTable = (value: unknown): LookupTable =>
+  Option.liftPredicate(value, Predicate.isObject).pipe(Option.getOrElse(() => ({})));
+
+const reportMissingImport = (context: TargetContext, state: ResolutionState): SearchResult => {
+  traceMessage(
+    state,
+    Messages.importSpecifierDoesNotExist,
+    context.moduleName,
+    context.scope.packageDirectory,
+  );
+  return notFound;
+};
+
+const resolveImportsWithTrace = (
+  lookup: ModuleLookup,
+  scope: PackageJsonInfo,
+  state: ResolutionState,
+): SearchResult => {
+  const { imports } = scope.contents.packageJsonContent;
+  if (!Predicate.isTruthy(imports)) {
+    traceMessage(state, Messages.packageJsonNoImports, scope.packageDirectory);
+    return notFound;
+  }
+  const context: TargetContext = {
+    extensions: lookup.extensions,
+    moduleName: lookup.moduleName,
+    scope,
+    isImports: true,
+  };
+  return loadModuleFromImportsOrExports(
+    { lookupTable: asLookupTable(imports), context },
+    state,
+  ).pipe(Option.orElse(() => reportMissingImport(context, state)));
+};
+
+const reportMissingScope = (directoryPath: string, state: ResolutionState): SearchResult => {
+  traceMessage(state, Messages.directoryHasNoPackageScope, directoryPath);
+  return notFound;
+};
+
+export const resolvePackageImportWithTrace = dual2(
+  (lookup: ModuleLookup, state: ResolutionState): SearchResult => {
+    const { moduleName } = lookup;
+    if (moduleName === "#" || Str.startsWith("#/")(moduleName)) {
+      traceMessage(state, Messages.invalidImportSpecifier, moduleName);
+      return notFound;
+    }
+    const directoryPath = getNormalizedAbsolutePath(lookup.directory, "/");
+    return getPackageScopeForPath(directoryPath, state).pipe(
+      Option.match({
+        onNone: () => reportMissingScope(directoryPath, state),
+        onSome: (scope) => resolveImportsWithTrace(lookup, scope, state),
+      }),
+    );
+  },
+);
+
+const selfNameSubpath = (moduleName: string, packageName: string): Option.Option<string> => {
+  const parts = getPathComponents(moduleName);
+  const nameParts = getPathComponents(packageName);
+  if (
+    !pipe(
+      nameParts,
+      Arr.every((part, index) => parts[index] === part),
+    )
+  ) {
+    return Option.none();
+  }
+  const trailing = parts.slice(nameParts.length);
+  if (Arr.isReadonlyArrayNonEmpty(trailing)) {
+    return Option.some(`./${pipe(trailing, Arr.join("/"))}`);
+  }
+  return Option.some(".");
+};
+
+const loadFromOwnExports = (
+  scope: PackageJsonInfo,
+  { extensions, subpath }: ExportsRequest,
+  state: ResolutionState,
+): SearchResult =>
+  loadModuleFromExports(
+    scope,
+    { extensions: intersectExtensions(extensions, PRIORITY_KINDS), subpath },
+    state,
+  ).pipe(
+    Option.orElse(() =>
+      loadModuleFromExports(
+        scope,
+        { extensions: subtractExtensions(extensions, PRIORITY_KINDS), subpath },
+        state,
+      ),
+    ),
+  );
+
+export const loadModuleFromSelfNameReference = dual2(
+  (lookup: ModuleLookup, state: ResolutionState): SearchResult =>
+    getPackageScopeForPath(getNormalizedAbsolutePath(lookup.directory, "/"), state).pipe(
+      Option.filter((scope) => Predicate.isTruthy(scope.contents.packageJsonContent["exports"])),
+      Option.flatMap((scope) =>
+        Option.liftPredicate(scope.contents.packageJsonContent["name"], Predicate.isString).pipe(
+          Option.flatMap((name) => selfNameSubpath(lookup.moduleName, name)),
+          Option.flatMap((subpath) =>
+            loadFromOwnExports(scope, { extensions: lookup.extensions, subpath }, state),
+          ),
+        ),
+      ),
+    ),
+);

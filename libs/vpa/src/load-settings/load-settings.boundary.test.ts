@@ -26,50 +26,45 @@ interface Fixture {
   readonly links?: Readonly<Record<string, string>>;
 }
 
-const directoryOf = ({
-  files,
-  links = {},
-}: Fixture): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const made = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-config-" });
-    const root = yield* fs.realPath(made);
-    const placed = (file: string): Effect.Effect<string> => {
-      const target = path.join(root, file);
-      return fs
-        .makeDirectory(path.dirname(target), { recursive: true })
-        .pipe(Effect.as(target), Effect.orDie);
-    };
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, text]) =>
-        placed(file).pipe(Effect.flatMap((target) => fs.writeFileString(target, text))),
-      { concurrency: 1, discard: true },
-    );
-    yield* Effect.forEach(
-      Rec.toEntries(links),
-      ([file, linkedTo]) =>
-        placed(file).pipe(
-          Effect.flatMap((target) => fs.symlink(path.join(root, linkedTo), target)),
-        ),
-      { concurrency: 1, discard: true },
-    );
-    return root;
-  }).pipe(Effect.orDie);
+const directoryOf = Effect.fn(function* directoryOf({ files, links = {} }: Fixture) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const made = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-config-" });
+  const root = yield* fs.realPath(made);
+  const placed = (file: string): Effect.Effect<string> => {
+    const target = path.join(root, file);
+    return fs
+      .makeDirectory(path.dirname(target), { recursive: true })
+      .pipe(Effect.as(target), Effect.orDie);
+  };
+  yield* Effect.forEach(
+    Rec.toEntries(files),
+    ([file, text]) =>
+      placed(file).pipe(Effect.flatMap((target) => fs.writeFileString(target, text))),
+    { concurrency: 1, discard: true },
+  );
+  yield* Effect.forEach(
+    Rec.toEntries(links),
+    ([file, linkedTo]) =>
+      placed(file).pipe(Effect.flatMap((target) => fs.symlink(path.join(root, linkedTo), target))),
+    { concurrency: 1, discard: true },
+  );
+  return root;
+}, Effect.orDie);
 
-const ranBy = (fixture: Fixture): Effect.Effect<readonly string[], never, FixtureServices> =>
-  Effect.gen(function* ran() {
-    const path = yield* Path.Path;
-    const root = yield* directoryOf(fixture);
-    const { files } = yield* loadConfig(root).pipe(Effect.orDie);
-    return pipe(
-      files,
-      Arr.map((file) => Str.replaceAll(path.sep, "/")(path.relative(root, file))),
-      Arr.filter((file) => !Str.startsWith("..")(file)),
-      Arr.sortBy(Str.Order),
-    );
-  });
+const ranBy = Effect.fn(function* ranBy(
+  fixture: Fixture,
+): Effect.fn.Return<readonly string[], never, FixtureServices> {
+  const path = yield* Path.Path;
+  const root = yield* directoryOf(fixture);
+  const { files } = yield* loadConfig(root).pipe(Effect.orDie);
+  return pipe(
+    files,
+    Arr.map((file) => Str.replaceAll(path.sep, "/")(path.relative(root, file))),
+    Arr.filter((file) => !Str.startsWith("..")(file)),
+    Arr.sortBy(Str.Order),
+  );
+});
 
 /** @hime5 vpa.test.load-settings.linked */
 const linked = Effect.gen(function* linked() {

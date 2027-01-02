@@ -17,8 +17,8 @@ const MOST_BUILDS = 6;
 const AUTHORITY =
   "libs/vpa-dependencies/skills/install-cli-tools/SKILL.md, section A GitHub release";
 
-/** @hime5 vpa-dependencies.test.pick-asset.none */
-const NONE = "none";
+/** @hime5 vpa-dependencies.test.pick-asset.no-asset */
+const NO_ASSET = "none";
 
 /** @hime5 vpa-dependencies.test.pick-asset.error */
 const ERROR = "an error";
@@ -212,7 +212,7 @@ const NEVER = [
   "demo-1.2.3-x86_64-pc-windows-msvc.msi",
 ];
 
-const orNone = Option.getOrElse(() => NONE);
+const orNone = Option.getOrElse(() => NO_ASSET);
 
 const pickedBy = (pick: () => ReturnType<typeof pickAsset>): string =>
   Result.try(() => orNone(pick())).pipe(Result.getOrElse(() => ERROR));

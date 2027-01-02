@@ -9,8 +9,8 @@ import {
   pipe,
 } from "effect";
 
-import { BANNED_FILES, fileTopics } from "./bans.ts";
 import { topicsAt } from "./fields.ts";
+import { BANNED_FILES, fileTopics } from "./file-bans.ts";
 import { misfit, problem, strayGlobs, voiceText } from "./problem.ts";
 import type { Problem } from "./problem.ts";
 import { areaIn, fieldsIn, isRecord, opened, overridesIn, recordOf, textsIn } from "./section.ts";

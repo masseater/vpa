@@ -62,29 +62,29 @@ const hook = (...lines: readonly string[]): string =>
     Arr.join(""),
   );
 
-const writeFiles = (root: string, files: Files): Effect.Effect<void, never, Services> =>
-  Effect.gen(function* write() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, text]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, text)));
-      },
-      { concurrency: 1, discard: true },
-    );
-  }).pipe(Effect.orDie);
+const writeFiles = Effect.fn(function* writeFiles(root: string, files: Files) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* Effect.forEach(
+    Rec.toEntries(files),
+    ([file, text]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, text)));
+    },
+    { concurrency: 1, discard: true },
+  );
+}, Effect.orDie);
 
-const directoryWith = (files: Files): Effect.Effect<string, never, Services> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-git-hooks-" }).pipe(Effect.orDie);
-    yield* writeFiles(root, files);
-    return root;
-  });
+const directoryWith = Effect.fn(function* directoryWith(
+  files: Files,
+): Effect.fn.Return<string, never, Services> {
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-git-hooks-" }).pipe(Effect.orDie);
+  yield* writeFiles(root, files);
+  return root;
+});
 
 const git = (root: string, ...args: readonly string[]): Effect.Effect<string, never, Services> =>
   run("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], {
@@ -97,21 +97,20 @@ const repositoryWith = (files: Files): Effect.Effect<string, never, Services> =>
 const listedByGit = (root: string): Effect.Effect<string, never, Services> =>
   git(root, "status", "--porcelain", "--untracked-files=all", "--", HOOKS);
 
-const filesIn = (root: string): Effect.Effect<Files, never, Services> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const names = yield* fs.readDirectory(path.join(root, HOOKS));
-    const texts = yield* Effect.forEach(
-      Arr.difference(names, ["_"]),
-      (name) =>
-        fs
-          .readFileString(path.join(root, HOOKS, name))
-          .pipe(Effect.map((text) => [name, text] as const)),
-      { concurrency: 1 },
-    );
-    return Rec.fromEntries(texts);
-  }).pipe(Effect.orDie);
+const filesIn = Effect.fn(function* filesIn(root: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const names = yield* fs.readDirectory(path.join(root, HOOKS));
+  const texts = yield* Effect.forEach(
+    Arr.difference(names, ["_"]),
+    (name) =>
+      fs
+        .readFileString(path.join(root, HOOKS, name))
+        .pipe(Effect.map((text) => [name, text] as const)),
+    { concurrency: 1 },
+  );
+  return Rec.fromEntries(texts);
+}, Effect.orDie);
 
 const hooksIn = (root: string): Effect.Effect<Files, never, Services> =>
   filesIn(root).pipe(Effect.map(Rec.remove(".gitignore")));
@@ -207,8 +206,8 @@ const hidesItsDrafts = Effect.gen(function* drafts() {
   deepStrictEqual([listed, text], ["", hook("new")]);
 });
 
-/** @hime5 vpa-git-hooks.test.git-hooks.one */
-const ONE = { "commit-msg": ["one"], "post-merge": ["one"], "pre-push": ["one"] };
+/** @hime5 vpa-git-hooks.test.git-hooks.wanted-hooks */
+const WANTED_HOOKS = { "commit-msg": ["one"], "post-merge": ["one"], "pre-push": ["one"] };
 
 /** @hime5 vpa-git-hooks.test.git-hooks.other */
 const OTHER = { "commit-msg": ["other"], "post-checkout": ["other"], "pre-push": ["other"] };
@@ -252,9 +251,11 @@ const replacesAHookInUse = Effect.gen(function* inUse() {
   const root = yield* directoryWith(DISPATCHER);
   yield* writeGitHooks(root, OTHER);
   const asOnWindows = refusing(fs, ({ to }) => fs.exists(to));
-  yield* writeGitHooks(root, ONE).pipe(Effect.provideService(FileSystem.FileSystem, asOnWindows));
+  yield* writeGitHooks(root, WANTED_HOOKS).pipe(
+    Effect.provideService(FileSystem.FileSystem, asOnWindows),
+  );
   const files = yield* filesIn(root);
-  const wanted = yield* filesAfter(ONE);
+  const wanted = yield* filesAfter(WANTED_HOOKS);
   deepStrictEqual(files, wanted);
 });
 
@@ -295,17 +296,19 @@ const writesOverAnotherInstall = Effect.gen(function* disturbed() {
       );
     },
   });
-  yield* writeGitHooks(root, ONE).pipe(Effect.provideService(FileSystem.FileSystem, disturbs));
+  yield* writeGitHooks(root, WANTED_HOOKS).pipe(
+    Effect.provideService(FileSystem.FileSystem, disturbs),
+  );
   const files = yield* filesIn(root);
-  const wanted = yield* filesAfter(ONE);
+  const wanted = yield* filesAfter(WANTED_HOOKS);
   deepStrictEqual(files, wanted);
 });
 
 /** @hime5 vpa-git-hooks.test.git-hooks.ends-in-one-result */
 const endsInOneResult = Effect.gen(function* atOnce() {
-  const alone = yield* Effect.forEach([ONE, OTHER], filesAfter, { concurrency: 1 });
+  const alone = yield* Effect.forEach([WANTED_HOOKS, OTHER], filesAfter, { concurrency: 1 });
   const root = yield* directoryWith(DISPATCHER);
-  yield* Effect.all([writeGitHooks(root, ONE), writeGitHooks(root, OTHER)], {
+  yield* Effect.all([writeGitHooks(root, WANTED_HOOKS), writeGitHooks(root, OTHER)], {
     concurrency: "unbounded",
   }).pipe(
     Effect.andThen(filesIn(root)),
@@ -338,20 +341,19 @@ const skipsWithoutHooks = Effect.gen(function* skips() {
   deepStrictEqual(written, Option.none());
 });
 
-const prePushWith = (root: string, refs: string): Effect.Effect<string, never, Services> =>
-  Effect.gen(function* push() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const programs = yield* Config.String("PATH");
-    const input = new TextEncoder().encode(refs);
-    return yield* spawner.string(
-      ChildProcess.make("sh", ["-e", `${HOOKS}/pre-push`, "origin"], {
-        cwd: root,
-        env: { PATH: `${root}/bin:${programs}` },
-        extendEnv: true,
-        stdin: Stream.make(input),
-      }),
-    );
-  }).pipe(Effect.orDie);
+const prePushWith = Effect.fn(function* prePushWith(root: string, refs: string) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const programs = yield* Config.String("PATH");
+  const input = new TextEncoder().encode(refs);
+  return yield* spawner.string(
+    ChildProcess.make("sh", ["-e", `${HOOKS}/pre-push`, "origin"], {
+      cwd: root,
+      env: { PATH: `${root}/bin:${programs}` },
+      extendEnv: true,
+      stdin: Stream.make(input),
+    }),
+  );
+}, Effect.orDie);
 
 /** @hime5 vpa-git-hooks.test.git-hooks.shares-refs-with-lfs */
 const sharesRefsWithLfs = Effect.gen(function* lfs() {

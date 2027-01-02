@@ -79,8 +79,8 @@ const Seen = Schema.Struct({
 /** @hime5 vpa-presets.test.decide.runs */
 const RUNS = 200;
 
-/** @hime5 vpa-presets.test.decide.one */
-const ONE = 1;
+/** @hime5 vpa-presets.test.decide.lone-base */
+const LONE_BASE = 1;
 
 /** @hime5 vpa-presets.test.decide.off-level */
 const OFF_LEVEL = 0;
@@ -423,30 +423,32 @@ const lintOf = (settings: object): typeof Lint.Type =>
     }),
   );
 
-const composedOf = ({ root, workspace }: Plan): Effect.Effect<typeof Seen.Type> =>
-  Effect.gen(function* compose() {
-    const composeWith = composeFrom({
-      [BASE]: definePreset({ reason: "base", parts: BASE_PARTS }),
-    });
-    const before = yield* Effect.orDie(composeWith([DISTRIBUTOR], Option.none()));
-    const sources = [DISTRIBUTOR, sourceIn("", root), sourceIn(DIRECTORY, workspace)];
-    return yield* composeWith(sources, Option.none()).pipe(
-      Effect.match({
-        onFailure: ({ message }) => ({
-          refused: toldIn(message),
-          isSettled: false,
-          switchedOff: [],
-          changed: [],
-        }),
-        onSuccess: (after) => ({
-          refused: [],
-          isSettled: true,
-          switchedOff: switchedOffIn(lintOf(after)),
-          changed: changedBetween(before, after),
-        }),
-      }),
-    );
+const composedOf = Effect.fn(function* composedOf({
+  root,
+  workspace,
+}: Plan): Effect.fn.Return<typeof Seen.Type> {
+  const composeWith = composeFrom({
+    [BASE]: definePreset({ reason: "base", parts: BASE_PARTS }),
   });
+  const before = yield* Effect.orDie(composeWith([DISTRIBUTOR], Option.none()));
+  const sources = [DISTRIBUTOR, sourceIn("", root), sourceIn(DIRECTORY, workspace)];
+  return yield* composeWith(sources, Option.none()).pipe(
+    Effect.match({
+      onFailure: ({ message }) => ({
+        refused: toldIn(message),
+        isSettled: false,
+        switchedOff: [],
+        changed: [],
+      }),
+      onSuccess: (after) => ({
+        refused: [],
+        isSettled: true,
+        switchedOff: switchedOffIn(lintOf(after)),
+        changed: changedBetween(before, after),
+      }),
+    }),
+  );
+});
 
 const seenIn = (observations: readonly Observation[]): typeof Seen.Type => {
   const values = pipe(
@@ -478,7 +480,7 @@ oracleProperty({
     "src/compose/decide.ts#isSwitchedOff",
     "src/compose/decide.ts#SWITCHED_OFF",
     "src/compose/fields.ts#topicsAt",
-    "src/compose/bans.ts#fileTopics",
+    "src/compose/file-bans.ts#fileTopics",
     "src/compose/sources.ts#readSources",
   ],
   law: {
@@ -492,7 +494,7 @@ oracleProperty({
     arbitrary: record({ root: writingArb, workspace: writingArb }),
     runs: RUNS,
     fixedSeeds: [RUNS],
-    bases: ONE,
+    bases: LONE_BASE,
     states: Rec.keys(SCENES),
     constructed: pipe(
       Rec.toEntries(SCENES),

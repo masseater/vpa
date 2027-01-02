@@ -1,7 +1,7 @@
 import { Array as Arr, MutableHashMap, Option, Predicate, Record as Rec, pipe } from "effect";
 
-import { EVERYWHERE, isEverywhere } from "#/overlapping-globs/index.ts";
-import type { Area } from "#/overlapping-globs/index.ts";
+import { EVERYWHERE, isEverywhere } from "#/compose/overlapping-globs/index.ts";
+import type { Area } from "#/compose/overlapping-globs/index.ts";
 
 import { areaBelow, filled, joined, nested, recordOf } from "./section.ts";
 import type { Speaker } from "./speaker.ts";

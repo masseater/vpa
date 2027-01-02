@@ -41,8 +41,11 @@ const Seen = Schema.Struct({ message: Schema.String, missing: Schema.Array(Schem
 /** @hime5 vpa-presets.test.presets.runs */
 const RUNS = 100;
 
-/** @hime5 vpa-presets.test.presets.one */
-const ONE = 1;
+/** @hime5 vpa-presets.test.presets.lone-base */
+const LONE_BASE = 1;
+
+/** @hime5 vpa-presets.test.presets.in-turn */
+const IN_TURN = 1;
 
 /** @hime5 vpa-presets.test.presets.checkpoint */
 const COMPOSED = "composed";
@@ -91,20 +94,21 @@ const composedOf = (names: readonly string[]): Effect.Effect<typeof Seen.Type> =
 const ALONE = Effect.forEach(
   NAMES,
   (name) => composedOf([name]).pipe(Effect.map(({ missing }) => ({ name, missing }))),
-  { concurrency: ONE },
+  { concurrency: IN_TURN },
 ).pipe(Effect.cached, Effect.flatten);
 
-const seenFor = (selection: Selection): Effect.Effect<typeof Seen.Type> =>
-  Effect.gen(function* compose() {
-    const alone = yield* ALONE;
-    const { message, missing: together } = yield* composedOf(chosenIn(selection));
-    const owed = pipe(
-      alone,
-      Arr.filter(({ name }) => selection[name] === true),
-      Arr.flatMap(({ missing }) => missing),
-    );
-    return { message, missing: Arr.difference(owed, together) };
-  });
+const seenFor = Effect.fn(function* seenFor(
+  selection: Selection,
+): Effect.fn.Return<typeof Seen.Type> {
+  const alone = yield* ALONE;
+  const { message, missing: together } = yield* composedOf(chosenIn(selection));
+  const owed = pipe(
+    alone,
+    Arr.filter(({ name }) => selection[name] === true),
+    Arr.flatMap(({ missing }) => missing),
+  );
+  return { message, missing: Arr.difference(owed, together) };
+});
 
 const seenIn = (observations: readonly Observation[]): typeof Seen.Type =>
   pipe(
@@ -133,7 +137,7 @@ oracleProperty({
     arbitrary: record(Rec.fromIterableWith(NAMES, (name) => [name, boolean()])),
     runs: RUNS,
     fixedSeeds: [RUNS],
-    bases: ONE,
+    bases: LONE_BASE,
     states: [ALL],
     constructed: [{ name: ALL, enters: [ALL], build: (): Selection => selectionOf(NAMES) }],
   },
