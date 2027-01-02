@@ -42,8 +42,10 @@ interface ReadingTrees {
   readonly languages: readonly TreeLanguage[];
 }
 
-const readsTrees = (rule: unknown): rule is ReadingTrees =>
-  Predicate.hasProperty(rule, "languages") && Arr.isArray(rule.languages);
+const readsTrees = Predicate.compose(
+  Predicate.hasProperty("languages"),
+  (rule): rule is ReadingTrees => Arr.isArray(rule.languages),
+);
 
 /** @internal */
 export const languagesOf = (rule: unknown): readonly TreeLanguage[] => {

@@ -19,8 +19,8 @@ const MOST_PARTS = 4;
 /** @hime5 vpa.test.diagnostic.words */
 const WORDS = ["first", "second"];
 
-/** @hime5 vpa.test.diagnostic.none */
-const NONE = 0;
+/** @hime5 vpa.test.diagnostic.no-findings */
+const NO_FINDINGS = 0;
 
 /** @hime5 vpa.test.diagnostic.few */
 const FEW = 2;
@@ -63,7 +63,7 @@ const NOTHING_GIVEN = "no part gives any count";
 const LATER_READS_IT_ALL = "only a later part reads the whole repository";
 
 /** @hime5 vpa.test.diagnostic.count-arb */
-const countArb = constantFrom<Given>(ABSENT, NONE, FEW, MANY);
+const countArb = constantFrom<Given>(ABSENT, NO_FINDINGS, FEW, MANY);
 
 /** @hime5 vpa.test.diagnostic.part-arb */
 const partArb = record({
@@ -71,7 +71,7 @@ const partArb = record({
   commits: countArb,
   packages: countArb,
   rules: countArb,
-  findings: integer({ min: NONE, max: WORDS.length }),
+  findings: integer({ min: NO_FINDINGS, max: WORDS.length }),
   readsWholeRepository: boolean(),
 });
 
@@ -81,7 +81,7 @@ const SILENT: Part = {
   commits: ABSENT,
   packages: ABSENT,
   rules: ABSENT,
-  findings: NONE,
+  findings: NO_FINDINGS,
   readsWholeRepository: false,
 };
 
@@ -144,7 +144,7 @@ const outcomeOf = (part: Part, index: number): Outcome => ({
 const wordsIn = (plan: Plan): readonly string[] => {
   const words: string[] = [];
   for (const [part, { findings }] of plan.entries()) {
-    for (const word of WORDS.slice(NONE, findings)) {
+    for (const word of WORDS.slice(NO_FINDINGS, findings)) {
       words.push(`${part}:${word}`);
     }
   }
@@ -193,7 +193,7 @@ const reached = (plan: Plan): readonly string[] => {
   );
   return pipe(
     [
-      [BESIDE_A_SILENT_ONE, counting.length > NONE && counting.length < plan.length],
+      [BESIDE_A_SILENT_ONE, counting.length > NO_FINDINGS && counting.length < plan.length],
       [NOTHING_GIVEN, pipe(plan, Arr.every(isSilent))],
       [LATER_READS_IT_ALL, !readsItAll(first) && pipe(later, Arr.some(readsItAll))],
     ] as const,

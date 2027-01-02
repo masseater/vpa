@@ -13,10 +13,12 @@ import { addonFileOf, platformTarget } from "./target.ts";
 const PackageNameSchema = Schema.fromJsonString(Schema.Struct({ name: Schema.String }));
 
 /** @internal */
-export const prebuiltOf = (
+export const prebuiltOf: (
   module: string,
-): Effect.Effect<string, ToolError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* prebuilt() {
+) => Effect.Effect<string, ToolError, FileSystem.FileSystem | Path.Path> = Effect.fn(
+  function* prebuiltOf(
+    module: string,
+  ): Effect.fn.Return<string, ToolError, FileSystem.FileSystem | Path.Path> {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const found = yield* Effect.fromOption(packageJsonAbove(path.dirname(module))).pipe(
@@ -38,4 +40,5 @@ export const prebuiltOf = (
       ],
       createRequire(module).resolve,
     );
-  });
+  },
+);

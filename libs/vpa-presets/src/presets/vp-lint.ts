@@ -1,3 +1,5 @@
+import { SCRIPT_EXTENSION } from "@r_masseater/glossary";
+
 import { definePreset } from "#/define-preset.ts";
 
 /** @hime5 vpa-presets.presets.vp-lint */
@@ -51,7 +53,7 @@ export const vpLint = definePreset({
           "error",
           { namedComponents: "arrow-function", unnamedComponents: "arrow-function" },
         ],
-        "react/jsx-filename-extension": ["error", { extensions: [".tsx"] }],
+        "react/jsx-filename-extension": ["error", { extensions: [SCRIPT_EXTENSION.tsx] }],
         "react/react-in-jsx-scope": "off",
         "typescript/no-empty-interface": ["error", { allowSingleExtends: true }],
         "typescript/no-empty-object-type": ["error", { allowInterfaces: "with-single-extends" }],

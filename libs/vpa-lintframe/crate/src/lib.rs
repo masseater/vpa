@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 mod answer;
+mod narrow;
 mod options;
 
 #[cfg(feature = "digests")]
@@ -86,9 +87,9 @@ impl Index {
         let start = self.units_before(text, bytes.start);
         let end = self.units_before(text, bytes.end.min(line_end).max(bytes.start));
         Place {
-            line: line as u32,
-            column: (start - self.units_before(text, starts[line - 1]) + 1) as u32,
-            length: (end - start) as u32,
+            line: narrow::narrow(line),
+            column: narrow::narrow(start - self.units_before(text, starts[line - 1]) + 1),
+            length: narrow::narrow(end - start),
         }
     }
 }
@@ -339,7 +340,10 @@ pub fn run<R: Rule>(
 #[macro_export]
 macro_rules! plugin {
     (rules: $rules:expr, check: $check:expr $(,)?) => {
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "napi writes the functions that Node.js calls as unsafe code"
+        )]
         mod __vpa_lintframe_plugin {
             use super::*;
             use $crate::__private::napi;

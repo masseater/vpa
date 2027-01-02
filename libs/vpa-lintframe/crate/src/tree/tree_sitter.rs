@@ -1,3 +1,4 @@
+use crate::narrow::narrow;
 use tree_sitter::{Language as Grammar, Parser, TreeCursor};
 
 use super::kinds::Shape;
@@ -33,7 +34,7 @@ fn shown(grammar: &Grammar, id: u16) -> String {
 impl Shapes {
     #[must_use]
     pub fn of(grammar: &Grammar) -> Self {
-        let fields: Vec<String> = (1..=grammar.field_count() as u16)
+        let fields: Vec<String> = (1..=narrow(grammar.field_count()))
             .map(|id| grammar.field_name_for_id(id).unwrap_or_default().to_owned())
             .collect();
         let shape = |name: String| {
@@ -44,7 +45,7 @@ impl Shapes {
             )
         };
         let mut shapes = vec![shape(ERROR.to_owned())];
-        let codes = (0..grammar.node_kind_count() as u16)
+        let codes = (0..narrow(grammar.node_kind_count()))
             .map(|id| {
                 let name = shown(grammar, id);
                 let known = shapes.iter().position(|shape| shape.0 == name);
@@ -52,7 +53,7 @@ impl Shapes {
                     shapes.push(shape(name));
                     shapes.len() - 1
                 });
-                code as u16
+                narrow(code)
             })
             .collect();
         Self { shapes, codes }

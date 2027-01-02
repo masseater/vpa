@@ -230,10 +230,13 @@ mod tests {
         const DESCRIPTION: &'static str = "Refuses 1.md";
 
         fn check(&self, context: &mut Context<'_, Self>) -> Result<(), Refused> {
-            match context.files().iter().find(|file| file.path == "1.md") {
-                Some(file) => Err(Refused::new(format!("it does not take {}", file.path))),
-                None => Ok(()),
-            }
+            context
+                .files()
+                .iter()
+                .find(|file| file.path == "1.md")
+                .map_or(Ok(()), |file| {
+                    Err(Refused::new(format!("it does not take {}", file.path)))
+                })
         }
     }
 

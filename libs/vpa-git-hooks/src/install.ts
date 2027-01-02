@@ -6,8 +6,8 @@ import { writeGitHooks } from "./write-git-hooks/index.ts";
 
 type InstallRun = Parameters<typeof defineInstaller<string, Settings, unknown>>[0]["install"];
 
-/** @hime5 vpa-git-hooks.install.none */
-const NONE = 0;
+/** @hime5 vpa-git-hooks.install.nothing-written */
+const NOTHING_WRITTEN = 0;
 
 /** @internal */
 export const install: InstallRun = ({ root, settings }) =>
@@ -19,7 +19,7 @@ export const install: InstallRun = ({ root, settings }) =>
         onSome: (count) =>
           Effect.when(
             Console.log(`Linked ${String(count)} git hooks into .vite-hooks`),
-            Effect.succeed(count > NONE),
+            Effect.succeed(count > NOTHING_WRITTEN),
           ),
       }),
     ),

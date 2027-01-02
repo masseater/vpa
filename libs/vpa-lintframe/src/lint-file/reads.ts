@@ -34,12 +34,12 @@ const placedIn =
   };
 
 /** @internal */
-export const readsIn = ({
-  root,
-  files,
-  linted: { findings, reads = {} },
-}: Answer): Effect.Effect<Reads, ToolError, Path.Path> =>
-  Effect.gen(function* named() {
+export const readsIn: (request: Answer) => Effect.Effect<Reads, ToolError, Path.Path> = Effect.fn(
+  function* readsIn({
+    root,
+    files,
+    linted: { findings, reads = {} },
+  }: Answer): Effect.fn.Return<Reads, ToolError, Path.Path> {
     const linted = new Set(files);
     const unasked = pipe(
       Rec.keys(reads),
@@ -59,4 +59,5 @@ export const readsIn = ({
     const path = yield* Path.Path;
     const placed = placedIn(path, root);
     return new Map(pipe(Rec.toEntries(reads), Arr.map(placed)));
-  });
+  },
+);

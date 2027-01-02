@@ -38,8 +38,8 @@ const Locations = Location.pipe(Schema.Array, Schema.optionalKey);
 /** @hime5 vpa-fallow.fallow-report.message */
 const Message = Schema.Struct({ text: Schema.String });
 
-/** @hime5 vpa-fallow.fallow-report.result */
-const Result = Schema.Struct({
+/** @hime5 vpa-fallow.fallow-report.reported-result */
+const ReportedResult = Schema.Struct({
   ruleId: Schema.String,
   level: Schema.optionalKey(Schema.String),
   message: Message,
@@ -65,7 +65,7 @@ const Invocation = Schema.Struct({ toolExecutionNotifications: Notifications });
 const Invocations = Invocation.pipe(Schema.Array, Schema.optionalKey);
 
 /** @hime5 vpa-fallow.fallow-report.run */
-const Run = Schema.Struct({ results: Schema.Array(Result), invocations: Invocations });
+const Run = Schema.Struct({ results: Schema.Array(ReportedResult), invocations: Invocations });
 
 /** @hime5 vpa-fallow.fallow-report.sarif */
 const Sarif = Schema.Struct({ runs: Schema.Array(Run) });
@@ -101,7 +101,7 @@ const decodeSarif = Schema.decodeUnknownOption(Schema.fromJsonString(Sarif));
 
 const decodeReport = Schema.decodeUnknownOption(Schema.fromJsonString(Report));
 
-type SarifResult = typeof Result.Type;
+type SarifResult = typeof ReportedResult.Type;
 
 type SarifNotification = typeof Notification.Type;
 

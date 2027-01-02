@@ -22,7 +22,7 @@ impl Writer {
         KINDS
             .iter()
             .position(|listed| *listed == kind.ty())
-            .map(|code| code as u16)
+            .and_then(|code| u16::try_from(code).ok())
     }
 }
 

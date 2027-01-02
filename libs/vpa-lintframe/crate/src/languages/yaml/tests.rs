@@ -1,3 +1,4 @@
+use crate::narrow::narrow;
 use bumpalo::Bump;
 
 use super::{Event, Mark, Parser, ScanError, Style, read};
@@ -233,8 +234,12 @@ const REFUSALS: &[(&str, (u32, u32), &str)] = &[
 fn refuses_what_yaml_does_not_allow() {
     for &(text, at, message) in REFUSALS {
         let ScanError { at: found, info } = outline(text).expect_err(text);
-        let column = text[found.line_start..found.byte].encode_utf16().count() as u32;
-        assert_eq!(((found.line as u32, column), info), (at, message), "{text}");
+        let column = narrow(text[found.line_start..found.byte].encode_utf16().count());
+        assert_eq!(
+            ((narrow(found.line), column), info),
+            (at, message),
+            "{text}"
+        );
     }
 }
 

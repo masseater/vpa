@@ -196,7 +196,6 @@ const without = (has: (candidate: Candidate) => boolean): Order.Order<Candidate>
 const having = (has: (candidate: Candidate) => boolean): Order.Order<Candidate> =>
   Order.flip(without(has));
 
-/** @hime5 vpa-dependencies.pick-asset.by-preference */
 const byPreference = Order.combineAll<Candidate>([
   lowest(({ toolRank }) => toolRank),
   having(({ namesArch }) => namesArch),

@@ -13,7 +13,6 @@ import {
   String as Str,
   pipe,
 } from "effect";
-import type { Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
 import type { ToolServices } from "#/define-tool/index.ts";
@@ -21,11 +20,8 @@ import type { ToolServices } from "#/define-tool/index.ts";
 import { listGitFiles } from "./git.ts";
 import { listTargets } from "./given-files.ts";
 
-/** @hime5 vpa.test.given-files.fixture-services */
-type FixtureServices = Scope.Scope | ToolServices;
-
-/** @hime5 vpa.test.given-files.none */
-const NONE = 0;
+/** @hime5 vpa.test.given-files.nothing-started */
+const NOTHING_STARTED = 0;
 
 /** @hime5 vpa.test.given-files.listing */
 const LISTING = 1;
@@ -63,25 +59,24 @@ const TARGETS = [
 
 const isMarkdown = Str.endsWith(".md");
 
-const repository = (): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-given-" });
-    yield* Effect.forEach(
-      Rec.toEntries(FILES),
-      ([file, text]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, text)));
-      },
-      { concurrency: 1 },
-    );
-    yield* run("git", ["init", "-q"], { cwd: root });
-    yield* fs.makeDirectory(path.join(root, "empty"));
-    return root;
-  }).pipe(Effect.orDie);
+const repository = Effect.fn(function* repository() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-given-" });
+  yield* Effect.forEach(
+    Rec.toEntries(FILES),
+    ([file, text]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, text)));
+    },
+    { concurrency: 1 },
+  );
+  yield* run("git", ["init", "-q"], { cwd: root });
+  yield* fs.makeDirectory(path.join(root, "empty"));
+  return root;
+}, Effect.orDie);
 
 const targetsOf = (root: string, given: readonly string[]): ReturnType<typeof listTargets> =>
   listTargets({ key: "notes", root, arguments: given }, isMarkdown).pipe(
@@ -98,18 +93,17 @@ const refusalOf = (
     Effect.orDie,
   );
 
-const countingPrograms = <Value, Failure>(
+const countingPrograms = Effect.fn(function* countingPrograms<Value, Failure>(
   effect: Effect.Effect<Value, Failure, ToolServices>,
-): Effect.Effect<number, Failure, ToolServices> =>
-  Effect.gen(function* counting() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const started = yield* Ref.make(NONE);
-    const counted = ChildProcessSpawner.make((command) =>
-      Ref.update(started, Num.increment).pipe(Effect.andThen(spawner.spawn(command))),
-    );
-    yield* effect.pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, counted));
-    return yield* Ref.get(started);
-  });
+): Effect.fn.Return<number, Failure, ToolServices> {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const started = yield* Ref.make(NOTHING_STARTED);
+  const counted = ChildProcessSpawner.make((command) =>
+    Ref.update(started, Num.increment).pipe(Effect.andThen(spawner.spawn(command))),
+  );
+  yield* effect.pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, counted));
+  return yield* Ref.get(started);
+});
 
 /** @hime5 vpa.test.given-files.leads */
 const leads = Effect.gen(function* leads() {
@@ -195,6 +189,7 @@ const agreesWithGit = Effect.gen(function* agreesWithGit() {
       Effect.all(
         [
           listTargets({ key: "notes", root, arguments: [path] }, () => true).pipe(
+            Effect.tapError(Effect.logDebug),
             Effect.orElseSucceed((): readonly string[] => []),
           ),
           listGitFiles(root, [path]),

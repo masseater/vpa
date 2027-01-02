@@ -67,32 +67,33 @@ const passingTime = TestClock.adjust("5 seconds").pipe(
   Effect.repeat({ times: STEPS }),
 );
 
-const fetched = (...answers: readonly AnswerName[]): Effect.Effect<Fetched> =>
-  Effect.gen(function* fetchAnswers() {
-    const names = yield* Ref.make<readonly AnswerName[]>([]);
-    const client = HttpClient.make((request) =>
-      Ref.modify(names, (before) => {
-        const name = answers[before.length] ?? "missing";
-        return [ANSWERS[name], Arr.append(before, name)];
-      }).pipe(
-        Effect.flatten,
-        Effect.map((response) => HttpClientResponse.fromWeb(request, response)),
-      ),
-    );
-    const fiber = yield* HttpClientRequest.get("https://example.com/archive").pipe(
-      fetchBytes,
-      Effect.provideService(HttpClient.HttpClient, client),
-      Effect.match({
-        onFailure: ({ message }) => message,
-        onSuccess: (bytes) => new TextDecoder().decode(bytes),
-      }),
-      Effect.forkChild,
-    );
-    yield* passingTime;
-    const outcome = yield* Fiber.join(fiber);
-    const asked = yield* Ref.get(names);
-    return { asked, outcome };
-  });
+const fetched = Effect.fn(function* fetched(
+  ...answers: readonly AnswerName[]
+): Effect.fn.Return<Fetched> {
+  const names = yield* Ref.make<readonly AnswerName[]>([]);
+  const client = HttpClient.make((request) =>
+    Ref.modify(names, (before) => {
+      const name = answers[before.length] ?? "missing";
+      return [ANSWERS[name], Arr.append(before, name)];
+    }).pipe(
+      Effect.flatten,
+      Effect.map((response) => HttpClientResponse.fromWeb(request, response)),
+    ),
+  );
+  const fiber = yield* HttpClientRequest.get("https://example.com/archive").pipe(
+    fetchBytes,
+    Effect.provideService(HttpClient.HttpClient, client),
+    Effect.match({
+      onFailure: ({ message }) => message,
+      onSuccess: (bytes) => new TextDecoder().decode(bytes),
+    }),
+    Effect.forkChild,
+  );
+  yield* passingTime;
+  const outcome = yield* Fiber.join(fiber);
+  const asked = yield* Ref.get(names);
+  return { asked, outcome };
+});
 
 describe("fetchBytes", () => {
   it.effect("asks again when the connection closes in the middle of the body", () =>

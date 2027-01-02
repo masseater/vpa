@@ -29,45 +29,49 @@ export interface Plan<Rule, Own> extends LintCall<Rule, Own> {
 }
 
 /** @internal */
-export const resolveBy =
-  <Rule extends RuleMeta, Own>(linter: PrepareRequest<Rule, Own>["linter"]) =>
-  ({
+export const resolveBy = <Rule extends RuleMeta, Own>(
+  linter: PrepareRequest<Rule, Own>["linter"],
+): ((
+  request: ResolveRequest<LintSettings<Rule, Own>>,
+) => Effect.Effect<readonly ActiveRule<Rule | NativeRule>[], ToolError, ToolServices>) =>
+  Effect.fn(function* resolved({
     root,
     settings,
     file,
-  }: ResolveRequest<LintSettings<Rule, Own>>): Effect.Effect<
+  }: ResolveRequest<LintSettings<Rule, Own>>): Effect.fn.Return<
     readonly ActiveRule<Rule | NativeRule>[],
     ToolError,
     ToolServices
-  > =>
-    Effect.gen(function* resolved() {
-      const { files } = yield* allFilesIn(root);
-      const prepared = yield* preparedOf({ linter, settings, files });
-      return activeRules(prepared)(file).rules;
-    });
+  > {
+    const { files } = yield* allFilesIn(root);
+    const prepared = yield* preparedOf({ linter, settings, files });
+    return activeRules(prepared)(file).rules;
+  });
 
 /** @internal */
-export const planBy =
-  <Rule extends RuleMeta, Own>(linter: PrepareRequest<Rule, Own>["linter"]) =>
-  ({
+export const planBy = <Rule extends RuleMeta, Own>(
+  linter: PrepareRequest<Rule, Own>["linter"],
+): ((
+  request: PlanRequest<LintSettings<Rule, Own>>,
+) => Effect.Effect<Plan<Rule | NativeRule, Own>, ToolError, ToolServices>) =>
+  Effect.fn(function* planned({
     root,
     settings,
     files,
-  }: PlanRequest<LintSettings<Rule, Own>>): Effect.Effect<
+  }: PlanRequest<LintSettings<Rule, Own>>): Effect.fn.Return<
     Plan<Rule | NativeRule, Own>,
     ToolError,
     ToolServices
-  > =>
-    Effect.gen(function* planned() {
-      const all = yield* allFilesIn(root);
-      const prepared = yield* preparedOf({ linter, settings, files: all.files });
-      const groups = grouped(plannedAmong({ files: linter.files, prepared })(files));
-      return {
-        root,
-        groups,
-        asked: filesIn(groups),
-        settings: prepared.own,
-        listing: all.listing,
-        rules: Arr.length(enabledIds(prepared.folded)),
-      };
-    });
+  > {
+    const all = yield* allFilesIn(root);
+    const prepared = yield* preparedOf({ linter, settings, files: all.files });
+    const groups = grouped(plannedAmong({ files: linter.files, prepared })(files));
+    return {
+      root,
+      groups,
+      asked: filesIn(groups),
+      settings: prepared.own,
+      listing: all.listing,
+      rules: Arr.length(enabledIds(prepared.folded)),
+    };
+  });

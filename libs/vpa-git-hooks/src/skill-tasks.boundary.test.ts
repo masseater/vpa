@@ -77,67 +77,73 @@ const git = (
     Effect.orDie,
   );
 
-const repositoryOf = (files: Files): Effect.Effect<string, never, Services> =>
-  Effect.gen(function* repository() {
+const repositoryOf = Effect.fn(function* repositoryOf(
+  files: Files,
+): Effect.fn.Return<string, never, Services> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-git-hooks-" }).pipe(Effect.orDie);
+  yield* Effect.forEach(
+    Rec.toEntries(files),
+    ([file, source]) => fs.writeFileString(path.join(root, file), source),
+    { concurrency: 1, discard: true },
+  ).pipe(Effect.orDie);
+  yield* git(root, ["init", "-q"]);
+  return root;
+});
+
+const prepareStep = (
+  root: string,
+): ((command: string) => Effect.Effect<boolean, never, Services | HttpClient.HttpClient>) =>
+  Effect.fn(function* step(
+    command: string,
+  ): Effect.fn.Return<boolean, never, Services | HttpClient.HttpClient> {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-git-hooks-" }).pipe(Effect.orDie);
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, source]) => fs.writeFileString(path.join(root, file), source),
-      { concurrency: 1, discard: true },
-    ).pipe(Effect.orDie);
-    yield* git(root, ["init", "-q"]);
-    return root;
+    if (command === "vp config") {
+      yield* fs
+        .makeDirectory(path.join(root, HOOKS_DIRECTORY, "_"), { recursive: true })
+        .pipe(Effect.orDie);
+      return true;
+    }
+    if (command === "vpa install") {
+      return yield* installIn(root).pipe(
+        Effect.as(true),
+        Effect.tapError(Effect.logDebug),
+        Effect.orElseSucceed(() => false),
+      );
+    }
+    return false;
   });
-
-const prepareStep =
-  (root: string) =>
-  (command: string): Effect.Effect<boolean, never, Services | HttpClient.HttpClient> =>
-    Effect.gen(function* step() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      if (command === "vp config") {
-        yield* fs
-          .makeDirectory(path.join(root, HOOKS_DIRECTORY, "_"), { recursive: true })
-          .pipe(Effect.orDie);
-        return true;
-      }
-      if (command === "vpa install") {
-        return yield* installIn(root).pipe(
-          Effect.as(true),
-          Effect.orElseSucceed(() => false),
-        );
-      }
-      return false;
-    });
 
 const commandsIn = (file: string): Effect.Effect<readonly string[], never, FileSystem.FileSystem> =>
   FileSystem.FileSystem.pipe(
     Effect.flatMap((fs) => fs.readFileString(file)),
+    Effect.tapError(Effect.logDebug),
     Effect.orElseSucceed(() => ""),
     Effect.map(Str.split("\n")),
     Effect.map(Arr.filter((line) => Str.isNonEmpty(line) && !Str.startsWith("#")(line))),
   );
 
-const grade = (solution: Solution): Effect.Effect<Grade, never, Services | HttpClient.HttpClient> =>
-  Effect.gen(function* graded() {
-    const path = yield* Path.Path;
-    const root = yield* repositoryOf({
-      ...WIRE_GIT_HOOKS_START,
-      "vite.config.ts": solution.viteConfig,
-    });
-    const steps = yield* Effect.forEach(Str.split(solution.prepare, " && "), prepareStep(root), {
-      concurrency: 1,
-    });
-    const status = yield* git(root, ["status", "--porcelain", "--untracked-files=all"]);
-    return {
-      prepared: pipe(steps, Arr.every(Boolean)),
-      commitMsg: yield* commandsIn(path.join(root, HOOKS_DIRECTORY, "commit-msg")),
-      prePush: yield* commandsIn(path.join(root, HOOKS_DIRECTORY, "pre-push")),
-      untracked: pipe(Str.split(status, "\n"), Arr.filter(Str.includes(HOOKS_DIRECTORY))),
-    };
+const grade = Effect.fn(function* grade(
+  solution: Solution,
+): Effect.fn.Return<Grade, never, Services | HttpClient.HttpClient> {
+  const path = yield* Path.Path;
+  const root = yield* repositoryOf({
+    ...WIRE_GIT_HOOKS_START,
+    "vite.config.ts": solution.viteConfig,
   });
+  const steps = yield* Effect.forEach(Str.split(solution.prepare, " && "), prepareStep(root), {
+    concurrency: 1,
+  });
+  const status = yield* git(root, ["status", "--porcelain", "--untracked-files=all"]);
+  return {
+    prepared: pipe(steps, Arr.every(Boolean)),
+    commitMsg: yield* commandsIn(path.join(root, HOOKS_DIRECTORY, "commit-msg")),
+    prePush: yield* commandsIn(path.join(root, HOOKS_DIRECTORY, "pre-push")),
+    untracked: pipe(Str.split(status, "\n"), Arr.filter(Str.includes(HOOKS_DIRECTORY))),
+  };
+});
 
 /** @hime5 vpa-git-hooks.test.skill-tasks.writes-hooks */
 const writesHooks = Effect.gen(function* writesHooks() {

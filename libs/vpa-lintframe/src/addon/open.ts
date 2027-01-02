@@ -18,26 +18,31 @@ interface Holder {
   exports: unknown;
 }
 
-const dlopen = (file: string): unknown =>
-  opened.getOrInsertComputed(file, () => {
-    const holder: Holder = { exports: {} };
-    process.dlopen(holder, file);
-    return holder.exports;
+const dlopen = (file: string): Effect.Effect<unknown, ToolError> =>
+  Effect.try({
+    try: () =>
+      opened.getOrInsertComputed(file, () => {
+        const holder: Holder = { exports: {} };
+        process.dlopen(holder, file);
+        return holder.exports;
+      }),
+    catch: toolFailed(file),
   });
 
-const builtFrom = (crate: string): Effect.Effect<string, ToolError, ToolServices> =>
-  Effect.gen(function* built() {
-    const fs = yield* FileSystem.FileSystem;
-    const real = yield* fs.realPath(crate).pipe(Effect.mapError(toolFailed(crate)));
-    return yield* buildCrate({ manifest: real, release: false });
-  });
+const builtFrom = Effect.fn(function* builtFrom(
+  crate: string,
+): Effect.fn.Return<string, ToolError, ToolServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const real = yield* fs.realPath(crate).pipe(Effect.mapError(toolFailed(crate)));
+  return yield* buildCrate({ manifest: real, release: false });
+});
 
 const existing = (file: string): Effect.Effect<boolean, ToolError, FileSystem.FileSystem> =>
   FileSystem.FileSystem.use((fs) => fs.exists(file)).pipe(Effect.mapError(toolFailed(file)));
 
 /** @internal */
-export const addonFileFor = (url: string): Effect.Effect<string, ToolError, ToolServices> =>
-  Effect.gen(function* addonFile() {
+export const addonFileFor: (url: string) => Effect.Effect<string, ToolError, ToolServices> =
+  Effect.fn(function* addonFileFor(url: string): Effect.fn.Return<string, ToolError, ToolServices> {
     const path = yield* Path.Path;
     const module = fileURLToPath(url);
     const crate = path.join(path.dirname(module), "Cargo.toml");
@@ -56,7 +61,7 @@ interface AddonKind<Addon> {
 export const openAddon =
   <Addon>({ isAddon, madeBy }: AddonKind<Addon>) =>
   (file: string): Effect.Effect<Addon, ToolError> =>
-    Effect.try({ try: () => dlopen(file), catch: toolFailed(file) }).pipe(
+    dlopen(file).pipe(
       Effect.filterOrFail(isAddon, () =>
         checksFailed(`${file} は vpa-lintframe の ${madeBy} で作ったアドオンではない`),
       ),

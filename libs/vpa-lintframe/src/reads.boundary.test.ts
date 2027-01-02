@@ -105,12 +105,13 @@ interface Looking extends Tree {
   readonly listedAt: (place: string) => string;
 }
 
-const treeIn = (root: string): Effect.Effect<Tree, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* tree() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    return { fs, at: (file) => path.join(root, file) };
-  });
+const treeIn = Effect.fn(function* treeIn(
+  root: string,
+): Effect.fn.Return<Tree, never, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return { fs, at: (file) => path.join(root, file) };
+});
 
 const namedIn = (text: string): readonly string[] =>
   pipe(
@@ -124,21 +125,20 @@ const textAt = ({ fs, at }: Tree, place: string): Effect.Effect<string> => {
     .readDirectory(at(place))
     .pipe(Effect.map(Arr.sortBy(Str.Order)), Effect.map(Arr.join(" ")));
   return Effect.firstSuccessOf([fs.readFileString(at(place)), names]).pipe(
+    Effect.tapError(Effect.logDebug),
     Effect.orElseSucceed(() => "nothing"),
   );
 };
 
-const seenFrom =
-  (looking: Looking) =>
-  (place: string): Effect.Effect<readonly Seen[]> =>
-    Effect.gen(function* look() {
-      const text = yield* textAt(looking, place);
-      const further = yield* Effect.forEach(namedIn(text), seenFrom(looking), { concurrency: 1 });
-      return [
-        { place, text: `${looking.listedAt(place)} ${Str.replaceAll(text, "\n", " ")}` },
-        ...Arr.flatten(further),
-      ];
-    });
+const seenFrom = (looking: Looking): ((place: string) => Effect.Effect<readonly Seen[]>) =>
+  Effect.fn(function* look(place: string): Effect.fn.Return<readonly Seen[]> {
+    const text = yield* textAt(looking, place);
+    const further = yield* Effect.forEach(namedIn(text), seenFrom(looking), { concurrency: 1 });
+    return [
+      { place, text: `${looking.listedAt(place)} ${Str.replaceAll(text, "\n", " ")}` },
+      ...Arr.flatten(further),
+    ];
+  });
 
 const answerFrom = (seen: ReadonlyMap<string, readonly Seen[]>): Linted => ({
   findings: pipe(
@@ -164,40 +164,38 @@ const answerFrom = (seen: ReadonlyMap<string, readonly Seen[]>): Linted => ({
   ),
 });
 
-const lookingIn = ({
+const lookingIn = Effect.fn(function* lookingIn({
   root,
   listing,
-}: Parameters<Lint>[0]): Effect.Effect<Looking, ToolError, ToolServices> =>
-  Effect.gen(function* looking() {
-    const tree = yield* treeIn(root);
-    const listed = yield* listing;
-    const listedAt = (place: string): string =>
-      pipe(
-        listed,
-        Arr.filter(({ path }) => path === place || Str.startsWith(`${place}/`)(path)),
-        Arr.map(({ path, kind }) => `${path} is a ${kind}`),
-        Arr.sortBy(Str.Order),
-        Arr.join(" and "),
-      );
-    return { ...tree, listedAt };
-  });
-
-const lint: Lint = (call) =>
-  Effect.gen(function* lintNotes() {
-    const looking = yield* lookingIn(call);
-    const files = pipe(
-      call.groups,
-      Arr.flatMap((group) => group.files),
+}: Parameters<Lint>[0]): Effect.fn.Return<Looking, ToolError, ToolServices> {
+  const tree = yield* treeIn(root);
+  const listed = yield* listing;
+  const listedAt = (place: string): string =>
+    pipe(
+      listed,
+      Arr.filter(({ path }) => path === place || Str.startsWith(`${place}/`)(path)),
+      Arr.map(({ path, kind }) => `${path} is a ${kind}`),
+      Arr.sortBy(Str.Order),
+      Arr.join(" and "),
     );
-    yield* Ref.update(linted, Arr.appendAll(files));
-    const { before, after } = yield* Ref.getAndSet(aroundReading, NO_EDITS);
-    yield* Effect.orDie(before(looking));
-    const seen = yield* Effect.forEach(files, seenFrom(looking), { concurrency: 1 });
-    yield* Effect.orDie(after(looking));
-    const change = yield* Ref.get(answer);
-    const byFile = new Map(Arr.zip(files, seen));
-    return change(answerFrom(byFile));
-  });
+  return { ...tree, listedAt };
+});
+
+const lint: Lint = Effect.fn(function* lint(call) {
+  const looking = yield* lookingIn(call);
+  const files = pipe(
+    call.groups,
+    Arr.flatMap((group) => group.files),
+  );
+  yield* Ref.update(linted, Arr.appendAll(files));
+  const { before, after } = yield* Ref.getAndSet(aroundReading, NO_EDITS);
+  yield* Effect.orDie(before(looking));
+  const seen = yield* Effect.forEach(files, seenFrom(looking), { concurrency: 1 });
+  yield* Effect.orDie(after(looking));
+  const change = yield* Ref.get(answer);
+  const byFile = new Map(Arr.zip(files, seen));
+  return change(answerFrom(byFile));
+});
 
 /** @hime5 vpa-lintframe.test.reads-boundary.notes */
 const notes = defineLinter<RuleMeta, typeof OwnSchema.fields>({
@@ -225,20 +223,18 @@ const settings: (typeof notes)["settings"]["Type"] = {
 /** @hime5 vpa-lintframe.test.reads-boundary.long-ago */
 const LONG_AGO = 1_577_836_800;
 
-const aged: Edit = ({ fs, at }) =>
-  Effect.gen(function* aging() {
-    const names = yield* fs.readDirectory(at("."), { recursive: true });
-    const places = pipe(
-      names,
-      Arr.filter((name) => !Str.startsWith("node_modules")(name)),
-      Arr.appendAll([LOCKFILE, "."]),
-    );
-    yield* Effect.forEach(places, (place) => fs.utimes(at(place), LONG_AGO, LONG_AGO), {
-      concurrency: 1,
-    });
+const aged: Edit = Effect.fn(function* aged({ fs, at }) {
+  const names = yield* fs.readDirectory(at("."), { recursive: true });
+  const places = pipe(
+    names,
+    Arr.filter((name) => !Str.startsWith("node_modules")(name)),
+    Arr.appendAll([LOCKFILE, "."]),
+  );
+  yield* Effect.forEach(places, (place) => fs.utimes(at(place), LONG_AGO, LONG_AGO), {
+    concurrency: 1,
   });
+});
 
-/** @hime5 vpa-lintframe.test.reads-boundary.fixture */
 const fixture = inTurn(
   folder("node_modules"),
   folder("node_modules/.pnpm"),
@@ -275,43 +271,36 @@ interface Checked {
   readonly linted: readonly string[];
 }
 
-const checked = (root: string): Effect.Effect<Checked, ToolError, ToolServices> =>
-  Effect.gen(function* checkOnce() {
-    yield* Ref.set(linted, []);
-    const { findings } = yield* notes.check({
-      key: "notes",
-      root,
-      configFiles: [],
-      settings,
-      arguments: [],
-    });
-    return {
-      found: pipe(
-        findings,
-        Arr.map(({ file, message }) => `${file} ${message}`),
-      ),
-      linted: yield* Ref.get(linted),
-    };
+const checked = Effect.fn(function* checked(
+  root: string,
+): Effect.fn.Return<Checked, ToolError, ToolServices> {
+  yield* Ref.set(linted, []);
+  const { findings } = yield* notes.check({
+    key: "notes",
+    root,
+    configFiles: [],
+    settings,
+    arguments: [],
   });
+  return {
+    found: pipe(
+      findings,
+      Arr.map(({ file, message }) => `${file} ${message}`),
+    ),
+    linted: yield* Ref.get(linted),
+  };
+});
 
-/** @hime5 vpa-lintframe.test.reads-boundary.checks */
-interface Checks {
-  readonly first: Checked;
-  readonly second: Checked;
-  readonly fresh: Checked;
-}
-
-const checkedAround = (between: Edit): Effect.Effect<Checks, never, FixtureServices> =>
-  Effect.gen(function* around() {
-    const root = yield* repository;
-    const tree = yield* treeIn(root);
-    const first = yield* checked(root);
-    yield* inTurn(between, aged)(tree);
-    const second = yield* checked(root);
-    yield* removed("node_modules/.cache")(tree);
-    const fresh = yield* checked(root);
-    return { first, second, fresh };
-  }).pipe(Effect.orDie);
+const checkedAround = Effect.fn(function* checkedAround(between: Edit) {
+  const root = yield* repository;
+  const tree = yield* treeIn(root);
+  const first = yield* checked(root);
+  yield* inTurn(between, aged)(tree);
+  const second = yield* checked(root);
+  yield* removed("node_modules/.cache")(tree);
+  const fresh = yield* checked(root);
+  return { first, second, fresh };
+}, Effect.orDie);
 
 /** @hime5 vpa-lintframe.test.reads-boundary.remembers */
 const remembers = Effect.gen(function* remembers() {
@@ -332,28 +321,27 @@ const keepsWhatDidNotChange = Effect.gen(function* keepsWhatDidNotChange() {
   deepStrictEqual([second.linted, third.linted], [["b.md"], []]);
 });
 
-const looksAgainAfter = (
+const looksAgainAfter = Effect.fn(function* looksAgainAfter(
   change: Edit,
   note = "a.md",
-): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* looksAgain() {
-    const { first, second, fresh } = yield* checkedAround(change);
-    notDeepStrictEqual(second.found, first.found);
-    deepStrictEqual(second, { found: fresh.found, linted: [note] });
-  });
+): Effect.fn.Return<void, never, FixtureServices> {
+  const { first, second, fresh } = yield* checkedAround(change);
+  notDeepStrictEqual(second.found, first.found);
+  deepStrictEqual(second, { found: fresh.found, linted: [note] });
+});
 
 const looksAgainWithout = (edits: Edits): Effect.Effect<void, never, FixtureServices> =>
   Ref.set(aroundReading, edits).pipe(Effect.andThen(looksAgainAfter(nothing)));
 
-const answered = (
-  change: (own: Linted) => Linted,
-): Effect.Effect<Checked, ToolError, FixtureServices> =>
-  Effect.gen(function* changing() {
+const answered = Effect.fn(
+  function* answered(change: (own: Linted) => Linted) {
     const root = yield* repository;
     yield* Ref.set(answer, change);
     yield* checked(root);
     return yield* checked(root);
-  }).pipe(Effect.ensuring(Ref.set(answer, asFound)));
+  },
+  Effect.ensuring(Ref.set(answer, asFound)),
+);
 
 /** @hime5 vpa-lintframe.test.reads-boundary.refuses-strange-files */
 const refusesStrangeFiles = Effect.gen(function* refusesStrangeFiles() {
@@ -420,7 +408,6 @@ const CHANGES: readonly Change[] = [
   },
 ];
 
-/** @hime5 vpa-lintframe.test.reads-boundary.swap */
 const swap = inTurn(
   renamed("parts/two.txt", "kept/moving"),
   renamed("kept/other.txt", "parts/two.txt"),

@@ -15,9 +15,12 @@ const DATA_KINDS = {
   missing: {},
 } as const;
 
+/** @hime5 vpa-lintframe.readers.languages.link-forms */
+const LINK_FORMS = ["inline", "reference", "collapsed", "shortcut", "autolink", "email"] as const;
+
 /** @hime5 vpa-lintframe.readers.languages.link-values */
 const LINK_VALUES = {
-  link: ["inline", "reference", "collapsed", "shortcut", "autolink", "email"],
+  link: LINK_FORMS,
   destination: "text",
   title: "text",
   label: "text",

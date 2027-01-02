@@ -1,3 +1,4 @@
+import { VITE_CONFIG_FILE } from "@r_masseater/glossary";
 import {
   Array as Arr,
   Formatter,
@@ -8,8 +9,8 @@ import {
   pipe,
 } from "effect";
 
-import { inDirectory, isEverywhere, isGlob } from "#/overlapping-globs/index.ts";
-import type { Area } from "#/overlapping-globs/index.ts";
+import { inDirectory, isEverywhere, isGlob } from "#/compose/overlapping-globs/index.ts";
+import type { Area } from "#/compose/overlapping-globs/index.ts";
 
 import type { Kind, Verdict } from "./decide.ts";
 import { isDirect, isPart } from "./speaker.ts";
@@ -24,9 +25,6 @@ export interface Problem {
 
 /** @hime5 vpa-presets.compose.reason-blank */
 export const REASON_BLANK = "<理由>";
-
-/** @hime5 vpa-presets.compose.config-file */
-export const CONFIG_FILE = "vite.config.ts";
 
 const taggedError = Schema.TaggedError;
 
@@ -91,7 +89,7 @@ const about =
     return problem(`${Arr.join(topic.path, " › ")} ${what}`, ...texts, ...advice);
   };
 
-const configFor = ({ directory }: Speaker): string => inDirectory(directory, CONFIG_FILE);
+const configFor = ({ directory }: Speaker): string => inDirectory(directory, VITE_CONFIG_FILE);
 
 const removal = (by: Speaker): string => `${voiceText(by)}の行を消`;
 
@@ -129,7 +127,7 @@ export const problemOf =
 export const leaking = (topic: Topic, line: Line): Problem =>
   about(topic, [line])(
     "は、リポジトリ全体に効く",
-    `${configFor(line.by)} から消し、ルートの ${CONFIG_FILE} に書く`,
+    `${configFor(line.by)} から消し、ルートの ${VITE_CONFIG_FILE} に書く`,
   );
 
 export const clash = (

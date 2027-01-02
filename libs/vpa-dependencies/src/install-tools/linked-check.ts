@@ -19,24 +19,31 @@ const isInArchiveOf = (planned: Planned): ((file: string) => boolean) => {
   );
 };
 
-const isUnlinked =
-  (root: string, planned: Planned) =>
-  (bin: string): Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path> =>
-    Effect.gen(function* unlinked() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const directory = yield* binDirectory(root);
-      const target = yield* targetOf(path.join(directory, entryNameOf(bin)));
-      const isInArchive = isInArchiveOf(planned);
-      const linked = yield* target.pipe(
-        Option.filter((file) => isInArchive(toPosix(file))),
-        Option.match({
-          onNone: () => Effect.succeed(false),
-          onSome: (file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)),
-        }),
-      );
-      return !linked;
-    });
+const isUnlinked = (
+  root: string,
+  planned: Planned,
+): ((bin: string) => Effect.Effect<boolean, never, FileSystem.FileSystem | Path.Path>) =>
+  Effect.fn(function* unlinked(
+    bin: string,
+  ): Effect.fn.Return<boolean, never, FileSystem.FileSystem | Path.Path> {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* binDirectory(root);
+    const target = yield* targetOf(path.join(directory, entryNameOf(bin)));
+    const isInArchive = isInArchiveOf(planned);
+    const linked = yield* target.pipe(
+      Option.filter((file) => isInArchive(toPosix(file))),
+      Option.match({
+        onNone: () => Effect.succeed(false),
+        onSome: (file) =>
+          fs.exists(file).pipe(
+            Effect.tapError(Effect.logDebug),
+            Effect.orElseSucceed(() => false),
+          ),
+      }),
+    );
+    return !linked;
+  });
 
 const unlinkedOf =
   (root: string) =>

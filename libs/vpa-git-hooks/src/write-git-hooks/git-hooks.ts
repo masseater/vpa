@@ -27,8 +27,8 @@ const ATTRIBUTES = ".gitattributes";
 /** @hime5 vpa-git-hooks.git-hooks.ignore-file */
 const IGNORE_FILE = ".gitignore";
 
-/** @hime5 vpa-git-hooks.git-hooks.none */
-const NONE = 0;
+/** @hime5 vpa-git-hooks.git-hooks.nothing-written */
+const NOTHING_WRITTEN = 0;
 
 /** @hime5 vpa-git-hooks.git-hooks.first-pause */
 const FIRST_PAUSE = Duration.fromInputUnsafe("50 millis");
@@ -55,29 +55,32 @@ const readIfPresent = (
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
   );
 
-const removeIfWritten = (file: string): Changed =>
-  Effect.gen(function* remove() {
-    const current = yield* readIfPresent(file);
-    const written = Option.exists(current, isWritten);
-    if (written) {
-      const fs = yield* FileSystem.FileSystem;
-      yield* fs.remove(file, { force: true });
-    }
-    return written;
-  });
+const removeIfWritten: (file: string) => Changed = Effect.fn(function* removeIfWritten(
+  file: string,
+) {
+  const current = yield* readIfPresent(file);
+  const written = Option.exists(current, isWritten);
+  if (written) {
+    const fs = yield* FileSystem.FileSystem;
+    yield* fs.remove(file, { force: true });
+  }
+  return written;
+});
 
-const replace = (file: string, text: string): Changed =>
-  Effect.gen(function* replaceOne() {
-    const current = yield* readIfPresent(file);
-    if (Option.contains(current, text)) {
-      return false;
-    }
-    yield* replaceFile(file, text);
-    return true;
-  });
+const replace: (file: string, text: string) => Changed = Effect.fn(function* replace(
+  file: string,
+  text: string,
+) {
+  const current = yield* readIfPresent(file);
+  if (Option.contains(current, text)) {
+    return false;
+  }
+  yield* replaceFile(file, text);
+  return true;
+});
 
-const writeOnce = (directory: string, scripts: readonly Script[]): Changed =>
-  Effect.gen(function* once() {
+const writeOnce: (directory: string, scripts: readonly Script[]) => Changed = Effect.fn(
+  function* writeOnce(directory: string, scripts: readonly Script[]) {
     const path = yield* Path.Path;
     const names = pipe(
       scripts,
@@ -94,46 +97,51 @@ const writeOnce = (directory: string, scripts: readonly Script[]): Changed =>
       { concurrency: 1 },
     );
     return pipe([...removed, ...written], Arr.some(Boolean));
-  });
+  },
+);
 
-const writeUntilSettled = (
+const writeUntilSettled: (
   directory: string,
   scripts: readonly Script[],
   longestPause: Duration.Duration,
-): Changed =>
-  Effect.gen(function* settle() {
-    const changed = yield* writeOnce(directory, scripts);
-    if (!changed) {
-      return false;
-    }
-    const disturbed = yield* writeOnce(directory, scripts);
-    if (disturbed) {
-      const part = yield* Random.next;
-      yield* longestPause.pipe(Duration.times(part), Effect.sleep);
-      yield* writeUntilSettled(directory, scripts, Duration.times(longestPause, PAUSE_GROWTH));
-    }
-    return true;
-  });
+) => Changed = Effect.fn(function* writeUntilSettled(
+  directory: string,
+  scripts: readonly Script[],
+  longestPause: Duration.Duration,
+): Effect.fn.Return<boolean, Effect.Error<Changed>, Effect.Services<Changed>> {
+  const changed = yield* writeOnce(directory, scripts);
+  if (!changed) {
+    return false;
+  }
+  const disturbed = yield* writeOnce(directory, scripts);
+  if (disturbed) {
+    const part = yield* Random.next;
+    yield* longestPause.pipe(Duration.times(part), Effect.sleep);
+    yield* writeUntilSettled(directory, scripts, Duration.times(longestPause, PAUSE_GROWTH));
+  }
+  return true;
+});
 
 /** @internal */
-export const writeGitHooks = (
+export const writeGitHooks = Effect.fn(function* writeGitHooks(
   root: string,
   commands: Commands,
-): Effect.Effect<
+): Effect.fn.Return<
   Option.Option<number>,
   PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path
-> =>
-  Effect.gen(function* write() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = path.join(root, HOOKS_DIRECTORY);
-    const present = yield* fs.exists(directory);
-    if (!present) {
-      return Option.none();
-    }
-    const attributes = yield* readIfPresent(path.join(root, ATTRIBUTES));
-    const scripts = scriptsOf(commands, Option.exists(attributes, usesLfs));
-    const changed = yield* writeUntilSettled(directory, scripts, FIRST_PAUSE);
-    return Option.some(Bool.match(changed, { onFalse: () => NONE, onTrue: () => scripts.length }));
-  });
+> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = path.join(root, HOOKS_DIRECTORY);
+  const present = yield* fs.exists(directory);
+  if (!present) {
+    return Option.none();
+  }
+  const attributes = yield* readIfPresent(path.join(root, ATTRIBUTES));
+  const scripts = scriptsOf(commands, Option.exists(attributes, usesLfs));
+  const changed = yield* writeUntilSettled(directory, scripts, FIRST_PAUSE);
+  return Option.some(
+    Bool.match(changed, { onFalse: () => NOTHING_WRITTEN, onTrue: () => scripts.length }),
+  );
+});

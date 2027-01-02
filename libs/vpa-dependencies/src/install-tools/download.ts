@@ -58,12 +58,11 @@ export const archiveOf = (
   pinned: Option.Option<string>,
 ): Effect.Effect<Archive, VpaError, HttpClient.HttpClient> =>
   Option.match(pinned, {
-    onNone: () =>
-      Effect.gen(function* fetchFirst() {
-        const bytes = yield* fetched(planned, url);
-        const sha256 = yield* sha256Of(bytes);
-        return { sha256, bytes: Effect.succeed(bytes) };
-      }),
+    onNone: Effect.fn(function* onNone() {
+      const bytes = yield* fetched(planned, url);
+      const sha256 = yield* sha256Of(bytes);
+      return { sha256, bytes: Effect.succeed(bytes) };
+    }),
     onSome: (sha256) =>
       Effect.succeed({
         sha256,

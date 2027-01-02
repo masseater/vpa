@@ -44,21 +44,21 @@ const recordPins =
   (pins: Lock): ReturnType<ReturnType<typeof changeLock>> =>
     changeLock(root)({ pins, replaced: {} });
 
-const rootWith = (text: string): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* root() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" });
-    yield* fs.writeFileString(path.join(directory, LOCK_FILE), text);
-    return directory;
-  }).pipe(Effect.orDie);
+const rootWith = Effect.fn(function* rootWith(text: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" });
+  yield* fs.writeFileString(path.join(directory, LOCK_FILE), text);
+  return directory;
+}, Effect.orDie);
 
-const textIn = (root: string): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* text() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    return yield* fs.readFileString(path.join(root, LOCK_FILE)).pipe(Effect.orDie);
-  });
+const textIn = Effect.fn(function* textIn(
+  root: string,
+): Effect.fn.Return<string, never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return yield* fs.readFileString(path.join(root, LOCK_FILE)).pipe(Effect.orDie);
+});
 
 const messageFrom = <Value, Services>(
   effect: Effect.Effect<Value, { readonly message: string }, Services>,
@@ -153,17 +153,18 @@ const leavesALockWithoutThem = Effect.gen(function* leavesALockWithoutThem() {
   strictEqual(text, written);
 });
 
-const refuses = (damaged: string): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* refusesDamaged() {
-    const root = yield* rootWith(damaged);
-    const reading = yield* messageFrom(readLock(root));
-    const record = recordPins(root)({ "https://example.com/a": digestOf("a") });
-    const recording = yield* messageFrom(record);
-    assertTrue(Str.includes("vpa-lock.json cannot be read")(reading));
-    strictEqual(recording, reading);
-    const text = yield* textIn(root);
-    strictEqual(text, damaged);
-  });
+const refuses = Effect.fn(function* refuses(
+  damaged: string,
+): Effect.fn.Return<void, never, FixtureServices> {
+  const root = yield* rootWith(damaged);
+  const reading = yield* messageFrom(readLock(root));
+  const record = recordPins(root)({ "https://example.com/a": digestOf("a") });
+  const recording = yield* messageFrom(record);
+  assertTrue(Str.includes("vpa-lock.json cannot be read")(reading));
+  strictEqual(recording, reading);
+  const text = yield* textIn(root);
+  strictEqual(text, damaged);
+});
 
 /** @hime5 vpa-dependencies.test.lock.is-no-file */
 const isNoFile = Effect.gen(function* isNoFile() {

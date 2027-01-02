@@ -80,33 +80,29 @@ const packageIn = (directory: string, manifest: Manifest, files: Files): Files =
     (file) => `${directory}/${file}`,
   );
 
-const repositoryWith = (
-  files: Files,
-  settings: Manifest = {},
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* repository() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-attw-test-" });
-    const written = {
-      "package.json": toJson({ private: true, packageManager: "pnpm@12.29.0" }),
-      "vite.config.ts": `export default { attw: ${toJson(settings)} };\n`,
-      ...files,
-    };
-    yield* Effect.forEach(
-      Rec.toEntries(written),
-      ([file, source]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, source)));
-      },
-      { concurrency: 1 },
-    );
-    yield* spawner.exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }));
-    return root;
-  }).pipe(Effect.orDie);
+const repositoryWith = Effect.fn(function* repositoryWith(files: Files, settings: Manifest = {}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-attw-test-" });
+  const written = {
+    "package.json": toJson({ private: true, packageManager: "pnpm@12.29.0" }),
+    "vite.config.ts": `export default { attw: ${toJson(settings)} };\n`,
+    ...files,
+  };
+  yield* Effect.forEach(
+    Rec.toEntries(written),
+    ([file, source]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, source)));
+    },
+    { concurrency: 1 },
+  );
+  yield* spawner.exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }));
+  return root;
+}, Effect.orDie);
 
 const checked = (
   root: string,
@@ -449,33 +445,32 @@ const NESTED: Files = {
 const isPacking = (command: ChildProcess.Command): command is ChildProcess.StandardCommand =>
   ChildProcess.isStandardCommand(command) && command.command === "vp";
 
-const packsIn = (
+const packsIn = Effect.fn(function* packsIn(
   root: string,
-): Effect.Effect<readonly (readonly string[])[], Failure, FixtureServices> =>
-  Effect.gen(function* packs() {
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const running = yield* Ref.make<readonly string[]>([]);
-    const started = yield* Ref.make<readonly (readonly string[])[]>([]);
-    const entered = (directory: string): Effect.Effect<void, never, Scope.Scope> =>
-      Effect.acquireRelease(
-        Ref.updateAndGet(running, Arr.append(directory)).pipe(
-          Effect.flatMap((together) => Ref.update(started, Arr.append(together))),
-        ),
-        () => Ref.update(running, Arr.difference([directory])),
-      );
-    const recording = ChildProcessSpawner.make((command) =>
-      Option.liftPredicate(command, isPacking).pipe(
-        Option.map(({ options }) => entered(path.relative(root, options.cwd ?? root))),
-        Effect.transposeOption,
-        Effect.andThen(spawner.spawn(command)),
+): Effect.fn.Return<readonly (readonly string[])[], Failure, FixtureServices> {
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const running = yield* Ref.make<readonly string[]>([]);
+  const started = yield* Ref.make<readonly (readonly string[])[]>([]);
+  const entered = (directory: string): Effect.Effect<void, never, Scope.Scope> =>
+    Effect.acquireRelease(
+      Ref.updateAndGet(running, Arr.append(directory)).pipe(
+        Effect.flatMap((together) => Ref.update(started, Arr.append(together))),
       ),
+      () => Ref.update(running, Arr.difference([directory])),
     );
-    yield* checked(root).pipe(
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, recording),
-    );
-    return yield* Ref.get(started);
-  });
+  const recording = ChildProcessSpawner.make((command) =>
+    Option.liftPredicate(command, isPacking).pipe(
+      Option.map(({ options }) => entered(path.relative(root, options.cwd ?? root))),
+      Effect.transposeOption,
+      Effect.andThen(spawner.spawn(command)),
+    ),
+  );
+  yield* checked(root).pipe(
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, recording),
+  );
+  return yield* Ref.get(started);
+});
 
 /** @hime5 vpa-attw.test.attw-check.packs-a-holder-alone */
 const packsAHolderAlone = Effect.gen(function* packsAHolderAlone() {
@@ -519,30 +514,27 @@ const packedFromAnotherDirectory = Effect.gen(function* packedFromAnotherDirecto
   ]);
 });
 
-const changingAfterPacking = (
+const changingAfterPacking = Effect.fn(function* changingAfterPacking(
   root: string,
   change: Change,
-): Effect.Effect<Outcome, Failure, FixtureServices> =>
-  Effect.gen(function* changing() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const changingSpawner = ChildProcessSpawner.make((command) =>
-      spawner.spawn(command).pipe(
-        Effect.map((handle) =>
-          ChildProcessSpawner.makeHandle({
-            ...handle,
-            exitCode: handle.exitCode.pipe(
-              Effect.tap(() =>
-                Effect.when(Effect.orDie(change), Effect.succeed(isPacking(command))),
-              ),
-            ),
-          }),
-        ),
+): Effect.fn.Return<Outcome, Failure, FixtureServices> {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const changingSpawner = ChildProcessSpawner.make((command) =>
+    spawner.spawn(command).pipe(
+      Effect.map((handle) =>
+        ChildProcessSpawner.makeHandle({
+          ...handle,
+          exitCode: handle.exitCode.pipe(
+            Effect.tap(() => Effect.when(Effect.orDie(change), Effect.succeed(isPacking(command)))),
+          ),
+        }),
       ),
-    );
-    return yield* checked(root).pipe(
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, changingSpawner),
-    );
-  });
+    ),
+  );
+  return yield* checked(root).pipe(
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, changingSpawner),
+  );
+});
 
 /** @hime5 vpa-attw.test.attw-check.points-at-the-manifest */
 const pointsAtTheManifest = Effect.gen(function* pointsAtTheManifest() {

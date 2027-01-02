@@ -6,8 +6,11 @@ const WORD = 4;
 /** @hime5 vpa-lintframe.addon.words.string-words */
 const STRING_WORDS = 2;
 
-/** @hime5 vpa-lintframe.addon.words.empty */
-const EMPTY = 0;
+/** @hime5 vpa-lintframe.addon.words.absent-word */
+const ABSENT_WORD = 0;
+
+/** @hime5 vpa-lintframe.addon.words.aligned */
+const ALIGNED = 0;
 
 /** @hime5 vpa-lintframe.addon.words.length */
 const LENGTH = 1;
@@ -20,7 +23,7 @@ export const stringWords = (): number => STRING_WORDS;
 
 export const aligned = (buffer: Uint8Array): Uint8Array =>
   Option.match(
-    Option.liftPredicate(buffer, ({ byteOffset }) => byteOffset % WORD === EMPTY),
+    Option.liftPredicate(buffer, ({ byteOffset }) => byteOffset % WORD === ALIGNED),
     {
       onNone: () => Uint8Array.from(buffer),
       onSome: (value) => value,
@@ -30,7 +33,7 @@ export const aligned = (buffer: Uint8Array): Uint8Array =>
 export const wordAt =
   (words: Uint32Array) =>
   (index: number): number =>
-    words[index] ?? EMPTY;
+    words[index] ?? ABSENT_WORD;
 
 export const fieldsOf =
   (header: Uint32Array) =>

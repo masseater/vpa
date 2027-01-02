@@ -59,29 +59,30 @@ const syntaxFindings =
     );
 
 /** @internal */
-export const lintGroup =
-  ({ name, root, readers, others }: Reading) =>
-  (group: Group): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
-    Effect.gen(function* lintGroupOf() {
-      const scripts = scriptsIn(group);
-      const read = yield* Effect.forEach(
-        readersFor(readers)(scripts),
-        (reader) =>
-          Effect.map(reader.readAll(group.files), (files): FilesRead => ({ reader, files })),
-        { concurrency: 1 },
-      );
-      const files = pipe(
-        read,
-        Arr.flatMap((one) => one.files),
-      );
-      const natives = pipe(group.rules, Arr.filter(isNative));
-      const inRust = yield* nativeFindings({ root, paths: group.files, read: files })(natives);
-      const inScript = yield* Effect.forEach(scripts, treeFindings({ readers, others, read }), {
-        concurrency: 1,
-      });
-      return [
-        ...pipe(files, Arr.flatMap(syntaxFindings(name))),
-        ...inRust,
-        ...Arr.flatten(inScript),
-      ];
+export const lintGroup = ({
+  name,
+  root,
+  readers,
+  others,
+}: Reading): ((group: Group) => Effect.Effect<readonly Finding[], ToolError, ToolServices>) =>
+  Effect.fn(function* lintGroupOf(
+    group: Group,
+  ): Effect.fn.Return<readonly Finding[], ToolError, ToolServices> {
+    const scripts = scriptsIn(group);
+    const read = yield* Effect.forEach(
+      readersFor(readers)(scripts),
+      (reader) =>
+        Effect.map(reader.readAll(group.files), (files): FilesRead => ({ reader, files })),
+      { concurrency: 1 },
+    );
+    const files = pipe(
+      read,
+      Arr.flatMap((one) => one.files),
+    );
+    const natives = pipe(group.rules, Arr.filter(isNative));
+    const inRust = yield* nativeFindings({ root, paths: group.files, read: files })(natives);
+    const inScript = yield* Effect.forEach(scripts, treeFindings({ readers, others, read }), {
+      concurrency: 1,
     });
+    return [...pipe(files, Arr.flatMap(syntaxFindings(name))), ...inRust, ...Arr.flatten(inScript)];
+  });

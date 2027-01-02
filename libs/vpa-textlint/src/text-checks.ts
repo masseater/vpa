@@ -99,20 +99,21 @@ const askedAmong = (
   });
 
 /** @internal */
-export const textlintCheck = (
+export const textlintCheck: (
   context: ToolContext,
-): Effect.Effect<Outcome, ToolError, ToolServices> =>
-  Effect.gen(function* check() {
-    const { root, settings } = context;
-    const configured = yield* passesOf(root, settings);
-    const asked = yield* askedAmong(context, configured);
-    const passes = pipe(
-      asked,
-      Arr.filter(({ files }) => Arr.isReadonlyArrayNonEmpty(files)),
-    );
-    if (!Arr.isReadonlyArrayNonEmpty(passes)) {
-      return NOTHING;
-    }
-    const { lintPasses } = yield* attempt("textlint")(() => import("./lint-text/index.ts"));
-    return yield* lintPasses({ root, configured, passes });
-  });
+) => Effect.Effect<Outcome, ToolError, ToolServices> = Effect.fn(function* textlintCheck(
+  context: ToolContext,
+): Effect.fn.Return<Outcome, ToolError, ToolServices> {
+  const { root, settings } = context;
+  const configured = yield* passesOf(root, settings);
+  const asked = yield* askedAmong(context, configured);
+  const passes = pipe(
+    asked,
+    Arr.filter(({ files }) => Arr.isReadonlyArrayNonEmpty(files)),
+  );
+  if (!Arr.isReadonlyArrayNonEmpty(passes)) {
+    return NOTHING;
+  }
+  const { lintPasses } = yield* attempt("textlint")(() => import("./lint-text/index.ts"));
+  return yield* lintPasses({ root, configured, passes });
+});

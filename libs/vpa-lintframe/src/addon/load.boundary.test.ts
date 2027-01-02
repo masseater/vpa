@@ -45,26 +45,25 @@ const SOURCE = `module.exports = {
 /** @hime5 vpa-lintframe.test.load.files */
 type Files = Readonly<Record<string, string>>;
 
-const installed = (
+const installed = Effect.fn(function* installed(
   files: Files,
-): Effect.Effect<string, PlatformError.PlatformError, FixtureServices> =>
-  Effect.gen(function* install() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const made = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
-    const root = yield* fs.realPath(made);
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, text]) => {
-        const target = path.join(root, "node_modules", file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, text)));
-      },
-      { concurrency: 1, discard: true },
-    );
-    return root;
-  });
+): Effect.fn.Return<string, PlatformError.PlatformError, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const made = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
+  const root = yield* fs.realPath(made);
+  yield* Effect.forEach(
+    Rec.toEntries(files),
+    ([file, text]) => {
+      const target = path.join(root, "node_modules", file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, text)));
+    },
+    { concurrency: 1, discard: true },
+  );
+  return root;
+});
 
 const counted = (root: string, text: string): Effect.Effect<number, ToolError> =>
   callAddon({
@@ -79,17 +78,20 @@ const counted = (root: string, text: string): Effect.Effect<number, ToolError> =
     call: (addon) => addon.count(text),
   });
 
+const answerTo = Effect.fn(function* answerTo(
+  files: Files,
+  text: string,
+): Effect.fn.Return<string, PlatformError.PlatformError, FixtureServices> {
+  const root = yield* installed(files);
+  const told = yield* counted(root, text).pipe(
+    Effect.match({ onFailure: ({ message }) => message, onSuccess: String }),
+  );
+  return Str.replaceAll(`${root}/node_modules/`, "")(told);
+});
+
 const outcomeOf = (
   files: Files,
-  text = "four",
-): Effect.Effect<string, PlatformError.PlatformError, FixtureServices> =>
-  Effect.gen(function* outcome() {
-    const root = yield* installed(files);
-    const told = yield* counted(root, text).pipe(
-      Effect.match({ onFailure: ({ message }) => message, onSuccess: String }),
-    );
-    return Str.replaceAll(`${root}/node_modules/`, "")(told);
-  });
+): Effect.Effect<string, PlatformError.PlatformError, FixtureServices> => answerTo(files, "four");
 
 const firstLine = (text: string): string => pipe(Str.split(text, "\n"), Arr.headNonEmpty);
 
@@ -102,7 +104,7 @@ const platformPackage = (source: string): Files => ({
 const callsThePlatformPackage = Effect.gen(function* callsThePlatformPackage() {
   const files = platformPackage(SOURCE);
   const answered = yield* outcomeOf(files);
-  const failed = yield* outcomeOf(files, "");
+  const failed = yield* answerTo(files, "");
   deepStrictEqual([answered, failed], ["4", "アドオンが失敗した: Error: nothing to count"]);
 });
 

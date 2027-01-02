@@ -1,3 +1,4 @@
+use crate::narrow::narrow;
 use std::ops::Range;
 
 use super::kinds::{InSets, Kind, Kinds, Tag as _};
@@ -71,7 +72,7 @@ impl<K: Kind> Builder<K> {
 
     pub fn leaf(&mut self, kind: K, range: Range<usize>, parsed: Option<String>) -> u32 {
         let (parent, above) = self.top();
-        let id = self.nodes.len() as u32;
+        let id = narrow(self.nodes.len());
         self.tags.push(kind.tag());
         self.nodes.push(Node {
             kind,
@@ -96,7 +97,7 @@ impl<K: Kind> Builder<K> {
         if self.depth() > 0
             && let Some((closed, _)) = self.open.pop()
         {
-            self.nodes[closed as usize].after = self.nodes.len() as u32;
+            self.nodes[closed as usize].after = narrow(self.nodes.len());
         }
     }
 
@@ -116,7 +117,7 @@ impl<K: Kind> Builder<K> {
         while self.depth() > 0 {
             self.close();
         }
-        self.nodes[0].after = self.nodes.len() as u32;
+        self.nodes[0].after = narrow(self.nodes.len());
         Tree {
             in_order: self.nodes.is_sorted_by_key(|node| node.start),
             nodes: self.nodes,
@@ -128,7 +129,7 @@ impl<K: Kind> Builder<K> {
 
 impl<K: Kind> Tree<K> {
     pub fn iter(&self) -> impl Iterator<Item = (u32, &Node<K>)> {
-        self.nodes.iter().enumerate().map(|(i, n)| (i as u32, n))
+        self.nodes.iter().enumerate().map(|(i, n)| (narrow(i), n))
     }
 
     #[must_use]
@@ -192,7 +193,7 @@ impl<K: Kind> Tree<K> {
         } else {
             0
         };
-        (first as u32..)
+        (narrow(first)..)
             .zip(&self.nodes[first..])
             .take_while(move |(_, node)| !self.in_order || node.start <= end)
             .filter(move |(_, node)| start <= node.start && node.end <= end)
@@ -212,6 +213,6 @@ impl<K: Kind<Tag: InSets>> Tree<K> {
             .zip(&self.nodes)
             .enumerate()
             .filter(move |(_, (tag, _))| kinds.has(**tag))
-            .map(|(id, (_, node))| (id as u32, node))
+            .map(|(id, (_, node))| (narrow(id), node))
     }
 }

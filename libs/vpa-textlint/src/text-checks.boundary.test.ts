@@ -99,29 +99,25 @@ const configWith = (settings: string): string =>
     "export default { textlint: { ...modules, ...given, rules, filters, plugins } };",
   );
 
-const projectWith = (
-  settings: string,
-  files: Files,
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* project() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-textlint-" });
-    const written = { "modules.mjs": MODULES, "vite.config.ts": configWith(settings), ...files };
-    yield* Effect.forEach(
-      Rec.toEntries(written),
-      ([file, source]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, source)));
-      },
-      { concurrency: 1 },
-    );
-    yield* spawner.exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }));
-    return root;
-  }).pipe(Effect.orDie);
+const projectWith = Effect.fn(function* projectWith(settings: string, files: Files) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-textlint-" });
+  const written = { "modules.mjs": MODULES, "vite.config.ts": configWith(settings), ...files };
+  yield* Effect.forEach(
+    Rec.toEntries(written),
+    ([file, source]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, source)));
+    },
+    { concurrency: 1 },
+  );
+  yield* spawner.exitCode(ChildProcess.make("git", ["init", "-q"], { cwd: root }));
+  return root;
+}, Effect.orDie);
 
 const checked = (
   root: string,
@@ -434,27 +430,26 @@ const optionsIn = (options: unknown): string => {
 
 const isInPreset = (rule: LoadedRule): rule is RuleInPreset => rule.type === "RuleInPreset";
 
-const composedByTextlint = (
+const composedByTextlint = Effect.fn(function* composedByTextlint(
   root: string,
-): Effect.Effect<readonly string[], never, FixtureServices> =>
-  Effect.gen(function* composed() {
-    const path = yield* Path.Path;
-    const loaded = yield* Effect.promise(() =>
-      loadPackagesFromRawConfig({
-        rawConfig: { rules: { "preset-package": GIVEN } },
-        node_moduleDir: path.join(root, "node_modules"),
-      }),
-    );
-    if (!loaded.ok) {
-      return yield* Effect.die(loaded.error);
-    }
-    return pipe(
-      loaded.config.rules,
-      Arr.filter(isInPreset),
-      Arr.filter(({ options }) => options !== false),
-      Arr.map(({ ruleKey, options }) => `${ruleKey} ${optionsIn(options)}`),
-    );
-  });
+): Effect.fn.Return<readonly string[], never, FixtureServices> {
+  const path = yield* Path.Path;
+  const loaded = yield* Effect.promise(() =>
+    loadPackagesFromRawConfig({
+      rawConfig: { rules: { "preset-package": GIVEN } },
+      node_moduleDir: path.join(root, "node_modules"),
+    }),
+  );
+  if (!loaded.ok) {
+    return yield* Effect.die(loaded.error);
+  }
+  return pipe(
+    loaded.config.rules,
+    Arr.filter(isInPreset),
+    Arr.filter(({ options }) => options !== false),
+    Arr.map(({ ruleKey, options }) => `${ruleKey} ${optionsIn(options)}`),
+  );
+});
 
 /** @hime5 vpa-textlint.test.text-checks.composes-like-textlint */
 const composesLikeTextlint = Effect.gen(function* composesLikeTextlint() {

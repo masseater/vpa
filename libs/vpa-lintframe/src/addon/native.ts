@@ -71,31 +71,38 @@ const namedTwice = (rules: readonly (typeof DescribedRuleSchema.Type)[]): readon
   );
 
 /** @internal */
-export const loadNativePlugin = (
+export const loadNativePlugin: (
   url: string,
-): Effect.Effect<
+) => Effect.Effect<
   { readonly rules: Readonly<Record<string, NativeRule>> },
   ToolError,
   ToolServices
-> =>
-  Effect.gen(function* load() {
-    const file = yield* addonFileFor(url);
-    const addon = yield* openPlugin(file);
-    yield* refuseOtherLine(file, addon.vpaLintframeVersion());
-    const described = yield* Schema.decodeEffect(DescribedSchema)(addon.rules()).pipe(
-      Effect.mapError(toolFailed(file)),
-      Effect.filterOrFail(
-        (rules) => Arr.isReadonlyArrayEmpty(namedTwice(rules)),
-        (rules) =>
-          checksFailed(
-            `${file} は同じ名前のルールを 2 つ以上持っている: ${Arr.join(namedTwice(rules), ", ")}`,
-          ),
-      ),
-    );
-    const rules = pipe(described, Arr.map(ruleOf(addon, file)));
-    return { rules: Rec.fromEntries(rules) };
-  });
+> = Effect.fn(function* loadNativePlugin(
+  url: string,
+): Effect.fn.Return<
+  { readonly rules: Readonly<Record<string, NativeRule>> },
+  ToolError,
+  ToolServices
+> {
+  const file = yield* addonFileFor(url);
+  const addon = yield* openPlugin(file);
+  yield* refuseOtherLine(file, addon.vpaLintframeVersion());
+  const described = yield* Schema.decodeEffect(DescribedSchema)(addon.rules()).pipe(
+    Effect.mapError(toolFailed(file)),
+    Effect.filterOrFail(
+      (rules) => Arr.isReadonlyArrayEmpty(namedTwice(rules)),
+      (rules) =>
+        checksFailed(
+          `${file} は同じ名前のルールを 2 つ以上持っている: ${Arr.join(namedTwice(rules), ", ")}`,
+        ),
+    ),
+  );
+  const rules = pipe(described, Arr.map(ruleOf(addon, file)));
+  return { rules: Rec.fromEntries(rules) };
+});
 
 /** @stability experimental */
-export const isNativeRule = (rule: unknown): rule is NativeRule =>
-  Predicate.hasProperty(rule, "native") && Predicate.isObject(rule.native);
+export const isNativeRule: Predicate.Refinement<unknown, NativeRule> = Predicate.compose(
+  Predicate.hasProperty("native"),
+  (rule): rule is NativeRule => Predicate.isObject(rule.native),
+);

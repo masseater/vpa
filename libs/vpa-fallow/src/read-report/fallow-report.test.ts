@@ -19,8 +19,8 @@ import type { Ran, Read } from "./fallow-report.ts";
 
 type Finding = Read["results"][number];
 
-/** @hime5 vpa-fallow.test.fallow-report.result */
-interface Result {
+/** @hime5 vpa-fallow.test.fallow-report.given-result */
+interface GivenResult {
   readonly rule: string;
   readonly level: string;
   readonly file: string;
@@ -54,7 +54,7 @@ interface Plan {
   readonly text: string;
   readonly args: readonly string[];
   readonly entries: string;
-  readonly results: readonly Result[];
+  readonly results: readonly GivenResult[];
   readonly gates: readonly Gate[];
   readonly kinds: readonly string[];
   readonly limits: readonly Limit[];
@@ -186,7 +186,7 @@ const ABOUT_CLASSES = ["usedClassMembers", "ignoreDecorators"];
 const isErrorLevel = (level: string): boolean => level === "error" || level === ABSENT;
 
 /** @hime5 vpa-fallow.test.fallow-report.counted */
-const COUNTED: Readonly<Record<string, (result: Result) => boolean>> = {
+const COUNTED: Readonly<Record<string, (result: GivenResult) => boolean>> = {
   "error-severity-findings": ({ level }) => isErrorLevel(level),
   "health-findings": ({ level }) => isErrorLevel(level),
   "health-coverage-gaps": ({ rule }) => Arr.contains(UNTESTED, rule),
@@ -297,7 +297,7 @@ const REGIONS: Readonly<Record<string, object>> = {
   [COLUMN]: { startLine: 3, startColumn: 5 },
 };
 
-const locatedAt = ({ file, place }: Result): object => {
+const locatedAt = ({ file, place }: GivenResult): object => {
   const artifactLocation = pipe(
     written(file),
     Option.map((path) => ({ uri: encodeURI(path) })),
@@ -426,7 +426,7 @@ const failedGates = (plan: Plan): readonly string[] =>
   );
 
 const countsAt =
-  (result: Result) =>
+  (result: GivenResult) =>
   (gate: string): boolean =>
     pipe(
       Rec.get(COUNTED, gate),
@@ -444,7 +444,7 @@ const PLACE_TEXTS: Readonly<Record<string, string>> = {
 };
 
 const reportedText = (
-  { rule, file, place }: Pick<Result, "file" | "place" | "rule">,
+  { rule, file, place }: Pick<GivenResult, "file" | "place" | "rule">,
   message: string,
 ): string => {
   const path = pipe(
@@ -654,7 +654,7 @@ const reachedAmong =
       Arr.map(({ name }) => name),
     );
 
-const clone = (level: string): Result => ({
+const clone = (level: string): GivenResult => ({
   rule: CLONE,
   level,
   file: "src/[id]/b.ts",
@@ -664,7 +664,7 @@ const clone = (level: string): Result => ({
 /** @hime5 vpa-fallow.test.fallow-report.gaps */
 const GAPS = pipe(
   UNTESTED,
-  Arr.map((rule): Result => ({ rule, level: "warning", file: "src/a.ts", place: LINE })),
+  Arr.map((rule): GivenResult => ({ rule, level: "warning", file: "src/a.ts", place: LINE })),
 );
 
 /** @hime5 vpa-fallow.test.fallow-report.results-law */

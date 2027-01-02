@@ -39,8 +39,11 @@ const UNNAMED = "";
 /** @hime5 vpa-skills.test.select.names */
 const NAMES = ["alpha", "beta", "gamma"];
 
-/** @hime5 vpa-skills.test.select.single */
-const SINGLE = 1;
+/** @hime5 vpa-skills.test.select.fewest-chosen */
+const FEWEST_CHOSEN = 1;
+
+/** @hime5 vpa-skills.test.select.unshared-count */
+const UNSHARED_COUNT = 1;
 
 /** @hime5 vpa-skills.test.select.plan */
 interface Plan {
@@ -66,10 +69,10 @@ const someFolders = shuffledSubarray([...EVERY_FOLDER], { maxLength: DIRECTORIES
 );
 
 /** @hime5 vpa-skills.test.select.some-roots */
-const someRoots = shuffledSubarray([...ROOTS], { minLength: SINGLE, maxLength: MOST_ROOTS });
+const someRoots = shuffledSubarray([...ROOTS], { minLength: FEWEST_CHOSEN, maxLength: MOST_ROOTS });
 
 /** @hime5 vpa-skills.test.select.some-names */
-const someNames = shuffledSubarray([...NAMES, "missing"], { minLength: SINGLE });
+const someNames = shuffledSubarray([...NAMES, "missing"], { minLength: FEWEST_CHOSEN });
 
 /** @hime5 vpa-skills.test.select.selection */
 const selection = option(someNames).map((names): SkillSelection => {
@@ -128,7 +131,7 @@ const wholeOf = (taken: readonly FoundSkill[]): string => {
     taken,
     Arr.groupBy(({ name }) => name),
     Rec.toEntries,
-    Arr.filter(([, group]) => group.length > SINGLE),
+    Arr.filter(([, group]) => group.length > UNSHARED_COUNT),
     Arr.map(([name, group]) => {
       const directories = pipe(
         group,

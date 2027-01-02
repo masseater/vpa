@@ -46,44 +46,40 @@ const afterReading = Ref.makeUnsafe<Edit>(Effect.void);
 
 const once = (edit: Ref.Ref<Edit>): Edit => Ref.getAndSet(edit, Effect.void).pipe(Effect.flatten);
 
-const originOf = (
+const originOf = Effect.fn(function* originOf(
   root: string,
   file: string,
-): Effect.Effect<string, never, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* origin() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const place = path.join(root, file);
-    const text = yield* fs.readFileString(place).pipe(Effect.orDie);
-    const target = yield* Effect.option(fs.readLink(place));
-    return Option.match(target, {
-      onNone: () => `says ${Str.trim(text)}`,
-      onSome: (to) => `leads to ${to}, which says ${Str.trim(text)}`,
-    });
+): Effect.fn.Return<string, never, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const place = path.join(root, file);
+  const text = yield* fs.readFileString(place).pipe(Effect.orDie);
+  const target = yield* fs.readLink(place).pipe(Effect.tapError(Effect.logDebug), Effect.option);
+  return Option.match(target, {
+    onNone: () => `says ${Str.trim(text)}`,
+    onSome: (to) => `leads to ${to}, which says ${Str.trim(text)}`,
   });
+});
 
-const lint = ({
+const lint = Effect.fn(function* lint({
   root,
   groups,
-}: LintCall): Effect.Effect<readonly Finding[], ToolError, ToolServices> =>
-  Effect.gen(function* lintNotes() {
-    const files = pipe(
-      groups,
-      Arr.flatMap((group) => group.files),
-    );
-    yield* Ref.update(linted, Arr.appendAll(files));
-    yield* once(beforeReading);
-    const findings = yield* Effect.forEach(
-      files,
-      (file) =>
-        originOf(root, file).pipe(
-          Effect.map((message) => ({ rule: "notes/origin", file, message })),
-        ),
-      { concurrency: 1 },
-    );
-    yield* once(afterReading);
-    return findings;
-  });
+}: LintCall): Effect.fn.Return<readonly Finding[], ToolError, ToolServices> {
+  const files = pipe(
+    groups,
+    Arr.flatMap((group) => group.files),
+  );
+  yield* Ref.update(linted, Arr.appendAll(files));
+  yield* once(beforeReading);
+  const findings = yield* Effect.forEach(
+    files,
+    (file) =>
+      originOf(root, file).pipe(Effect.map((message) => ({ rule: "notes/origin", file, message }))),
+    { concurrency: 1 },
+  );
+  yield* once(afterReading);
+  return findings;
+});
 
 /** @hime5 vpa-lintframe.test.looks.notes */
 const notes = defineLinter<RuleMeta, typeof OwnSchema.fields>({
@@ -113,16 +109,18 @@ interface Tree {
   readonly at: (file: string) => string;
 }
 
-const edited = (
+const edited: (
   root: string,
   edit: (tree: Tree) => Effect.Effect<unknown, PlatformError.PlatformError>,
-): Edit =>
-  Effect.gen(function* editing() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const at = (file: string): string => path.join(root, file);
-    yield* edit({ fs, at }).pipe(Effect.orDie);
-  });
+) => Edit = Effect.fn(function* edited(
+  root: string,
+  edit: (tree: Tree) => Effect.Effect<unknown, PlatformError.PlatformError>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const at = (file: string): string => path.join(root, file);
+  yield* edit({ fs, at }).pipe(Effect.orDie);
+});
 
 const age = (root: string, files: readonly string[]): Edit =>
   edited(root, ({ fs, at }) =>
@@ -143,63 +141,54 @@ interface Given {
   readonly links?: Readonly<Record<string, string>>;
 }
 
-const repository = ({ files, links = {} }: Given): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
-    yield* fs.makeDirectory(path.join(root, "node_modules/.pnpm"), { recursive: true });
-    yield* fs.makeDirectory(path.join(root, "texts"));
-    yield* Effect.forEach(
-      [...Rec.toEntries(files), [LOCKFILE, ""] as const],
-      ([file, text]) => fs.writeFileString(path.join(root, file), text),
-      { concurrency: 1 },
-    );
-    yield* Effect.forEach(Rec.toEntries(links), ([file, target]) => pointed(root, file, target), {
-      concurrency: 1,
-    });
-    yield* run("git", ["init", "-q"], { cwd: root });
-    yield* age(root, [...Rec.keys(files), LOCKFILE, "texts", "."]);
-    return root;
-  }).pipe(Effect.orDie);
+const repository = Effect.fn(function* repository({ files, links = {} }: Given) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
+  yield* fs.makeDirectory(path.join(root, "node_modules/.pnpm"), { recursive: true });
+  yield* fs.makeDirectory(path.join(root, "texts"));
+  yield* Effect.forEach(
+    [...Rec.toEntries(files), [LOCKFILE, ""] as const],
+    ([file, text]) => fs.writeFileString(path.join(root, file), text),
+    { concurrency: 1 },
+  );
+  yield* Effect.forEach(Rec.toEntries(links), ([file, target]) => pointed(root, file, target), {
+    concurrency: 1,
+  });
+  yield* run("git", ["init", "-q"], { cwd: root });
+  yield* age(root, [...Rec.keys(files), LOCKFILE, "texts", "."]);
+  return root;
+}, Effect.orDie);
 
-/** @hime5 vpa-lintframe.test.looks.checked */
-interface Checked {
-  readonly found: readonly string[];
-  readonly linted: readonly string[];
-}
+const checked = Effect.fn(function* checked(root: string) {
+  yield* Ref.set(linted, []);
+  const { findings } = yield* notes.check({
+    key: "notes",
+    root,
+    configFiles: [],
+    settings,
+    arguments: [],
+  });
+  return {
+    found: pipe(
+      findings,
+      Arr.map(({ file, message }) => `${file} ${message}`),
+    ),
+    linted: yield* Ref.get(linted),
+  };
+}, Effect.orDie);
 
-const checked = (root: string): Effect.Effect<Checked, never, ToolServices> =>
-  Effect.gen(function* checkOnce() {
-    yield* Ref.set(linted, []);
-    const { findings } = yield* notes.check({
-      key: "notes",
-      root,
-      configFiles: [],
-      settings,
-      arguments: [],
-    });
-    return {
-      found: pipe(
-        findings,
-        Arr.map(({ file, message }) => `${file} ${message}`),
-      ),
-      linted: yield* Ref.get(linted),
-    };
-  }).pipe(Effect.orDie);
-
-const foundAfter = (
+const foundAfter = Effect.fn(function* foundAfter(
   given: Given,
   change: (root: string) => Edit,
-): Effect.Effect<readonly string[], never, FixtureServices> =>
-  Effect.gen(function* changing() {
-    const root = yield* repository(given);
-    yield* checked(root);
-    yield* change(root);
-    yield* age(root, ["."]);
-    const { found } = yield* checked(root);
-    return found;
-  });
+): Effect.fn.Return<readonly string[], never, FixtureServices> {
+  const root = yield* repository(given);
+  yield* checked(root);
+  yield* change(root);
+  yield* age(root, ["."]);
+  const { found } = yield* checked(root);
+  return found;
+});
 
 /** @hime5 vpa-lintframe.test.looks.remembers-links */
 const remembersLinks = Effect.gen(function* remembersLinks() {

@@ -82,46 +82,43 @@ const findingsOf = (
   return pipe(shown, Arr.map(findingOf(file, isOwnText)));
 };
 
-const lintWith = (
+const lintWith = Effect.fn(function* lintWith(
   { root, options }: Linter,
   plugin: Plugin,
   file: string,
-): Effect.Effect<Findings, ToolError, Files> =>
-  Effect.gen(function* lint() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const target = path.join(root, file);
-    const document = yield* fs
-      .readFile(target)
-      .pipe(Effect.map((bytes) => documentOf(file, bytes)));
-    const ext = path.extname(file);
-    const watched = watching(plugin, ext);
-    const { messages } = yield* attempt("textlint")(() =>
-      new TextlintKernel().lintText(document.text, {
-        ...options,
-        ext,
-        filePath: target,
-        plugins: [watched.plugin],
-        filterRules: [...(options.filterRules ?? []), watched.filterRule],
-      }),
-    );
-    return findingsOf(document, watched, messages);
-  });
+): Effect.fn.Return<Findings, ToolError, Files> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const target = path.join(root, file);
+  const document = yield* fs.readFile(target).pipe(Effect.map((bytes) => documentOf(file, bytes)));
+  const ext = path.extname(file);
+  const watched = watching(plugin, ext);
+  const { messages } = yield* attempt("textlint")(() =>
+    new TextlintKernel().lintText(document.text, {
+      ...options,
+      ext,
+      filePath: target,
+      plugins: [watched.plugin],
+      filterRules: [...(options.filterRules ?? []), watched.filterRule],
+    }),
+  );
+  return findingsOf(document, watched, messages);
+});
 
 /** @internal */
-export const lintFile =
-  (linter: Linter) =>
-  (file: string): Effect.Effect<Findings, ToolError, Files> =>
-    Effect.gen(function* lint() {
-      const path = yield* Path.Path;
-      const plugin = linter.descriptor.findPluginDescriptorWithExt(path.extname(file));
-      if (Predicate.isUndefined(plugin)) {
-        const extensions = Arr.join(linter.descriptor.availableExtensions, ", ");
-        return refused(
-          file,
-          "no-plugin",
-          `No textlint plugin reads this file, so no rule ran on it. The plugins read ${extensions}.`,
-        );
-      }
-      return yield* lintWith(linter, plugin, file);
-    });
+export const lintFile = (
+  linter: Linter,
+): ((file: string) => Effect.Effect<Findings, ToolError, Files>) =>
+  Effect.fn(function* lint(file: string): Effect.fn.Return<Findings, ToolError, Files> {
+    const path = yield* Path.Path;
+    const plugin = linter.descriptor.findPluginDescriptorWithExt(path.extname(file));
+    if (Predicate.isUndefined(plugin)) {
+      const extensions = Arr.join(linter.descriptor.availableExtensions, ", ");
+      return refused(
+        file,
+        "no-plugin",
+        `No textlint plugin reads this file, so no rule ran on it. The plugins read ${extensions}.`,
+      );
+    }
+    return yield* lintWith(linter, plugin, file);
+  });

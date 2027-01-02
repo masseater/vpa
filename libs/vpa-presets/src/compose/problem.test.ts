@@ -805,7 +805,7 @@ oracleProperty({
     "src/compose/settle.ts#leaksIn",
     "src/compose/settle.ts#isKnownAtRoot",
     "src/compose/bans.ts#dependencyTopics",
-    "src/compose/bans.ts#fileTopics",
+    "src/compose/file-bans.ts#fileTopics",
     "src/compose/sources.ts#readSources",
     "src/define-preset.ts#definePreset",
     "src/define-preset.ts#isPreset",

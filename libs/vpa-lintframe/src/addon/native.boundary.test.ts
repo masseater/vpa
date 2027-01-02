@@ -138,29 +138,31 @@ const expected =
 /** @hime5 vpa-lintframe.test.native.answers-as-counted */
 const answersAsCounted = Effect.gen(function* answersAsCounted() {
   const addon = yield* addonOf(PLUGIN);
-  assert(
-    property(caseArb, ({ texts, calls }) => {
-      const files = pipe(
-        texts,
-        Arr.map((text, index) => ({ path: `${String(index)}.md`, text })),
-      );
-      const wanted = pipe(calls, Arr.map(expected(files)));
-      return pipe(
-        jsonOf({ root: "/r", files, read: {} }),
-        Option.product(jsonOf(calls)),
-        Option.flatMap(([given, asked]) =>
-          answerOf(addon.check(new TextEncoder().encode(given), asked)),
-        ),
-        Option.match({
-          onNone: () => false,
-          onSome: (answer) => {
-            deepStrictEqual(answer, { findings: wanted });
-            return true;
-          },
-        }),
-      );
-    }),
-    { numRuns: RUNS },
+  yield* Effect.promise(() =>
+    assert(
+      property(caseArb, ({ texts, calls }) => {
+        const files = pipe(
+          texts,
+          Arr.map((text, index) => ({ path: `${String(index)}.md`, text })),
+        );
+        const wanted = pipe(calls, Arr.map(expected(files)));
+        return pipe(
+          jsonOf({ root: "/r", files, read: {} }),
+          Option.product(jsonOf(calls)),
+          Option.flatMap(([given, asked]) =>
+            answerOf(addon.check(new TextEncoder().encode(given), asked)),
+          ),
+          Option.match({
+            onNone: () => false,
+            onSome: (answer) => {
+              deepStrictEqual(answer, { findings: wanted });
+              return true;
+            },
+          }),
+        );
+      }),
+      { numRuns: RUNS },
+    ),
   );
 });
 

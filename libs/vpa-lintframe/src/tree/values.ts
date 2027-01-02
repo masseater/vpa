@@ -8,8 +8,8 @@ import type { TreeView } from "./view.ts";
 /** @hime5 vpa-lintframe.tree.values.value-words */
 const VALUE_WORDS = 2;
 
-/** @hime5 vpa-lintframe.tree.values.second */
-const SECOND = 1;
+/** @hime5 vpa-lintframe.tree.values.word-after */
+const WORD_AFTER = 1;
 
 /** @hime5 vpa-lintframe.tree.values.start */
 const START = 0;
@@ -20,10 +20,12 @@ const SET = 1;
 /** @hime5 vpa-lintframe.tree.values.absent */
 const ABSENT = 4_294_967_295;
 
-/** @hime5 vpa-lintframe.tree.values.value */
-type Value = NodeIn<KindTable>["data"][string];
+/** @hime5 vpa-lintframe.tree.values.node-value */
+type NodeValue = NodeIn<KindTable>["data"][string];
 
 type Type = Shape[1][number][1];
+
+type PlainType = Exclude<Type, { readonly optional: unknown }>;
 
 /** @hime5 vpa-lintframe.tree.values.words */
 interface Words {
@@ -37,58 +39,58 @@ export interface ValueSource {
   readonly nodeAt: (id: number) => NodeIn<KindTable>;
 }
 
-/** @hime5 vpa-lintframe.tree.values.number */
-const numberWords = new Uint32Array(VALUE_WORDS);
-
-/** @hime5 vpa-lintframe.tree.values.number-read */
-const numberRead = new Float64Array(numberWords.buffer);
-
-const numberOf = ({ first, second }: Words): number => {
-  numberWords.set([first, second]);
-  return numberRead.at(START) ?? Number.NaN;
-};
+const numberOf = ({ first, second }: Words): number =>
+  new Float64Array(Uint32Array.of(first, second).buffer).at(START) ?? Number.NaN;
 
 const isAbsent = ({ first, second }: Words): boolean => first === ABSENT && second === ABSENT;
 
-const valueOf = ({ view, nodeAt }: ValueSource, type: Type, words: Words): Value => {
+const plainOf = (
+  { view, nodeAt }: ValueSource,
+  type: PlainType,
+  words: Words,
+): Option.Option<NodeValue> => {
   const { first, second } = words;
+  switch (type) {
+    case "number": {
+      return Option.some(numberOf(words));
+    }
+    case "flag": {
+      return Option.some(first === SET);
+    }
+    case "text": {
+      return Option.some(view.slice(first, first + second));
+    }
+    case "node": {
+      return Option.some(nodeAt(first));
+    }
+    default: {
+      return Option.fromUndefinedOr(type[first]);
+    }
+  }
+};
+
+const valueOf = (source: ValueSource, type: Type, words: Words): Option.Option<NodeValue> => {
   if (typeof type === "object" && "optional" in type) {
     return pipe(
       Option.liftPredicate(words, Predicate.not(isAbsent)),
-      Option.map((given) => valueOf({ view, nodeAt }, type.optional, given)),
-      Option.getOrUndefined,
+      Option.flatMap((given) => plainOf(source, type.optional, given)),
     );
   }
-  switch (type) {
-    case "number": {
-      return numberOf(words);
-    }
-    case "flag": {
-      return first === SET;
-    }
-    case "text": {
-      return view.slice(first, first + second);
-    }
-    case "node": {
-      return nodeAt(first);
-    }
-    default: {
-      return type[first];
-    }
-  }
+  return plainOf(source, type, words);
 };
 
 export const valuesAt = (
   source: ValueSource,
   [, values]: Shape,
   from: number,
-): Readonly<Record<string, Value>> => {
+): Readonly<Record<string, NodeValue>> => {
   const word = wordAt(source.view.values);
   return pipe(
     values,
-    Arr.map(([name, type], index): readonly [string, Value] => {
+    Arr.map(([name, type], index): readonly [string, NodeValue] => {
       const at = from + index * VALUE_WORDS;
-      return [name, valueOf(source, type, { first: word(at), second: word(at + SECOND) })];
+      const value = valueOf(source, type, { first: word(at), second: word(at + WORD_AFTER) });
+      return [name, Option.getOrUndefined(value)];
     }),
     Rec.fromEntries,
   );

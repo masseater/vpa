@@ -108,39 +108,38 @@ interface Ran {
   readonly printed: string;
 }
 
-const running =
-  (command: ReturnType<typeof commandOf>) =>
-  (line: string): Effect.Effect<Ran, never, Services> =>
-    Effect.gen(function* run() {
-      const before = yield* TestConsole.logLines;
-      const args = pipe(Str.split(line, " "), Arr.filter(Str.isNonEmpty));
-      const refused = yield* Command.runWith(command, { version: "0.0.0" })(args).pipe(
-        Effect.as<readonly string[]>([]),
-        Effect.catchTags({
-          ShowHelp: ({ errors }) =>
-            Effect.succeed(
-              pipe(
-                errors,
-                Arr.map(({ _tag }) => _tag),
-              ),
+const running = (
+  command: ReturnType<typeof commandOf>,
+): ((line: string) => Effect.Effect<Ran, never, Services>) =>
+  Effect.fn(function* run(line: string) {
+    const before = yield* TestConsole.logLines;
+    const args = pipe(Str.split(line, " "), Arr.filter(Str.isNonEmpty));
+    const refused = yield* Command.runWith(command, { version: "0.0.0" })(args).pipe(
+      Effect.as<readonly string[]>([]),
+      Effect.catchTags({
+        ShowHelp: ({ errors }) =>
+          Effect.succeed(
+            pipe(
+              errors,
+              Arr.map(({ _tag }) => _tag),
             ),
-          FindingsReported: () => Effect.succeed([]),
-        }),
-      );
-      const lines = yield* TestConsole.logLines;
-      const printed = pipe(lines, Arr.drop(before.length), Arr.map(String), Arr.join("\n"));
-      return { refused, printed };
-    }).pipe(Effect.orDie);
+          ),
+        FindingsReported: () => Effect.succeed([]),
+      }),
+    );
+    const lines = yield* TestConsole.logLines;
+    const printed = pipe(lines, Arr.drop(before.length), Arr.map(String), Arr.join("\n"));
+    return { refused, printed };
+  }, Effect.orDie);
 
-const ranBy = (
+const ranBy = Effect.fn(function* ranBy(
   command: ReturnType<typeof commandOf>,
   lines: readonly string[],
-): Effect.Effect<readonly (readonly string[])[], never, Services> =>
-  Effect.gen(function* record() {
-    yield* Ref.set(runs, []);
-    yield* Effect.forEach(lines, running(command), { concurrency: 1, discard: true });
-    return yield* Ref.get(runs);
-  });
+): Effect.fn.Return<readonly (readonly string[])[], never, Services> {
+  yield* Ref.set(runs, []);
+  yield* Effect.forEach(lines, running(command), { concurrency: 1, discard: true });
+  return yield* Ref.get(runs);
+});
 
 /** @hime5 vpa.test.command-line.undeclared */
 const UNDECLARED: Readonly<Record<string, readonly string[]>> = {

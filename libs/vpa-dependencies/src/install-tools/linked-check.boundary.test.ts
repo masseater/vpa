@@ -51,13 +51,12 @@ const targetAt = (root: string, version: string): Effect.Effect<string, never, F
 const link = (root: string, target: string): Effect.Effect<void, never, FixtureServices> =>
   linkExecutables(root)([{ name: "demo", target, isLinked: false }]).pipe(Effect.orDie);
 
-const write = (file: string): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* writeFile() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* fs.makeDirectory(path.dirname(file), { recursive: true });
-    yield* fs.writeFileString(file, "#!/bin/sh\n");
-  }).pipe(Effect.orDie);
+const write = Effect.fn(function* write(file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+  yield* fs.writeFileString(file, "#!/bin/sh\n");
+}, Effect.orDie);
 
 /** @hime5 vpa-dependencies.test.linked-check.flags-missing-link */
 const flagsMissingLink = Effect.gen(function* flagsMissingLink() {

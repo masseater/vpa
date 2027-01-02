@@ -117,19 +117,20 @@ const openLanguages = openAddon({
   madeBy: "languages!",
 });
 
-const loadAddon = (url: string): Effect.Effect<LoadedAddon, ToolError, ToolServices> =>
-  Effect.gen(function* load() {
-    const file = yield* addonFileFor(url);
-    const addon = yield* openLanguages(file);
-    const { version, languages: offered } = yield* Effect.try({
-      try: () => addon.languages(),
-      catch: toolFailed(file),
-    }).pipe(Effect.flatMap(Schema.decodeEffect(OfferedSchema)), Effect.mapError(toolFailed(file)));
-    yield* refuseOtherLine(file, version);
-    const found = { file, addon, offered };
-    loaded.set(url, found);
-    return found;
-  });
+const loadAddon = Effect.fn(function* loadAddon(
+  url: string,
+): Effect.fn.Return<LoadedAddon, ToolError, ToolServices> {
+  const file = yield* addonFileFor(url);
+  const addon = yield* openLanguages(file);
+  const { version, languages: offered } = yield* Effect.try({
+    try: () => addon.languages(),
+    catch: toolFailed(file),
+  }).pipe(Effect.flatMap(Schema.decodeEffect(OfferedSchema)), Effect.mapError(toolFailed(file)));
+  yield* refuseOtherLine(file, version);
+  const found = { file, addon, offered };
+  loaded.set(url, found);
+  return found;
+});
 
 const addonOf = (url: string): Effect.Effect<LoadedAddon, ToolError, ToolServices> =>
   pipe(
@@ -200,34 +201,35 @@ const misfitsIn = (
 };
 
 /** @internal */
-export const loadLanguage = (
+export const loadLanguage: (
   language: TreeLanguage,
-): Effect.Effect<LoadedLanguage, ToolError, ToolServices> =>
-  Effect.gen(function* load() {
-    const { file, addon, offered } = yield* addonOf(language.native);
-    const described = yield* pipe(
-      offered,
-      Arr.findFirst(({ name }) => name === language.name),
-      Effect.fromOption,
-      Effect.mapError(() =>
-        checksFailed(
-          `${file} に言語 ${language.name} が無い`,
-          pipe(
-            offered,
-            Arr.map(({ name }) => name),
-          ),
+) => Effect.Effect<LoadedLanguage, ToolError, ToolServices> = Effect.fn(function* loadLanguage(
+  language: TreeLanguage,
+): Effect.fn.Return<LoadedLanguage, ToolError, ToolServices> {
+  const { file, addon, offered } = yield* addonOf(language.native);
+  const described = yield* pipe(
+    offered,
+    Arr.findFirst(({ name }) => name === language.name),
+    Effect.fromOption,
+    Effect.mapError(() =>
+      checksFailed(
+        `${file} に言語 ${language.name} が無い`,
+        pipe(
+          offered,
+          Arr.map(({ name }) => name),
         ),
       ),
+    ),
+  );
+  const misfits = misfitsIn(language, described);
+  if (Arr.isReadonlyArrayNonEmpty(misfits)) {
+    return yield* checksFailed(
+      `言語 ${language.name} の nativeLanguage が ${file} と合わない`,
+      misfits,
     );
-    const misfits = misfitsIn(language, described);
-    if (Arr.isReadonlyArrayNonEmpty(misfits)) {
-      return yield* checksFailed(
-        `言語 ${language.name} の nativeLanguage が ${file} と合わない`,
-        misfits,
-      );
-    }
-    return { name: language.name, file, addon, shapes: described.kinds };
-  });
+  }
+  return { name: language.name, file, addon, shapes: described.kinds };
+});
 
 /** @internal */
 export const loadLanguagesOf = (

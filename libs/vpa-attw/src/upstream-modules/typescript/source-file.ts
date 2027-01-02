@@ -1,0 +1,92 @@
+import { Option } from "effect";
+import { ScriptKind } from "tsrs/ast";
+import type { Node, SourceFile } from "tsrs/ast";
+import { isSourceFile } from "tsrs/ast/is";
+
+import { dual2 } from "#/upstream-modules/typescript/dual.ts";
+
+import type { PackageJsonInfo, ResolutionMode } from "./resolution/index.ts";
+
+/** @hime5 vpa-attw.source-file.file-info */
+interface FileInfo {
+  readonly impliedNodeFormat: Option.Option<ResolutionMode>;
+  readonly packageJsonScope: Option.Option<PackageJsonInfo>;
+  readonly imports: readonly Node[];
+  readonly moduleAugmentations: readonly Node[];
+}
+
+/** @hime5 vpa-attw.source-file.infos */
+const infos = new WeakMap<SourceFile, FileInfo>();
+
+/** @hime5 vpa-attw.source-file.unset-descriptor */
+const UNSET = Object.freeze({
+  writable: true,
+  configurable: true,
+  enumerable: true,
+});
+
+export const attachFileInfo = dual2(
+  (sourceFile: SourceFile, impliedNodeFormat: Option.Option<ResolutionMode>): SourceFile => {
+    infos.set(sourceFile, {
+      impliedNodeFormat,
+      packageJsonScope: Option.none(),
+      imports: sourceFile.imports,
+      moduleAugmentations: sourceFile.moduleAugmentations,
+    });
+    Object.defineProperty(sourceFile, "imports", UNSET);
+    Object.defineProperty(sourceFile, "moduleAugmentations", UNSET);
+    return sourceFile;
+  },
+);
+
+const infoOf = (sourceFile: SourceFile): Option.Option<FileInfo> =>
+  Option.fromNullishOr(infos.get(sourceFile));
+
+export const impliedNodeFormatOf = (sourceFile: SourceFile): Option.Option<ResolutionMode> =>
+  Option.flatMap(infoOf(sourceFile), (info) => info.impliedNodeFormat);
+
+export const packageJsonScopeOf = (sourceFile: SourceFile): Option.Option<PackageJsonInfo> =>
+  Option.flatMap(infoOf(sourceFile), (info) => info.packageJsonScope);
+
+export const setPackageJsonScope = dual2(
+  (sourceFile: SourceFile, scope: Option.Option<PackageJsonInfo>): void => {
+    Option.map(infoOf(sourceFile), (info) =>
+      infos.set(sourceFile, { ...info, packageJsonScope: scope }),
+    );
+  },
+);
+
+export const collectExternalModuleReferences = (sourceFile: SourceFile): SourceFile => {
+  Option.map(infoOf(sourceFile), (info) => {
+    Object.defineProperty(sourceFile, "imports", { ...UNSET, value: info.imports });
+    Object.defineProperty(sourceFile, "moduleAugmentations", {
+      ...UNSET,
+      value: info.moduleAugmentations,
+    });
+    return info;
+  });
+  return sourceFile;
+};
+
+export const importsOf = (sourceFile: SourceFile): readonly Node[] =>
+  Option.match(infoOf(sourceFile), {
+    onNone: () => sourceFile.imports,
+    onSome: (info) => info.imports,
+  });
+
+export const moduleAugmentationsOf = (sourceFile: SourceFile): readonly Node[] =>
+  Option.match(infoOf(sourceFile), {
+    onNone: () => sourceFile.moduleAugmentations,
+    onSome: (info) => info.moduleAugmentations,
+  });
+
+export const isSourceFileJS = (sourceFile: SourceFile): boolean =>
+  sourceFile.scriptKind === ScriptKind.JS || sourceFile.scriptKind === ScriptKind.JSX;
+
+export const sourceFileOf = (node: Node): SourceFile => {
+  let current = node;
+  while (!isSourceFile(current)) {
+    current = current.parent;
+  }
+  return current;
+};

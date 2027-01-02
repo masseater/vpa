@@ -3,9 +3,9 @@ import { library } from "@r_masseater/msch/library";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  msch: {
+  presets: {
     oracles: true,
-    publish: { installSize: "12 MB" },
+    "published-library": { installSize: "12 MB" },
   },
   pack: await library({ directory: import.meta.dirname }),
   test: {
@@ -14,7 +14,6 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      verify: { command: [], dependsOn: ["build"] },
       ...(await addonTasks({
         directory: import.meta.dirname,
         command: "node bin/build-addon.ts",

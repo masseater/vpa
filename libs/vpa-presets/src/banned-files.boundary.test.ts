@@ -14,46 +14,34 @@ import {
   Struct,
   pipe,
 } from "effect";
-import type { Scope } from "effect";
-import type { ChildProcessSpawner } from "effect/process";
 
 import { bannedFiles } from "./banned-files.ts";
 
 /** @hime5 vpa-presets.test.banned-files.package */
 const PACKAGE = new URL("../", import.meta.url);
 
-/** @hime5 vpa-presets.test.banned-files.services */
-type FixtureServices =
-  | ChildProcessSpawner.ChildProcessSpawner
-  | FileSystem.FileSystem
-  | Path.Path
-  | Scope.Scope;
-
 const configText = (settings: object): string => `export default ${toJson(settings)};\n`;
 
-const repositoryWith = (
-  files: Readonly<Record<string, string>>,
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* repository() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-presets-" });
-    const own = yield* path.fromFileUrl(PACKAGE);
-    yield* fs.symlink(path.join(own, "node_modules"), path.join(root, "node_modules"));
-    yield* Effect.forEach(
-      Rec.toEntries({ ".gitignore": "node_modules\nignored/\n", ...files }),
-      ([file, text]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, text)));
-      },
-      { concurrency: 1 },
-    );
-    yield* run("git", ["init", "-q"], { cwd: root });
-    yield* run("git", ["add", "-A"], { cwd: root });
-    return root;
-  }).pipe(Effect.orDie);
+const repositoryWith = Effect.fn(function* repositoryWith(files: Readonly<Record<string, string>>) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-presets-" });
+  const own = yield* path.fromFileUrl(PACKAGE);
+  yield* fs.symlink(path.join(own, "node_modules"), path.join(root, "node_modules"));
+  yield* Effect.forEach(
+    Rec.toEntries({ ".gitignore": "node_modules\nignored/\n", ...files }),
+    ([file, text]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, text)));
+    },
+    { concurrency: 1 },
+  );
+  yield* run("git", ["init", "-q"], { cwd: root });
+  yield* run("git", ["add", "-A"], { cwd: root });
+  return root;
+}, Effect.orDie);
 
 /** @hime5 vpa-presets.test.banned-files.lint */
 const LINT = {

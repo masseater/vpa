@@ -52,28 +52,32 @@ const runsOf =
     );
 
 /** @internal */
-export const treeFindings =
-  ({ readers, others, read }: Running) =>
-  (active: ActiveRule<TreeRule>): Effect.Effect<readonly Finding[], ToolError> =>
-    Effect.gen(function* run() {
-      const { id, rule, options } = active;
-      const own = readersFor(readers)([active]);
-      const filesIn: Run["filesIn"] = (globs) => {
-        if (readsOthers(active)) {
-          return others(own)(globs);
-        }
-        throw undeclaredRead(id);
-      };
-      const look = yield* Effect.sync(() => rule.start(options)).pipe(runningRule({ id }));
-      const runs = pipe(
-        read,
-        Arr.filter(({ reader }) => Arr.contains(own, reader)),
-        Arr.flatMap(runsOf(active, filesIn)),
-      );
-      const found = yield* Effect.forEach(
-        runs,
-        (one) => Effect.sync(() => look(one)).pipe(runningRule({ id, file: one.file.path })),
-        { concurrency: 1 },
-      );
-      return Arr.flatten(found);
-    });
+export const treeFindings = ({
+  readers,
+  others,
+  read,
+}: Running): ((active: ActiveRule<TreeRule>) => Effect.Effect<readonly Finding[], ToolError>) =>
+  Effect.fn(function* run(
+    active: ActiveRule<TreeRule>,
+  ): Effect.fn.Return<readonly Finding[], ToolError> {
+    const { id, rule, options } = active;
+    const own = readersFor(readers)([active]);
+    const filesIn: Run["filesIn"] = (globs) => {
+      if (readsOthers(active)) {
+        return others(own)(globs);
+      }
+      throw undeclaredRead(id);
+    };
+    const look = yield* Effect.sync(() => rule.start(options)).pipe(runningRule({ id }));
+    const runs = pipe(
+      read,
+      Arr.filter(({ reader }) => Arr.contains(own, reader)),
+      Arr.flatMap(runsOf(active, filesIn)),
+    );
+    const found = yield* Effect.forEach(
+      runs,
+      (one) => Effect.sync(() => look(one)).pipe(runningRule({ id, file: one.file.path })),
+      { concurrency: 1 },
+    );
+    return Arr.flatten(found);
+  });

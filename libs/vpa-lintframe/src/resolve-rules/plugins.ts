@@ -18,8 +18,10 @@ interface WrittenPlugin<Rule> {
   readonly at: Place;
 }
 
-const isNativePlugin = (plugin: unknown): plugin is NativePlugin =>
-  Predicate.hasProperty(plugin, "native");
+const isNativePlugin = Predicate.compose(
+  Predicate.hasProperty("native"),
+  (plugin): plugin is NativePlugin => Predicate.isString(plugin.native),
+);
 
 const isSame = (one: unknown, other: unknown): boolean =>
   one === other || (isNativePlugin(one) && isNativePlugin(other) && one.native === other.native);
@@ -78,10 +80,12 @@ const loaded = <Rule>({
 };
 
 /** @internal */
-export const pluginsOf = <Rule, Own>(
+export const pluginsOf: <Rule, Own>(
   layers: readonly Layer<Rule, Own>[],
-): Effect.Effect<Plugins<Rule | NativeRule>, ToolError, ToolServices> =>
-  Effect.gen(function* plugins() {
+) => Effect.Effect<Plugins<Rule | NativeRule>, ToolError, ToolServices> = Effect.fn(
+  function* pluginsOf<Rule, Own>(
+    layers: readonly Layer<Rule, Own>[],
+  ): Effect.fn.Return<Plugins<Rule | NativeRule>, ToolError, ToolServices> {
     const clashes = clashesIn(layers);
     if (Arr.isReadonlyArrayNonEmpty(clashes)) {
       return yield* checksFailed(
@@ -94,4 +98,5 @@ export const pluginsOf = <Rule, Own>(
     const all = Rec.fromEntries(found);
     yield* loadLanguagesOf(rulesIn(all));
     return all;
-  });
+  },
+);

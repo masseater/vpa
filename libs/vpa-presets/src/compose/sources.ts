@@ -10,9 +10,9 @@ import {
 } from "effect";
 import type { UserConfig } from "vite-plus";
 
+import { ANYTHING, inDirectory, isGlob } from "#/compose/overlapping-globs/index.ts";
 import { isPreset } from "#/define-preset.ts";
 import type { Preset, PresetBody } from "#/define-preset.ts";
-import { ANYTHING, inDirectory, isGlob } from "#/overlapping-globs/index.ts";
 
 import { disagreedAmong } from "./disagreed.ts";
 import type { Choice } from "./disagreed.ts";
@@ -167,7 +167,9 @@ export const readSources = (
   );
 };
 
-const isLate = (part: unknown): part is () => unknown => Predicate.isFunction(part);
+const isLate = Predicate.compose(Predicate.isFunction, (part): part is () => unknown =>
+  Predicate.isFunction(part),
+);
 
 const builtPart =
   (by: Speaker) =>

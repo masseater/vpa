@@ -66,14 +66,14 @@ const readBy = (
   return decoded(rule.options, options);
 };
 
-const answered =
-  (ruleIn: (id: string) => Option.Option<RuleMeta | NativeRule>) =>
-  (written: WrittenOptions): Effect.Effect<Answer, ToolError> =>
-    Effect.gen(function* answer() {
-      const rule = yield* Effect.fromOption(ruleIn(written.id)).pipe(Effect.orDie);
-      const reading = yield* readBy(rule, written.options);
-      return { written, reading };
-    });
+const answered = (
+  ruleIn: (id: string) => Option.Option<RuleMeta | NativeRule>,
+): ((written: WrittenOptions) => Effect.Effect<Answer, ToolError>) =>
+  Effect.fn(function* answer(written: WrittenOptions): Effect.fn.Return<Answer, ToolError> {
+    const rule = yield* Effect.fromOption(ruleIn(written.id)).pipe(Effect.orDie);
+    const reading = yield* readBy(rule, written.options);
+    return { written, reading };
+  });
 
 const misfitLines = ({ written, reading }: Answer): readonly string[] =>
   Result.match(reading, {
@@ -93,20 +93,19 @@ const readingsIn = (answers: readonly Answer[]): OptionsOf => {
 };
 
 /** @internal */
-export const optionsRead = <Rule, Own>(
+export const optionsRead: <Rule, Own>(
   layers: readonly Layer<Rule, Own>[],
   ruleIn: (id: string) => Option.Option<RuleMeta | NativeRule>,
-): Effect.Effect<OptionsOf, ToolError> =>
-  Effect.gen(function* reading() {
-    const answers = yield* Effect.forEach(writtenOptions(layers), answered(ruleIn), {
-      concurrency: 1,
-    });
-    const misfits = pipe(answers, Arr.flatMap(misfitLines));
-    if (Arr.isReadonlyArrayNonEmpty(misfits)) {
-      return yield* checksFailed(
-        "ルールに渡したオプションが、ルールの受け取る形に合わない",
-        misfits,
-      );
-    }
-    return readingsIn(answers);
+) => Effect.Effect<OptionsOf, ToolError> = Effect.fn(function* optionsRead<Rule, Own>(
+  layers: readonly Layer<Rule, Own>[],
+  ruleIn: (id: string) => Option.Option<RuleMeta | NativeRule>,
+): Effect.fn.Return<OptionsOf, ToolError> {
+  const answers = yield* Effect.forEach(writtenOptions(layers), answered(ruleIn), {
+    concurrency: 1,
   });
+  const misfits = pipe(answers, Arr.flatMap(misfitLines));
+  if (Arr.isReadonlyArrayNonEmpty(misfits)) {
+    return yield* checksFailed("ルールに渡したオプションが、ルールの受け取る形に合わない", misfits);
+  }
+  return readingsIn(answers);
+});

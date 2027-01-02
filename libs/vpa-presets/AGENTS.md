@@ -2,7 +2,7 @@
 
 This workspace defines what a preset is, composes presets and the settings of a repository into the config that Vite+ and the tools read (`src/compose/`), and holds the presets that need nothing but Vite+ and the vpa tools (`src/presets/`). A preset that needs a check, a rule or a plugin of another package belongs into that package.
 
-[How presets are composed](skills/choose-presets/references/composition.md) states what `src/compose/` and `src/overlapping-globs/` do, and the laws in the tests prove it. Change the text, the law and the code together.
+[How presets are composed](skills/choose-presets/references/composition.md) states what `src/compose/` and `src/compose/overlapping-globs/` do, and the laws in the tests prove it. Change the text, the law and the code together.
 
 It takes the types of the tools whose keys its presets write, with `import type` and an optional peer dependency each. It imports no value from another tool.
 

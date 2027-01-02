@@ -18,33 +18,41 @@ type CheckedLinter<Rule, Own> = PrepareRequest<Rule, Own>["linter"] &
   Pick<FileCheck<Rule, Own>, "lint">;
 
 /** @internal */
-export const checkBy =
-  <Rule extends RuleMeta, Own>(linter: CheckedLinter<Rule, Own>) =>
-  (
+export const checkBy = <Rule extends RuleMeta, Own>(
+  linter: CheckedLinter<Rule, Own>,
+): ((
+  context: ToolContext<LintSettings<Rule, Own>>,
+) => Effect.Effect<Outcome, ToolError, ToolServices>) =>
+  Effect.fn(function* checked(
     context: ToolContext<LintSettings<Rule, Own>>,
-  ): Effect.Effect<Outcome, ToolError, ToolServices> =>
-    Effect.gen(function* checked() {
-      const all = yield* allFilesIn(context.root);
-      const { settings } = context;
-      const prepared = yield* preparedOf({ linter, settings, files: all.files });
-      const { files, scope, lint } = linter;
-      return yield* checkFiles({ files, scope, lint, context, prepared, all });
-    });
+  ): Effect.fn.Return<Outcome, ToolError, ToolServices> {
+    const all = yield* allFilesIn(context.root);
+    const { settings } = context;
+    const prepared = yield* preparedOf({ linter, settings, files: all.files });
+    const { files, scope, lint } = linter;
+    return yield* checkFiles({ files, scope, lint, context, prepared, all });
+  });
 
 /** @internal */
-export const rulesBy =
-  <Rule extends RuleMeta, Own>(linter: PrepareRequest<Rule, Own>["linter"]) =>
-  (
+export const rulesBy = <Rule extends RuleMeta, Own>(
+  linter: PrepareRequest<Rule, Own>["linter"],
+): ((
+  context: ToolContext<LintSettings<Rule, Own>>,
+) => Effect.Effect<
+  Effect.Success<ReturnType<ReturnType<typeof listedRules>>>,
+  ToolError,
+  ToolServices
+>) =>
+  Effect.fn(function* rules(
     context: ToolContext<LintSettings<Rule, Own>>,
-  ): Effect.Effect<
+  ): Effect.fn.Return<
     Effect.Success<ReturnType<ReturnType<typeof listedRules>>>,
     ToolError,
     ToolServices
-  > =>
-    Effect.gen(function* rules() {
-      const { settings } = context;
-      const { files } = yield* allFilesIn(context.root);
-      const prepared = yield* preparedOf({ linter, settings, files });
-      const all = yield* files;
-      return yield* listedRules({ files: linter.files, prepared })(context, all);
-    });
+  > {
+    const { settings } = context;
+    const { files } = yield* allFilesIn(context.root);
+    const prepared = yield* preparedOf({ linter, settings, files });
+    const all = yield* files;
+    return yield* listedRules({ files: linter.files, prepared })(context, all);
+  });

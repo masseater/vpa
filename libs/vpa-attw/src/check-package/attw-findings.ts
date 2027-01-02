@@ -1,7 +1,6 @@
 import { toJson, withoutPrefix } from "@r_masseater/quinvaro";
 import { Array as Arr, HashSet, Match, Option, Record as Rec, String as Str, pipe } from "effect";
 
-import type { Finding } from "#/tool-types.ts";
 import type { ProblemKindInfo } from "#attw-upstream/problems.js";
 import type {
   Analysis,
@@ -14,6 +13,7 @@ import type {
 } from "#attw-upstream/types.js";
 
 import type { EntryPoints } from "./entry-points.ts";
+import type { Finding } from "./tool-types.ts";
 
 type Explanation = Pick<ProblemKindInfo, "description" | "docsUrl">;
 

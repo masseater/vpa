@@ -1,6 +1,6 @@
 import { Array as Arr, Schema } from "effect";
 
-import { PLATFORMS } from "./operating-system.ts";
+import { PLATFORMS } from "./platforms.ts";
 
 /** @hime5 vpa-dependencies.settings.tool-name */
 const ToolName = Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*(?:\/[\w.-]+)?$/u));

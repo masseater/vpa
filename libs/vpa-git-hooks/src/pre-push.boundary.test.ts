@@ -34,27 +34,27 @@ const git = (cwd: string, ...args: readonly string[]): Effect.Effect<string, nev
 const commit = (cwd: string, subject: string): Effect.Effect<string, never, Services> =>
   git(cwd, "commit", "-q", "--allow-empty", "-m", subject);
 
-const recordPushes = (cwd: string): Effect.Effect<void, never, Services> =>
-  Effect.gen(function* record() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const hook = path.join(cwd, ".git", "hooks", "pre-push");
-    yield* fs.makeDirectory(path.dirname(hook), { recursive: true });
-    yield* fs.writeFileString(hook, "#!/bin/sh\ncat > pushed\nexit 1\n");
-    yield* fs.chmod(hook, EXECUTABLE);
-  }).pipe(Effect.orDie);
+const recordPushes = Effect.fn(function* recordPushes(cwd: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const hook = path.join(cwd, ".git", "hooks", "pre-push");
+  yield* fs.makeDirectory(path.dirname(hook), { recursive: true });
+  yield* fs.writeFileString(hook, "#!/bin/sh\ncat > pushed\nexit 1\n");
+  yield* fs.chmod(hook, EXECUTABLE);
+}, Effect.orDie);
 
-const clonesIn = (top: string): Effect.Effect<string, never, Services> =>
-  Effect.gen(function* clones() {
-    const path = yield* Path.Path;
-    const local = path.join(top, "local");
-    yield* git(top, "init", "-q", "--bare", "-b", "main", "remote.git");
-    yield* git(top, "init", "-q", "-b", "main", local);
-    yield* git(local, "remote", "add", "origin", "../remote.git");
-    yield* git(local, "config", "user.name", "test");
-    yield* git(local, "config", "user.email", "test@example.com");
-    return local;
-  });
+const clonesIn = Effect.fn(function* clonesIn(
+  top: string,
+): Effect.fn.Return<string, never, Services> {
+  const path = yield* Path.Path;
+  const local = path.join(top, "local");
+  yield* git(top, "init", "-q", "--bare", "-b", "main", "remote.git");
+  yield* git(top, "init", "-q", "-b", "main", local);
+  yield* git(local, "remote", "add", "origin", "../remote.git");
+  yield* git(local, "config", "user.name", "test");
+  yield* git(local, "config", "user.email", "test@example.com");
+  return local;
+});
 
 /** @hime5 vpa-git-hooks.test.pre-push.repository */
 const repository = Effect.gen(function* setUp() {
@@ -70,16 +70,12 @@ const repository = Effect.gen(function* setUp() {
   return local;
 });
 
-const linesOfPush = (
-  cwd: string,
-  ...refspecs: readonly string[]
-): Effect.Effect<string, never, Services> =>
-  Effect.gen(function* push() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* run("git", ["push", "origin", ...refspecs], { cwd }).pipe(Effect.flip);
-    return yield* fs.readFileString(path.join(cwd, "pushed"));
-  }).pipe(Effect.orDie);
+const linesOfPush = Effect.fn(function* linesOfPush(cwd: string, ...refspecs: readonly string[]) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* run("git", ["push", "origin", ...refspecs], { cwd }).pipe(Effect.flip);
+  return yield* fs.readFileString(path.join(cwd, "pushed"));
+}, Effect.orDie);
 
 const given = (lines: string): Stdio.Stdio => {
   const input = new TextEncoder().encode(lines);

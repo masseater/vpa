@@ -1,3 +1,4 @@
+import { VITE_CONFIG_FILE } from "@r_masseater/glossary";
 import { toJson } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, Equal, Option, Record as Rec, Schema, pipe } from "effect";
 
@@ -6,9 +7,6 @@ import type { Launch } from "#/fallow-launch.ts";
 import type { FallowDiagnostic, FallowThresholdOverride, Read } from "#/read-report/index.ts";
 import type { Settings } from "#/settings.ts";
 import type { Finding, ToolError, ToolServices } from "#/tool-types.ts";
-
-/** @hime5 vpa-fallow.fallow-idle.settings-file */
-const SETTINGS_FILE = "vite.config.ts";
 
 /** @hime5 vpa-fallow.fallow-idle.advice */
 const ADVICE =
@@ -79,7 +77,7 @@ const isIdle =
 
 const findingOf = ({ kind, message }: Omit<FallowDiagnostic, "path">): Finding => ({
   rule: kind,
-  file: SETTINGS_FILE,
+  file: VITE_CONFIG_FILE,
   message: `${message} ${ADVICE}`,
 });
 

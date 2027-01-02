@@ -39,24 +39,23 @@ const CONFIG = `export default {
 /** @hime5 vpa-dependencies.test.install.known */
 const KNOWN = ["linux-packages.txt are not installed", "owner/first@1.0.0", "owner/second@2.0.0"];
 
-const write = (
+const write = Effect.fn(function* write(
   root: string,
   files: Readonly<Record<string, string>>,
-): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* writeAll() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* Effect.forEach(
-      Rec.toEntries(files),
-      ([file, text]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, text)));
-      },
-      { concurrency: 1, discard: true },
-    ).pipe(Effect.orDie);
-  });
+): Effect.fn.Return<void, never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* Effect.forEach(
+    Rec.toEntries(files),
+    ([file, text]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, text)));
+    },
+    { concurrency: 1, discard: true },
+  ).pipe(Effect.orDie);
+});
 
 /** @hime5 vpa-dependencies.test.install.nothing-found */
 const nothingFound = HttpClient.make((request) =>
@@ -73,26 +72,25 @@ const refusing = (
     return real.spawn(ChildProcess.make("sh", ["-c", "exit 1"], command.options));
   });
 
-const failureOf = (
+const failureOf = Effect.fn(function* failureOf(
   files: Readonly<Record<string, string>>,
-): Effect.Effect<readonly string[], never, FixtureServices> =>
-  Effect.gen(function* fails() {
-    const fs = yield* FileSystem.FileSystem;
-    const real = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const root = yield* Effect.orDie(fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" }));
-    const variables = { XDG_CACHE_HOME: root, LOCALAPPDATA: root };
-    yield* write(root, files);
-    const message = yield* installIn(root).pipe(
-      Effect.provideService(HttpClient.HttpClient, nothingFound),
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, refusing(real)),
-      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(variables)),
-      Effect.match({ onFailure: (error) => error.message, onSuccess: () => "" }),
-    );
-    return pipe(
-      KNOWN,
-      Arr.filter((phrase) => Str.includes(phrase)(message)),
-    );
-  });
+): Effect.fn.Return<readonly string[], never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const real = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const root = yield* Effect.orDie(fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" }));
+  const variables = { XDG_CACHE_HOME: root, LOCALAPPDATA: root };
+  yield* write(root, files);
+  const message = yield* installIn(root).pipe(
+    Effect.provideService(HttpClient.HttpClient, nothingFound),
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, refusing(real)),
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord(variables)),
+    Effect.match({ onFailure: (error) => error.message, onSuccess: () => "" }),
+  );
+  return pipe(
+    KNOWN,
+    Arr.filter((phrase) => Str.includes(phrase)(message)),
+  );
+});
 
 /** @hime5 vpa-dependencies.test.install.names-every-tool */
 const namesEveryTool = Effect.gen(function* namesEveryTool() {

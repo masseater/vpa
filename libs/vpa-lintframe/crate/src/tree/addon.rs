@@ -1,3 +1,4 @@
+use crate::narrow::narrow;
 use std::io::ErrorKind;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
@@ -231,7 +232,7 @@ pub fn read_trees(
 pub fn place_fixes(written: &str, fixes: Vec<PlacedFix>) -> Vec<PlacedFix> {
     let places = Written::new(written);
     let index = Index::default();
-    let units = |at| index.units_before(written, written.floor_char_boundary(at)) as u32;
+    let units = |at| narrow(index.units_before(written, written.floor_char_boundary(at)));
     fixes
         .into_iter()
         .map(|PlacedFix { start, end, text }| {
@@ -252,7 +253,10 @@ pub fn place_fixes(written: &str, fixes: Vec<PlacedFix>) -> Vec<PlacedFix> {
 #[macro_export]
 macro_rules! languages {
     ($($language:ty),+ $(,)?) => {
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "napi writes the functions that Node.js calls as unsafe code"
+        )]
         mod __vpa_lintframe_languages {
             use super::*;
             use $crate::__private::napi;

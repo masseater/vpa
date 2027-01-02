@@ -1,3 +1,4 @@
+use crate::narrow::narrow;
 use std::ops::Range;
 
 use serde::Serialize;
@@ -37,9 +38,12 @@ impl Texts {
     pub fn add(&mut self, text: &str) -> [u32; 2] {
         let start = self.source_length + self.made.len();
         self.made.extend_from_slice(text.as_bytes());
-        [start as u32, text.len() as u32]
+        [narrow(start), narrow(text.len())]
     }
 }
+
+const LOW_HALF: u64 = 0xffff_ffff;
+const HIGH_HALF: f64 = 4_294_967_296.0;
 
 pub trait Value {
     fn shape() -> Type;
@@ -61,9 +65,12 @@ macro_rules! numbers {
     };
 }
 
+const fn halves(bits: u64) -> [u32; 2] {
+    [(bits & LOW_HALF) as u32, (bits >> u32::BITS) as u32]
+}
+
 const fn number_words(number: f64) -> [u32; 2] {
-    let bits = number.to_bits();
-    [bits as u32, (bits >> 32) as u32]
+    halves(number.to_bits())
 }
 
 numbers!(u8, u16, u32, i32);
@@ -74,7 +81,8 @@ impl Value for u64 {
     }
 
     fn words(&self, _: &mut Texts) -> [u32; 2] {
-        number_words(*self as f64)
+        let [low, high] = halves(*self);
+        number_words(f64::from(high).mul_add(HIGH_HALF, f64::from(low)))
     }
 }
 
@@ -126,7 +134,7 @@ impl Value for Span {
     }
 
     fn words(&self, _: &mut Texts) -> [u32; 2] {
-        [self.start as u32, (self.end - self.start) as u32]
+        [narrow(self.start), narrow(self.end - self.start)]
     }
 }
 

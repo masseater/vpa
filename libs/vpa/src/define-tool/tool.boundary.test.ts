@@ -16,19 +16,20 @@ interface Installed {
   readonly module: string;
 }
 
-const installed = (
+const installed: (
   bin: Readonly<Record<string, string>>,
-): Effect.Effect<Installed, never, Scope.Scope | ToolServices> =>
-  Effect.gen(function* install() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-tool-" });
-    const manifest = toJson({ name: "@own/kit", version: "1.0.0", bin });
-    yield* fs.writeFileString(path.join(root, "package.json"), manifest);
-    yield* fs.makeDirectory(path.join(root, "dist"));
-    const { href } = yield* path.toFileUrl(path.join(root, "dist", "index.mjs"));
-    return { root, module: href };
-  }).pipe(Effect.orDie);
+) => Effect.Effect<Installed, never, Scope.Scope | ToolServices> = Effect.fn(function* installed(
+  bin: Readonly<Record<string, string>>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-tool-" });
+  const manifest = toJson({ name: "@own/kit", version: "1.0.0", bin });
+  yield* fs.writeFileString(path.join(root, "package.json"), manifest);
+  yield* fs.makeDirectory(path.join(root, "dist"));
+  const { href } = yield* path.toFileUrl(path.join(root, "dist", "index.mjs"));
+  return { root, module: href };
+}, Effect.orDie);
 
 const kitFrom = ({ module }: Installed): ReturnType<typeof defineTool<"kit", unknown, unknown>> =>
   defineTool({

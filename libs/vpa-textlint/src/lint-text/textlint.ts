@@ -44,22 +44,24 @@ const withoutRules = ({ source }: Pass): Effect.Effect<Outcome, ToolError> =>
       ),
   });
 
-const lintPass =
-  (root: string) =>
-  (pass: Pass): Effect.Effect<Outcome, ToolError, FileSystem.FileSystem | Path.Path> =>
-    Effect.gen(function* lint() {
-      const descriptor = yield* descriptorOf(root, pass.config);
-      const rules = descriptor.rule.descriptors.length;
-      if (rules === NO_RULES) {
-        return yield* withoutRules(pass);
-      }
-      const linted = yield* Effect.forEach(
-        pass.files,
-        lintFile({ root, descriptor, options: descriptor.toKernelOptions() }),
-        { concurrency: CONCURRENCY },
-      );
-      return { findings: Arr.flatten(linted), files: linted.length, rules };
-    });
+const lintPass = (
+  root: string,
+): ((pass: Pass) => Effect.Effect<Outcome, ToolError, FileSystem.FileSystem | Path.Path>) =>
+  Effect.fn(function* lint(
+    pass: Pass,
+  ): Effect.fn.Return<Outcome, ToolError, FileSystem.FileSystem | Path.Path> {
+    const descriptor = yield* descriptorOf(root, pass.config);
+    const rules = descriptor.rule.descriptors.length;
+    if (rules === NO_RULES) {
+      return yield* withoutRules(pass);
+    }
+    const linted = yield* Effect.forEach(
+      pass.files,
+      lintFile({ root, descriptor, options: descriptor.toKernelOptions() }),
+      { concurrency: CONCURRENCY },
+    );
+    return { findings: Arr.flatten(linted), files: linted.length, rules };
+  });
 
 const readsDirectives =
   (root: string) =>
@@ -87,12 +89,15 @@ const refuseDirectives = ({
   );
 
 /** @internal */
-export const lintPasses = (
+export const lintPasses: (
   linting: Linting,
-): Effect.Effect<Outcome, ToolError, FileSystem.FileSystem | Path.Path> =>
-  Effect.gen(function* lint() {
+) => Effect.Effect<Outcome, ToolError, FileSystem.FileSystem | Path.Path> = Effect.fn(
+  function* lintPasses(
+    linting: Linting,
+  ): Effect.fn.Return<Outcome, ToolError, FileSystem.FileSystem | Path.Path> {
     const { root, passes } = linting;
     yield* refuseDirectives(linting);
     const outcomes = yield* Effect.forEach(passes, lintPass(root), { concurrency: 1 });
     return mergeOutcomes(outcomes);
-  });
+  },
+);

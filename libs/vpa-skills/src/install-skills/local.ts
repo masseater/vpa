@@ -26,38 +26,45 @@ export interface LocalDeclared {
   readonly skills: SkillSelection;
 }
 
-const hasSkillFile =
-  (base: string) =>
-  (name: string): Effect.Effect<boolean, never, FileServices> =>
-    Effect.gen(function* checkSkillFile() {
+const hasSkillFile = (
+  base: string,
+): ((name: string) => Effect.Effect<boolean, never, FileServices>) =>
+  Effect.fn(
+    function* checkSkillFile(name: string) {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       return yield* fs.exists(path.join(base, name, SKILL_FILE));
-    }).pipe(Effect.orElseSucceed(() => false));
+    },
+    Effect.tapError(Effect.logDebug),
+    Effect.orElseSucceed(() => false),
+  );
 
 /** @internal */
-export const resolveLocal =
-  (root: string) =>
-  ({ directory, skills }: LocalDeclared): Effect.Effect<readonly Link[], VpaError, FileServices> =>
-    Effect.gen(function* resolveLocalSource() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const base = path.join(root, ...segments(directory));
-      const entries = yield* fs
-        .readDirectory(base)
-        .pipe(Effect.mapError(() => checksFailed(`${directory} is not a folder`)));
-      const names = yield* Effect.filter(entries, hasSkillFile(base), {
-        concurrency: CONCURRENCY,
-      });
-      const folders = pipe(
-        names,
-        Arr.map((name) => ({ directory: name, name: Option.some(name) })),
-      );
-      const found = yield* Effect.fromResult(
-        selectSkills({ label: directory, roots: WHOLE_FOLDER, skills })(folders),
-      ).pipe(Effect.mapError(checksFailed));
-      return pipe(
-        found,
-        Arr.map(({ name }): Link => ({ source: directory, name, target: path.join(base, name) })),
-      );
+export const resolveLocal = (
+  root: string,
+): ((request: LocalDeclared) => Effect.Effect<readonly Link[], VpaError, FileServices>) =>
+  Effect.fn(function* resolveLocalSource({
+    directory,
+    skills,
+  }: LocalDeclared): Effect.fn.Return<readonly Link[], VpaError, FileServices> {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const base = path.join(root, ...segments(directory));
+    const entries = yield* fs
+      .readDirectory(base)
+      .pipe(Effect.mapError(() => checksFailed(`${directory} is not a folder`)));
+    const names = yield* Effect.filter(entries, hasSkillFile(base), {
+      concurrency: CONCURRENCY,
     });
+    const folders = pipe(
+      names,
+      Arr.map((name) => ({ directory: name, name: Option.some(name) })),
+    );
+    const found = yield* Effect.fromResult(
+      selectSkills({ label: directory, roots: WHOLE_FOLDER, skills })(folders),
+    ).pipe(Effect.mapError(checksFailed));
+    return pipe(
+      found,
+      Arr.map(({ name }): Link => ({ source: directory, name, target: path.join(base, name) })),
+    );
+  });

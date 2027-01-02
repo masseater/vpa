@@ -10,8 +10,8 @@ import {
   pipe,
 } from "effect";
 
-import { isEverywhere, overlapFinder } from "#/overlapping-globs/index.ts";
-import type { Overlap } from "#/overlapping-globs/index.ts";
+import { isEverywhere, overlapFinder } from "#/compose/overlapping-globs/index.ts";
+import type { Overlap } from "#/compose/overlapping-globs/index.ts";
 
 import { latestIn, standingIn, verdictIn } from "./decide.ts";
 import type { Cell, Kind } from "./decide.ts";

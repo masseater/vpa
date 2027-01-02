@@ -46,15 +46,16 @@ const defaultBase = (root: string): Git<Option.Option<string>> =>
   );
 
 /** @internal */
-export const resolveRange = (root: string): Git<string> =>
-  Effect.gen(function* range() {
-    const given = yield* Config.option(Config.String("VPA_BASE")).pipe(Effect.orDie);
-    const base = yield* Option.match(given, {
-      onNone: () => defaultBase(root),
-      onSome: (revision) => givenBase(root, revision),
-    });
-    return Option.match(base, {
-      onNone: () => WHOLE_HISTORY,
-      onSome: (revision) => `${revision}..${WHOLE_HISTORY}`,
-    });
+export const resolveRange: (root: string) => Git<string> = Effect.fn(function* resolveRange(
+  root: string,
+) {
+  const given = yield* Config.option(Config.String("VPA_BASE")).pipe(Effect.orDie);
+  const base = yield* Option.match(given, {
+    onNone: () => defaultBase(root),
+    onSome: (revision) => givenBase(root, revision),
   });
+  return Option.match(base, {
+    onNone: () => WHOLE_HISTORY,
+    onSome: (revision) => `${revision}..${WHOLE_HISTORY}`,
+  });
+});

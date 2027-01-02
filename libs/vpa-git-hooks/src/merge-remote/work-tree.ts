@@ -7,22 +7,21 @@ const REPOSITORY = ".git";
 /** @hime5 vpa-git-hooks.work-tree.services */
 type Services = FileSystem.FileSystem | Path.Path;
 
-const topAbove = (
+const topAbove = Effect.fn(function* look(
   directory: string,
-): Effect.Effect<Option.Option<string>, PlatformError.PlatformError, Services> =>
-  Effect.gen(function* look() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const isTop = yield* fs.exists(path.join(directory, REPOSITORY));
-    if (isTop) {
-      return Option.some(directory);
-    }
-    const above = path.dirname(directory);
-    if (above === directory) {
-      return Option.none();
-    }
-    return yield* topAbove(above);
-  });
+): Effect.fn.Return<Option.Option<string>, PlatformError.PlatformError, Services> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const isTop = yield* fs.exists(path.join(directory, REPOSITORY));
+  if (isTop) {
+    return Option.some(directory);
+  }
+  const above = path.dirname(directory);
+  if (above === directory) {
+    return Option.none();
+  }
+  return yield* topAbove(above);
+});
 
 /** @internal */
 export const workTreeOf = (

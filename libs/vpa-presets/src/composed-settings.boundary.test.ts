@@ -17,7 +17,6 @@ import {
   identity,
   pipe,
 } from "effect";
-import type { Scope } from "effect";
 
 import { composeFrom } from "./compose/index.ts";
 import { definePreset } from "./define-preset.ts";
@@ -26,39 +25,29 @@ import { BUILT_IN } from "./presets/index.ts";
 /** @hime5 vpa-presets.test.repository.package */
 const PACKAGE = new URL("../", import.meta.url);
 
-/** @hime5 vpa-presets.test.repository.services */
-type FixtureServices =
-  | Effect.Services<ReturnType<typeof run>>
-  | FileSystem.FileSystem
-  | Path.Path
-  | Scope.Scope;
-
 const configText = (settings: object): string =>
   `export default ${Formatter.formatJson(settings)};\n`;
 
-const repositoryWith = (
-  files: Readonly<Record<string, string>>,
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* repository() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-presets-" });
-    const own = yield* path.fromFileUrl(PACKAGE);
-    yield* fs.symlink(path.join(own, "node_modules"), path.join(root, "node_modules"));
-    yield* Effect.forEach(
-      Rec.toEntries({ ".gitignore": "node_modules\nignored/\n", ...files }),
-      ([file, text]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, text)));
-      },
-      { concurrency: 1 },
-    );
-    yield* run("git", ["init", "-q"], { cwd: root });
-    yield* run("git", ["add", "-A"], { cwd: root });
-    return root;
-  }).pipe(Effect.orDie);
+const repositoryWith = Effect.fn(function* repositoryWith(files: Readonly<Record<string, string>>) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-presets-" });
+  const own = yield* path.fromFileUrl(PACKAGE);
+  yield* fs.symlink(path.join(own, "node_modules"), path.join(root, "node_modules"));
+  yield* Effect.forEach(
+    Rec.toEntries({ ".gitignore": "node_modules\nignored/\n", ...files }),
+    ([file, text]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, text)));
+    },
+    { concurrency: 1 },
+  );
+  yield* run("git", ["init", "-q"], { cwd: root });
+  yield* run("git", ["add", "-A"], { cwd: root });
+  return root;
+}, Effect.orDie);
 
 /** @hime5 vpa-presets.test.repository.diagnostic */
 const Diagnostic = Schema.Struct({
@@ -70,22 +59,18 @@ const Diagnostic = Schema.Struct({
 /** @hime5 vpa-presets.test.repository.report */
 const Report = Schema.fromJsonString(Schema.Struct({ diagnostics: Schema.Array(Diagnostic) }));
 
-const lintedIn = (
-  root: string,
-  files: readonly string[],
-): Effect.Effect<readonly string[], never, FixtureServices> =>
-  Effect.gen(function* lint() {
-    const printed = yield* run("vp", ["lint", "-f", "json", ...files], { cwd: root }).pipe(
-      Effect.catchTag("CommandFailed", ({ output }) => Effect.succeed(output)),
-    );
-    const { diagnostics } = yield* Schema.decodeEffect(Report)(printed);
-    return pipe(
-      diagnostics,
-      Arr.map(({ code, filename, help = "" }) => `${filename} ${code} ${help}`),
-      Arr.dedupe,
-      Arr.sortWith(identity, Str.Order),
-    );
-  }).pipe(Effect.orDie);
+const lintedIn = Effect.fn(function* lintedIn(root: string, files: readonly string[]) {
+  const printed = yield* run("vp", ["lint", "-f", "json", ...files], { cwd: root }).pipe(
+    Effect.catchTag("CommandFailed", ({ output }) => Effect.succeed(output)),
+  );
+  const { diagnostics } = yield* Schema.decodeEffect(Report)(printed);
+  return pipe(
+    diagnostics,
+    Arr.map(({ code, filename, help = "" }) => `${filename} ${code} ${help}`),
+    Arr.dedupe,
+    Arr.sortWith(identity, Str.Order),
+  );
+}, Effect.orDie);
 
 /** @hime5 vpa-presets.test.compose-boundary.root */
 const ROOT = "vite.config.ts";

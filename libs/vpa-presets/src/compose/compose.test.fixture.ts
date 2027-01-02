@@ -132,8 +132,8 @@ export const SILENT_SHARE = 18;
 /** @hime5 vpa-presets.test.compose.runs */
 export const RUNS = 100;
 
-/** @hime5 vpa-presets.test.compose.one */
-export const ONE = 1;
+/** @hime5 vpa-presets.test.compose.lone-base */
+export const LONE_BASE = 1;
 
 /** @hime5 vpa-presets.test.compose.silent */
 export const SILENT: Wanted = {

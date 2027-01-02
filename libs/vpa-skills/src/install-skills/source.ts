@@ -72,53 +72,53 @@ const filledFrom =
       Effect.flatMap(({ fillFrom }) => fillFrom(pin)(into)),
     );
 
-const stagingFor = (
+const stagingFor = Effect.fn(function* stagingFor(
   entry: string,
-): Effect.Effect<string, PlatformError.PlatformError, FileServices | Scope.Scope> =>
-  Effect.gen(function* staging() {
+): Effect.fn.Return<string, PlatformError.PlatformError, FileServices | Scope.Scope> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = `${entry}.repair`;
+  const cleared = fs.remove(directory, { recursive: true, force: true });
+  yield* Effect.acquireRelease(cleared, () => Effect.ignore(cleared));
+  yield* fs.makeDirectory(path.join(directory, FRESH), { recursive: true });
+  return directory;
+});
+
+const swapIn = (
+  staging: string,
+  entry: string,
+): ((part: string) => Effect.Effect<void, PlatformError.PlatformError, FileServices>) =>
+  Effect.fn(function* swap(
+    part: string,
+  ): Effect.fn.Return<void, PlatformError.PlatformError, FileServices> {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const directory = `${entry}.repair`;
-    const cleared = fs.remove(directory, { recursive: true, force: true });
-    yield* Effect.acquireRelease(cleared, () => Effect.ignore(cleared));
-    yield* fs.makeDirectory(path.join(directory, FRESH), { recursive: true });
-    return directory;
+    const place = path.join(entry, part);
+    const aside = yield* fs.makeTempDirectory({ directory: staging });
+    yield* fs.makeDirectory(path.dirname(place), { recursive: true });
+    yield* fs
+      .rename(place, path.join(aside, "broken"))
+      .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.void));
+    yield* fs.rename(path.join(staging, FRESH, part), place);
   });
 
-const swapIn =
-  (staging: string, entry: string) =>
-  (part: string): Effect.Effect<void, PlatformError.PlatformError, FileServices> =>
-    Effect.gen(function* swap() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const place = path.join(entry, part);
-      const aside = yield* fs.makeTempDirectory({ directory: staging });
-      yield* fs.makeDirectory(path.dirname(place), { recursive: true });
-      yield* fs.rename(place, path.join(aside, "broken")).pipe(Effect.ignore);
-      yield* fs.rename(path.join(staging, FRESH, part), place);
-    });
-
-const repaired = ({
-  entry,
-  wanted,
-  fill,
-}: Repair): Effect.Effect<void, FillError, DownloadServices> =>
-  Effect.gen(function* repair() {
-    const cached = yield* readCached(wanted)(entry);
-    if (isWhole(cached)) {
-      return;
-    }
-    const path = yield* Path.Path;
-    const staging = yield* stagingFor(entry);
-    yield* fill(path.join(staging, FRESH));
-    yield* Effect.forEach(cached.broken, swapIn(staging, entry), { concurrency: 1, discard: true });
-  }).pipe(Effect.scoped);
+const repaired = Effect.fn(function* repaired({ entry, wanted, fill }: Repair) {
+  const cached = yield* readCached(wanted)(entry);
+  if (isWhole(cached)) {
+    return;
+  }
+  const path = yield* Path.Path;
+  const staging = yield* stagingFor(entry);
+  yield* fill(path.join(staging, FRESH));
+  yield* Effect.forEach(cached.broken, swapIn(staging, entry), { concurrency: 1, discard: true });
+}, Effect.scoped);
 
 /** @internal */
-export const resolveRemote =
-  (cache: string) =>
-  (declared: Declared): Effect.Effect<readonly Link[], FillError, DownloadServices> =>
-    Effect.gen(function* resolve() {
+export const resolveRemote = (
+  cache: string,
+): ((declared: Declared) => Effect.Effect<readonly Link[], FillError, DownloadServices>) =>
+  Effect.fn(
+    function* resolving(declared: Declared) {
       const path = yield* Path.Path;
       const { repository, source } = declared;
       const place = {
@@ -146,12 +146,15 @@ export const resolveRemote =
           ),
         { concurrency: 1 },
       );
-    }).pipe(
-      Effect.catchTag("PlatformError", (failure) =>
-        Effect.fail(
-          checksFailed(
-            `${declared.repository} cannot be kept under ${cache}, check that it is writable and its disk has room: ${reasonOf(failure)}`,
+    },
+    (effect, declared: Declared) =>
+      effect.pipe(
+        Effect.catchTag("PlatformError", (failure) =>
+          Effect.fail(
+            checksFailed(
+              `${declared.repository} cannot be kept under ${cache}, check that it is writable and its disk has room: ${reasonOf(failure)}`,
+            ),
           ),
         ),
       ),
-    );
+  );

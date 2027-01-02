@@ -50,13 +50,12 @@ export const lintIn =
   (planned: readonly Planned<Rule | NativeRule>[]): Effect.Effect<Found, ToolError, ToolServices> =>
     Arr.match(grouped(planned), {
       onEmpty: () => Effect.succeed(NOTHING),
-      onNonEmpty: (groups) =>
-        Effect.gen(function* linting() {
-          const files = filesIn(groups);
-          const asked = pipe(files, Arr.filter(isAsked));
-          const { own: settings } = prepared;
-          const linted = yield* lint({ root, groups, asked, settings, listing: all.listing });
-          const reads = yield* readsIn({ root, files, linted });
-          return { findings: linted.findings, reads };
-        }),
+      onNonEmpty: Effect.fn(function* onNonEmpty(groups) {
+        const files = filesIn(groups);
+        const asked = pipe(files, Arr.filter(isAsked));
+        const { own: settings } = prepared;
+        const linted = yield* lint({ root, groups, asked, settings, listing: all.listing });
+        const reads = yield* readsIn({ root, files, linted });
+        return { findings: linted.findings, reads };
+      }),
     });

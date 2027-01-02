@@ -223,61 +223,67 @@ const install = (
   );
 };
 
-const linkedFile = (
+const linkedFile = Effect.fn(function* linkedFile(
   entry: string,
-): Effect.Effect<readonly [string, string], never, FixtureServices> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const target = yield* targetOf(entry);
-    const text = yield* Effect.fromOption(target).pipe(
-      Effect.flatMap((file) => fs.readFileString(file)),
-      Effect.orElseSucceed(() => "nothing"),
-    );
-    return [path.basename(entry, ".cmd"), text];
-  });
+): Effect.fn.Return<readonly [string, string], never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const target = yield* targetOf(entry);
+  const text = yield* Effect.fromOption(target).pipe(
+    Effect.flatMap((file) => fs.readFileString(file)),
+    Effect.tapError(Effect.logDebug),
+    Effect.orElseSucceed(() => "nothing"),
+  );
+  return [path.basename(entry, ".cmd"), text];
+});
 
-const linkedIn = ({
+const linkedIn = Effect.fn(function* linkedIn({
   root,
-}: World): Effect.Effect<Readonly<Record<string, string>>, never, FixtureServices> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const bin = path.join(root, "node_modules", ".bin");
-    const entries = yield* fs.readDirectory(bin).pipe(Effect.orElseSucceed(() => []));
-    const files = yield* Effect.forEach(entries, (entry) => linkedFile(path.join(bin, entry)), {
-      concurrency: 1,
-    });
-    return Rec.fromEntries(files);
+}: World): Effect.fn.Return<Readonly<Record<string, string>>, never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const bin = path.join(root, "node_modules", ".bin");
+  const entries = yield* fs.readDirectory(bin).pipe(
+    Effect.tapError(Effect.logDebug),
+    Effect.orElseSucceed(() => []),
+  );
+  const files = yield* Effect.forEach(entries, (entry) => linkedFile(path.join(bin, entry)), {
+    concurrency: 1,
   });
+  return Rec.fromEntries(files);
+});
 
-const lockIn = ({ root }: World): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    return yield* fs.readFileString(path.join(root, LOCK_FILE)).pipe(Effect.orDie);
-  });
+const lockIn = Effect.fn(function* lockIn({
+  root,
+}: World): Effect.fn.Return<string, never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  return yield* fs.readFileString(path.join(root, LOCK_FILE)).pipe(Effect.orDie);
+});
 
-const writeLock = ({ root }: World, text: string): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* write() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    yield* fs.writeFileString(path.join(root, LOCK_FILE), text).pipe(Effect.orDie);
-  });
+const writeLock = Effect.fn(function* writeLock(
+  { root }: World,
+  text: string,
+): Effect.fn.Return<void, never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* fs.writeFileString(path.join(root, LOCK_FILE), text).pipe(Effect.orDie);
+});
 
-const changeTimes = ({ root }: World): Effect.Effect<readonly unknown[], never, FixtureServices> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directories = [root, path.join(root, "node_modules", ".bin")];
-    const found = yield* Effect.forEach(directories, (directory) => fs.stat(directory), {
-      concurrency: 1,
-    }).pipe(Effect.orDie);
-    return pipe(
-      found,
-      Arr.map(({ mtime }) => mtime),
-    );
-  });
+const changeTimes = Effect.fn(function* changeTimes({
+  root,
+}: World): Effect.fn.Return<readonly unknown[], never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directories = [root, path.join(root, "node_modules", ".bin")];
+  const found = yield* Effect.forEach(directories, (directory) => fs.stat(directory), {
+    concurrency: 1,
+  }).pipe(Effect.orDie);
+  return pipe(
+    found,
+    Arr.map(({ mtime }) => mtime),
+  );
+});
 
 const mentions = ({ messages }: Outcome, phrase: string): boolean =>
   pipe(messages, Arr.some(Str.includes(phrase)));
@@ -301,23 +307,22 @@ const pinnedWorld: Effect.Effect<World, never, FixtureServices> = Effect.gen(fun
   return second;
 });
 
-const fileNamesIn = ({
+const fileNamesIn = Effect.fn(function* fileNamesIn({
   root,
   cache,
-}: World): Effect.Effect<readonly string[], never, FixtureServices> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const files = yield* Effect.forEach(
-      [root, cache],
-      (directory) => fs.readDirectory(directory, { recursive: true }),
-      { concurrency: 1 },
-    ).pipe(Effect.orDie);
-    return pipe(
-      Arr.flatten(files),
-      Arr.map((file) => path.basename(file)),
-    );
-  });
+}: World): Effect.fn.Return<readonly string[], never, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const files = yield* Effect.forEach(
+    [root, cache],
+    (directory) => fs.readDirectory(directory, { recursive: true }),
+    { concurrency: 1 },
+  ).pipe(Effect.orDie);
+  return pipe(
+    Arr.flatten(files),
+    Arr.map((file) => path.basename(file)),
+  );
+});
 
 /** @hime5 vpa-dependencies.test.install-tools.links-the-executable */
 const linksTheExecutable = Effect.gen(function* linksTheExecutable() {
@@ -516,23 +521,22 @@ const keepsTheOthers = Effect.gen(function* keepsTheOthers() {
   deepStrictEqual(linked, { demo: "demo of version 1.2.3" });
 });
 
-const worldWithoutLock = (answers: Answers): Effect.Effect<World, never, FixtureServices> =>
-  Effect.gen(function* world() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const { cache } = yield* installedWorld(answers);
-    const sha256 = yield* sha256At(answers, URL_OF_DEMO);
-    const kept = path.join(cache, "vpa", "tools", "owner", "demo", sha256);
-    const names = yield* fs.readDirectory(kept);
-    const locks = pipe(names, Arr.filter(Str.endsWith(".lock")));
-    yield* fs.remove(kept, { recursive: true });
-    yield* Effect.forEach(
-      locks,
-      (lock) => fs.makeDirectory(path.join(kept, lock), { recursive: true }),
-      { concurrency: 1 },
-    );
-    return { ...(yield* newWorld), cache };
-  }).pipe(Effect.orDie);
+const worldWithoutLock = Effect.fn(function* worldWithoutLock(answers: Answers) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { cache } = yield* installedWorld(answers);
+  const sha256 = yield* sha256At(answers, URL_OF_DEMO);
+  const kept = path.join(cache, "vpa", "tools", "owner", "demo", sha256);
+  const names = yield* fs.readDirectory(kept);
+  const locks = pipe(names, Arr.filter(Str.endsWith(".lock")));
+  yield* fs.remove(kept, { recursive: true });
+  yield* Effect.forEach(
+    locks,
+    (lock) => fs.makeDirectory(path.join(kept, lock), { recursive: true }),
+    { concurrency: 1 },
+  );
+  return { ...(yield* newWorld), cache };
+}, Effect.orDie);
 
 /** @hime5 vpa-dependencies.test.install-tools.names-an-unusable-cache */
 const namesAnUnusableCache = Effect.gen(function* namesAnUnusableCache() {
@@ -565,13 +569,14 @@ const followsTheSettings = Effect.gen(function* followsTheSettings() {
   );
 });
 
-const asksNothing = (attempt: Attempt): Effect.Effect<void, never, FixtureServices> =>
-  Effect.gen(function* asks() {
-    const world = yield* newWorld;
-    const outcome = yield* install(world, attempt);
-    const requested = yield* Ref.get(world.requests);
-    deepStrictEqual({ outcome, requested }, { outcome: NOTHING_DONE, requested: [] });
-  });
+const asksNothing = Effect.fn(function* asksNothing(
+  attempt: Attempt,
+): Effect.fn.Return<void, never, FixtureServices> {
+  const world = yield* newWorld;
+  const outcome = yield* install(world, attempt);
+  const requested = yield* Ref.get(world.requests);
+  deepStrictEqual({ outcome, requested }, { outcome: NOTHING_DONE, requested: [] });
+});
 
 /** @hime5 vpa-dependencies.test.install-tools.needs-a-base */
 const needsABaseWithoutAnOwner = Effect.gen(function* needsABaseWithoutAnOwner() {
@@ -595,8 +600,8 @@ const REPLACED = { [urlOf("demo", "1.0.0")]: ANOTHER_SHA256, [URL_OF_DEMO]: ANOT
 /** @hime5 vpa-dependencies.test.install-tools.both-well */
 const BOTH_WELL: Outcome = { linked: 2, messages: [] };
 
-/** @hime5 vpa-dependencies.test.install-tools.zero */
-const ZERO = 0;
+/** @hime5 vpa-dependencies.test.install-tools.digest-start */
+const DIGEST_START = 0;
 
 /** @hime5 vpa-dependencies.test.install-tools.last-digit */
 const LAST_DIGIT = 1;
@@ -628,7 +633,7 @@ const filesIn = ({ root }: World): Effect.Effect<readonly string[], never, Fixtu
   );
 
 const withOtherEnd = (sha256: string): string => {
-  const start = Str.slice(ZERO, -LAST_DIGIT)(sha256);
+  const start = Str.slice(DIGEST_START, -LAST_DIGIT)(sha256);
   if (Str.endsWith("0")(sha256)) {
     return `${start}1`;
   }

@@ -1,0 +1,200 @@
+import { Option, String as Str } from "effect";
+
+import { dual2, dual3 } from "#/upstream-modules/typescript/dual.ts";
+import { isExternalModuleNameRelative } from "#/upstream-modules/typescript/paths/index.ts";
+import {
+  EXTENSION_KIND,
+  Messages,
+  PRIORITY_KINDS,
+  extensionIsOk,
+  formatExtensions,
+  intersectExtensions,
+  subtractExtensions,
+  traceMessage,
+} from "#/upstream-modules/typescript/resolution/index.ts";
+import type {
+  Extensions,
+  Features,
+  ModuleLookup,
+  ResolutionState,
+  Resolved,
+  ResolverOptions,
+  SearchResult,
+} from "#/upstream-modules/typescript/resolution/index.ts";
+
+import {
+  loadModuleFromSelfNameReference,
+  resolvePackageImportWithTrace,
+} from "./resolver-exports.ts";
+import { loadModuleFromNearestNodeModulesDirectory } from "./resolver-node-modules.ts";
+import { loadRelativeModule } from "./resolver-relative.ts";
+import { ALL_FEATURES, createOutcome, getConditions } from "./resolver-state.ts";
+import type { WorkerRequest } from "./resolver-state.ts";
+
+/** @hime5 vpa-attw.resolver-attempt.found */
+export interface Found {
+  readonly resolved: Resolved;
+  readonly isExternalLibraryImport: boolean;
+}
+
+/** @hime5 vpa-attw.resolver-attempt.found-result */
+export type FoundResult = Option.Option<Option.Option<Found>>;
+
+/** @hime5 vpa-attw.resolver-attempt.no-extensions */
+const NO_EXTENSIONS = 0;
+
+const resolveFromNodeModulesWithTrace = (
+  lookup: ModuleLookup,
+  state: ResolutionState,
+): SearchResult => {
+  const extensions = formatExtensions(lookup.extensions);
+  if (Str.includes(":")(lookup.moduleName)) {
+    traceMessage(state, Messages.skippingAbsoluteUri, lookup.moduleName, extensions);
+    return Option.none();
+  }
+  traceMessage(state, Messages.loadingFromNodeModules, lookup.moduleName, extensions);
+  return loadModuleFromNearestNodeModulesDirectory({ ...lookup, typesScopeOnly: false }, state);
+};
+
+const fromPackageImports = (
+  lookup: ModuleLookup,
+  features: Features,
+  state: ResolutionState,
+): SearchResult => {
+  if (features.imports && Str.startsWith("#")(lookup.moduleName)) {
+    return resolvePackageImportWithTrace(lookup, state);
+  }
+  return Option.none();
+};
+
+const fromSelfName = (
+  lookup: ModuleLookup,
+  features: Features,
+  state: ResolutionState,
+): SearchResult => {
+  if (features.selfName) {
+    return loadModuleFromSelfNameReference(lookup, state);
+  }
+  return Option.none();
+};
+
+const foundAs =
+  (isExternalLibraryImport: boolean) =>
+  (resolved: Resolved): Found => ({ resolved, isExternalLibraryImport });
+
+const tryResolve = (
+  extensions: Extensions,
+  request: WorkerRequest,
+  state: ResolutionState,
+): FoundResult => {
+  const lookup: ModuleLookup = {
+    extensions,
+    moduleName: request.moduleName,
+    directory: request.containingDirectory,
+  };
+  if (!isExternalModuleNameRelative(request.moduleName)) {
+    const external = Option.map(foundAs(true));
+    return fromPackageImports(lookup, request.features, state).pipe(
+      Option.orElse(() => fromSelfName(lookup, request.features, state)),
+      Option.orElse(() => resolveFromNodeModulesWithTrace(lookup, state)),
+      Option.map(external),
+    );
+  }
+  const { resolved, insideNodeModules } = loadRelativeModule(lookup, state);
+  return resolved.pipe(Option.map(foundAs(insideNodeModules)), Option.map(Option.some));
+};
+
+const tryNonEmpty = (
+  extensions: Extensions,
+  request: WorkerRequest,
+  state: ResolutionState,
+): FoundResult => {
+  if (extensions.length === NO_EXTENSIONS) {
+    return Option.none();
+  }
+  return tryResolve(extensions, request, state);
+};
+
+export const resolveWithPriority = dual2(
+  (request: WorkerRequest, state: ResolutionState): FoundResult => {
+    if (request.options.moduleResolution !== "Node10") {
+      return tryResolve(request.extensions, request, state);
+    }
+    return tryNonEmpty(
+      intersectExtensions(request.extensions, PRIORITY_KINDS),
+      request,
+      state,
+    ).pipe(
+      Option.orElse(() =>
+        tryNonEmpty(subtractExtensions(request.extensions, PRIORITY_KINDS), request, state),
+      ),
+    );
+  },
+);
+
+const diagnosticPath = (request: WorkerRequest, state: ResolutionState): Option.Option<string> =>
+  tryResolve(intersectExtensions(request.extensions, PRIORITY_KINDS), request, state).pipe(
+    Option.flatten,
+    Option.filter((found) => found.isExternalLibraryImport),
+    Option.map((found) => found.resolved.path),
+  );
+
+const wantedTypesButGotJs = (request: WorkerRequest, result: Option.Option<Found>): boolean => {
+  const wantsTypes =
+    request.extensions.includes(EXTENSION_KIND.TypeScript) ||
+    request.extensions.includes(EXTENSION_KIND.Declaration);
+  return Option.exists(
+    result,
+    (found) => wantsTypes && !extensionIsOk(PRIORITY_KINDS, found.resolved.extension),
+  );
+};
+
+const shouldRetryWithoutExports = (
+  request: WorkerRequest,
+  result: Option.Option<Found>,
+  state: ResolutionState,
+): boolean =>
+  Option.exists(result, (found) => found.isExternalLibraryImport) &&
+  wantedTypesButGotJs(request, result) &&
+  request.features.exports &&
+  state.conditions.includes("import");
+
+const shouldRetryWithBundler = (request: WorkerRequest, result: Option.Option<Found>): boolean =>
+  (Option.isNone(result) || wantedTypesButGotJs(request, result)) &&
+  request.options.moduleResolution === "Node10";
+
+const retryWithBundler = (
+  request: WorkerRequest,
+  state: ResolutionState,
+): Option.Option<string> => {
+  traceMessage(state, Messages.retryWithBundler);
+  const options: ResolverOptions = { ...request.options, moduleResolution: "Bundler" };
+  return diagnosticPath(request, {
+    ...state,
+    options,
+    features: ALL_FEATURES,
+    conditions: getConditions(options, Option.none()),
+    outcome: createOutcome(),
+  });
+};
+
+export const resolveAlternateResultWithTrace = dual3(
+  (
+    request: WorkerRequest,
+    result: Option.Option<Found>,
+    state: ResolutionState,
+  ): Option.Option<string> => {
+    if (shouldRetryWithoutExports(request, result, state)) {
+      traceMessage(state, Messages.retryWithoutModernFeatures);
+      return diagnosticPath(request, {
+        ...state,
+        features: { ...state.features, exports: false },
+        outcome: createOutcome(),
+      });
+    }
+    if (shouldRetryWithBundler(request, result)) {
+      return retryWithBundler(request, state);
+    }
+    return Option.none();
+  },
+);

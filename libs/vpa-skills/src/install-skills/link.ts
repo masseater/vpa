@@ -42,39 +42,49 @@ export interface SkillLinks {
 const CONCURRENCY = 8;
 
 /** @internal */
-export const readLinks = (root: string): Effect.Effect<SkillLinks, never, FileServices> =>
-  Effect.gen(function* read() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = path.join(root, ".agents", "skills");
-    const entries = yield* fs.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
-    const pnpm = yield* pnpmLinkedNames(directory);
-    return { directory, entries, pnpm };
-  });
+export const readLinks = Effect.fn(function* readLinks(
+  root: string,
+): Effect.fn.Return<SkillLinks, never, FileServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = path.join(root, ".agents", "skills");
+  const entries = yield* fs.readDirectory(directory).pipe(
+    Effect.tapError(Effect.logDebug),
+    Effect.orElseSucceed(() => []),
+  );
+  const pnpm = yield* pnpmLinkedNames(directory);
+  return { directory, entries, pnpm };
+});
 
-const targetOf = (link: string): Effect.Effect<Option.Option<string>, VpaError, FileServices> =>
-  Effect.gen(function* target() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const found = yield* fs.readLink(link);
-    return Option.some(path.resolve(path.dirname(link), found));
-  }).pipe(
-    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
-    Effect.mapError(() =>
-      checksFailed(
-        `${link} is no link, so "skills" cannot replace it; move it away or take its name out of "skills"`,
+const targetOf: (link: string) => Effect.Effect<Option.Option<string>, VpaError, FileServices> =
+  Effect.fn(
+    function* targetOf(link: string) {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const found = yield* fs.readLink(link);
+      return Option.some(path.resolve(path.dirname(link), found));
+    },
+    (effect, link: string) =>
+      effect.pipe(
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+        Effect.mapError(() =>
+          checksFailed(
+            `${link} is no link, so "skills" cannot replace it; move it away or take its name out of "skills"`,
+          ),
+        ),
       ),
-    ),
   );
 
-const bring = (place: string, target: string): Effect.Effect<void, LinkError, LinkServices> =>
-  Effect.gen(function* bringLink() {
-    const path = yield* Path.Path;
-    const found = yield* targetOf(place);
-    if (!Option.contains(found, path.resolve(target))) {
-      yield* placeLink(target, place);
-    }
-  });
+const bring = Effect.fn(function* bring(
+  place: string,
+  target: string,
+): Effect.fn.Return<void, LinkError, LinkServices> {
+  const path = yield* Path.Path;
+  const found = yield* targetOf(place);
+  if (!Option.contains(found, path.resolve(target))) {
+    yield* placeLink(target, place);
+  }
+});
 
 /** @internal */
 export const linkInto =
@@ -88,39 +98,42 @@ export const linkInto =
     return Path.Path.pipe(Effect.flatMap((path) => bring(path.join(directory, name), target)));
   };
 
-const leadsInto =
-  (directories: readonly string[]) =>
-  (link: string): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
-    Effect.gen(function* leads() {
+const leadsInto = (
+  directories: readonly string[],
+): ((link: string) => Effect.Effect<boolean, never, FileSystem.FileSystem>) =>
+  Effect.fn(
+    function* leads(link: string) {
       const fs = yield* FileSystem.FileSystem;
       const target = yield* fs.readLink(link);
       return pipe(
         directories,
         Arr.some((directory) => isInside(toPosix(directory))(toPosix(target))),
       );
-    }).pipe(Effect.orElseSucceed(() => false));
+    },
+    Effect.tapError(Effect.logDebug),
+    Effect.orElseSucceed(() => false),
+  );
 
 /** @internal */
-export const unlinkOthers = (
+export const unlinkOthers = Effect.fn(function* unlinkOthers(
   { directory, entries, pnpm }: SkillLinks,
   owners: readonly string[],
   links: readonly Link[],
-): Effect.Effect<void, PlatformError.PlatformError, FileServices> =>
-  Effect.gen(function* unlink() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const kept = pipe(
-      links,
-      Arr.map(({ name }) => name),
-    );
-    const others = pipe(
-      entries,
-      Arr.difference([...kept, ...pnpm]),
-      Arr.map((name) => path.join(directory, name)),
-    );
-    const own = yield* Effect.filter(others, leadsInto(owners), { concurrency: CONCURRENCY });
-    yield* Effect.forEach(own, (link) => fs.remove(link, { force: true }), {
-      concurrency: 1,
-      discard: true,
-    });
+): Effect.fn.Return<void, PlatformError.PlatformError, FileServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const kept = pipe(
+    links,
+    Arr.map(({ name }) => name),
+  );
+  const others = pipe(
+    entries,
+    Arr.difference([...kept, ...pnpm]),
+    Arr.map((name) => path.join(directory, name)),
+  );
+  const own = yield* Effect.filter(others, leadsInto(owners), { concurrency: CONCURRENCY });
+  yield* Effect.forEach(own, (link) => fs.remove(link, { force: true }), {
+    concurrency: 1,
+    discard: true,
   });
+});

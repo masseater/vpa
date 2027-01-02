@@ -40,25 +40,24 @@ const FILES: Readonly<Record<string, string>> = {
   "tool.cmd": launcherOf(process.execPath),
 };
 
-const endOf = (
+const endOf = Effect.fn(function* endOf(
   words: readonly string[],
   env: Readonly<Record<string, string>>,
-): Effect.Effect<End, PlatformError.PlatformError, FixtureServices> =>
-  Effect.gen(function* end() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" });
-    yield* Effect.forEach(
-      Rec.toEntries(FILES),
-      ([name, text]) => fs.writeFileString(path.join(cwd, name), text),
-      { concurrency: 1 },
-    );
-    const code = yield* spawner.exitCode(
-      ChildProcess.make("cmd.exe", ["/d", "/c", ...words], { cwd, env, extendEnv: true }),
-    );
-    return { code, isMarked: yield* fs.exists(path.join(cwd, "marked")) };
-  });
+): Effect.fn.Return<End, PlatformError.PlatformError, FixtureServices> {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-dependencies-" });
+  yield* Effect.forEach(
+    Rec.toEntries(FILES),
+    ([name, text]) => fs.writeFileString(path.join(cwd, name), text),
+    { concurrency: 1 },
+  );
+  const code = yield* spawner.exitCode(
+    ChildProcess.make("cmd.exe", ["/d", "/c", ...words], { cwd, env, extendEnv: true }),
+  );
+  return { code, isMarked: yield* fs.exists(path.join(cwd, "marked")) };
+});
 
 /** @hime5 vpa-dependencies.test.bin-entry.runs-nothing-else */
 const runsNothingElse = Effect.gen(function* runsNothingElse() {

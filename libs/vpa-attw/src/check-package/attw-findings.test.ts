@@ -93,11 +93,17 @@ const SEEN = "seen";
 /** @hime5 vpa-attw.test.attw-findings.start */
 const START = 0;
 
-/** @hime5 vpa-attw.test.attw-findings.first-of-its-kind */
-const FIRST = 1;
+/** @hime5 vpa-attw.test.attw-findings.first-showing */
+const FIRST_SHOWING = 1;
 
-/** @hime5 vpa-attw.test.attw-findings.second-of-its-kind */
-const SECOND = 2;
+/** @hime5 vpa-attw.test.attw-findings.line-base */
+const LINE_BASE = 1;
+
+/** @hime5 vpa-attw.test.attw-findings.one-character */
+const ONE_CHARACTER = 1;
+
+/** @hime5 vpa-attw.test.attw-findings.later-showing */
+const LATER_SHOWING = 2;
 
 /** @hime5 vpa-attw.test.attw-findings.package-name */
 const PACKAGE = "@scope/kit";
@@ -206,8 +212,8 @@ const pairTold = ({ file }: Spot): Told => ({
 
 const textTold = (spot: Spot): Told => {
   const file = `${spot.file}.d.ts`;
-  const line = spot.above.length + FIRST;
-  const column = spot.lead.length + FIRST;
+  const line = spot.above.length + LINE_BASE;
+  const column = spot.lead.length + LINE_BASE;
   const subject = `${file}:${String(line)}:${String(column)}`;
   if (lineOf(spot).length > LONGEST_SHOWN_LINE) {
     return { subject, place: { file } };
@@ -456,7 +462,7 @@ const PACKAGE_CASES: Readonly<Record<string, Package>> = {
       { kind: "FalseCJS", name: "one" },
       { kind: "FalseESM", name: "two" },
     ],
-    showings: [{ entry: ".", resolution: "bundler", index: FIRST }],
+    showings: [{ entry: ".", resolution: "bundler", index: FIRST_SHOWING }],
   },
   "one problem that attw found once for each resolution": {
     ...PLAIN,
@@ -467,8 +473,8 @@ const PACKAGE_CASES: Readonly<Record<string, Package>> = {
     ],
     showings: [
       { entry: ".", resolution: "bundler", index: START },
-      { entry: ".", resolution: "bundler", index: FIRST },
-      { entry: ".", resolution: "node16-esm", index: SECOND },
+      { entry: ".", resolution: "bundler", index: FIRST_SHOWING },
+      { entry: ".", resolution: "node16-esm", index: LATER_SHOWING },
     ],
   },
   "two kinds of problems of one entry point": {
@@ -479,7 +485,7 @@ const PACKAGE_CASES: Readonly<Record<string, Package>> = {
     ],
     showings: [
       { entry: ".", resolution: "bundler", index: START },
-      { entry: ".", resolution: "bundler", index: FIRST },
+      { entry: ".", resolution: "bundler", index: FIRST_SHOWING },
     ],
   },
   "a missing entry point of a package that offers nothing": {
@@ -582,7 +588,7 @@ const EXPLAINED_CASES: Readonly<Record<string, Explained>> = {
   "an import whose range begins two lines above": { ...BELOW, lead: "", skipped: 12 },
   "an import after other line ends": { ...BELOW, newline: "\r\n" },
   "an import in the longest line that is shown": LONGEST_LINE,
-  "an import in a longer line": { ...BELOW, padding: LONGEST_PADDING + FIRST },
+  "an import in a longer line": { ...BELOW, padding: LONGEST_PADDING + ONE_CHARACTER },
 };
 
 /** @hime5 vpa-attw.test.attw-findings.name-arb */

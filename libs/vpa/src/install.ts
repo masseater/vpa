@@ -28,34 +28,34 @@ const installStepsOf = (): readonly InstallStep[] =>
     ),
   );
 
-const installEach = (
+const installEach = Effect.fn(function* installEach(
   root: string,
   config: LoadedConfig,
   steps: readonly InstallStep[],
-): Effect.Effect<void, ToolError, InstallServices> =>
-  Effect.gen(function* each() {
-    const [, failures] = yield* Effect.partition(
-      steps,
-      ({ name, install }) =>
-        install(root, config).pipe(
-          Effect.catchDefect((defect) => Effect.fail({ message: String(defect) })),
-          Effect.mapError(({ message }) => `${name}: ${Str.replaceAll("\n", "\n  ")(message)}`),
-        ),
-      { concurrency: 1 },
-    );
-    yield* failWithAll(failures);
-  });
+): Effect.fn.Return<void, ToolError, InstallServices> {
+  const [, failures] = yield* Effect.partition(
+    steps,
+    ({ name, install }) =>
+      install(root, config).pipe(
+        Effect.catchDefect((defect) => Effect.fail({ message: String(defect) })),
+        Effect.mapError(({ message }) => `${name}: ${Str.replaceAll("\n", "\n  ")(message)}`),
+      ),
+    { concurrency: 1 },
+  );
+  yield* failWithAll(failures);
+});
 
 /** @stability experimental */
-export const installIn = (root: string): Effect.Effect<void, ToolError, InstallServices> =>
-  Effect.gen(function* all() {
-    const config = yield* loadConfig(root);
-    yield* Arr.match(installStepsOf(), {
-      onEmpty: () =>
-        Effect.fail(checksFailed("vite.config.ts が import した道具に導入を持つものが無い")),
-      onNonEmpty: (found) => installEach(root, config, found),
-    });
+export const installIn = Effect.fn(function* installIn(
+  root: string,
+): Effect.fn.Return<void, ToolError, InstallServices> {
+  const config = yield* loadConfig(root);
+  yield* Arr.match(installStepsOf(), {
+    onEmpty: () =>
+      Effect.fail(checksFailed("vite.config.ts が import した道具に導入を持つものが無い")),
+    onNonEmpty: (found) => installEach(root, config, found),
   });
+});
 
 /** @stability experimental */
 export const installAll: Effect.Effect<void, ToolError, InstallServices> = Path.Path.pipe(

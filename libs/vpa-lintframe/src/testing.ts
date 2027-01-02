@@ -40,31 +40,32 @@ const bytesOf = (content: string | Uint8Array): Uint8Array =>
     Match.orElse((bytes) => bytes),
   );
 
-const writeIn =
-  (root: string) =>
-  (files: Files): Effect.Effect<void, Failure, ToolServices> =>
-    Effect.gen(function* write() {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      yield* Effect.forEach(
-        Rec.toEntries(files),
-        ([name, content]) => {
-          const file = path.join(root, name);
-          const bytes = bytesOf(content);
-          return fs
-            .makeDirectory(path.dirname(file), { recursive: true })
-            .pipe(Effect.andThen(fs.writeFile(file, bytes)));
-        },
-        { concurrency: 1, discard: true },
-      );
-    });
+const writeIn = (root: string): ((files: Files) => Effect.Effect<void, Failure, ToolServices>) =>
+  Effect.fn(function* write(files: Files): Effect.fn.Return<void, Failure, ToolServices> {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* Effect.forEach(
+      Rec.toEntries(files),
+      ([name, content]) => {
+        const file = path.join(root, name);
+        const bytes = bytesOf(content);
+        return fs
+          .makeDirectory(path.dirname(file), { recursive: true })
+          .pipe(Effect.andThen(fs.writeFile(file, bytes)));
+      },
+      { concurrency: 1, discard: true },
+    );
+  });
 
 /** @stability experimental */
-export const testRepository = <Settings>(
+export const testRepository: <Settings>(
   linter: LinterTool<Settings>,
   files: Files,
-): Effect.Effect<TestRepository<Settings>, Failure, ToolServices | Scope.Scope> =>
-  Effect.gen(function* repository() {
+) => Effect.Effect<TestRepository<Settings>, Failure, ToolServices | Scope.Scope> = Effect.fn(
+  function* testRepository<Settings>(
+    linter: LinterTool<Settings>,
+    files: Files,
+  ): Effect.fn.Return<TestRepository<Settings>, Failure, ToolServices | Scope.Scope> {
     const fs = yield* FileSystem.FileSystem;
     const root = yield* fs.makeTempDirectoryScoped();
     const write = writeIn(root);
@@ -78,7 +79,8 @@ export const testRepository = <Settings>(
           Effect.map(({ findings }) => findings),
         ),
     };
-  });
+  },
+);
 
 /** @stability experimental */
 export const lintFiles = <Settings>(

@@ -27,15 +27,14 @@ const git = (cwd: string, ...args: readonly string[]): Effect.Effect<string, nev
     cwd,
   }).pipe(Effect.orDie);
 
-const repositoryWith = (message: string): Effect.Effect<string, never, Services> =>
-  Effect.gen(function* setUp() {
-    const fs = yield* FileSystem.FileSystem;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-commitlint-" });
-    yield* fs.writeFileString(`${root}/package.json`, "{}\n");
-    yield* fs.writeFileString(`${root}/message`, message);
-    yield* git(root, "init", "-q");
-    return root;
-  }).pipe(Effect.orDie);
+const repositoryWith = Effect.fn(function* repositoryWith(message: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-commitlint-" });
+  yield* fs.writeFileString(`${root}/package.json`, "{}\n");
+  yield* fs.writeFileString(`${root}/message`, message);
+  yield* git(root, "init", "-q");
+  return root;
+}, Effect.orDie);
 
 const ran = (
   command: Run,

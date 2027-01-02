@@ -203,10 +203,27 @@ declare global {
   var vpaRegisteredTools: Map<string, RegisteredTool> | undefined;
 }
 
-const registry = (): Map<string, RegisteredTool> => {
-  globalThis.vpaRegisteredTools ??= new Map<string, RegisteredTool>();
-  return globalThis.vpaRegisteredTools;
-};
+class ToolRegistry {
+  readonly #tools: Map<string, RegisteredTool>;
+
+  public constructor() {
+    globalThis.vpaRegisteredTools ??= new Map<string, RegisteredTool>();
+    this.#tools = globalThis.vpaRegisteredTools;
+  }
+
+  public readonly add = (tool: RegisteredTool): RegisteredTool => {
+    this.#tools.set(tool.key, tool);
+    return tool;
+  };
+
+  public readonly all = (): readonly RegisteredTool[] => [...this.#tools.values()];
+
+  public readonly named = (key: string): Option.Option<RegisteredTool> =>
+    Option.fromUndefinedOr(this.#tools.get(key));
+}
+
+/** @hime5 vpa.define-tool.registry */
+const registry = new ToolRegistry();
 
 const decodeIn =
   <Key extends string, Settings, Encoded>({ key, settings }: Definition<Key, Settings, Encoded>) =>
@@ -273,7 +290,7 @@ const register = <Key extends string, Settings, Encoded>(
 ): Installer<Key, Settings, Encoded> => {
   const { key, manifest, settings } = definition;
   const name = unscoped(manifest.name);
-  registry().set(key, {
+  registry.add({
     key,
     name,
     version: manifest.version,
@@ -332,9 +349,7 @@ const byKey: Order.Order<RegisteredTool> = Order.mapInput(
 );
 
 /** @stability experimental */
-export const registeredTools = (): readonly RegisteredTool[] =>
-  Arr.sort(Arr.fromIterable(registry().values()), byKey);
+export const registeredTools = (): readonly RegisteredTool[] => Arr.sort(registry.all(), byKey);
 
 /** @stability experimental */
-export const registeredTool = (key: string): Option.Option<RegisteredTool> =>
-  Option.fromUndefinedOr(registry().get(key));
+export const registeredTool = registry.named;

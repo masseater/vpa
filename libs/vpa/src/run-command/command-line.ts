@@ -107,36 +107,34 @@ type CommandLine = Command.Command<
   ToolServices
 >;
 
-const printRules = (
+const printRules = Effect.fn(function* printRules(
   tool: RegisteredTool,
   lister: RulesLister,
   given: readonly string[],
-): Effect.Effect<void, ToolError, ToolServices> =>
-  Effect.gen(function* print() {
-    const path = yield* Path.Path;
-    const root = path.resolve(".");
-    const config = yield* loadConfig(root, tool.key);
-    const rules = yield* lister(root, config, given);
-    yield* Console.log(listRules(tool.name, rules));
-  });
+): Effect.fn.Return<void, ToolError, ToolServices> {
+  const path = yield* Path.Path;
+  const root = path.resolve(".");
+  const config = yield* loadConfig(root, tool.key);
+  const rules = yield* lister(root, config, given);
+  yield* Console.log(listRules(tool.name, rules));
+});
 
-const reportCheck = (
+const reportCheck = Effect.fn(function* reportCheck(
   tool: RegisteredTool,
   runner: Runner,
   { given, fix }: Pick<Given, "fix" | "given">,
-): Effect.Effect<void, CommandError, ToolServices> =>
-  Effect.gen(function* report() {
-    const path = yield* Path.Path;
-    const outcome = yield* checkIn({
-      tool,
-      runner,
-      root: path.resolve("."),
-      given: Arr.flatten(given),
-      fix: Arr.contains(fix, true),
-    });
-    const findings = pipe(outcome.findings, Arr.map(withFixHint(runner)));
-    yield* reportFindings({ ...outcome, findings });
+): Effect.fn.Return<void, CommandError, ToolServices> {
+  const path = yield* Path.Path;
+  const outcome = yield* checkIn({
+    tool,
+    runner,
+    root: path.resolve("."),
+    given: Arr.flatten(given),
+    fix: Arr.contains(fix, true),
   });
+  const findings = pipe(outcome.findings, Arr.map(withFixHint(runner)));
+  yield* reportFindings({ ...outcome, findings });
+});
 
 const commandNamed =
   (tool: RegisteredTool) =>

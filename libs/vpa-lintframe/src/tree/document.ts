@@ -7,17 +7,23 @@ import { valuesAt } from "./values.ts";
 import { FIELD, fieldAt } from "./view.ts";
 import type { TreeView } from "./view.ts";
 
-/** @hime5 vpa-lintframe.tree.document.none */
-const NONE = 0;
+/** @hime5 vpa-lintframe.tree.document.no-node */
+const NO_NODE = 0;
+
+/** @hime5 vpa-lintframe.tree.document.text-start */
+const TEXT_START = 0;
 
 /** @hime5 vpa-lintframe.tree.document.root */
 const ROOT = 0;
 
-/** @hime5 vpa-lintframe.tree.document.next */
-const NEXT = 1;
+/** @hime5 vpa-lintframe.tree.document.id-base */
+const ID_BASE = 1;
 
-/** @hime5 vpa-lintframe.tree.document.half */
-const HALF = 0.5;
+/** @hime5 vpa-lintframe.tree.document.line-base */
+const LINE_BASE = 1;
+
+/** @hime5 vpa-lintframe.tree.document.midway */
+const MIDWAY = 0.5;
 
 /** @hime5 vpa-lintframe.tree.document.line-break */
 const LINE_BREAK = "\n";
@@ -68,20 +74,19 @@ const childrenOf = ({ view, at }: Tree, id: number): readonly AnyNode[] => {
   const found: AnyNode[] = [];
   for (
     let child = fieldAt(view, id, FIELD.firstChild);
-    child !== NONE;
-    child = fieldAt(view, child - NEXT, FIELD.nextSibling)
+    child !== NO_NODE;
+    child = fieldAt(view, child - ID_BASE, FIELD.nextSibling)
   ) {
-    found.push(at(child - NEXT));
+    found.push(at(child - ID_BASE));
   }
   return found;
 };
 
-const parentOf = ({ view, at }: Tree, id: number): AnyNode | undefined =>
+const parentOf = ({ view, at }: Tree, id: number): Option.Option<AnyNode> =>
   pipe(
     Option.some(fieldAt(view, id, FIELD.parent)),
-    Option.filter((parent) => parent !== NONE),
-    Option.map((parent) => at(parent - NEXT)),
-    Option.getOrUndefined,
+    Option.filter((parent) => parent !== NO_NODE),
+    Option.map((parent) => at(parent - ID_BASE)),
   );
 
 const nodeOf = (tree: Tree, id: number): AnyNode => {
@@ -96,7 +101,7 @@ const nodeOf = (tree: Tree, id: number): AnyNode => {
     start: fieldAt(view, id, FIELD.start),
     end: fieldAt(view, id, FIELD.end),
     get parent(): AnyNode | undefined {
-      return parentOf(tree, id);
+      return Option.getOrUndefined(parentOf(tree, id));
     },
     get children(): readonly AnyNode[] {
       return children();
@@ -135,7 +140,7 @@ const callingIn = (
     Arr.map(([type]) => handlersOf(type)),
   );
   return (place) => {
-    const id = place - NEXT;
+    const id = place - ID_BASE;
     for (const handler of handlers[fieldAt(tree.view, id, FIELD.kind)] ?? []) {
       handler(tree.at(id));
     }
@@ -147,29 +152,29 @@ const walkIn =
   (handlersOf) => {
     const enter = callingIn(tree, handlersOf);
     const leave = callingIn(tree, (type) => handlersOf(`${type}:exit`));
-    const pending = [ROOT + NEXT];
+    const pending = [ROOT + ID_BASE];
     const visit = (place: number): void => {
-      if (place > NONE) {
+      if (place > NO_NODE) {
         enter(place);
-        pending.push(-place, fieldAt(tree.view, place - NEXT, FIELD.firstChild));
+        pending.push(-place, fieldAt(tree.view, place - ID_BASE, FIELD.firstChild));
       }
-      if (place < NONE) {
+      if (place < NO_NODE) {
         leave(-place);
-        pending.push(fieldAt(tree.view, -place - NEXT, FIELD.nextSibling));
+        pending.push(fieldAt(tree.view, -place - ID_BASE, FIELD.nextSibling));
       }
     };
     while (Arr.isArrayNonEmpty(pending)) {
-      visit(pending.pop() ?? NONE);
+      visit(pending.pop() ?? NO_NODE);
     }
   };
 
 const lineOf = (lineStarts: Uint32Array, offset: number): number => {
-  let line = NEXT;
+  let line = LINE_BASE;
   let below = lineStarts.length;
   while (line < below) {
-    const middle = Math.floor((line + below) * HALF);
-    if ((lineStarts[middle] ?? NONE) <= offset) {
-      line = middle + NEXT;
+    const middle = Math.floor((line + below) * MIDWAY);
+    if ((lineStarts[middle] ?? TEXT_START) <= offset) {
+      line = middle + LINE_BASE;
     } else {
       below = middle;
     }
@@ -181,8 +186,8 @@ const positionIn =
   (view: TreeView) =>
   (offset: number): Position => {
     const line = lineOf(view.lineStarts, offset);
-    const start = view.lineStarts[line - NEXT] ?? NONE;
-    return { line, column: view.slice(start, offset).length + NEXT };
+    const start = view.lineStarts[line - LINE_BASE] ?? TEXT_START;
+    return { line, column: view.slice(start, offset).length + LINE_BASE };
   };
 
 const ancestorsOf = (node: AnyNode): readonly AnyNode[] =>

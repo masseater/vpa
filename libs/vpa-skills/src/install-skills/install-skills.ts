@@ -93,29 +93,28 @@ const onlyOne = ([name, links]: readonly [string, Arr.NonEmptyReadonlyArray<Link
 };
 
 /** @internal */
-export const linkSkills = (
+export const linkSkills = Effect.fn(function* linkSkills(
   root: string,
   settings: Settings,
-): Effect.Effect<Linked, InstallError, DownloadServices> =>
-  Effect.gen(function* link() {
-    const cache = yield* Effect.cached(vpaCacheDirectory("skills"));
-    const [found, unresolved] = yield* Effect.partition(
-      Rec.toEntries(settings),
-      linksOf(root, cache),
-      { concurrency: CONCURRENCY },
-    );
-    const [links, clashes] = pipe(
-      Arr.flatten(found),
-      Arr.groupBy(({ name }) => name),
-      Rec.toEntries,
-      Arr.partition(onlyOne),
-    );
-    const before = yield* readLinks(root);
-    const [linked, refused] = yield* Effect.partition(links, linkInto(before), { concurrency: 1 });
-    const failures = [...Arr.dedupeWith(unresolved, isSameMessage), ...clashes, ...refused];
-    if (Arr.isReadonlyArrayEmpty(failures)) {
-      const cached = yield* Effect.option(cache);
-      yield* unlinkOthers(before, [root, ...Option.toArray(cached)], links);
-    }
-    return { count: linked.length, failures };
-  });
+): Effect.fn.Return<Linked, InstallError, DownloadServices> {
+  const cache = yield* Effect.cached(vpaCacheDirectory("skills"));
+  const [found, unresolved] = yield* Effect.partition(
+    Rec.toEntries(settings),
+    linksOf(root, cache),
+    { concurrency: CONCURRENCY },
+  );
+  const [links, clashes] = pipe(
+    Arr.flatten(found),
+    Arr.groupBy(({ name }) => name),
+    Rec.toEntries,
+    Arr.partition(onlyOne),
+  );
+  const before = yield* readLinks(root);
+  const [linked, refused] = yield* Effect.partition(links, linkInto(before), { concurrency: 1 });
+  const failures = [...Arr.dedupeWith(unresolved, isSameMessage), ...clashes, ...refused];
+  if (Arr.isReadonlyArrayEmpty(failures)) {
+    const cached = yield* cache.pipe(Effect.tapError(Effect.logDebug), Effect.option);
+    yield* unlinkOthers(before, [root, ...Option.toArray(cached)], links);
+  }
+  return { count: linked.length, failures };
+});

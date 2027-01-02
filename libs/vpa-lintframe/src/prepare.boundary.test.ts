@@ -13,14 +13,10 @@ import {
   Schema,
   pipe,
 } from "effect";
-import type { Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
 import { defineLinter } from "./index.ts";
 import type { ToolError, ToolServices } from "./tool-types.ts";
-
-/** @hime5 vpa-lintframe.test.prepare.fixture-services */
-type FixtureServices = Scope.Scope | ToolServices;
 
 /** @hime5 vpa-lintframe.test.prepare.files */
 const FILES = {
@@ -218,24 +214,23 @@ const REFUSED: readonly Refused[] = [
   },
 ];
 
-const repository = (): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* directory() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
-    yield* Effect.forEach(
-      Rec.toEntries(FILES),
-      ([file, text]) => {
-        const target = path.join(root, file);
-        return fs
-          .makeDirectory(path.dirname(target), { recursive: true })
-          .pipe(Effect.andThen(fs.writeFileString(target, text)));
-      },
-      { concurrency: 1 },
-    );
-    yield* run("git", ["init", "-q"], { cwd: root });
-    return root;
-  }).pipe(Effect.orDie);
+const repository = Effect.fn(function* repository() {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-lintframe-" });
+  yield* Effect.forEach(
+    Rec.toEntries(FILES),
+    ([file, text]) => {
+      const target = path.join(root, file);
+      return fs
+        .makeDirectory(path.dirname(target), { recursive: true })
+        .pipe(Effect.andThen(fs.writeFileString(target, text)));
+    },
+    { concurrency: 1 },
+  );
+  yield* run("git", ["init", "-q"], { cwd: root });
+  return root;
+}, Effect.orDie);
 
 const checkOf = (
   root: string,
@@ -277,21 +272,20 @@ const inEveryWay = (told: string): readonly (readonly [string, string])[] => [
   ["resolve", told],
 ];
 
-const programsStartedBy = (
+const programsStartedBy = Effect.fn(function* programsStartedBy(
   asked: Effect.Effect<unknown, ToolError, ToolServices>,
-): Effect.Effect<number, never, ToolServices> =>
-  Effect.gen(function* counting() {
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const started = yield* Ref.make(NO_PROGRAM);
-    const counted = ChildProcessSpawner.make((command) =>
-      Ref.update(started, Num.increment).pipe(Effect.andThen(spawner.spawn(command))),
-    );
-    yield* asked.pipe(
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, counted),
-      Effect.orDie,
-    );
-    return yield* Ref.get(started);
-  });
+): Effect.fn.Return<number, never, ToolServices> {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const started = yield* Ref.make(NO_PROGRAM);
+  const counted = ChildProcessSpawner.make((command) =>
+    Ref.update(started, Num.increment).pipe(Effect.andThen(spawner.spawn(command))),
+  );
+  yield* asked.pipe(
+    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, counted),
+    Effect.orDie,
+  );
+  return yield* Ref.get(started);
+});
 
 /** @hime5 vpa-lintframe.test.prepare.accepted */
 const ACCEPTED: Readonly<Record<string, Settings>> = {

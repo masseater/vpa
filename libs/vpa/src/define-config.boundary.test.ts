@@ -49,10 +49,10 @@ const codesIn = (output: string): readonly string[] =>
     Arr.getSomes,
   );
 
-const typeErrorsOf = (
+const typeErrorsOf: (
   config: string,
-): Effect.Effect<readonly string[], never, Scope.Scope | ToolServices> =>
-  Effect.gen(function* check() {
+) => Effect.Effect<readonly string[], never, Scope.Scope | ToolServices> = Effect.fn(
+  function* typeErrorsOf(config: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const cwd = yield* path.fromFileUrl(PACKAGE);
@@ -65,7 +65,9 @@ const typeErrorsOf = (
       Effect.catchTag("CommandFailed", ({ output: printed }) => Effect.succeed(printed)),
     );
     return codesIn(output);
-  }).pipe(Effect.orDie);
+  },
+  Effect.orDie,
+);
 
 /** @hime5 vpa.test.define-config.load-entry */
 const LOAD_ENTRY = `

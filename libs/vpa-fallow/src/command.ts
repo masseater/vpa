@@ -7,7 +7,7 @@ import { Argument, Command } from "effect/cli";
 import manifest from "#package.json" with { type: "json" };
 
 import { runFallow } from "./fallow-command.ts";
-import { fallow } from "./index.ts";
+import { fallow } from "./fallow-tool.ts";
 
 const check = Effect.fn(function* check(given: readonly string[]) {
   const path = yield* Path.Path;

@@ -1,3 +1,5 @@
+import { VITE_CONFIG_FILE } from "@r_masseater/glossary";
+
 import { definePreset } from "#/define-preset.ts";
 
 /** @hime5 vpa-presets.presets.nothing-unused */
@@ -10,13 +12,13 @@ export const nothingUnused = definePreset({
       ignoreExportsUsedInFile: true,
       keepExportTags: ["public"],
       failOnParseError: true,
-      typeAware: { enabled: true, require: "complete", apiEntryPoints: ["vite.config.ts"] },
+      typeAware: { enabled: true, require: "complete", apiEntryPoints: [VITE_CONFIG_FILE] },
       audit: { gate: "all" },
       framework: [
         {
           name: "vite-plus",
           enablers: ["vite-plus"],
-          entryPoints: ["vite.config.ts"],
+          entryPoints: [VITE_CONFIG_FILE],
           toolingDependencies: ["fallow", "publint"],
         },
       ],

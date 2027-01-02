@@ -37,27 +37,22 @@ const IDENTITY = {
   GIT_COMMITTER_EMAIL: "somebody@example.com",
 };
 
-const repositoryWith = (
-  file: string,
-  text: string,
-): Effect.Effect<string, never, FixtureServices> =>
-  Effect.gen(function* repository() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-skills-" });
-    yield* fs.writeFileString(path.join(directory, file), text);
-    yield* Effect.forEach(
-      [
-        ["init", "--quiet"],
-        ["add", "."],
-        ["commit", "--quiet", "--message=first"],
-      ],
-      (args) =>
-        run("git", ["-c", "core.autocrlf=false", ...args], { cwd: directory, env: IDENTITY }),
-      { concurrency: 1 },
-    );
-    return directory;
-  }).pipe(Effect.orDie);
+const repositoryWith = Effect.fn(function* repositoryWith(file: string, text: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: "vpa-skills-" });
+  yield* fs.writeFileString(path.join(directory, file), text);
+  yield* Effect.forEach(
+    [
+      ["init", "--quiet"],
+      ["add", "."],
+      ["commit", "--quiet", "--message=first"],
+    ],
+    (args) => run("git", ["-c", "core.autocrlf=false", ...args], { cwd: directory, env: IDENTITY }),
+    { concurrency: 1 },
+  );
+  return directory;
+}, Effect.orDie);
 
 /** @hime5 vpa-skills.test.download.login-page */
 const loginPage = HttpClient.make((request) =>

@@ -22,12 +22,15 @@ interface PresetRule {
   readonly byDefault: TextlintRuleOptions;
 }
 
-const isRuleOptions = (value: unknown): value is TextlintRuleOptions => isSwitch(value);
-
 const isOn = ({ options }: { readonly options?: TextlintRuleOptions }): boolean =>
   options !== false;
 
 const isInPreset = (rule: TextlintConfigRule): rule is RuleInPreset => rule.type === "RuleInPreset";
+
+const isRuleOptions: Predicate.Refinement<unknown, TextlintRuleOptions> = Predicate.or(
+  Predicate.isBoolean,
+  Predicate.isObjectOrArray,
+);
 
 const givenRules = ({ presets = {}, rules = {} }: PassSettings): readonly PresetRule[] =>
   pipe(

@@ -237,7 +237,10 @@ pub fn digest_files(root: &Path, store: &Path, paths: &[String]) -> Vec<Option<S
 #[macro_export]
 macro_rules! digests {
     () => {
-        #[allow(unsafe_code)]
+        #[expect(
+            unsafe_code,
+            reason = "napi writes the functions that Node.js calls as unsafe code"
+        )]
         mod __vpa_lintframe_digests {
             use std::path::Path;
 

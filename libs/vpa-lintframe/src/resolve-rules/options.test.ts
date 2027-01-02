@@ -90,8 +90,8 @@ const OPTIONAL = "optional";
 /** @hime5 vpa-lintframe.test.options.with-default */
 const WITH_DEFAULT = "with a default";
 
-/** @hime5 vpa-lintframe.test.options.one */
-const ONE = 1;
+/** @hime5 vpa-lintframe.test.options.least-most */
+const LEAST_MOST = 1;
 
 /** @hime5 vpa-lintframe.test.options.not-json */
 const NOT_JSON = "JSON で書ける値にする。今は NaN";
@@ -102,28 +102,28 @@ const PLACES_WITHOUT_JSON: Readonly<Record<string, string>> = {
   '{"deep":NaN}': '["deep"]',
 };
 
-/** @hime5 vpa-lintframe.test.options.values */
-const VALUES: Readonly<Record<string, unknown>> = {
-  "1": ONE,
+/** @hime5 vpa-lintframe.test.options.option-values */
+const OPTION_VALUES: Readonly<Record<string, unknown>> = {
+  "1": LEAST_MOST,
   '"dash"': "dash",
   '"x"': "x",
   true: true,
   null: Option.getOrNull(Option.none()),
   "[]": [],
   '["x"]': ["x"],
-  '["x",1]': ["x", ONE],
+  '["x",1]': ["x", LEAST_MOST],
   '["x",true]': ["x", true],
-  '["x",true,1]': ["x", true, ONE],
+  '["x",true,1]': ["x", true, LEAST_MOST],
   "{}": {},
   NaN: Number.NaN,
   '{"deep":NaN}': { deep: Number.NaN },
   '{"deep":true}': { deep: true },
-  '{"deep":true,"most":1}': { deep: true, most: ONE },
-  '{"deep":1,"most":1}': { deep: ONE, most: ONE },
-  '{"most":true,"other":1}': { most: true, other: ONE },
+  '{"deep":true,"most":1}': { deep: true, most: LEAST_MOST },
+  '{"deep":1,"most":1}': { deep: LEAST_MOST, most: LEAST_MOST },
+  '{"most":true,"other":1}': { most: true, other: LEAST_MOST },
 };
 
-const valueOf = (text: string): unknown => Option.getOrNull(Rec.get(VALUES, text));
+const valueOf = (text: string): unknown => Option.getOrNull(Rec.get(OPTION_VALUES, text));
 
 const expects =
   (isMet: (value: unknown) => boolean, name: string) =>
@@ -162,8 +162,8 @@ const misfitWords = (value: unknown, text: string): readonly Told[] => {
   return pipe(value, Arr.flatMap(misfitWord));
 };
 
-/** @hime5 vpa-lintframe.test.options.pair */
-const PAIR = [
+/** @hime5 vpa-lintframe.test.options.name-and-count */
+const NAME_AND_COUNT = [
   { isMet: Predicate.isString, type: "string" },
   { isMet: Predicate.isBoolean, type: "boolean" },
 ];
@@ -174,7 +174,7 @@ const misfitPair = (value: unknown, text: string): readonly Told[] => {
   }
   const items: readonly unknown[] = value;
   const both = pipe(
-    PAIR,
+    NAME_AND_COUNT,
     Arr.flatMap(({ isMet, type }, index) => {
       const step = inside(`[${String(index)}]`);
       return pipe(
@@ -188,9 +188,9 @@ const misfitPair = (value: unknown, text: string): readonly Told[] => {
     }),
   );
   const others = pipe(
-    Arr.drop(items, PAIR.length),
+    Arr.drop(items, NAME_AND_COUNT.length),
     Arr.map((item, index): Told => {
-      const place = String(PAIR.length + index);
+      const place = String(NAME_AND_COUNT.length + index);
       return [`[${place}]`, `Unexpected key with value ${String(item)}`];
     }),
   );
@@ -204,7 +204,7 @@ const misfitDepth = (value: unknown, text: string): readonly Told[] => {
   if (!isKeyed(value)) {
     return expects(isKeyed, "object")(value, text);
   }
-  const { deep, most = ONE, ...others } = value;
+  const { deep, most = LEAST_MOST, ...others } = value;
   const isMissing = Predicate.isUndefined(deep);
   return [
     ...pipe(
@@ -362,24 +362,24 @@ const ruleOf = ({ fields }: Plan): RuleMeta => ({
   ),
 });
 
-const readFrom = (plan: Plan): Effect.Effect<unknown> => {
-  const rule = ruleOf(plan);
-  const options = givenAs(plan.given);
-  const entry: RuleEntry = ["error", options];
-  return Effect.gen(function* read() {
+const readFrom = Effect.fn(
+  function* readFrom(plan: Plan) {
+    const rule = ruleOf(plan);
+    const options = givenAs(plan.given);
+    const entry: RuleEntry = ["error", options];
+
     const layers = layersOf({ rules: Rec.singleton(ID, entry) });
     const optionsOf = yield* optionsRead(layers, () => Option.some(rule));
     return { ...optionsOf(ID, options) };
-  }).pipe(
-    Effect.match({
-      onFailure: ({ message }): unknown => {
-        const [header, ...lines] = Str.split(message, "\n");
-        return [header, ...pipe(lines, Arr.map(Str.trim), sorted)];
-      },
-      onSuccess: (read) => read,
-    }),
-  );
-};
+  },
+  Effect.match({
+    onFailure: ({ message }): unknown => {
+      const [header, ...lines] = Str.split(message, "\n");
+      return [header, ...pipe(lines, Arr.map(Str.trim), sorted)];
+    },
+    onSuccess: (read) => read,
+  }),
+);
 
 /** @hime5 vpa-lintframe.test.options.field-arb */
 const fieldArb = record({
@@ -391,7 +391,7 @@ const fieldArb = record({
 /** @hime5 vpa-lintframe.test.options.given-arb */
 const givenArb = record({
   name: constantFrom(...NAMES, STRANGER),
-  value: constantFrom(...Rec.keys(VALUES)),
+  value: constantFrom(...Rec.keys(OPTION_VALUES)),
 });
 
 /** @hime5 vpa-lintframe.test.options.plan-arb */

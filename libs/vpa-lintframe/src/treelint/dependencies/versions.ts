@@ -22,8 +22,8 @@ import type { Problem } from "./reporting.ts";
 /** @hime5 vpa-lintframe.treelint.versions.workspace */
 const WORKSPACE = "workspace:";
 
-/** @hime5 vpa-lintframe.treelint.versions.single */
-const SINGLE = 1;
+/** @hime5 vpa-lintframe.treelint.versions.agreed-count */
+const AGREED_COUNT = 1;
 
 /** @hime5 vpa-lintframe.treelint.versions.exact */
 const ExactSchema = Schema.Record(Schema.String, Schema.Array(Schema.String));
@@ -75,7 +75,7 @@ export const versions: ReturnType<typeof defineRule> = defineRule({
             dependency.section !== DEPENDENCY_SECTION.peerDependencies &&
             !Str.startsWith(WORKSPACE)(dependency.specifier) &&
             !isExact(dependency),
-          disagree: (specifiers) => new Set(specifiers).size > SINGLE,
+          disagree: (specifiers) => new Set(specifiers).size > AGREED_COUNT,
         },
         everywhere(),
       )(own),

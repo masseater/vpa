@@ -18,7 +18,7 @@ vpa-lintframe = { path = "../../crate", features = [
   "telemetry",
   "yaml",
 ] }
-mimalloc = { version = "3.7.3", features = ["local_dynamic_tls"] }
+mimalloc = { workspace = true, features = ["local_dynamic_tls"] }
 
 [build-dependencies]
 napi-build = "2.8.0"

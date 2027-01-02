@@ -8,7 +8,7 @@ import {
   pipe,
 } from "effect";
 
-import { isEverywhere } from "#/overlapping-globs/index.ts";
+import { isEverywhere } from "#/compose/overlapping-globs/index.ts";
 
 import { dependencyTopics, isDependencyBan } from "./bans.ts";
 import { fieldsIn, isNothing, isRecord } from "./section.ts";

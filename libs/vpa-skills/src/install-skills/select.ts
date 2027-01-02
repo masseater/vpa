@@ -32,8 +32,8 @@ export interface Wanted {
   readonly skills: SkillSelection;
 }
 
-/** @hime5 vpa-skills.select.single */
-const SINGLE = 1;
+/** @hime5 vpa-skills.select.unshared-count */
+const UNSHARED_COUNT = 1;
 
 const offeredIn = (
   roots: readonly string[],
@@ -120,7 +120,7 @@ const eachOnce =
     const repeated = pipe(
       found,
       Arr.groupBy(({ name }) => name),
-      Rec.filter((group) => group.length > SINGLE),
+      Rec.filter((group) => group.length > UNSHARED_COUNT),
       Rec.toEntries,
       Arr.map(([name, group]) => {
         const directories = pipe(

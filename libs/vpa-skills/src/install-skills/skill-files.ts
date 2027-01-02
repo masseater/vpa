@@ -41,11 +41,11 @@ const FOLDER_ABOVE = "..";
 /** @hime5 vpa-skills.skill-files.most-links */
 const MOST_LINKS = 40;
 
-/** @hime5 vpa-skills.skill-files.none */
-const NONE = 0;
+/** @hime5 vpa-skills.skill-files.no-links-left */
+const NO_LINKS_LEFT = 0;
 
-/** @hime5 vpa-skills.skill-files.one */
-const ONE = 1;
+/** @hime5 vpa-skills.skill-files.followed-link */
+const FOLLOWED_LINK = 1;
 
 const linksIn = (entries: readonly TarEntry[]): Links =>
   pipe(
@@ -80,8 +80,13 @@ const placeFrom =
       onNone: () => placeFrom(links, left)(next, rest),
       onSome: (target) =>
         pipe(
-          Option.liftPredicate(segments(target), ([first]) => first !== TOP && left > NONE),
-          Option.flatMap((steps) => placeFrom(links, left - ONE)(folder, [...steps, ...rest])),
+          Option.liftPredicate(
+            segments(target),
+            ([first]) => first !== TOP && left > NO_LINKS_LEFT,
+          ),
+          Option.flatMap((steps) =>
+            placeFrom(links, left - FOLLOWED_LINK)(folder, [...steps, ...rest]),
+          ),
         ),
     });
   };

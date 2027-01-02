@@ -3,8 +3,8 @@ import { String as Str } from "effect";
 
 import { aligned, fieldsOf, wordAt, wordBytes, wordsOf } from "#/addon/index.ts";
 
-/** @hime5 vpa-lintframe.tree.view.empty */
-const EMPTY = 0;
+/** @hime5 vpa-lintframe.tree.view.buffer-start */
+const BUFFER_START = 0;
 
 /** @hime5 vpa-lintframe.tree.view.header-words */
 const HEADER_WORDS = 4;
@@ -41,13 +41,13 @@ const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 export const treeView = (raw: Uint8Array): TreeView => {
   const buffer = aligned(raw);
   const words = wordsOf(buffer);
-  const { nodeCount, valueCount, lineCount, textLength } = fieldsOf(words(EMPTY, HEADER_WORDS))(
-    HEADER,
-  );
+  const { nodeCount, valueCount, lineCount, textLength } = fieldsOf(
+    words(BUFFER_START, HEADER_WORDS),
+  )(HEADER);
   const valuesAt = HEADER_WORDS + nodeCount * NODE_WORDS;
   const linesAt = valuesAt + valueCount;
   const bytes = buffer.subarray((linesAt + lineCount) * wordBytes());
-  const text = once(() => decoder.decode(bytes.subarray(EMPTY, textLength)));
+  const text = once(() => decoder.decode(bytes.subarray(BUFFER_START, textLength)));
   return {
     nodes: words(HEADER_WORDS, nodeCount * NODE_WORDS),
     values: words(valuesAt, valueCount),

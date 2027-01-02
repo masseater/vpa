@@ -243,7 +243,7 @@ impl<'t> Scanner<'t> {
     }
 
     const fn column(&self) -> isize {
-        self.at.column as isize
+        self.at.column.cast_signed()
     }
 
     #[inline]
@@ -767,7 +767,8 @@ impl<'t> Scanner<'t> {
             );
         };
         self.take_ascii(3);
-        Ok((high * 16 + low) as u8)
+        let [byte, ..] = (high * 16 + low).to_le_bytes();
+        Ok(byte)
     }
 
     fn fetch_tag(&mut self) -> Scan {
@@ -1009,7 +1010,7 @@ impl<'t> Scanner<'t> {
     }
 
     fn open_block(&mut self, increment: usize) -> (usize, usize) {
-        let outer = (self.indent() + 1) as usize;
+        let outer = (self.indent() + 1).cast_unsigned();
         if increment > 0 {
             let indent = outer.saturating_sub(1) + increment;
             return (indent, self.skip_block_indent(indent));
@@ -1412,7 +1413,7 @@ impl<'t> Scanner<'t> {
         if self.in_flow() {
             return;
         }
-        let column = at.column as isize;
+        let column = at.column.cast_signed();
         self.indents
             .pop_if(|indent| indent.column <= column && !indent.needs_block_end);
         if self.indent() >= column {
