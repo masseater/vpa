@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vpa-presets",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Presets that set several tools of vite.config.ts at once for one decision, and stop with both sides and a fix when two of them, or your own settings, contradict each other.",
   "keywords": [
     "config",
