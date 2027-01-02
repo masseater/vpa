@@ -8,15 +8,22 @@ rust-version.workspace = true
 publish = false
 
 [features]
+json = ["tree", "dep:jsonc-parser"]
+markdown = ["tree", "dep:pulldown-cmark"]
+yaml = ["tree", "dep:bumpalo", "dep:rustc-hash"]
 tree = ["dep:rayon"]
 tree-sitter = ["tree", "dep:tree-sitter"]
 telemetry = ["dep:tracing", "dep:tracing-subscriber"]
 
 [dependencies]
+bumpalo = { version = "3.20.4", features = ["collections"], optional = true }
+jsonc-parser = { version = "0.35.0", optional = true }
 memchr = "2.8.4"
 napi = { version = "3.17.0", default-features = false, features = ["napi6"] }
 napi-derive = "3.8.0"
+pulldown-cmark = { version = "0.13.6", default-features = false, optional = true }
 rayon = { version = "1.12.0", optional = true }
+rustc-hash = { version = "2.1.5", optional = true }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tracing = { version = "0.1.44", optional = true }
@@ -24,6 +31,9 @@ tracing-subscriber = { version = "0.3.23", default-features = false, features = 
   "registry",
 ], optional = true }
 tree-sitter = { version = "0.27.3", optional = true }
+
+[dev-dependencies]
+regex = "1.13.2"
 
 [lints]
 workspace = true

@@ -68,6 +68,7 @@ export interface Run {
 
 /**
  * @hime5 vpa-lintframe.tree.rule.tree-rule
+ * @stability experimental
  */
 export interface TreeRule extends RuleMeta {
   readonly languages: readonly TreeLanguage[];

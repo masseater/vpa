@@ -1178,15 +1178,29 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 name = "vpa-lintframe"
 version = "0.17.1"
 dependencies = [
+ "bumpalo",
+ "jsonc-parser",
  "memchr",
  "napi",
  "napi-derive",
+ "pulldown-cmark",
  "rayon",
+ "regex",
+ "rustc-hash",
  "serde",
  "serde_json",
  "tracing",
  "tracing-subscriber",
  "tree-sitter",
+]
+
+[[package]]
+name = "vpa-lintframe-node"
+version = "0.0.0"
+dependencies = [
+ "mimalloc",
+ "napi-build",
+ "vpa-lintframe",
 ]
 
 [[package]]
@@ -1223,30 +1237,6 @@ dependencies = [
  "mimalloc",
  "serde_json",
  "vpa-lintframe",
-]
-
-[[package]]
-name = "vpa-treelint"
-version = "0.0.0"
-dependencies = [
- "bumpalo",
- "jsonc-parser",
- "memchr",
- "pulldown-cmark",
- "regex",
- "rustc-hash",
- "serde_json",
- "vpa-lintframe",
-]
-
-[[package]]
-name = "vpa-treelint-node"
-version = "0.0.0"
-dependencies = [
- "mimalloc",
- "napi-build",
- "vpa-lintframe",
- "vpa-treelint",
 ]
 
 [[package]]

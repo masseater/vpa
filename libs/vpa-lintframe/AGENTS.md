@@ -10,4 +10,11 @@ An addon that a linter calls through `callAddon` writes `vpa_lintframe::telemetr
 
 Keep the cache without a switch to turn it off. A rule that reads files other than the one it reports on sets `meta.readsOtherFiles` and runs on every check, unless `lint` returns in `reads` what it looked at.
 
-`src/languages/`, `src/tree/` and the feature `tree` of the crate are the part for linters that walk a syntax tree. They know no language: a language is a parser that implements `Language`, and `test-languages/` holds one of tree-sitter, one of oxc and one written by hand. `src/tree/view.ts` mirrors `crate/src/tree/transfer.rs`, so change both together as a breaking change. Keep the form of the rules that of Oxlint, and add no comment that turns a rule off.
+`src/languages/`, `src/tree/` and the feature `tree` of the crate are the part for linters that walk a syntax tree. They know no language: a language is a parser that implements `Language`, and `test-languages/` holds one of tree-sitter, one of oxc and one written by hand. Nothing in them may import `src/readers/`, `src/treelint/` or `crate/src/languages/`. `src/tree/view.ts` mirrors `crate/src/tree/transfer.rs`, so change both together as a breaking change. Keep the form of the rules that of Oxlint, and add no comment that turns a rule off: change the rule so that it reports only what is wrong. An option of a rule states a fact the rule can check, never a list of places to skip, with or without a reason.
+
+JSON, YAML and Markdown are languages like any other, used by treelint, `y8` and `fu4`:
+
+- `crate/src/languages/` holds the readers, each behind its feature. Keep napi and every rule out of it. The YAML reader started as saphyr-parser: its license is in `LICENSE`, and the release it was last compared with is under `upstream` in `package.json`.
+- `native/node/` is the addon with the three languages, and the npm package carries it for every target. Build it with `vp run native`. The tests depend on that task.
+- `src/readers/languages.ts` lists the kinds of nodes that the crate declares with `kinds!`. Change both sides together as a breaking change. A table that differs fails every check.
+- `src/treelint/` is the linter, and `src/treelint/dependencies/` a plugin like any other, which imports nothing of the linter but `definePlugin` and the tree helpers.

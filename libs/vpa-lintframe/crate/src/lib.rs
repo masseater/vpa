@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 mod answer;
 mod options;
 
+#[cfg(any(feature = "json", feature = "markdown", feature = "yaml"))]
+pub mod languages;
 #[cfg(feature = "telemetry")]
 pub mod telemetry;
 #[cfg(feature = "tree")]

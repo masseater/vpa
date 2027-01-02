@@ -1,12 +1,16 @@
 {
   "name": "@r_masseater/vpa-lintframe",
   "version": "0.17.1",
-  "description": "The frame of a linter that is a vpa tool: the extends, plugins, rules, overrides and ignores of its key, the files it checks, a cache of findings per file, and rules written in Rust.",
+  "description": "The frame of a linter that is a vpa tool: the extends, plugins, rules, overrides and ignores of its key, the files it checks, a cache of findings per file, rules written in Rust, and syntax trees of JSON, YAML, Markdown or any other language with a parser. Its own linter, treelint, runs rules on such trees, with rules for the dependencies of package.json files.",
   "keywords": [
+    "json",
     "lint",
+    "markdown",
     "napi",
+    "package-json",
     "tanstack-intent",
-    "vite-plus"
+    "vite-plus",
+    "yaml"
   ],
   "homepage": "https://github.com/masseater/vpa/tree/main/libs/vpa-lintframe#readme",
   "bugs": {
@@ -19,11 +23,13 @@
     "directory": "libs/vpa-lintframe"
   },
   "bin": {
-    "build-addon": "./bin/build-addon.ts"
+    "build-addon": "./bin/build-addon.ts",
+    "vpa-lintframe": "./bin/vpa-lintframe.ts"
   },
   "files": [
     "LICENSE",
     "dist",
+    "native/release",
     "skills"
   ],
   "type": "module",
@@ -35,23 +41,36 @@
   "exports": {
     ".": "./src/index.ts",
     "./addon": "./src/addon.ts",
+    "./data-files": "./src/data-files.ts",
     "./testing": "./src/testing.ts",
     "./tree": "./src/tree.ts",
+    "./native/*": {
+      "node-addons": "./native/*",
+      "default": "./native/release/*"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "bin": {
-      "build-addon": "./dist/build-addon.mjs"
+      "build-addon": "./dist/build-addon.mjs",
+      "vpa-lintframe": "./dist/vpa-lintframe.mjs"
     },
     "exports": {
       ".": "./dist/index.mjs",
       "./addon": "./dist/addon.mjs",
+      "./data-files": "./dist/data-files.mjs",
       "./testing": "./dist/testing.mjs",
       "./tree": "./dist/tree.mjs",
+      "./native/*": {
+        "default": "./native/release/*"
+      },
       "./package.json": "./package.json"
     },
     "access": "public",
     "provenance": true
+  },
+  "dependencies": {
+    "semver": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
@@ -65,6 +84,7 @@
     "@r_masseater/vpa": "workspace:*",
     "@tanstack/oracles": "catalog:",
     "@types/node": "catalog:",
+    "@types/semver": "catalog:",
     "effect": "catalog:stack",
     "fast-check": "catalog:",
     "publint": "catalog:",
@@ -87,5 +107,20 @@
   },
   "engines": {
     "node": ">=26.13.1"
+  },
+  "native": {
+    "binary": "vpa-lintframe",
+    "targets": [
+      "darwin-arm64",
+      "linux-x64-gnu",
+      "win32-x64-msvc"
+    ]
+  },
+  "upstream": {
+    "crate:saphyr-parser": {
+      "reviewed": "0.5.0",
+      "verdict": "adopted",
+      "reason": "crate/src/languages/yaml reads YAML in one pass that hands out events and borrows the text. It decodes tag escapes and non-ASCII directives as 0.5.0 does, keeps the error positions and texts of 0.4.1, and also reads flow collections and quoted scalars that go on left of their key."
+    }
   }
 }
