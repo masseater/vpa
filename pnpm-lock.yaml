@@ -698,6 +698,10 @@ importers:
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)
 
   libs/vpa-lintframe:
+    dependencies:
+      semver:
+        specifier: 'catalog:'
+        version: 7.8.6
     devDependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
@@ -732,6 +736,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      '@types/semver':
+        specifier: 'catalog:'
+        version: 7.8.0
       effect:
         specifier: catalog:stack
         version: 4.2.3
@@ -923,61 +930,6 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 4.11.1
-      publint:
-        specifier: 'catalog:'
-        version: 0.3.25
-      string-width:
-        specifier: 'catalog:'
-        version: 9.0.0
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)'
-      vite-plus:
-        specifier: catalog:stack
-        version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)
-
-  libs/vpa-treelint:
-    dependencies:
-      semver:
-        specifier: 'catalog:'
-        version: 7.8.6
-    devDependencies:
-      '@effect/platform-node':
-        specifier: 'catalog:'
-        version: 4.2.3(effect@4.2.3)(redis@6.4.0(@opentelemetry/api@1.9.1))
-      '@effect/platform-node-shared':
-        specifier: 'catalog:'
-        version: 4.2.3(effect@4.2.3)
-      '@effect/sql-sqlite-node':
-        specifier: 'catalog:'
-        version: 4.2.3(effect@4.2.3)
-      '@effect/vitest':
-        specifier: 'catalog:'
-        version: 4.2.3(effect@4.2.3)(vitest@5.1.2)
-      '@r_masseater/glossary':
-        specifier: 'catalog:'
-        version: 0.3.1
-      '@r_masseater/node-repo':
-        specifier: 'catalog:'
-        version: 0.21.4(@effect/platform-node-shared@4.2.3(effect@4.2.3))(@effect/sql-sqlite-node@4.2.3(effect@4.2.3))(@r_masseater/quinvaro@0.5.6(@r_masseater/glossary@0.3.1)(effect@4.2.3)(minimatch@11.0.31))(effect@4.2.3)(string-width@9.0.0)
-      '@r_masseater/quinvaro':
-        specifier: 'catalog:'
-        version: 0.5.6(@r_masseater/glossary@0.3.1)(effect@4.2.3)(minimatch@11.0.31)
-      '@r_masseater/vpa':
-        specifier: workspace:*
-        version: link:../vpa
-      '@r_masseater/vpa-lintframe':
-        specifier: workspace:*
-        version: link:../vpa-lintframe
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.12
-      '@types/semver':
-        specifier: 'catalog:'
-        version: 7.8.0
-      effect:
-        specifier: catalog:stack
-        version: 4.2.3
       publint:
         specifier: 'catalog:'
         version: 0.3.25

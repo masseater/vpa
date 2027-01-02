@@ -1,11 +1,11 @@
+import { addonTasks, addonTest } from "@r_masseater/msch/addon-tasks";
 import { library } from "@r_masseater/msch/library";
-import { lockedCache } from "@r_masseater/msch/locked-inputs";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   msch: {
     oracles: true,
-    publish: { installSize: "5 MB" },
+    publish: { installSize: "12 MB" },
   },
   pack: await library({ directory: import.meta.dirname }),
   test: {
@@ -14,12 +14,13 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      build: { command: "vp pack", cache: lockedCache() },
-      test: {
-        command: "vp test run",
-        dependsOn: ["build"],
-        cache: lockedCache(),
-      },
+      verify: { command: [], dependsOn: ["build"] },
+      ...(await addonTasks({
+        directory: import.meta.dirname,
+        command: "node bin/build-addon.ts",
+        release: true,
+      })),
+      test: addonTest(),
     },
   },
 });

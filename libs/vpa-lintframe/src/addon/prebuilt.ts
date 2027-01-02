@@ -29,9 +29,13 @@ export const prebuiltOf = (
         Effect.mapError(toolFailed(found)),
       );
     const packageDir = path.dirname(found);
-    const bundled = path.join(packageDir, "native", addonFileOf(path.basename(packageDir)));
+    const addon = addonFileOf(path.basename(packageDir));
     return yield* fileAmong(
-      [bundled, `${name}-${platformTarget()}`],
+      [
+        path.join(packageDir, "native", addon),
+        path.join(packageDir, "native", "release", addon),
+        `${name}-${platformTarget()}`,
+      ],
       createRequire(module).resolve,
     );
   });

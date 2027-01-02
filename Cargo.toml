@@ -2,11 +2,10 @@
 resolver = "3"
 members = [
   "libs/vpa-lintframe/crate",
+  "libs/vpa-lintframe/native/node",
   "libs/vpa-lintframe/test-languages",
   "libs/vpa-lintframe/test-plugin",
   "libs/vpa-lintframe/test-plugin-twice",
-  "libs/vpa-treelint/crate",
-  "libs/vpa-treelint/native/node",
 ]
 
 [workspace.package]
