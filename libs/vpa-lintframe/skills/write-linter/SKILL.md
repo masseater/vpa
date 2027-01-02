@@ -103,6 +103,8 @@ The files are those that `listGitFiles` of `@r_masseater/vpa` returns, narrowed 
 
 A file-scope linter keeps the findings of each file in `node_modules/.cache/<key>/findings.json`, those that no rule reports included, such as a syntax error. They are used while the bytes of the file, the rules and options that apply to it, the linter's own settings, the config files that were loaded, the lockfile, the addons and the versions of the frame and Node.js are the same.
 
+On macOS and Linux every linter of this frame shares the digests of the files in `node_modules/.cache/vpa-lintframe/`. A file that one of them has read is read by no other until its inode, size, modification time or change time differs, so a second linter of the same repository only looks at these. On Windows, which has no change time to compare, each linter reads the files itself.
+
 Nothing is kept about a file that was written during the check. Nothing at all is kept while a config file, an addon or the lockfile may be newer than the process that loaded it, or while the linter runs from its own repository instead of `node_modules`, because its code then changes without a new version.
 
 The frame knows only these inputs, so the linter keeps to the following.

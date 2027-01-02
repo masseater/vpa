@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish = false
 
 [features]
+digests = ["dep:rayon", "dep:sha2"]
 json = ["tree", "dep:jsonc-parser"]
 markdown = ["tree", "dep:pulldown-cmark"]
 yaml = ["tree", "dep:bumpalo", "dep:rustc-hash"]
@@ -26,6 +27,7 @@ rayon = { version = "1.12.0", optional = true }
 rustc-hash = { version = "2.1.5", optional = true }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sha2 = { version = "0.11.3", optional = true }
 tracing = { version = "0.1.44", optional = true }
 tracing-subscriber = { version = "0.3.23", default-features = false, features = [
   "registry",

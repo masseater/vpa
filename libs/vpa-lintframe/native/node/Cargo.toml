@@ -11,7 +11,13 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-vpa-lintframe = { path = "../../crate", features = ["json", "markdown", "telemetry", "yaml"] }
+vpa-lintframe = { path = "../../crate", features = [
+  "digests",
+  "json",
+  "markdown",
+  "telemetry",
+  "yaml",
+] }
 mimalloc = { version = "3.7.3", features = ["local_dynamic_tls"] }
 
 [build-dependencies]
