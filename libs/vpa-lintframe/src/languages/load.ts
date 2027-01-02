@@ -31,6 +31,12 @@ export interface ReadOutput {
   readonly problem?: Problem;
 }
 
+/** @hime5 vpa-lintframe.languages.text-file */
+export interface TextFile {
+  readonly path: string;
+  readonly text: string;
+}
+
 /** @hime5 vpa-lintframe.languages.fix */
 export interface Fix {
   readonly start: number;
@@ -46,6 +52,9 @@ export interface LanguageAddon {
     language: string,
     paths: readonly string[],
   ) => readonly ReadOutput[];
+  readonly parseTrees: (language: string, files: readonly TextFile[]) => readonly ReadOutput[];
+  readonly readTexts: (root: string, paths: readonly string[]) => readonly ReadOutput[];
+  readonly findText: (root: string, path: string) => string | null;
   readonly placeFixes: (written: string, fixes: readonly Fix[]) => readonly Fix[];
 }
 
@@ -97,7 +106,14 @@ interface LoadedAddon {
 const loaded = new Map<string, LoadedAddon>();
 
 const openLanguages = openAddon({
-  isAddon: exposes<LanguageAddon>(["languages", "readTrees", "placeFixes"]),
+  isAddon: exposes<LanguageAddon>([
+    "languages",
+    "readTrees",
+    "parseTrees",
+    "readTexts",
+    "findText",
+    "placeFixes",
+  ]),
   madeBy: "languages!",
 });
 

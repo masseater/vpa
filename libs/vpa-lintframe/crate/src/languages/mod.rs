@@ -1,3 +1,4 @@
+#[cfg(any(feature = "json", feature = "yaml"))]
 pub mod data;
 
 #[cfg(feature = "json")]

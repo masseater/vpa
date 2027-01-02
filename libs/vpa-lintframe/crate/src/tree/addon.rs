@@ -31,6 +31,13 @@ pub struct TreeFile {
 
 #[napi(object)]
 #[derive(Debug)]
+pub struct TextFile {
+    pub path: String,
+    pub text: String,
+}
+
+#[napi(object)]
+#[derive(Debug)]
 pub struct PlacedFix {
     pub start: u32,
     pub end: u32,
@@ -96,33 +103,101 @@ fn problem_in(raw: &str, error: SyntaxError) -> Problem {
     }
 }
 
-fn read_one(root: &Path, path: String, offered: &Offered) -> Result<Option<TreeFile>, String> {
-    let mut file = TreeFile {
-        path,
-        text: None,
-        tree: None,
-        problem: None,
-    };
-    let text = match std::fs::read_to_string(root.join(&file.path)) {
-        Ok(text) => text,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+const fn names_no_file(kind: ErrorKind) -> bool {
+    matches!(
+        kind,
+        ErrorKind::NotADirectory
+            | ErrorKind::IsADirectory
+            | ErrorKind::InvalidFilename
+            | ErrorKind::InvalidInput
+    )
+}
+
+fn read_text(
+    root: &Path,
+    path: String,
+    is_absent: fn(ErrorKind) -> bool,
+) -> Result<Option<TreeFile>, String> {
+    let (text, problem) = match std::fs::read_to_string(root.join(&path)) {
+        Ok(text) => (Some(text), None),
+        Err(error) if error.kind() == ErrorKind::NotFound || is_absent(error.kind()) => {
+            return Ok(None);
+        }
         Err(error) if error.kind() == ErrorKind::InvalidData => {
-            file.problem = Some(Problem {
+            let problem = Problem {
                 line: 1,
                 column: 1,
                 message: "The file is not valid UTF-8, so it cannot be read".to_owned(),
-            });
-            return Ok(Some(file));
+            };
+            (None, Some(problem))
         }
-        Err(error) => return Err(format!("{}: {error}", file.path)),
+        Err(error) => return Err(format!("{path}: {error}")),
     };
-    match catch_unwind(AssertUnwindSafe(|| (offered.encoded)(&text))) {
-        Ok(Ok(tree)) => file.tree = Some(Buffer::from(tree)),
-        Ok(Err(error)) => file.problem = Some(problem_in(&text, error)),
-        Err(_) => return Err(format!("{}: the {} parser broke", file.path, offered.name)),
+    Ok(Some(TreeFile {
+        path,
+        text,
+        tree: None,
+        problem,
+    }))
+}
+
+fn add_tree(file: &mut TreeFile, offered: &Offered) -> Result<(), String> {
+    if let Some(text) = &file.text {
+        match catch_unwind(AssertUnwindSafe(|| (offered.encoded)(text))) {
+            Ok(Ok(tree)) => file.tree = Some(Buffer::from(tree)),
+            Ok(Err(error)) => file.problem = Some(problem_in(text, error)),
+            Err(_) => return Err(format!("{}: the {} parser broke", file.path, offered.name)),
+        }
     }
-    file.text = Some(text);
-    Ok(Some(file))
+    Ok(())
+}
+
+fn named<'a>(offered: &'a [Offered], language: &str) -> Result<&'a Offered, String> {
+    offered
+        .iter()
+        .find(|offered| offered.name == language)
+        .ok_or_else(|| format!("no language {language}"))
+}
+
+pub fn find_text(root: &str, path: String) -> Result<Option<String>, String> {
+    read_text(Path::new(root), path, names_no_file).map(|read| read.and_then(|file| file.text))
+}
+
+pub fn read_texts(root: &str, paths: Vec<String>) -> Result<Vec<TreeFile>, String> {
+    let root = Path::new(root);
+    paths
+        .into_par_iter()
+        .filter_map(|path| read_text(root, path, |_| false).transpose())
+        .collect()
+}
+
+pub fn parse_trees(
+    offered: &[Offered],
+    language: &str,
+    files: Vec<TextFile>,
+) -> Result<Vec<TreeFile>, String> {
+    let offered = named(offered, language)?;
+    #[cfg(feature = "telemetry")]
+    let span = tracing::info_span!(
+        "vpa-lintframe.parse_trees",
+        "vpa-lintframe.language" = language
+    );
+    files
+        .into_par_iter()
+        .map(|TextFile { path, text }| {
+            #[cfg(feature = "telemetry")]
+            let _entered = span.enter();
+            let mut file = TreeFile {
+                path,
+                text: Some(text),
+                tree: None,
+                problem: None,
+            };
+            add_tree(&mut file, offered)?;
+            file.text = None;
+            Ok(file)
+        })
+        .collect()
 }
 
 pub fn read_trees(
@@ -131,10 +206,7 @@ pub fn read_trees(
     language: &str,
     paths: Vec<String>,
 ) -> Result<Vec<TreeFile>, String> {
-    let offered = offered
-        .iter()
-        .find(|offered| offered.name == language)
-        .ok_or_else(|| format!("no language {language}"))?;
+    let offered = named(offered, language)?;
     let root = Path::new(root);
     #[cfg(feature = "telemetry")]
     let span = tracing::info_span!(
@@ -146,7 +218,11 @@ pub fn read_trees(
         .filter_map(|path| {
             #[cfg(feature = "telemetry")]
             let _entered = span.enter();
-            read_one(root, path, offered).transpose()
+            let read = read_text(root, path, |_| false).and_then(|read| {
+                read.map(|mut file| add_tree(&mut file, offered).map(|()| file))
+                    .transpose()
+            });
+            read.transpose()
         })
         .collect()
 }
@@ -196,6 +272,27 @@ macro_rules! languages {
                 paths: Vec<String>,
             ) -> napi::Result<Vec<addon::TreeFile>> {
                 addon::read_trees(OFFERED, &root, &language, paths).map_err(napi::Error::from_reason)
+            }
+
+            #[$crate::__private::napi_derive::napi]
+            pub fn parse_trees(
+                language: String,
+                files: Vec<addon::TextFile>,
+            ) -> napi::Result<Vec<addon::TreeFile>> {
+                addon::parse_trees(OFFERED, &language, files).map_err(napi::Error::from_reason)
+            }
+
+            #[$crate::__private::napi_derive::napi]
+            pub fn read_texts(
+                root: String,
+                paths: Vec<String>,
+            ) -> napi::Result<Vec<addon::TreeFile>> {
+                addon::read_texts(&root, paths).map_err(napi::Error::from_reason)
+            }
+
+            #[$crate::__private::napi_derive::napi]
+            pub fn find_text(root: String, path: String) -> napi::Result<Option<String>> {
+                addon::find_text(&root, path).map_err(napi::Error::from_reason)
             }
 
             #[$crate::__private::napi_derive::napi]

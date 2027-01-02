@@ -9,4 +9,4 @@ export {
   scalarIn,
   yaml,
 } from "#/readers/index.ts";
-export { defineRule, lintTrees } from "#/tree/index.ts";
+export { defineRule, lintTrees, openLanguage } from "#/tree/index.ts";
