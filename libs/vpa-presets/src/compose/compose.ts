@@ -5,7 +5,7 @@ import { presetError } from "./problem.ts";
 import type { PresetError, Problem } from "./problem.ts";
 import { fieldsIn, joined, recordOf } from "./section.ts";
 import type { Section } from "./section.ts";
-import { settled } from "./settle.ts";
+import { settling } from "./settle.ts";
 import { builtSections, readSources } from "./sources.ts";
 import type { Catalog, Given, Source } from "./sources.ts";
 import { topicsIn } from "./topics.ts";
@@ -24,7 +24,7 @@ const composed = (sections: readonly Section[]): Result.Result<UserConfig, reado
     Arr.map(([key, given]) => topicsIn(key, given)),
     Arr.separate,
   );
-  const [parts, unsettled] = pipe(Arr.flatten(topics), Arr.map(settled), Arr.separate);
+  const [parts, unsettled] = pipe(Arr.flatten(topics), settling, Arr.separate);
   const problems = Arr.flatten([...mistakes, ...unsettled]);
   if (Arr.isReadonlyArrayNonEmpty(problems)) {
     return Result.fail(problems);

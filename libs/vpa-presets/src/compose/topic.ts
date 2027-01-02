@@ -1,4 +1,4 @@
-import { Array as Arr, Formatter, Option, Predicate, Record as Rec, Struct, pipe } from "effect";
+import { Array as Arr, MutableHashMap, Option, Predicate, Record as Rec, pipe } from "effect";
 
 import { EVERYWHERE, isEverywhere } from "#/overlapping-globs/index.ts";
 import type { Area } from "#/overlapping-globs/index.ts";
@@ -119,17 +119,21 @@ export const topicOf = ({ place, isRuled }: Spot, { names, lines }: Group<string
 export const groupsOf = <Name>(
   names: readonly Name[],
   linesFor: (name: Name) => readonly Line[],
-): readonly Group<Name>[] =>
-  pipe(
-    names,
-    Arr.map((name) => ({ name, lines: linesFor(name) })),
-    Arr.groupBy(({ lines }) => Formatter.format(lines)),
-    Rec.values,
-    Arr.map((same) => ({
-      names: pipe(same, Arr.map(Struct.get("name"))),
-      lines: Arr.headNonEmpty(same).lines,
-    })),
+): readonly Group<Name>[] => {
+  const groups = MutableHashMap.empty<readonly Line[], readonly Name[]>();
+  for (const name of names) {
+    const lines = linesFor(name);
+    const same = pipe(
+      MutableHashMap.get(groups, lines),
+      Option.getOrElse((): readonly Name[] => []),
+    );
+    MutableHashMap.set(groups, lines, [...same, name]);
+  }
+  return pipe(
+    Arr.fromIterable(groups),
+    Arr.map(([lines, same]) => ({ names: same, lines })),
   );
+};
 
 export const itemTopics = <Name>(listing: Listing<Name>): readonly Topic[] => {
   const { place, isRuled, linesFor, partsFor } = listing;

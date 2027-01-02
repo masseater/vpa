@@ -800,7 +800,7 @@ oracleProperty({
     "src/compose/section.ts#merged",
     "src/compose/section.ts#layersIn",
     "src/compose/fields.ts#topicsAt",
-    "src/compose/settle.ts#settled",
+    "src/compose/settle.ts#settling",
     "src/compose/settle.ts#clashesIn",
     "src/compose/settle.ts#leaksIn",
     "src/compose/settle.ts#isKnownAtRoot",

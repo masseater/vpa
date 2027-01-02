@@ -10,6 +10,7 @@ use super::values::Type;
 pub use tree_sitter;
 
 const ERROR: &str = "ERROR";
+const EXTRA: &str = "extra";
 const FIELD: &str = "field";
 const MISSING: &str = "missing";
 const BYTES_PER_NODE: usize = 4;
@@ -37,7 +38,10 @@ impl Shapes {
             .collect();
         let shape = |name: String| {
             let field = Type::Optional(Box::new(Type::Choice(fields.clone())));
-            Shape::new(name, [(FIELD, field), (MISSING, Type::Flag)])
+            Shape::new(
+                name,
+                [(FIELD, field), (EXTRA, Type::Flag), (MISSING, Type::Flag)],
+            )
         };
         let mut shapes = vec![shape(ERROR.to_owned())];
         let codes = (0..grammar.node_kind_count() as u16)
@@ -65,6 +69,7 @@ impl Shapes {
         let field = cursor.field_id().map(|id| Chosen(id.get() - 1));
         Named::new(code.unwrap_or_default())
             .with(&field)
+            .with(&node.is_extra())
             .with(&node.is_missing())
     }
 }

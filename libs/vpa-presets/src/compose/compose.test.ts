@@ -1132,7 +1132,7 @@ oracleProperty({
     "src/compose/section.ts#opened",
     "src/compose/decide.ts#standingIn",
     "src/compose/decide.ts#verdictIn",
-    "src/compose/settle.ts#settled",
+    "src/compose/settle.ts#settling",
     "src/compose/topic.ts#topicOf",
   ],
   law: { statement: LAWS.holds, authority: AUTHORITY, limits: LIMITS },

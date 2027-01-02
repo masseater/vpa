@@ -10,7 +10,7 @@ import {
   pipe,
 } from "effect";
 
-import { isEverywhere, overlapsOf } from "#/overlapping-globs/index.ts";
+import { isEverywhere, overlapFinder } from "#/overlapping-globs/index.ts";
 import type { Overlap } from "#/overlapping-globs/index.ts";
 
 import { latestIn, standingIn, verdictIn } from "./decide.ts";
@@ -99,44 +99,54 @@ const isKeepingOptions =
     return isBare && pipe(values, Arr.some(Arr.isArray));
   };
 
-export const settled = (topic: Topic): Result.Result<readonly unknown[], readonly Problem[]> => {
-  const lines = pipe(topic.lines, Arr.filter(isHeardIn(topic.lines)), byRank);
-  const overlaps = pipe(lines, Arr.map(Struct.get("area")), overlapsOf);
-  if (Option.isNone(overlaps)) {
-    return Result.fail([unwritable(topic, "は、files の組み合わせが多すぎる", "`*` を減らす")]);
-  }
-  const cells = pipe(overlaps.value, Arr.map(cellIn(lines)));
-  const written = writtenAmong(lines);
-  const verdicts = pipe(
-    topic.lines,
-    Arr.filter(isOwn),
-    Arr.map(verdictIn(topic, cells)),
-    Arr.getSomes,
-  );
-  const told = (...kinds: readonly Kind[]): readonly Problem[] =>
-    pipe(
-      verdicts,
-      Arr.filter(({ kind }) => Arr.contains(kinds, kind)),
-      Arr.map(problemOf(topic)),
+const settledWith =
+  (overlapsOf: ReturnType<typeof overlapFinder>) =>
+  (topic: Topic): Result.Result<readonly unknown[], readonly Problem[]> => {
+    const lines = pipe(topic.lines, Arr.filter(isHeardIn(topic.lines)), byRank);
+    const overlaps = pipe(lines, Arr.map(Struct.get("area")), overlapsOf);
+    if (Option.isNone(overlaps)) {
+      return Result.fail([unwritable(topic, "は、files の組み合わせが多すぎる", "`*` を減らす")]);
+    }
+    const cells = pipe(overlaps.value, Arr.map(cellIn(lines)));
+    const written = writtenAmong(lines);
+    const verdicts = pipe(
+      topic.lines,
+      Arr.filter(isOwn),
+      Arr.map(verdictIn(topic, cells)),
+      Arr.getSomes,
     );
-  const steps = [
-    told("refused"),
-    clashesIn(topic, cells, "presets"),
-    clashesIn(topic, cells, "own"),
-    told("idle"),
-    leaksIn(topic),
-    told("local"),
-    pipe(
-      [unwritable(topic, "は、オプションを消せない", "オプションも書く")],
-      Arr.filter(() => pipe(cells, Arr.some(isKeepingOptions(written)))),
-    ),
-  ];
-  return pipe(
-    steps,
-    Arr.findFirst(Arr.isReadonlyArrayNonEmpty),
-    Option.match({
-      onNone: () => Result.succeed(topic.partsFrom(written)),
-      onSome: (problems) => Result.fail(problems),
-    }),
-  );
+    const told = (...kinds: readonly Kind[]): readonly Problem[] =>
+      pipe(
+        verdicts,
+        Arr.filter(({ kind }) => Arr.contains(kinds, kind)),
+        Arr.map(problemOf(topic)),
+      );
+    const steps = [
+      told("refused"),
+      clashesIn(topic, cells, "presets"),
+      clashesIn(topic, cells, "own"),
+      told("idle"),
+      leaksIn(topic),
+      told("local"),
+      pipe(
+        Arr.findFirst(cells, isKeepingOptions(written)),
+        Option.map(() => unwritable(topic, "は、オプションを消せない", "オプションも書く")),
+        Option.toArray,
+      ),
+    ];
+    return pipe(
+      steps,
+      Arr.findFirst(Arr.isReadonlyArrayNonEmpty),
+      Option.match({
+        onNone: () => Result.succeed(topic.partsFrom(written)),
+        onSome: (problems) => Result.fail(problems),
+      }),
+    );
+  };
+
+export const settling = (
+  topics: readonly Topic[],
+): readonly Result.Result<readonly unknown[], readonly Problem[]>[] => {
+  const overlapsOf = overlapFinder();
+  return pipe(topics, Arr.map(settledWith(overlapsOf)));
 };

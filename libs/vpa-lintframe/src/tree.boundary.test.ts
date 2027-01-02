@@ -1,7 +1,7 @@
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { defineTool } from "@r_masseater/vpa";
-import { Array as Arr, Effect, Option, Schema, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, Formatter, Option, Schema, String as Str, pipe } from "effect";
 import { expect } from "vite-plus/test";
 
 import { defineLinter } from "./index.ts";
@@ -157,6 +157,20 @@ const strings = defineRule({
   }),
 });
 
+/** @hime5 vpa-lintframe.test.tree.extras */
+const extras = defineRule({
+  meta: { description: "Tells the nodes that a grammar takes anywhere" },
+  language: toml,
+  createOnce: (context) => ({
+    comment: (node): void => {
+      context.report({ node, message: Formatter.format(node.data) });
+    },
+    string: (node): void => {
+      context.report({ node, message: Formatter.format(node.data) });
+    },
+  }),
+});
+
 /** @hime5 vpa-lintframe.test.tree.others */
 const others = defineRule({
   meta: { description: "Counts the lines of the other files", readsOtherFiles: true },
@@ -195,7 +209,7 @@ const early = defineRule({
 });
 
 /** @hime5 vpa-lintframe.test.tree.local */
-const local = { rules: { entries, order, renamed, strings, others, undeclared, early } };
+const local = { rules: { entries, order, renamed, strings, extras, others, undeclared, early } };
 
 type Settings = (typeof trees)["settings"]["Type"];
 
@@ -274,6 +288,21 @@ layer(fixtureLayer)("the trees of a linter and two parsers", (it) => {
         [
           "a.toml:1:5 local/strings toml "v"",
           "b.ts:1:21 local/strings code "v"",
+        ]
+      `);
+    }),
+  );
+});
+
+layer(fixtureLayer)("the trees of a linter and a grammar of tree-sitter", (it) => {
+  it.effect("marks the nodes that the grammar takes anywhere", () =>
+    Effect.gen(function* marked() {
+      const problems = yield* found({ "a.toml": 'k = "v" # why\n' }, { "local/extras": "error" });
+
+      expect(problems).toMatchInlineSnapshot(`
+        [
+          "a.toml:1:5 local/extras {"field":undefined,"extra":false,"missing":false}",
+          "a.toml:1:9 local/extras {"field":undefined,"extra":true,"missing":false}",
         ]
       `);
     }),
