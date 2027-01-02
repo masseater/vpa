@@ -178,6 +178,22 @@ impl TreeRule for HttpsOnly {
 
 The Rust rules of one plugin share the tree of a file. Write a rule in Rust when it looks at most nodes of many files, and in TypeScript otherwise.
 
+### Read trees in a linter with its own rules
+
+A linter whose rules have a form of their own takes the reader instead of `lintTrees`.
+
+```ts
+import { markdown, openLanguage } from "@r_masseater/vpa-lintframe/tree";
+
+const { readTrees, readTexts, parseTrees, findText, placeFixes } = yield * openLanguage(markdown());
+const files = yield * readTrees({ root, paths });
+```
+
+- `readTrees` and `readTexts` leave out a path that does not exist. `text` is the file as it is written, and `document()` opens its tree with `source` and `walk`.
+- `parseTrees` takes `{ path, text }` of texts that are in no file.
+- `findText` reads one other file at once, and gives none for a path that names no text file.
+- `placeFixes(text, fixes)` takes the written text and fixes in bytes of the tree.
+
 ## Common Mistakes
 
 - **Taking `context.filename` or `report` in `createOnce` itself.** No file is open there, and the check fails. Move it into a visitor.

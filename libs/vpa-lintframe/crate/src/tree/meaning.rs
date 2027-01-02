@@ -120,7 +120,7 @@ impl<M: Meaning, R: Fn(&str) -> M> Checked<'_, M, R> {
     }
 
     fn bisect(&mut self, given: &[usize]) -> Vec<usize> {
-        if given.len() == 1 {
+        if given.len() < 2 {
             return given.to_vec();
         }
         let mut refused = Vec::new();
@@ -179,7 +179,12 @@ impl<M: Meaning, R: Fn(&str) -> M> Checked<'_, M, R> {
                 .skip(first)
                 .step_by(MOST_GROUPS)
                 .collect();
-            refused.extend(self.sift(&apart));
+            let blamed = self.sift(&apart);
+            refused.extend(if blamed.len() <= MOST_GROUPS {
+                self.bisect(&blamed)
+            } else {
+                blamed
+            });
         }
         refused.sort_unstable();
         refused

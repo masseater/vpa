@@ -2,12 +2,13 @@ import { checksFailed } from "@r_masseater/vpa";
 import { Array as Arr, Option, Predicate, String as Str, pipe } from "effect";
 import type { Schema } from "effect";
 
-import { languageKey } from "#/languages/index.ts";
-import type { Fix, KindTable, TreeLanguage } from "#/languages/index.ts";
+import type { Fix, KindTable } from "#/languages/index.ts";
 import type { Fields } from "#/settings/index.ts";
 import type { Finding } from "#/tool-types.ts";
 
 import type { Document, Handler, Span } from "./document.ts";
+import { readAs } from "./read-as.ts";
+import type { ReadAs } from "./read-as.ts";
 import type {
   Around,
   Fixer,
@@ -35,18 +36,6 @@ interface Looking<Table extends KindTable> {
   readonly document: Document<Table>;
   readonly add: (report: Report) => void;
 }
-
-type ReadAs<Table extends KindTable> = (document: unknown) => document is Document<Table>;
-
-const readAs = <Table extends KindTable>(
-  languages: readonly TreeLanguage<Table>[],
-): ReadAs<Table> => {
-  const keys = new Set(pipe(languages, Arr.map(languageKey)));
-  return (document): document is Document<Table> =>
-    Predicate.hasProperty(document, "key") &&
-    Predicate.isString(document.key) &&
-    keys.has(document.key);
-};
 
 const isHandler = <Table extends KindTable>(value: unknown): value is Handler<Table> =>
   Predicate.isFunction(value);
