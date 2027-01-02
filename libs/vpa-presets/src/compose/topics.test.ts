@@ -1,11 +1,21 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
-import { Array as Arr, Effect, Option, Record as Rec, String as Str, identity, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Option,
+  Predicate,
+  Record as Rec,
+  String as Str,
+  identity,
+  pipe,
+} from "effect";
 
 import { definePreset } from "#/define-preset.ts";
 import type { Preset } from "#/define-preset.ts";
 
 import { composeFrom } from "./compose.ts";
+import { recordOf } from "./section.ts";
 import { WAYS } from "./ways.test.fixture.ts";
 import type { Way } from "./ways.test.fixture.ts";
 
@@ -406,6 +416,61 @@ oracleProperty({
       history: { enumerated: 0 },
       driver: (_plan, observe): void => {
         observe(COMPOSED, {});
+      },
+    },
+  ],
+});
+
+/** @hime5 vpa-presets.test.topics.own-function */
+const OWN_FUNCTION = "each rule keeps the function written for it";
+
+const isAnswering = (rule: unknown): rule is () => unknown => Predicate.isFunction(rule);
+
+const answersIn = (composed: unknown): unknown => {
+  const { fallow } = recordOf(composed);
+  const { rules } = recordOf(fallow);
+  return pipe(
+    recordOf(rules),
+    Rec.filter(isAnswering),
+    Rec.map((answer) => answer()),
+  );
+};
+
+const answering =
+  (answer: string): (() => string) =>
+  () =>
+    answer;
+
+oracleProperty({
+  id: "vpa-presets.topics.functions",
+  owns: ["src/compose/topic.ts#groupsOf"],
+  law: {
+    statement:
+      "Two functions are the same value only when they are one function, so two rules whose functions read alike but hold different values keep their own.",
+    authority: "libs/vpa-presets/skills/choose-presets/references/composition.md",
+    limits:
+      "Two rules that one preset writes, with one function each, both made by one line of code.",
+  },
+  histories: [
+    { first: "one", second: "other" },
+    { first: "other", second: "one" },
+  ],
+  model: (answers) => answers,
+  driver: (answers, observe) => {
+    const rules = pipe(answers, Rec.map(answering));
+    const base = definePreset({ reason: REASON, parts: { fallow: { rules } } });
+    const composed = composedFrom({ base }, [{ presets: { base: true } }]);
+    observe(COMPOSED, answersIn(composed));
+  },
+  check: (_answers, observations, expected) =>
+    differs(COMPOSED, OWN_FUNCTION, valuesIn(observations), [expected]) ?? pass,
+  calibrations: [
+    {
+      name: "gives both the first function",
+      law: OWN_FUNCTION,
+      history: { enumerated: 0 },
+      driver: ({ first }, observe): void => {
+        observe(COMPOSED, { first, second: first });
       },
     },
   ],

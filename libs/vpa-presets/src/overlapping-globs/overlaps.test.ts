@@ -13,7 +13,7 @@ import {
 } from "effect";
 import { array, constantFrom, record } from "fast-check";
 
-import { overlapsOf } from "./overlaps.ts";
+import { overlapFinder } from "./overlaps.ts";
 import type { Area } from "./patterns.ts";
 
 /** @hime5 vpa-presets.test.overlaps.runs */
@@ -105,6 +105,9 @@ const coveringBy =
       ),
     );
 
+/** @hime5 vpa-presets.test.overlaps.finder */
+const overlapsOf = overlapFinder();
+
 const overlapsSeen = (areas: readonly Area[]): SeenValue => {
   const found = Option.getOrElse(overlapsOf(areas), () => []);
   const examples = pipe(
@@ -195,10 +198,10 @@ const STATES: Readonly<Record<string, readonly Area[]>> = {
 oracleProperty({
   id: "vpa-presets.overlaps.combinations",
   owns: [
-    "src/overlapping-globs/overlaps.ts#overlapsOf",
+    "src/overlapping-globs/overlaps.ts#overlapFinder",
     "src/overlapping-globs/overlaps.ts#pointsFrom",
     "src/overlapping-globs/overlaps.ts#charsAfter",
-    "src/overlapping-globs/overlaps.ts#after",
+    "src/overlapping-globs/glob-states.ts#after",
     "src/overlapping-globs/patterns.ts#patternsOf",
   ],
   law: {

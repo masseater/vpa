@@ -9,7 +9,7 @@ A config is read as plain objects: the config itself, `presets`, the parts and t
 ## What stands
 
 - The presets of the catalog and of a config with `isDistributor: true` decide first. What a repository writes is judged against the result.
-- The value of a rule is one whole of strength and options. Within one preset a later override replaces an earlier one.
+- The value of a rule is one whole of strength and options. Two values are the same when they are equal in structure, and two functions only when they are one function. Within one preset a later override replaces an earlier one.
 - Two values for the same place and file are a contradiction, and so are two choices of parameters for one preset in the same directory. Between presets that are handed out, an exception settles it: it replaces what the parts of the named preset ask for, with `"*"` those of every preset. It counts only where what it names asks for something in the same place. A repository has no exceptions: `presets.except` is no preset, and the `except` of a `local/` preset is refused.
 - The seven `lint.categories` at `"error"` ask for every rule that is not of a `jsPlugins` plugin, and give way to any other value.
 - Lists are unions. In a list whose name begins with `ignore`, what a preset does not list is not left out: every preset that writes in the same place claims it, so a repository cannot add to it. `fallow.ignoreDependencies` is open to additions.

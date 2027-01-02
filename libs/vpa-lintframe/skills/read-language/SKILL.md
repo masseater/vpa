@@ -99,6 +99,7 @@ impl Language for Ini {
 - `Builder::open` and `close` nest nodes, and `leaf` adds one without children.
 - A field of a kind is a `String`, a `bool`, a number, a `NodeId`, an `Option` of these or an enum from `choices!`.
 - A parser that exists, such as one of oxc, fills the same `Builder` from its visitor. `Named` takes kinds that are known only at run time.
+- Every node of a tree-sitter grammar has the flag `extra`, which is on for what the grammar takes anywhere, such as a comment.
 - `tree_sitter!` takes `before: check` for a function that refuses a text before the grammar sees it. Use it where deep nesting overflows the stack of a grammar, since that ends Node.js.
 
 ### Type the nodes

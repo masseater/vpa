@@ -1,4 +1,4 @@
-export { overlapsOf } from "./overlaps.ts";
+export { overlapFinder } from "./overlaps.ts";
 export type { Overlap } from "./overlaps.ts";
 export {
   ANYTHING,
