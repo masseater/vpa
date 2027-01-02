@@ -14,6 +14,7 @@ import type { Digest } from "effect/crypto";
 import { digestOf, digestOfFile } from "./digest.ts";
 import type { FileServices } from "./digest.ts";
 import type { Listed } from "./listed.ts";
+import { sharedDigests } from "./shared.ts";
 
 /** @hime5 vpa-lintframe.looks.concurrency */
 const CONCURRENCY = 64;
@@ -44,6 +45,7 @@ export interface Repository {
 
 /** @hime5 vpa-lintframe.looks.looking */
 interface Looking extends Repository {
+  readonly digests: ReadonlyMap<string, string>;
   readonly mayBeLink: (path: string) => boolean;
 }
 
@@ -91,7 +93,7 @@ const listingOf = (listed: Listed, path: string): Effect.Effect<string, never, D
   });
 
 const lookAt =
-  ({ root, listed, mayBeLink }: Looking) =>
+  ({ root, listed, digests, mayBeLink }: Looking) =>
   (path: string): Effect.Effect<Look, PlatformError.PlatformError, FileServices> =>
     Effect.gen(function* look() {
       const paths = yield* Path.Path;
@@ -101,7 +103,10 @@ const lookAt =
         Effect.when(Effect.sync(() => mayBeLink(path))),
         Effect.map(Option.flatten),
       );
-      const seen = yield* seenAt(file);
+      const seen = yield* Option.match(Option.fromUndefinedOr(digests.get(path)), {
+        onNone: () => seenAt(file),
+        onSome: (digest): Seen => Effect.succeed(digest),
+      });
       const lead = pipe(
         target,
         Option.map((to) => Formatter.format(to)),
@@ -111,18 +116,24 @@ const lookAt =
     });
 
 const looksAt = (
-  looking: Looking,
+  looking: Omit<Looking, "digests">,
   paths: Iterable<string>,
 ): Effect.Effect<Looks, never, FileServices> =>
-  Effect.forEach(
-    new Set(paths),
-    (path) =>
-      lookAt(looking)(path).pipe(
-        Effect.map((look) => [path, look] as const),
-        Effect.option,
-      ),
-    { concurrency: CONCURRENCY },
-  ).pipe(Effect.map((looks) => new Map(Arr.getSomes(looks))));
+  Effect.gen(function* looks() {
+    const all = Arr.fromIterable(new Set(paths));
+    const digests = yield* sharedDigests(looking.root, all);
+    const look = lookAt({ ...looking, digests });
+    const found = yield* Effect.forEach(
+      all,
+      (path) =>
+        look(path).pipe(
+          Effect.map((seen) => [path, seen] as const),
+          Effect.option,
+        ),
+      { concurrency: CONCURRENCY },
+    );
+    return new Map(Arr.getSomes(found));
+  });
 
 /** @internal */
 export const looksBefore = (
