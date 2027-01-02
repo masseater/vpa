@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/vpa-lintframe",
-  "version": "0.17.1",
+  "version": "0.18.0",
   "description": "The frame of a linter that is a vpa tool: the extends, plugins, rules, overrides and ignores of its key, the files it checks, a cache of findings per file, rules written in Rust, and syntax trees of JSON, YAML, Markdown or any other language with a parser. Its own linter, treelint, runs rules on such trees, with rules for the dependencies of package.json files.",
   "keywords": [
     "json",
