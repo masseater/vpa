@@ -66,7 +66,7 @@ Use it instead of `node_modules/.bin/fallow`, which finds no `.fallowrc.json` an
 
 ### Some files only
 
-`vp run fallow 'src/*.ts'` still analyzes the whole repository, because a file is unused only in view of all others. It reports the results in the files that the given paths lead to, everything that fallow did not look at and every setting without effect. Results about dependencies stand in `package.json` and `pnpm-workspace.yaml`, so give these as well.
+`vp run fallow 'src/*.ts'` still analyzes the whole repository, because a file is unused only in view of all others. It reports the results in the files that the given paths lead to, each cycle that one of these files is part of, everything that fallow did not look at and every setting without effect. Results about dependencies stand in `package.json` and `pnpm-workspace.yaml`, so give these as well.
 
 A path that leads to no file that fallow analyzes fails the run and is named. It is mistyped, `ignorePatterns` leaves its files out, fallow excludes them by default, or they are no sources.
 

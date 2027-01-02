@@ -8,6 +8,7 @@ import type { Layer } from "#/settings/index.ts";
 import type { ToolError, ToolServices } from "#/tool-types.ts";
 
 import { idleGlobs } from "./idle-globs.ts";
+import { contestedEntries, lostEntry } from "./lost-entries.ts";
 import { contestedOffs, lostOff } from "./lost-offs.ts";
 
 /** @internal */
@@ -50,6 +51,7 @@ export const idleIn =
     );
     return [
       ...pipe(contestedOffs(layers), Arr.flatMap(lostOff(targets))),
+      ...pipe(contestedEntries(layers), Arr.flatMap(lostEntry(targets))),
       ...idleGlobs(selected)({ at: ["ignores"], globs: outermost.ignores, together: ignores }),
       ...idleOverrides(targets)(outermost),
     ];
@@ -57,7 +59,12 @@ export const idleIn =
 
 const canBeIdle = <Rule, Own>({ layers }: Selected<Rule, Own>): boolean => {
   const { ignores, overrides } = Arr.lastNonEmpty(layers);
-  const judged: readonly unknown[] = [...ignores, ...overrides, ...contestedOffs(layers)];
+  const judged: readonly unknown[] = [
+    ...ignores,
+    ...overrides,
+    ...contestedOffs(layers),
+    ...contestedEntries(layers),
+  ];
   return Arr.isReadonlyArrayNonEmpty(judged);
 };
 

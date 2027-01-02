@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+
 import { layer as fixtureLayer } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
@@ -265,6 +267,26 @@ const seesATargetThatWasSwapped = Effect.gen(function* seesATargetThatWasSwapped
   );
 });
 
+/** @hime5 vpa-lintframe.test.looks.rule-module */
+const RULE_MODULE = "texts/rule.cjs";
+
+/** @hime5 vpa-lintframe.test.looks.sees-a-module-change */
+const seesAModuleChange = Effect.gen(function* seesAModuleChange() {
+  const root = yield* repository({
+    files: { "note.md": "SECRET\n", [RULE_MODULE]: "module.exports = 1;\n" },
+  });
+  const importing = edited(root, ({ at }) =>
+    Effect.sync((): unknown => createRequire(at(RULE_MODULE))(at(RULE_MODULE))),
+  );
+  yield* Ref.set(beforeReading, importing);
+  const first = yield* checked(root);
+  const second = yield* checked(root);
+  yield* edited(root, ({ fs, at }) => fs.writeFileString(at(RULE_MODULE), "module.exports = 2;\n"));
+  yield* age(root, [RULE_MODULE]);
+  const third = yield* checked(root);
+  deepStrictEqual([first.linted, second.linted, third.linted], [["note.md"], [], ["note.md"]]);
+});
+
 layer(fixtureLayer)("remembering what a link leads to", (it) => {
   it.effect("remembers what was found through a link", () => Effect.scoped(remembersLinks));
 
@@ -283,4 +305,8 @@ layer(fixtureLayer)("remembering what a link leads to", (it) => {
   it.effect("remembers nothing when another file stood in for the target during the check", () =>
     Effect.scoped(seesATargetThatWasSwapped),
   );
+});
+
+layer(fixtureLayer)("remembering what a rule imports during the check", (it) => {
+  it.effect("checks again after such a module changed", () => Effect.scoped(seesAModuleChange));
 });

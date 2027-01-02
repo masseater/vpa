@@ -7,7 +7,7 @@ import type { Read } from "#/read-report/index.ts";
 import { withoutWrittenClasses } from "#/read-report/index.ts";
 import type { Finding, Outcome, ToolError, ToolServices } from "#/tool-types.ts";
 
-import { givenIn, isAsked } from "./fallow-given.ts";
+import { givenIn, isAsked, isAskedAmong } from "./fallow-given.ts";
 import type { Given, ToolContext } from "./fallow-given.ts";
 import { idleFindings } from "./fallow-idle.ts";
 import { RUNS } from "./fallow-runs.ts";
@@ -45,8 +45,9 @@ const inspected = (reads: readonly Read[], given: Option.Option<Given>): Option.
 const findingsOf = (reads: readonly Read[], given: Option.Option<Given>): readonly Finding[] => {
   const results = pipe(
     reads,
-    Arr.flatMap((read) => read.results),
-    Arr.filter(isAsked(given)),
+    Arr.flatMap(({ results: found, involved }) =>
+      pipe(found, Arr.filter(isAskedAmong(given, involved))),
+    ),
   );
   const notes = pipe(
     reads,

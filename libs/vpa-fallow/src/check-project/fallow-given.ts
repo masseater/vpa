@@ -3,6 +3,7 @@ import type { defineTool } from "@r_masseater/vpa";
 import { Array as Arr, Effect, HashSet, Option, pipe } from "effect";
 
 import type { Launch } from "#/fallow-launch.ts";
+import type { Read } from "#/read-report/index.ts";
 import type { Settings } from "#/settings.ts";
 import type { Finding, ToolError, ToolServices } from "#/tool-types.ts";
 
@@ -49,3 +50,14 @@ export const isAsked =
   (given: Option.Option<Given>) =>
   ({ file }: Finding): boolean =>
     Option.match(given, { onNone: () => true, onSome: ({ files }) => HashSet.has(files, file) });
+
+/** @internal */
+export const isAskedAmong =
+  (given: Option.Option<Given>, involved: Read["involved"]) =>
+  (finding: Finding): boolean => {
+    const files = involved.get(finding) ?? [];
+    return pipe(
+      [finding.file, ...files],
+      Arr.some((file) => isAsked(given)({ ...finding, file })),
+    );
+  };

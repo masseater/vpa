@@ -1,3 +1,4 @@
+import { once } from "@r_masseater/node-repo/local-state";
 import { reasonOf, toJson } from "@r_masseater/quinvaro";
 import { checksFailed } from "@r_masseater/vpa";
 import { replaceFile } from "@r_masseater/vpa/download";
@@ -9,6 +10,7 @@ import {
   Order,
   Path,
   Record as Rec,
+  Schedule,
   Schema,
   String as Str,
   pipe,
@@ -39,6 +41,9 @@ export interface Change {
   readonly pins: Lock;
   readonly replaced: Lock;
 }
+
+/** @hime5 vpa-dependencies.lock.until-claimed */
+const UNTIL_CLAIMED = { schedule: Schedule.spaced("50 millis"), until: Option.isSome };
 
 /** @hime5 vpa-dependencies.lock.lock-file-schema */
 const LockFile = Schema.Record(Schema.String, Sha256).pipe(Schema.fromJsonString);
@@ -96,6 +101,24 @@ const writeLock = Effect.fn(function* writeLock(
   return yield* replaceFile(file, render(lock));
 });
 
+const alone = <Failure, Services>(
+  root: string,
+  work: Effect.Effect<void, Failure, Services>,
+): Effect.Effect<
+  void,
+  Failure | PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path | Services
+> =>
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.realPath(root)),
+    Effect.flatMap((place) =>
+      once({ owner: "vpa", name: `${LOCK_FILE} of ${place}` }, work).pipe(
+        Effect.repeat(UNTIL_CLAIMED),
+      ),
+    ),
+    Effect.asVoid,
+  );
+
 /** @internal */
 export const changeLock = (
   root: string,
@@ -117,9 +140,12 @@ export const changeLock = (
     if (Rec.isEmptyReadonlyRecord(pins) && Rec.isEmptyReadonlyRecord(replaced)) {
       return;
     }
-    const lock = yield* readLock(root);
-    const next = { ...pins, ...withoutPins(lock, replaced) };
-    if (render(next) !== render(lock)) {
-      yield* writeLock(root, next);
-    }
+    const changing = Effect.gen(function* changing() {
+      const lock = yield* readLock(root);
+      const next = { ...pins, ...withoutPins(lock, replaced) };
+      if (render(next) !== render(lock)) {
+        yield* writeLock(root, next);
+      }
+    });
+    yield* alone(root, changing);
   });

@@ -161,6 +161,27 @@ const reportsGivenFiles = Effect.gen(function* reportsGivenFiles() {
   deepStrictEqual(outcome.files, GIVEN.length);
 });
 
+/** @hime5 vpa-fallow.test.fallow-check.cyclic-project */
+const CYCLIC_PROJECT: Files = {
+  ...CLEAN_PROJECT,
+  "src/index.ts": 'import { early } from "./early.ts";\n\nexport const used = early;\n',
+  "src/early.ts": 'import { middle } from "./middle.ts";\n\nexport const early = () => middle;\n',
+  "src/middle.ts": 'import { late } from "./late.ts";\n\nexport const middle = () => late;\n',
+  "src/late.ts": 'import { early } from "./early.ts";\n\nexport const late = () => early;\n',
+};
+
+/** @hime5 vpa-fallow.test.fallow-check.reports-cycles */
+const reportsCycles = Effect.gen(function* reportsCycles() {
+  const root = yield* directoryWith(CYCLIC_PROJECT);
+  const outcomes = yield* Effect.forEach(
+    [[], ["src/early.ts"], ["src/middle.ts"], ["src/late.ts"], ["src/index.ts"]],
+    (given) => checked(root, {}, given),
+    { concurrency: "unbounded" },
+  );
+  const cycle = ["fallow/circular-dependency src/early.ts"];
+  deepStrictEqual(pipe(outcomes, Arr.map(placesOf)), [cycle, cycle, cycle, cycle, []]);
+});
+
 /** @hime5 vpa-fallow.test.fallow-check.reports-suppressions */
 const reportsSuppressions = Effect.gen(function* reportsSuppressions() {
   const root = yield* directoryWith({
@@ -853,6 +874,11 @@ layer(nodeLayer)("fallowCheck", (it) => {
   );
 
   it.effect("reports the results of the given files only", () => reportsGivenFiles);
+
+  it.effect(
+    "reports an import cycle once, for each of its files that is given",
+    () => reportsCycles,
+  );
 
   it.effect("reports every comment that hides a result of fallow", () => reportsSuppressions);
 

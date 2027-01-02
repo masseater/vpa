@@ -72,7 +72,7 @@ The linter's own fields are layered in the same order. An object is merged key b
 
 A list that a repository writes can join the one that it received instead: `merge` of `defineLinter` takes one function for each such field.
 
-Settings that do nothing fail before any file is linted, in `check`, `plan` and `resolve` alike: an id that no plugin has, options that the rule does not take, one plugin name for two plugins in different layers, an `"off"` that an `overrides` entry of a lower layer undoes, and a glob of `ignores` or `overrides` that changes nothing. The globs that come through `extends` are not judged.
+Settings that do nothing fail before any file is linted, in `check`, `plan` and `resolve` alike: an id that no plugin has, options that the rule does not take, one plugin name for two plugins in different layers, an `"off"` that an `overrides` entry of a lower layer undoes, an `"error"` or its options that such entries replace for every file, and a glob of `ignores` or `overrides` that changes nothing. The globs that come through `extends` are not judged.
 
 A rule written in TypeScript declares its options beside `meta` as `options: Schema.Struct({ ... })` and receives the decoded value. A rule without `options` takes none.
 
@@ -101,11 +101,11 @@ The files are those that `listGitFiles` of `@r_masseater/vpa` returns, narrowed 
 
 ### Cache
 
-A file-scope linter keeps the findings of each file in `node_modules/.cache/<key>/findings.json`, those that no rule reports included, such as a syntax error. They are used while the bytes of the file, the rules and options that apply to it, the linter's own settings, the config files that were loaded, the lockfile, the addons and the versions of the frame and Node.js are the same.
+A file-scope linter keeps the findings of each file in `node_modules/.cache/<key>/findings.json`, those that no rule reports included, such as a syntax error. They are used while the bytes of the file, the rules and options that apply to it, the linter's own settings, the config files that were loaded, the modules of the repository that a rule imported during a check, the lockfile, the addons and the versions of the frame and Node.js are the same.
 
 On macOS and Linux every linter of this frame shares the digests of the files in `node_modules/.cache/vpa-lintframe/`. A file that one of them has read is read by no other until its inode, size, modification time or change time differs, so a second linter of the same repository only looks at these. On Windows, which has no change time to compare, each linter reads the files itself.
 
-Nothing is kept about a file that was written during the check. Nothing at all is kept while a config file, an addon or the lockfile may be newer than the process that loaded it, or while the linter runs from its own repository instead of `node_modules`, because its code then changes without a new version.
+Nothing is kept about a file that was written during the check. Nothing at all is kept while a config file, such a module, an addon or the lockfile may be newer than the process that loaded it, or while the linter runs from its own repository instead of `node_modules`, because its code then changes without a new version.
 
 The frame knows only these inputs, so the linter keeps to the following.
 

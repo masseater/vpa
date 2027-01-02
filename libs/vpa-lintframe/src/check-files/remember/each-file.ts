@@ -9,6 +9,7 @@ import type { Finding, ToolError, ToolServices } from "#/tool-types.ts";
 
 import { checkLeft } from "./check-left.ts";
 import { knownBefore } from "./known.ts";
+import { recordingModules } from "./loaded-modules.ts";
 
 /** @internal */
 export const checkEachFile = <Rule, Own>(
@@ -23,6 +24,7 @@ export const checkEachFile = <Rule, Own>(
   const lintLeft = checkLeft(check, active);
   return knownBefore(check).pipe(
     Effect.flatMap(Option.match({ onNone: () => lintAll, onSome: lintLeft })),
+    recordingModules,
     digesting,
   );
 };

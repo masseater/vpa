@@ -6,6 +6,7 @@ import {
   Formatter,
   Option,
   Path,
+  Record as Rec,
   Schema,
   String as Str,
   pipe,
@@ -20,6 +21,8 @@ import {
 import type { FileServices } from "#/check-files/remember/watch-files/index.ts";
 import { FixSchema } from "#/fix-schema.ts";
 import type { Finding } from "#/tool-types.ts";
+
+import { loadedModules } from "./loaded-modules.ts";
 
 /** @hime5 vpa-lintframe.cache.concurrency */
 const CONCURRENCY = 8;
@@ -59,6 +62,7 @@ const EntrySchema = Schema.Struct({
 const IndexSchema = Schema.fromJsonString(
   Schema.Struct({
     fingerprint: Schema.String,
+    modules: Schema.Record(Schema.String, Schema.String),
     entries: Schema.Record(Schema.String, EntrySchema),
   }),
 );
@@ -76,6 +80,14 @@ interface Entry {
  */
 export type Entries = Readonly<Record<string, Entry>>;
 
+/** @hime5 vpa-lintframe.cache.modules */
+type Modules = Readonly<Record<string, string>>;
+
+type Stored = Pick<Cache, "entries" | "modules">;
+
+/** @hime5 vpa-lintframe.cache.nothing-stored */
+const NOTHING_STORED: Stored = { modules: {}, entries: {} };
+
 /**
  * @hime5 vpa-lintframe.cache.cache
  * @internal
@@ -84,6 +96,7 @@ export interface Cache {
   readonly root: string;
   readonly index: string;
   readonly fingerprint: string;
+  readonly modules: Modules;
   readonly entries: Entries;
 }
 
@@ -145,17 +158,46 @@ const settledSource = (
     );
   });
 
-const entriesIn = (
-  index: string,
+const settledSources = Effect.fn(function* settledSources(
+  root: string,
+  files: readonly string[],
+): Effect.fn.Return<Option.Option<readonly Source[]>, PlatformError.PlatformError, FileServices> {
+  const read = yield* Effect.forEach(files, settledSource(root), { concurrency: CONCURRENCY });
+  return Option.all(read);
+});
+
+const areUnchanged =
+  (root: string) =>
+  ({ modules }: Stored): Effect.Effect<boolean, PlatformError.PlatformError, FileServices> => {
+    const isUnchanged = ([file, digest]: Source): boolean =>
+      pipe(Rec.get(modules, file), Option.contains(digest));
+    const areAllUnchanged = (read: readonly Source[]): boolean =>
+      pipe(read, Arr.every(isUnchanged));
+    return Path.Path.pipe(
+      Effect.flatMap((path) => {
+        const files = pipe(
+          Rec.keys(modules),
+          Arr.map((file) => path.resolve(root, file)),
+        );
+        return settledSources(root, files);
+      }),
+      Effect.map(Option.exists(areAllUnchanged)),
+    );
+  };
+
+const storedIn = (
+  { root, index }: Pick<Cache, "index" | "root">,
   fingerprint: string,
-): Effect.Effect<Entries, never, FileSystem.FileSystem> =>
+): Effect.Effect<Stored, never, FileServices> =>
   FileSystem.FileSystem.pipe(
     Effect.flatMap((fs) => fs.readFileString(index)),
     Effect.flatMap(Schema.decodeEffect(IndexSchema)),
     Effect.filterOrFail((stored) => stored.fingerprint === fingerprint),
-    Effect.map(({ entries }) => entries),
+    Effect.tap((stored) =>
+      areUnchanged(root)(stored).pipe(Effect.filterOrFail((isUnchanged) => isUnchanged)),
+    ),
     Effect.tapError(Effect.logDebug),
-    Effect.orElseSucceed(() => ({})),
+    Effect.orElseSucceed(() => NOTHING_STORED),
   );
 
 /** @internal */
@@ -163,18 +205,16 @@ export const openCache = Effect.fn(
   function* openCache({ root, key, identity, sources }: CacheRequest) {
     const path = yield* Path.Path;
     const lockfile = yield* lockfileAbove(root).pipe(Effect.flatMap(Effect.fromOption));
-    const read = yield* Effect.forEach([...sources, lockfile], settledSource(root), {
-      concurrency: CONCURRENCY,
-    });
-    const settled = yield* Effect.fromOption(Option.all(read));
+    const read = yield* settledSources(root, [...sources, lockfile]);
+    const settled = yield* Effect.fromOption(read);
     const sorted = pipe(
       settled,
       Arr.sortWith(([file]) => file, Str.Order),
     );
     const fingerprint = yield* digestOf(Formatter.format([identity, sorted]));
     const index = path.join(root, NODE_MODULES_DIRECTORY, ".cache", key, INDEX_FILE);
-    const entries = yield* entriesIn(index, fingerprint);
-    return { root, index, fingerprint, entries };
+    const { modules, entries } = yield* storedIn({ root, index }, fingerprint);
+    return { root, index, fingerprint, modules, entries };
   },
   Effect.tapError(Effect.logDebug),
   Effect.option,
@@ -209,9 +249,19 @@ export const startDraft: (
 
 /** @internal */
 export const saveCache = Effect.fn(
-  function* saveCache({ index, fingerprint }: Cache, { file }: Draft, entries: Entries) {
+  function* saveCache(
+    { root, index, fingerprint, modules }: Cache,
+    { file }: Draft,
+    entries: Entries,
+  ) {
     const fs = yield* FileSystem.FileSystem;
-    const text = yield* Schema.encodeEffect(IndexSchema)({ fingerprint, entries });
+    const read = yield* settledSources(root, loadedModules());
+    const loaded = yield* Effect.fromOption(read);
+    const text = yield* Schema.encodeEffect(IndexSchema)({
+      fingerprint,
+      modules: { ...modules, ...Rec.fromEntries(loaded) },
+      entries,
+    });
     yield* fs.writeFileString(file, text);
     yield* fs.rename(file, index);
   },
