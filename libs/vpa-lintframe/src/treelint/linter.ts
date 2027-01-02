@@ -37,7 +37,7 @@ const TREELINT: ReturnType<typeof defineTool<typeof KEY, Frame["settings"]["Type
 
 declare module "vite" {
   interface UserConfig {
-    readonly treelint?: Frame["settings"]["Type"];
+    readonly treelint?: Frame["settings"]["Encoded"];
   }
 }
 
